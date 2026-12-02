@@ -1758,7 +1758,7 @@ const lineaFranja = desde => "🕘 *Llegamos de " + frH(desde) + " a " + frH(des
 const franjaDe = c => c.franja_desde != null ? c.franja_desde : Math.floor((minHora(c.hora) ?? 540) / 60) * 60;   // la ya avisada, o la hora en punto de la cita
 let avisoAbierto = null;   // { id, franja, token } de la ventana «Avisar por WhatsApp»
 /* Enlace para que el cliente responda (cita.html, SQL 131). Siempre a almma.es: el cliente no puede abrir un enlace de este ordenador. */
-const URL_CITA = "https://almmanew.github.io/almma-pruebas/cita.html?c=";
+const URL_CITA = "https://pruebas.almma.es/cita.html?c=";
 async function guardarFranja(){   // la franja que ve el cliente en el enlace = la del mensaje
   if (!avisoAbierto || !avisoAbierto.token) return;
   await client.rpc("token_cita", { p_id: avisoAbierto.id, p_franja: avisoAbierto.franja });

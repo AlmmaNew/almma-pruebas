@@ -276,7 +276,7 @@ async function rellenarQr(tokenFijo) {
     try {
       let token = tokenFijo;
       if (!token) { const { data, error } = await client.rpc("token_factura", { p_anyo: +h.dataset.a, p_serie: +h.dataset.s, p_factura: +h.dataset.f }); if (error) continue; token = data; }
-      const q = qrcode(0, "M"); q.addData(`https://almmanew.github.io/almma-pruebas/factura_imprimir.html?t=${token}`); q.make();
+      const q = qrcode(0, "M"); q.addData(`https://pruebas.almma.es/factura_imprimir.html?t=${token}`); q.make();
       h.innerHTML = `<div class="qr">${q.createSvgTag({ cellSize: 3, margin: 0, scalable: true })}<div><strong>Consulta esta factura en línea</strong><br>Escanea el código con el móvil; no hace falta iniciar sesión.</div></div>`;
     } catch (e) {}
   }

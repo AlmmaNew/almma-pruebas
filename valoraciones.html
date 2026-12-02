@@ -70,7 +70,7 @@ const client = supabase.createClient(
   "https://gdwrbhcklpemxseudchu.supabase.co",
   "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Imdkd3JiaGNrbHBlbXhzZXVkY2h1Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTYyMzAzNjYsImV4cCI6MjExMTgwNjM2Nn0.p-TuVZbvDFs4WcYtzMXnzBIxidwH5fNpW_K76vjhBJ0"
 );
-const URL_VAL = "https://almmanew.github.io/almma-pruebas/valoracion.html?v=";   // siempre a almma.es: el cliente no puede abrir un enlace de este ordenador
+const URL_VAL = "https://pruebas.almma.es/valoracion.html?v=";   // siempre a almma.es: el cliente no puede abrir un enlace de este ordenador
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;", "'":"&#39;" }[c]));
 const iso = d => d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
