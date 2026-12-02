@@ -1,0 +1,1212 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>ALMMA - Aprende Excel</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="sesion.js"></script>
+<script src="volver.js"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,800&family=IBM+Plex+Mono:wght@500&display=swap">
+<style>
+/* Diseño: una libreta de cuadros. A la izquierda, la guía (Celia, la casilla que habla); a la derecha, la hoja donde se practica. Verde de hoja de cálculo + amarillo de rotulador para lo importante. */
+:root{
+  --bg:#EEF4EF; --paper:#FFFFFF; --ink:#14301F; --muted:#56695C; --line:#CFDDD2; --head:#E6EEE7;
+  --green:#1D7A4B; --green-ink:#FFFFFF; --green-soft:#DCEFE2; --mark:#FFD03D; --mark-soft:#FFF2C2;
+  --coral:#C8463C; --coral-soft:#FBE3E0; --veil:rgba(29,122,75,.13);
+  --f1:#FFF0A8; --f2:#CDEFD8; --f3:#D3E5FF; --f4:#FFD9E4;
+  --sombra:0 1px 0 rgba(20,48,31,.06), 0 10px 30px -18px rgba(20,48,31,.35);
+  --display:"Bricolage Grotesque","Segoe UI",system-ui,sans-serif;
+  --text:"Atkinson Hyperlegible","Segoe UI",system-ui,sans-serif;
+  --mono:"IBM Plex Mono",Consolas,"Courier New",monospace;
+  --cw:96px;
+}
+@media (prefers-color-scheme: dark){ :root:not([data-theme="light"]){
+  --bg:#0E1812; --paper:#15231B; --ink:#E4F0E7; --muted:#9BB2A3; --line:#2A3D31; --head:#1B2C22;
+  --green:#45C07F; --green-ink:#08150E; --green-soft:#1B3828; --mark:#F2C232; --mark-soft:#3A3115;
+  --coral:#F0786E; --coral-soft:#3B1E1B; --veil:rgba(69,192,127,.16);
+  --f1:#4A4216; --f2:#1E4A31; --f3:#1F3555; --f4:#4C2433;
+  --sombra:0 1px 0 rgba(0,0,0,.3), 0 10px 30px -18px rgba(0,0,0,.8); color-scheme:dark }}
+:root[data-theme="dark"]{
+  --bg:#0E1812; --paper:#15231B; --ink:#E4F0E7; --muted:#9BB2A3; --line:#2A3D31; --head:#1B2C22;
+  --green:#45C07F; --green-ink:#08150E; --green-soft:#1B3828; --mark:#F2C232; --mark-soft:#3A3115;
+  --coral:#F0786E; --coral-soft:#3B1E1B; --veil:rgba(69,192,127,.16);
+  --f1:#4A4216; --f2:#1E4A31; --f3:#1F3555; --f4:#4C2433;
+  --sombra:0 1px 0 rgba(0,0,0,.3), 0 10px 30px -18px rgba(0,0,0,.8); color-scheme:dark }
+
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+body{background:var(--bg);color:var(--ink);font-family:var(--text);font-size:18px;line-height:1.5;
+  padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+button{font:inherit;color:inherit;cursor:pointer}
+button:focus-visible,input:focus-visible{outline:3px solid var(--mark);outline-offset:2px}
+kbd{font-family:var(--mono);font-size:.82em;background:var(--paper);border:2px solid var(--line);border-bottom-width:4px;border-radius:7px;padding:1px 7px;white-space:nowrap}
+code{font-family:var(--mono);font-size:.9em;background:var(--mark-soft);padding:1px 6px;border-radius:6px;white-space:nowrap}
+
+/* Cabecera */
+.cab{max-width:1260px;margin:0 auto;padding-block:16px 8px;display:flex;flex-wrap:wrap;align-items:center;gap:12px 20px}
+.marca{display:flex;align-items:center;gap:10px;font-family:var(--display);font-weight:800;font-size:24px;letter-spacing:-.01em}
+.marca svg{width:38px;height:38px;flex:none}
+.progreso{flex:1 1 260px;min-width:0;display:flex;flex-direction:column;gap:6px}
+.progreso small{color:var(--muted);font-size:15px}
+.tramos{display:flex;gap:4px}
+.tramos button{flex:1;height:12px;border-radius:6px;border:0;background:var(--line);padding:0}
+.tramos button.hecha{background:var(--green)}
+.tramos button.actual{background:var(--mark);box-shadow:0 0 0 2px var(--ink) inset}
+.cab-botones{display:flex;gap:8px;flex-wrap:wrap}
+.btn{min-height:48px;padding:8px 16px;border-radius:12px;border:2px solid var(--line);background:var(--paper);font-weight:700;font-size:17px;display:inline-flex;align-items:center;gap:8px}
+.btn:hover{border-color:var(--green)}
+.principal{background:var(--green);color:var(--green-ink);border-color:var(--green);font-size:20px;min-height:58px;padding:10px 24px}
+.principal:hover{filter:brightness(1.07)}
+
+/* Distribución */
+.app{max-width:1260px;margin:0 auto;padding-block:8px 48px;display:grid;grid-template-columns:minmax(300px,410px) minmax(0,1fr);gap:22px;align-items:start}
+@media (max-width:940px){.app{grid-template-columns:minmax(0,1fr)}}
+
+/* Guía */
+.guia{background:var(--paper);border:2px solid var(--line);border-radius:20px;padding:22px;display:flex;flex-direction:column;gap:16px;box-shadow:var(--sombra);min-width:0}
+.eti{font-size:14px;text-transform:uppercase;letter-spacing:.08em;color:var(--muted);font-weight:700}
+.guia h1{font-family:var(--display);font-weight:800;font-size:32px;line-height:1.1;margin:0;text-wrap:balance;letter-spacing:-.01em}
+.charla{display:flex;gap:12px;align-items:flex-start}
+.mascota{flex:none;width:72px;height:72px}
+.mascota svg{width:100%;height:100%}
+.mascota.feliz svg{animation:salto .7s ease 2}
+@keyframes salto{40%{transform:translateY(-10px) rotate(-6deg)}70%{transform:translateY(0) rotate(3deg)}}
+.bocadillo{position:relative;background:var(--green-soft);border-radius:16px;padding:12px 16px;min-width:0;font-size:18px}
+.bocadillo::before{content:"";position:absolute;left:-9px;top:22px;border:9px solid transparent;border-left:0;border-right-color:var(--green-soft)}
+.bocadillo p{margin:0 0 8px}.bocadillo p:last-child{margin:0}
+.tarea{border:3px dashed var(--green);border-radius:16px;padding:12px 16px 14px}
+.tarea h2{font-family:var(--display);font-size:20px;margin:0 0 8px;color:var(--green)}
+.pasos{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:10px}
+.pasos li{display:flex;gap:12px;align-items:flex-start}
+.pasos .caja{flex:none;width:30px;height:30px;border-radius:50%;border:3px solid var(--line);display:grid;place-items:center;font-weight:700;font-size:16px;color:var(--muted);margin-top:1px}
+.pasos li.ok .caja{background:var(--green);border-color:var(--green);color:var(--green-ink)}
+.pasos li.ok .texto{color:var(--muted)}
+.pasos li.opcional .texto::after{content:" (si quieres)";color:var(--muted);font-size:15px}
+.acciones{display:flex;flex-wrap:wrap;gap:8px}
+.acciones .btn{flex:1 1 auto;justify-content:center}
+.pista{background:var(--mark-soft);border-left:6px solid var(--mark);border-radius:10px;padding:10px 14px}
+.pista p{margin:0 0 6px}.pista p:last-child{margin:0}
+.exito{background:var(--mark);color:#1d1a08;border-radius:16px;padding:16px 18px;display:flex;flex-direction:column;gap:10px}
+.exito h2{font-family:var(--display);font-size:28px;margin:0}
+.exito p{margin:0}
+.exito .principal{background:#14301F;border-color:#14301F;color:#fff}
+.nav{display:flex;justify-content:space-between;gap:8px;border-top:2px solid var(--line);padding-top:12px}
+.nav .btn{border-color:transparent;background:transparent;color:var(--muted);font-size:16px}
+.nav .btn:hover{color:var(--ink);border-color:var(--line)}
+
+/* Mesa de trabajo (la hoja) */
+.mesa{background:var(--paper);border:2px solid var(--line);border-radius:20px;padding:16px;display:flex;flex-direction:column;gap:12px;box-shadow:var(--sombra);min-width:0}
+.herramientas{display:flex;flex-wrap:wrap;gap:8px;min-height:10px}
+.herr{position:relative;min-width:84px;min-height:66px;border-radius:12px;border:2px solid var(--line);background:var(--paper);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;padding:6px 10px;font-size:14px;font-weight:700}
+.herr .ico{font-size:22px;line-height:1;font-family:var(--display);font-weight:800}
+.herr:hover{border-color:var(--green);background:var(--green-soft)}
+.herr.nueva{border-color:var(--mark);box-shadow:0 0 0 4px var(--mark-soft);animation:llama 1.6s ease-in-out infinite}
+.herr.nueva::after{content:"Nuevo";position:absolute;top:-10px;right:-6px;background:var(--mark);color:#1d1a08;font-size:12px;padding:1px 7px;border-radius:999px}
+@keyframes llama{50%{box-shadow:0 0 0 8px var(--mark-soft)}}
+.sin-herr{color:var(--muted);font-size:15px;align-self:center}
+.colores{display:flex;gap:6px;align-items:center;padding:6px;border:2px solid var(--line);border-radius:12px}
+.colores button{width:38px;height:38px;border-radius:50%;border:2px solid var(--line)}
+.barra{display:flex;gap:10px;align-items:stretch;flex-wrap:wrap}
+.cajaNombre{display:flex;flex-direction:column;justify-content:center;min-width:96px;border:2px solid var(--line);border-radius:12px;padding:4px 12px;background:var(--head)}
+.cajaNombre small,.fx small{font-size:13px;color:var(--muted);font-weight:700;text-transform:uppercase;letter-spacing:.06em}
+.cajaNombre b{font-family:var(--mono);font-size:20px}
+.fx{flex:1 1 240px;min-width:0;display:flex;flex-direction:column;border:2px solid var(--line);border-radius:12px;padding:4px 12px}
+.fx:focus-within{border-color:var(--green)}
+.fx input{border:0;background:transparent;color:var(--ink);font-family:var(--mono);font-size:19px;padding:2px 0;min-width:0;outline:none}
+.hoja-wrap{position:relative;overflow:auto;border:2px solid var(--line);border-radius:12px;background:var(--paper)}
+table.hoja{border-collapse:collapse;font-size:17px;user-select:none;-webkit-user-select:none}
+.hoja th{background:var(--head);color:var(--muted);font-weight:700;font-size:15px;border:1px solid var(--line);height:34px;position:relative}
+.hoja thead th{min-width:var(--cw)}
+.hoja tbody th{width:44px;min-width:44px}
+.hoja th.hl{background:var(--green-soft);color:var(--green)}
+.hoja td{width:var(--cw);min-width:var(--cw);max-width:var(--cw);height:40px;border:1px solid var(--line);padding:0 8px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;cursor:cell;touch-action:none}
+.hoja td.num{text-align:right;font-variant-numeric:tabular-nums}
+.hoja td.err{color:var(--coral);font-weight:700;text-align:center}
+.hoja td.b{font-weight:700}
+.hoja td.desborda{overflow:visible;text-overflow:clip}
+.hoja td.f1{background:var(--f1)}.hoja td.f2{background:var(--f2)}.hoja td.f3{background:var(--f3)}.hoja td.f4{background:var(--f4)}
+.hoja td.en-rango{box-shadow:inset 0 0 0 999px var(--veil)}
+.hoja td.objetivo{animation:objetivo 1.1s ease-in-out infinite}
+@keyframes objetivo{50%{box-shadow:inset 0 0 0 999px var(--mark-soft),inset 0 0 0 3px var(--mark)}}
+.hoja td.en-relleno{box-shadow:inset 0 0 0 999px var(--veil);outline:2px dashed var(--green);outline-offset:-3px}
+.hoja td.copiado{outline:3px dashed var(--mark);outline-offset:-4px}
+.marco{position:absolute;border:3px solid var(--green);pointer-events:none;border-radius:3px;z-index:2}
+.asa{position:absolute;width:14px;height:14px;background:var(--green);border:2px solid var(--paper);cursor:crosshair;touch-action:none;z-index:3;border-radius:2px}
+.asa::before{content:"";position:absolute;inset:-12px}
+.asa.llamada{animation:asa 1s ease-in-out infinite}
+@keyframes asa{50%{transform:scale(1.7);background:var(--mark)}}
+.editor{position:absolute;z-index:4;border:3px solid var(--green);background:var(--paper);color:var(--ink);font:inherit;font-size:17px;padding:0 7px;outline:none;border-radius:3px;box-shadow:var(--sombra)}
+.ayudaTeclas{color:var(--muted);font-size:15px;margin:0}
+.grafico{border:2px solid var(--line);border-radius:12px;padding:12px 14px}
+.grafico header{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.grafico h3{font-family:var(--display);margin:0;font-size:20px}
+.grafico svg{width:100%;height:auto;display:block}
+.g-linea{stroke:var(--line);stroke-width:1}
+.g-eje{fill:var(--muted);font-size:13px;font-family:var(--text)}
+.g-barra{fill:var(--green)}
+.g-valor{fill:var(--ink);font-size:14px;font-weight:700;font-family:var(--text)}
+
+.aviso{position:fixed;left:50%;bottom:calc(20px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);max-width:min(560px,calc(100vw - 32px));background:var(--ink);color:var(--bg);padding:14px 18px;border-radius:14px;font-size:17px;z-index:50;box-shadow:var(--sombra)}
+.aviso.error{background:var(--coral);color:#fff}
+
+/* Menú de lecciones */
+.velo{position:fixed;inset:0;background:rgba(10,20,14,.45);z-index:40;display:flex;justify-content:flex-end}
+.cajon{width:min(440px,100%);height:100%;overflow:auto;background:var(--paper);padding:20px max(20px,env(safe-area-inset-right,0px)) 20px 20px;display:flex;flex-direction:column;gap:10px}
+.cajon h2{font-family:var(--display);margin:0 0 6px;font-size:26px}
+.cajon ol{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:6px}
+.cajon li button{width:100%;text-align:left;display:flex;gap:12px;align-items:center;min-height:52px;border-radius:12px;border:2px solid var(--line);background:var(--paper);padding:8px 12px;font-size:17px}
+.cajon li button:hover{border-color:var(--green)}
+.cajon .n{flex:none;width:32px;height:32px;border-radius:50%;display:grid;place-items:center;background:var(--head);font-weight:700;font-size:15px}
+.cajon .hecha .n{background:var(--green);color:var(--green-ink)}
+.cajon .actual{border-color:var(--mark)}
+#confeti{position:fixed;inset:0;pointer-events:none;z-index:60;width:100%;height:100%}
+
+@media (max-width:560px){
+  :root{--cw:62px}
+  body{font-size:17px}
+  .guia{padding:16px}
+  .guia h1{font-size:27px}
+  .mesa{padding:10px}
+  .herr{min-width:68px;min-height:58px;font-size:13px}
+  .hoja td{font-size:15px;padding:0 5px}
+  .hoja tbody th{width:34px;min-width:34px}
+  .mascota{width:56px;height:56px}
+}
+@media (prefers-reduced-motion: reduce){*{animation:none!important}}
+</style>
+
+<style>
+#candado{position:fixed;inset:0;z-index:100;background:var(--bg);display:grid;place-items:center;padding:24px;text-align:center;font-size:20px}
+#candado a{color:var(--green);font-weight:700}
+</style>
+</head>
+<body>
+<div id="candado" role="status">Comprobando el acceso…</div>
+<header class="cab">
+  <div class="marca">
+    <svg viewBox="0 0 40 40" aria-hidden="true"><rect x="2" y="2" width="36" height="36" rx="9" fill="var(--green)"/><path d="M2 15h36M2 27h36M15 2v36M27 2v36" stroke="var(--paper)" stroke-width="2" opacity=".55"/><rect x="15" y="15" width="12" height="12" fill="var(--mark)"/></svg>
+    Aprende Excel
+  </div>
+  <div class="progreso">
+    <small id="progTexto">Tu camino</small>
+    <div class="tramos" id="tramos"></div>
+  </div>
+  <div class="cab-botones">
+    <button class="btn" id="bMenu" type="button">☰ Lecciones</button>
+    <button class="btn" id="bLibre" type="button">Practicar libre</button>
+  </div>
+</header>
+
+<div class="app">
+  <aside class="guia" aria-live="polite">
+    <span class="eti" id="etiLeccion"></span>
+    <h1 id="titulo"></h1>
+    <div class="charla">
+      <div class="mascota" id="mascota" title="Celia, la casilla">
+        <svg viewBox="0 0 80 80" aria-hidden="true">
+          <rect x="6" y="10" width="64" height="58" rx="12" fill="var(--paper)" stroke="var(--green)" stroke-width="5"/>
+          <circle cx="29" cy="35" r="5" fill="var(--ink)"/><circle cx="49" cy="35" r="5" fill="var(--ink)"/>
+          <circle cx="22" cy="46" r="4" fill="var(--f4)"/><circle cx="56" cy="46" r="4" fill="var(--f4)"/>
+          <path id="boca" d="M30 48 Q39 56 48 48" stroke="var(--ink)" stroke-width="4" fill="none" stroke-linecap="round"/>
+          <rect x="63" y="61" width="12" height="12" rx="2" fill="var(--green)" stroke="var(--paper)" stroke-width="2"/>
+        </svg>
+      </div>
+      <div class="bocadillo" id="intro"></div>
+    </div>
+    <section class="tarea" id="tareaBox">
+      <h2>Tu tarea</h2>
+      <ol class="pasos" id="pasos"></ol>
+    </section>
+    <button class="btn principal" id="bEmpezar" type="button" hidden>Empezar</button>
+    <div class="exito" id="exito" hidden>
+      <h2>¡Muy bien!</h2>
+      <p id="aprendido"></p>
+      <button class="btn principal" id="bSig" type="button">Siguiente lección →</button>
+    </div>
+    <div class="acciones" id="acciones">
+      <button class="btn" id="bLeer" type="button">🔊 Léemelo</button>
+      <button class="btn" id="bPista" type="button">💡 Dame una pista</button>
+      <button class="btn" id="bOtraVez" type="button">↺ Empezar otra vez</button>
+    </div>
+    <div class="pista" id="pista" hidden></div>
+    <nav class="nav">
+      <button class="btn" id="bAnt" type="button">← Anterior</button>
+      <button class="btn" id="bSalta" type="button">Saltar esta →</button>
+    </nav>
+  </aside>
+
+  <main class="mesa">
+    <div class="herramientas" id="herr"></div>
+    <div class="barra">
+      <div class="cajaNombre"><small>Casilla</small><b id="nombreCasilla">A1</b></div>
+      <label class="fx" for="fx"><small>Lo que hay dentro</small><input id="fx" autocomplete="off" spellcheck="false" placeholder="Pulsa una casilla…"></label>
+    </div>
+    <div class="hoja-wrap" id="wrap">
+      <table class="hoja" id="tabla"></table>
+      <div class="marco" id="marco"></div>
+      <div class="asa" id="asa" title="Arrastra este cuadradito para copiar"></div>
+    </div>
+    <p class="ayudaTeclas">Para escribir: pulsa una casilla y escribe. Para guardar: tecla <kbd>Intro ↵</kbd>. En el móvil o la tablet: toca la casilla <b>dos veces</b>.</p>
+    <section class="grafico" id="grafico" hidden></section>
+  </main>
+</div>
+
+<div class="velo" id="velo" hidden>
+  <div class="cajon" role="dialog" aria-label="Lecciones">
+    <h2>Lecciones</h2>
+    <ol id="listaLecciones"></ol>
+    <button class="btn" id="bCerrarMenu" type="button">Cerrar</button>
+  </div>
+</div>
+<div class="aviso" id="aviso" role="status" hidden></div>
+<canvas id="confeti" hidden></canvas>
+
+<script>
+(() => {
+const COLS = 7, ROWS = 12;
+const $ = s => document.querySelector(s);
+const esc = s => String(s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+
+/* ---------- Estado ---------- */
+let hoja = {}, sel = {ar:0, ac:0, fr:0, fc:0}, grafico = null, pila = [], tocado = false,
+    visitadas = new Set(), cache = {}, editando = null, pistaN = 0, mostrarObjetivo = false,
+    hecha = false, iL = 0, arrastre = null, relleno = null, colorAbierto = false, pegadas = 0;
+// El progreso se guarda por el TÍTULO de cada lección (así añadir lecciones no lo descoloca).
+let guardado = { hechas: [], nombre: '', ultima: '' };
+try { guardado = Object.assign(guardado, JSON.parse(localStorage.getItem('aprendeExcel_v2') || '{}')); } catch (e) {}
+function guardar() { try { localStorage.setItem('aprendeExcel_v2', JSON.stringify(Object.assign(guardado, { ultima: iL === 'libre' ? 'libre' : LEC[iL].t }))); } catch (e) {} }
+const esHecha = i => !!LEC[i] && guardado.hechas.includes(LEC[i].t);
+const marcarHecha = i => { if (LEC[i] && !esHecha(i)) guardado.hechas.push(LEC[i].t); };
+
+/* ---------- Nombres de casillas ---------- */
+const letra = c => String.fromCharCode(65 + c);
+const nom = (r, c) => letra(c) + (r + 1);
+function parseNom(s) { const m = /^([A-Z]{1,2})(\d+)$/.exec(s); if (!m) return null; let c = 0; for (const ch of m[1]) c = c * 26 + (ch.charCodeAt(0) - 64); return { r: +m[2] - 1, c: c - 1 }; }
+const rango = () => ({ r0: Math.min(sel.ar, sel.fr), r1: Math.max(sel.ar, sel.fr), c0: Math.min(sel.ac, sel.fc), c1: Math.max(sel.ac, sel.fc) });
+const activa = () => nom(sel.ar, sel.ac);
+function textoRango() { const g = rango(); const a = nom(g.r0, g.c0), b = nom(g.r1, g.c1); return a === b ? a : a + ':' + b; }
+function cadaCelda(g, fn) { for (let r = g.r0; r <= g.r1; r++) for (let c = g.c0; c <= g.c1; c++) fn(r, c, nom(r, c)); }
+
+/* ---------- Motor de fórmulas (en castellano, como el Excel español) ---------- */
+class XErr { constructor(c) { this.c = c; } }
+const ERR_TXT = {
+  '#¿NOMBRE?': 'Excel no conoce esa palabra. Revisa que esté bien escrita, por ejemplo SUMA o PROMEDIO.',
+  '#¡DIV/0!': 'No se puede dividir entre cero (ni hacer la media de casillas vacías).',
+  '#¡VALOR!': 'Estás intentando hacer una cuenta con una palabra. Las cuentas solo funcionan con números.',
+  '#¡CIRC!': 'La cuenta se usa a sí misma. Una casilla no puede sumarse a ella misma.',
+  '#ERROR': 'La cuenta está mal escrita. Revisa los paréntesis y los signos.'
+};
+function literal(raw) {
+  const s = String(raw).trim();
+  let t = s.replace(/\s*€$/, '').trim(), div = 1;
+  if (/%$/.test(t)) { t = t.replace(/\s*%$/, ''); div = 100; }
+  if (/^-?\d{1,3}(\.\d{3})+(,\d+)?$/.test(t)) t = t.replace(/\./g, '');
+  if (/^-?\d+([.,]\d+)?$/.test(t)) return parseFloat(t.replace(',', '.')) / div;
+  return s;
+}
+function num(v) {
+  if (v instanceof XErr) throw v;
+  if (typeof v === 'boolean') return v ? 1 : 0;
+  if (v && v.rango) throw new XErr('#¡VALOR!');
+  if (v == null || v === '') return 0;
+  if (typeof v === 'number') return v;
+  const n = literal(v); if (typeof n === 'number') return n;
+  throw new XErr('#¡VALOR!');
+}
+function valor(ref, enCurso = new Set()) {
+  if (ref in cache) return cache[ref];
+  const c = hoja[ref];
+  if (!c || c.raw == null || c.raw === '') return null;
+  if (c.raw[0] !== '=') return (cache[ref] = literal(c.raw));
+  if (enCurso.has(ref)) return new XErr('#¡CIRC!');
+  enCurso.add(ref);
+  let v;
+  try { v = formula(c.raw.slice(1), enCurso); } catch (e) { v = e instanceof XErr ? e : new XErr('#ERROR'); }
+  enCurso.delete(ref);
+  if (v && v.rango) v = new XErr('#¡VALOR!');
+  return (cache[ref] = v);
+}
+function trocear(s) {
+  const t = []; let i = 0;
+  while (i < s.length) {
+    const r = s.slice(i); let m;
+    if (/^\s/.test(r)) { i++; continue; }
+    if ((m = r.match(/^\d+(?:[.,]\d+)?/))) { t.push({ k: 'n', v: parseFloat(m[0].replace(',', '.')) }); i += m[0].length; continue; }
+    if ((m = r.match(/^"([^"]*)"/))) { t.push({ k: 's', v: m[1] }); i += m[0].length; continue; }
+    if ((m = r.match(/^\$?([A-Za-z]{1,2})\$?(\d+)(?![A-Za-z(])/))) { t.push({ k: 'r', v: m[1].toUpperCase() + m[2] }); i += m[0].length; continue; }
+    if ((m = r.match(/^[A-Za-zÁÉÍÓÚÜÑáéíóúüñ_.]+/))) { t.push({ k: 'f', v: m[0] }); i += m[0].length; continue; }
+    if ((m = r.match(/^(<=|>=|<>)/))) { t.push({ k: 'o', v: m[0] }); i += 2; continue; }
+    if ('+-*/^&();:,%<>='.includes(r[0])) { t.push({ k: 'o', v: r[0] }); i++; continue; }
+    throw new XErr('#ERROR');
+  }
+  return t;
+}
+function formula(src, enCurso) {
+  const t = trocear(src); let p = 0;
+  const es = v => t[p] && t[p].k === 'o' && t[p].v === v;
+  const toma = () => t[p++];
+  const txt = v => (v == null ? '' : v instanceof XErr ? (() => { throw v; })() : typeof v === 'number' ? v.toLocaleString('es-ES') : String(v));
+  const COMP = ['=', '<', '>', '<=', '>=', '<>'];
+  function comp() {
+    let a = expr();
+    while (t[p] && t[p].k === 'o' && COMP.includes(t[p].v)) { const o = toma().v; a = comparar(a, o, expr()); }
+    return a;
+  }
+  function expr() { let a = suma(); while (es('&')) { toma(); a = txt(a) + txt(suma()); } return a; }
+  function suma() { let a = mult(); while (es('+') || es('-')) { const o = toma().v; const b = mult(); a = o === '+' ? num(a) + num(b) : num(a) - num(b); } return a; }
+  function mult() { let a = pot(); while (es('*') || es('/')) { const o = toma().v; const b = pot(); if (o === '*') a = num(a) * num(b); else { const d = num(b); if (d === 0) throw new XErr('#¡DIV/0!'); a = num(a) / d; } } return a; }
+  function pot() { const a = un(); if (es('^')) { toma(); return Math.pow(num(a), num(pot())); } return a; }
+  function un() { if (es('-')) { toma(); return -num(un()); } if (es('+')) { toma(); return num(un()); } return post(); }
+  function post() { let a = prim(); while (es('%')) { toma(); a = num(a) / 100; } return a; }
+  function prim() {
+    const k = toma(); if (!k) throw new XErr('#ERROR');
+    if (k.k === 'n' || k.k === 's') return k.v;
+    if (k.k === 'r') {
+      if (es(':')) { toma(); const k2 = toma(); if (!k2 || k2.k !== 'r') throw new XErr('#ERROR'); return zona(k.v, k2.v); }
+      const v = valor(k.v, enCurso); if (v instanceof XErr) throw v; return v;
+    }
+    if (k.k === 'f') {
+      if (!es('(') || !FUNCIONES.includes(k.v.toUpperCase().normalize('NFD').replace(/[̀-ͯ]/g, ''))) throw new XErr('#¿NOMBRE?');
+      toma(); const args = [];
+      if (!es(')')) { args.push(comp()); while (es(';') || es(',')) { toma(); args.push(comp()); } }
+      if (!es(')')) throw new XErr('#ERROR'); toma();
+      return funcion(k.v, args);
+    }
+    if (k.k === 'o' && k.v === '(') { const v = comp(); if (!es(')')) throw new XErr('#ERROR'); toma(); return v; }
+    throw new XErr('#ERROR');
+  }
+  function zona(a, b) {
+    const A = parseNom(a), B = parseNom(b); const vals = [];
+    for (let r = Math.min(A.r, B.r); r <= Math.max(A.r, B.r); r++)
+      for (let c = Math.min(A.c, B.c); c <= Math.max(A.c, B.c); c++) { const v = valor(nom(r, c), enCurso); if (v instanceof XErr) throw v; vals.push(v); }
+    return { rango: true, vals };
+  }
+  const v = comp(); if (p < t.length) throw new XErr('#ERROR'); return v;
+}
+const sinTildes = s => String(s).toUpperCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
+function comparar(a, o, b) {
+  if (a instanceof XErr) throw a; if (b instanceof XErr) throw b;
+  if (a && a.rango || b && b.rango) throw new XErr('#¡VALOR!');
+  if (a == null) a = typeof b === 'string' ? '' : 0;
+  if (b == null) b = typeof a === 'string' ? '' : 0;
+  let d;
+  if (typeof a === 'number' && typeof b === 'number') d = a - b;
+  else if (typeof a === 'boolean' || typeof b === 'boolean') d = num(a) - num(b);
+  else if (typeof a === 'number') d = -1;
+  else if (typeof b === 'number') d = 1;
+  else d = sinTildes(a).localeCompare(sinTildes(b), 'es');
+  return { '=': d === 0, '<>': d !== 0, '<': d < 0, '>': d > 0, '<=': d <= 0, '>=': d >= 0 }[o];
+}
+function cumple(v, criterio) {
+  if (typeof criterio === 'number') return typeof v === 'number' && v === criterio;
+  const m = /^(<=|>=|<>|<|>|=)?(.*)$/.exec(String(criterio).trim());
+  const op = m[1] || '=', lit = literal(m[2]);
+  if (v == null || v === '') return op === '<>' ? lit !== '' : lit === '' && op === '=';
+  if (typeof lit === 'number' && typeof v !== 'number') return op === '<>';
+  if (typeof lit === 'string' && typeof v === 'number') return op === '<>';
+  return comparar(v, op, lit);
+}
+const FUNCIONES = ['SUMA', 'SUM', 'PROMEDIO', 'AVERAGE', 'MEDIA', 'MAX', 'MIN', 'CONTAR', 'COUNT', 'CONTARA', 'COUNTA', 'REDONDEAR', 'ROUND', 'SI', 'IF', 'CONTAR.SI', 'COUNTIF'];
+function funcion(nombre, args) {
+  const n = sinTildes(nombre);
+  if (n === 'SI' || n === 'IF') {
+    if (args.length < 2) throw new XErr('#ERROR');
+    const c = args[0]; if (c instanceof XErr) throw c;
+    const si = typeof c === 'boolean' ? c : num(c) !== 0;
+    const r = si ? args[1] : (args.length > 2 ? args[2] : false);
+    if (r && r.rango) throw new XErr('#¡VALOR!');
+    return r == null ? 0 : r;
+  }
+  if (n === 'CONTAR.SI' || n === 'COUNTIF') {
+    if (args.length !== 2 || !(args[0] && args[0].rango)) throw new XErr('#ERROR');
+    if (args[1] instanceof XErr) throw args[1];
+    return args[0].vals.filter(v => cumple(v, args[1])).length;
+  }
+  const nums = []; let llenas = 0;
+  for (const a of args) {
+    if (a && a.rango) { for (const v of a.vals) { if (typeof v === 'number') nums.push(v); if (v !== null && v !== '') llenas++; } }
+    else if (!['CONTARA', 'COUNTA'].includes(n)) { nums.push(num(a)); llenas++; } else if (a !== null && a !== '') llenas++;
+  }
+  const total = nums.reduce((s, x) => s + x, 0);
+  switch (n) {
+    case 'SUMA': case 'SUM': return total;
+    case 'PROMEDIO': case 'AVERAGE': case 'MEDIA': if (!nums.length) throw new XErr('#¡DIV/0!'); return total / nums.length;
+    case 'MAX': return nums.length ? Math.max(...nums) : 0;
+    case 'MIN': return nums.length ? Math.min(...nums) : 0;
+    case 'CONTAR': case 'COUNT': return nums.length;
+    case 'CONTARA': case 'COUNTA': return llenas;
+    case 'REDONDEAR': case 'ROUND': { const d = Math.pow(10, nums[1] || 0); return Math.round(nums[0] * d) / d; }
+    default: throw new XErr('#¿NOMBRE?');
+  }
+}
+function mostrar(v, c) {
+  if (v == null) return '';
+  if (v instanceof XErr) return v.c;
+  if (typeof v === 'boolean') return v ? 'VERDADERO' : 'FALSO';
+  if (typeof v === 'number') {
+    if (c && c.cur) return v.toLocaleString('es-ES', { style: 'currency', currency: 'EUR' });
+    if (c && c.pct) return v.toLocaleString('es-ES', { style: 'percent', maximumFractionDigits: 2 });
+    return v.toLocaleString('es-ES', { maximumFractionDigits: 6 });
+  }
+  return String(v);
+}
+
+/* ---------- Ayudas para comprobar las tareas ---------- */
+const S = {
+  v: ref => { cache = {}; return valor(ref); },
+  raw: ref => (hoja[ref] && hoja[ref].raw) || '',
+  celda: ref => hoja[ref] || {},
+  vacia: ref => !S.raw(ref).trim(),
+  sel: () => textoRango(),
+  activa: () => activa(),
+  cerca: (a, b) => typeof a === 'number' && Math.abs(a - b) < 1e-6,
+  usa: (ref, re) => S.raw(ref).trim().startsWith('=') && re.test(S.raw(ref)),
+  todas: (g, fn) => { const A = parseNom(g.split(':')[0]), B = parseNom(g.split(':')[1]); let ok = true; cadaCelda({ r0: A.r, r1: B.r, c0: A.c, c1: B.c }, (r, c, ref) => { if (!fn(ref)) ok = false; }); return ok; },
+  norm: s => String(s || '').trim().toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '')
+};
+
+/* ---------- Herramientas ---------- */
+const HERR = {
+  borrar:   { i: '⌫', t: 'Borrar', a: 'Deja vacías las casillas elegidas' },
+  deshacer: { i: '↶', t: 'Deshacer', a: 'Vuelve atrás el último cambio' },
+  autosuma: { i: 'Σ', t: 'Autosuma', a: 'Suma sola los números de encima' },
+  negrita:  { i: 'N', t: 'Negrita', a: 'Letra más gruesa' },
+  color:    { i: '◧', t: 'Color', a: 'Pinta el fondo de las casillas' },
+  euro:     { i: '€', t: 'Euros', a: 'Enseña los números como dinero' },
+  rellenar: { i: '⬇', t: 'Rellenar', a: 'Copia la primera casilla hacia abajo' },
+  ordenar:  { i: 'A→Z', t: 'Ordenar', a: 'Ordena la lista por la columna elegida' },
+  grafico:  { i: '▥', t: 'Gráfico', a: 'Dibuja un gráfico de barras' },
+  copiar:   { i: '⧉', t: 'Copiar', a: 'Guarda una copia de las casillas elegidas (Ctrl + C)' },
+  pegar:    { i: '📋', t: 'Pegar', a: 'Pone aquí lo que copiaste (Ctrl + V)' }
+};
+const ORDEN_HERR = ['deshacer', 'borrar', 'copiar', 'pegar', 'autosuma', 'negrita', 'color', 'euro', 'rellenar', 'ordenar', 'grafico'];
+let portapapeles = null;
+
+/* ---------- Lecciones ---------- */
+const COMPRA = { A1: 'Lista de la compra', A2: 'Pan', B2: '1,20', A3: 'Leche', B3: '0,95', A4: 'Huevos', B4: '2,50', A5: 'Fruta', B5: '3,10' };
+const COMPRA6 = Object.assign({}, COMPRA, { A6: 'Tomates', B6: '2,40' });
+const LEC = [
+  { t: 'Hola, soy Celia', eti: 'Bienvenida', empezar: true,
+    intro: '<p>Soy <b>Celia</b>, una casilla de Excel, y te voy a enseñar paso a paso. Sin prisas.</p><p>Excel es como una <b>libreta de cuadros</b> dentro del ordenador. En cada cuadrito escribes una palabra o un número, y Excel hace las cuentas por ti.</p><p>No puedes romper nada: si algo sale mal, se vuelve a empezar.</p>',
+    setup: { B2: 'Así es', B3: 'una hoja', B4: 'de Excel' }, pasos: [] },
+  { t: 'Las casillas', herr: [],
+    intro: '<p>Cada cuadrito se llama <b>casilla</b>. (En Excel también la llaman <b>celda</b>: es lo mismo).</p><p>Para elegir una casilla se pulsa encima con el ratón, con el botón izquierdo, una sola vez.</p>',
+    pasos: [{ x: 'Pulsa con el ratón <b>cualquier casilla</b> de la hoja.', ok: () => tocado }],
+    pistas: ['Mueve el ratón hasta la hoja de cuadritos. La flecha se convierte en una cruz. Ahí, pulsa una vez el botón izquierdo.'],
+    bien: 'La casilla elegida se rodea con un <b>borde verde</b>. Así sabes siempre dónde estás.' },
+  { t: 'Cada casilla tiene nombre',
+    intro: '<p>Arriba de la hoja hay <b>letras</b>: son las <b>columnas</b> (de arriba abajo). A la izquierda hay <b>números</b>: son las <b>filas</b> (de lado a lado).</p><p>El nombre de una casilla es su letra y su número, como en el juego de los barcos. <b>B3</b> es columna B, fila 3.</p>',
+    pasos: [{ x: 'Busca y pulsa la casilla <b>C4</b>.', ok: () => S.activa() === 'C4' }],
+    pistas: ['Busca arriba la letra <b>C</b>. Baja por esa columna hasta la fila con el número <b>4</b> a la izquierda.', 'Mira el recuadro «Casilla» encima de la hoja: te dice el nombre de la casilla que tienes elegida.'],
+    objetivo: ['C4'],
+    bien: 'Arriba, en el recuadro <b>Casilla</b>, siempre ves el nombre de la casilla elegida.' },
+  { t: 'Escribir en una casilla',
+    intro: '<p>Para escribir: <b>pulsas</b> la casilla, <b>escribes</b> con el teclado y pulsas la tecla <kbd>Intro ↵</kbd> para guardarlo.</p><p>La tecla Intro es la grande con una flecha doblada, a la derecha de las letras.</p>',
+    pasos: [{ x: 'Pulsa la casilla <b>A1</b>.', ok: () => visitadas.has('A1') || !S.vacia('A1') },
+            { x: 'Escribe <b>tu nombre</b> y pulsa <kbd>Intro ↵</kbd>.', ok: () => { const v = S.v('A1'); return typeof v === 'string' && v.trim().length > 1; } }],
+    pistas: ['La casilla A1 es la primera de todas: arriba a la izquierda.', 'Si no ves lo que escribes, pulsa la casilla dos veces y vuelve a escribir.'],
+    objetivo: ['A1'],
+    alAcabar: () => { guardado.nombre = String(S.v('A1')).trim().slice(0, 40); },
+    bien: 'Mientras escribes, lo ves también arriba, en <b>Lo que hay dentro</b>.' },
+  { t: 'Corregir y borrar', herr: ['deshacer', 'borrar'], nuevo: ['borrar', 'deshacer'],
+    setup: { A1: 'Hla', A2: 'basura', A4: 'Corrige A1 y borra A2' },
+    intro: '<p>¿Te has equivocado? No pasa nada. Pulsa la casilla y <b>escribe encima</b>: lo nuevo sustituye a lo viejo.</p><p>Para dejar una casilla vacía, pulsa el botón <b>⌫ Borrar</b> (o la tecla <kbd>Supr</kbd>). Y si te arrepientes, <b>↶ Deshacer</b> lo devuelve.</p>',
+    pasos: [{ x: 'En <b>A1</b> pone «Hla». Corrígelo para que ponga <b>Hola</b>.', ok: () => S.norm(S.v('A1')) === 'hola' },
+            { x: 'Deja vacía la casilla <b>A2</b>.', ok: () => S.vacia('A2') }],
+    pistas: ['Pulsa A1, escribe Hola y pulsa Intro. Lo viejo desaparece solo.', 'Para A2: púlsala una vez y luego el botón <b>⌫ Borrar</b>, arriba de la hoja.'],
+    objetivo: ['A1', 'A2'],
+    bien: 'Escribir encima corrige. <b>Borrar</b> vacía. <b>Deshacer</b> te salva de cualquier error.' },
+  { t: 'Palabras y números', setup: COMPRA,
+    intro: '<p>Mira la lista de la compra. Las <b>palabras</b> se colocan a la izquierda de la casilla y los <b>números</b> a la derecha. Así sabes que Excel los entiende como números.</p><p>Para los céntimos usa la <b>coma</b>: <code>1,20</code>.</p>',
+    pasos: [{ x: 'Escribe <b>Tomates</b> en la casilla <b>A6</b>.', ok: () => S.norm(S.v('A6')).startsWith('tomate') },
+            { x: 'Escribe su precio, <b>2,40</b>, en la casilla <b>B6</b>.', ok: () => S.cerca(S.v('B6'), 2.4) }],
+    pistas: ['A6 está debajo de «Fruta». B6 está justo a su derecha.', 'Escribe solo el número: 2,40 (sin el símbolo €). La coma está al lado de la letra M.'],
+    objetivo: ['A6', 'B6'],
+    bien: 'Si un número se queda a la izquierda, Excel lo está leyendo como palabra: revisa que no tenga letras ni espacios.' },
+  { t: 'Tu primera cuenta', setup: { A1: 'Probamos cuentas', A2: '5 más 3 =', A3: '4 por 5 =' },
+    intro: '<p>Excel hace cuentas si empiezas con el signo <b>=</b> (igual). Los signos son:</p><p><code>+</code> sumar &nbsp; <code>-</code> restar &nbsp; <code>*</code> multiplicar &nbsp; <code>/</code> dividir</p>',
+    pasos: [{ x: 'En <b>B2</b> escribe <code>=5+3</code> y pulsa Intro.', ok: () => S.usa('B2', /\+/) && S.cerca(S.v('B2'), 8) },
+            { x: 'En <b>B3</b> escribe <code>=4*5</code> y pulsa Intro.', ok: () => S.usa('B3', /\*/) && S.cerca(S.v('B3'), 20) }],
+    pistas: ['El signo <b>=</b> se escribe manteniendo pulsada la tecla <kbd>⇧ Mayúsculas</kbd> y pulsando el <kbd>0</kbd>.', 'El signo <b>*</b> está en la tecla del <kbd>+</kbd>, también con <kbd>⇧ Mayúsculas</kbd>. O en el teclado de números de la derecha.'],
+    objetivo: ['B2', 'B3'],
+    bien: 'En la casilla ves el <b>resultado</b>. Arriba, en «Lo que hay dentro», sigues viendo la <b>cuenta</b>.' },
+  { t: 'Cuentas con casillas', setup: Object.assign({}, COMPRA6, { A7: 'Pan + leche' }),
+    intro: '<p>Aquí está la magia de Excel: en vez de números, puedes poner <b>nombres de casillas</b>.</p><p><code>=B2+B3</code> quiere decir «suma lo que haya en B2 y en B3». Si cambias un precio, el resultado <b>cambia solo</b>.</p>',
+    pasos: [{ x: 'En <b>B7</b> escribe <code>=B2+B3</code> y pulsa Intro.', ok: () => S.usa('B7', /B2/i) && S.usa('B7', /B3/i) },
+            { x: 'Ahora cambia el precio del pan (<b>B2</b>) a <b>2</b>. Mira cómo cambia B7 solo.', ok: () => S.cerca(S.v('B2'), 2) && S.usa('B7', /B2/i) }],
+    pistas: ['Las letras de la cuenta se pueden escribir en minúscula: =b2+b3 también vale.', 'Para el segundo paso: pulsa B2, escribe 2 y pulsa Intro.'],
+    objetivo: ['B7', 'B2'],
+    bien: 'Las cuentas con casillas se actualizan solas. Por eso Excel es tan útil.' },
+  { t: 'Sumar una columna: SUMA', herr: ['deshacer', 'borrar', 'autosuma'], nuevo: ['autosuma'],
+    setup: Object.assign({}, COMPRA6, { A7: 'Total' }),
+    intro: '<p>Para sumar muchas casillas no hace falta escribirlas una a una.</p><p><code>=SUMA(B2:B6)</code> suma desde B2 <b>hasta</b> B6. Los dos puntos <b>:</b> quieren decir «hasta».</p><p>Más fácil todavía: el botón <b>Σ Autosuma</b> lo escribe por ti.</p>',
+    pasos: [{ x: 'En <b>B7</b> pon el total de la compra. Escribe <code>=SUMA(B2:B6)</code> o pulsa B7 y luego <b>Σ Autosuma</b>.', ok: () => S.usa('B7', /SUMA|SUM\(/i) && S.cerca(S.v('B7'), 10.15) }],
+    pistas: ['Los dos puntos <b>:</b> se escriben con <kbd>⇧ Mayúsculas</kbd> y la tecla del punto.', 'Los paréntesis: <kbd>⇧ Mayúsculas</kbd> + <kbd>8</kbd> abre <b>(</b> y <kbd>⇧ Mayúsculas</kbd> + <kbd>9</kbd> cierra <b>)</b>.'],
+    objetivo: ['B7'],
+    bien: '<b>SUMA</b> es la función que más se usa en Excel. Ya la dominas.' },
+  { t: 'Media y el más grande',
+    setup: { A1: 'Gastos de la semana', A2: 'Lunes', B2: '12', A3: 'Martes', B3: '8,50', A4: 'Miércoles', B4: '15', A5: 'Jueves', B5: '6', A6: 'Viernes', B6: '22,50', A8: 'Media', A9: 'El mayor' },
+    intro: '<p>Hay más funciones que se escriben igual que SUMA:</p><p><code>PROMEDIO</code> calcula la <b>media</b>. <code>MAX</code> busca el número <b>más grande</b> y <code>MIN</code> el <b>más pequeño</b>.</p>',
+    pasos: [{ x: 'En <b>B8</b> calcula la media: <code>=PROMEDIO(B2:B6)</code>', ok: () => S.usa('B8', /PROMEDIO|AVERAGE|MEDIA/i) && S.cerca(S.v('B8'), 12.8) },
+            { x: 'En <b>B9</b> busca el gasto más grande: <code>=MAX(B2:B6)</code>', ok: () => S.usa('B9', /MAX/i) && S.cerca(S.v('B9'), 22.5) }],
+    pistas: ['Se escribe igual que la suma: igual, el nombre de la función, y entre paréntesis desde dónde hasta dónde.', 'Fíjate en que no hay tildes: PROMEDIO, MAX.'],
+    objetivo: ['B8', 'B9'],
+    bien: 'Si quieres, prueba <code>=MIN(B2:B6)</code> en otra casilla: te dirá el día que menos gastaste.' },
+  { t: 'Elegir varias casillas', setup: Object.assign({}, COMPRA6, { A7: 'Total', B7: '=SUMA(B2:B6)' }),
+    intro: '<p>A veces quieres hacer algo con muchas casillas a la vez, como ponerlas en euros.</p><p>Para elegir varias: pulsa la primera y, <b>sin soltar el botón</b>, arrastra el ratón hasta la última. Se pintan todas.</p>',
+    pasos: [{ x: 'Elige de golpe las casillas de <b>B2 a B6</b> (los precios).', ok: () => S.sel() === 'B2:B6' }],
+    pistas: ['Pulsa B2 (el precio del pan), mantén el botón apretado, baja hasta B6 (tomates) y suelta.', 'Otra forma: pulsa B2, mantén pulsada la tecla <kbd>⇧ Mayúsculas</kbd> y pulsa B6.'],
+    objetivo: ['B2', 'B3', 'B4', 'B5', 'B6'],
+    bien: 'Arriba, en «Casilla», pone <b>B2:B6</b>: así se escribe «de B2 hasta B6».' },
+  { t: 'Euros y negrita', herr: ['deshacer', 'borrar', 'autosuma', 'negrita', 'color', 'euro'], nuevo: ['euro', 'negrita', 'color'],
+    setup: Object.assign({}, COMPRA6, { A7: 'Total', B7: '=SUMA(B2:B6)' }),
+    intro: '<p>Vamos a dejar la lista bonita. Primero eliges las casillas y después pulsas el botón.</p><p><b>€ Euros</b> pone los números como dinero. <b>N Negrita</b> pone la letra gruesa. <b>◧ Color</b> pinta el fondo.</p>',
+    pasos: [{ x: 'Elige de <b>B2 a B7</b> y pulsa <b>€ Euros</b>.', ok: () => S.todas('B2:B7', r => S.celda(r).cur) },
+            { x: 'Pulsa <b>A1</b> (el título) y pulsa <b>N Negrita</b>.', ok: () => S.celda('A1').b },
+            { x: 'Pinta el título de un color con <b>◧ Color</b>.', op: true, ok: () => !!S.celda('A1').fill }],
+    pistas: ['Recuerda: pulsa B2, arrastra hasta B7 sin soltar, y luego el botón €.', 'El número no cambia: solo cambia cómo se ve.'],
+    objetivo: ['B2', 'B3', 'B4', 'B5', 'B6', 'B7', 'A1'],
+    bien: 'Primero <b>eliges</b>, después <b>pulsas el botón</b>. Así funcionan casi todos los botones de Excel.' },
+  { t: 'Copiar una cuenta hacia abajo', herr: ['deshacer', 'borrar', 'autosuma', 'negrita', 'color', 'euro', 'rellenar'], nuevo: ['rellenar'],
+    setup: { A1: { raw: 'Producto', b: true }, B1: { raw: 'Cantidad', b: true }, C1: { raw: 'Precio', b: true }, D1: { raw: 'Total', b: true },
+             A2: 'Sillas', B2: '4', C2: '25', D2: '=B2*C2', A3: 'Mesa', B3: '1', C3: '120', A4: 'Cojines', B4: '6', C4: '8,50', A5: 'Lámpara', B5: '2', C5: '35' },
+    intro: '<p>D2 tiene la cuenta <code>=B2*C2</code> (cantidad por precio). Las otras filas necesitan la misma cuenta.</p><p>No hace falta escribirla otra vez: se <b>arrastra</b>. Excel cambia los números de fila solo: en D3 pondrá <code>=B3*C3</code>.</p>',
+    pasos: [{ x: 'Pulsa <b>D2</b>. En su esquina de abajo a la derecha hay un <b>cuadradito verde</b>. Arrástralo hasta <b>D5</b> y suelta.', ok: () => ['D3', 'D4', 'D5'].every(r => S.raw(r).startsWith('=')) && S.cerca(S.v('D3'), 120) && S.cerca(S.v('D4'), 51) && S.cerca(S.v('D5'), 70) }],
+    pistas: ['Pon el ratón justo encima del cuadradito verde: la flecha cambia a una cruz fina. Aprieta, baja hasta D5 y suelta.', 'Otra forma más fácil: elige de D2 a D5 y pulsa el botón <b>⬇ Rellenar</b>.'],
+    objetivo: ['D3', 'D4', 'D5'], asa: true,
+    bien: 'Pulsa D4 y mira arriba: pone <code>=B4*C4</code>. Excel ha cambiado la fila él solo.' },
+  { t: 'Ordenar una lista', herr: ['deshacer', 'borrar', 'autosuma', 'negrita', 'color', 'euro', 'rellenar', 'ordenar'], nuevo: ['ordenar'],
+    setup: { A1: { raw: 'Nombre', b: true }, B1: { raw: 'Pueblo', b: true }, A2: 'Rosa', B2: 'Xàtiva', A3: 'Antonio', B3: 'Gandia', A4: 'Carmen', B4: 'Alzira', A5: 'Luis', B5: 'Sueca', A6: 'Begoña', B6: 'Ontinyent' },
+    intro: '<p>Con una lista larga, ordenarla de la <b>A a la Z</b> ayuda a encontrar las cosas.</p><p>Al ordenar, cada fila viaja <b>entera</b>: Rosa sigue siendo de Xàtiva.</p>',
+    pasos: [{ x: 'Pulsa un nombre de la columna <b>A</b> y luego el botón <b>A→Z Ordenar</b>.', ok: () => { const n = ['A2', 'A3', 'A4', 'A5', 'A6'].map(r => String(S.v(r) || '')); return n.join() === ['Antonio', 'Begoña', 'Carmen', 'Luis', 'Rosa'].join() && hoja[nom(n.indexOf('Rosa') + 1, 1)].raw === 'Xàtiva'; } }],
+    pistas: ['Si pulsas una casilla de la columna B, ordenará por pueblo. Para ordenar por nombre, elige una de la columna A.'],
+    objetivo: ['A2'],
+    bien: 'Excel ordena por la columna donde estás. La primera fila (los títulos) se queda arriba.' },
+  { t: 'Hacer un gráfico', herr: ['deshacer', 'borrar', 'autosuma', 'negrita', 'color', 'euro', 'rellenar', 'ordenar', 'grafico'], nuevo: ['grafico'],
+    setup: { A1: { raw: 'Mes', b: true }, B1: { raw: 'Ventas', b: true }, A2: 'Enero', B2: '120', A3: 'Febrero', B3: '95', A4: 'Marzo', B4: '150', A5: 'Abril', B5: '180' },
+    intro: '<p>Un gráfico enseña los números con <b>dibujos</b>: se ve de un vistazo qué mes se vendió más.</p><p>Eliges los nombres y los números, y pulsas <b>▥ Gráfico</b>.</p>',
+    pasos: [{ x: 'Elige de <b>A1 a B5</b> (los meses y las ventas).', ok: () => S.sel() === 'A1:B5' || !!grafico },
+            { x: 'Pulsa el botón <b>▥ Gráfico</b>.', ok: () => !!grafico }],
+    pistas: ['Pulsa A1 («Mes»), mantén apretado, arrastra en diagonal hasta B5 (180) y suelta.'],
+    objetivo: ['A1', 'B5'],
+    bien: 'Si cambias un número de la hoja, la barra cambia también. Pruébalo con las ventas de enero.' },
+  { t: 'Copiar y pegar', herr: ['deshacer', 'borrar', 'copiar', 'pegar', 'autosuma', 'negrita', 'color', 'euro', 'rellenar', 'ordenar', 'grafico'], nuevo: ['copiar', 'pegar'],
+    setup: { A1: { raw: 'Gastos', b: true }, B1: { raw: 'Enero', b: true }, C1: { raw: 'Febrero', b: true }, A2: 'Luz', B2: '60', C2: '58', A3: 'Agua', B3: '25', C3: '27', A4: { raw: 'Total', b: true }, B4: '=SUMA(B2:B3)' },
+    intro: '<p>Copiar y pegar sirve para no escribir dos veces lo mismo. Primero <b>copias</b> (Excel se lo guarda) y después <b>pegas</b> donde quieras.</p><p>Si copias una cuenta, Excel la adapta al sitio nuevo, igual que al arrastrar.</p>',
+    pasos: [{ x: 'Pulsa <b>B4</b> (el total de enero) y pulsa <b>⧉ Copiar</b>.', ok: () => !!portapapeles && portapapeles.desde === 'B4' },
+            { x: 'Pulsa <b>C4</b> y pulsa <b>📋 Pegar</b>. Saldrá el total de febrero.', ok: () => S.usa('C4', /C2/i) && S.cerca(S.v('C4'), 85) }],
+    pistas: ['Lo que has copiado se rodea con un borde amarillo de rayas: así sabes qué tienes guardado.', 'Con el teclado: <kbd>Ctrl</kbd> + <kbd>C</kbd> copia y <kbd>Ctrl</kbd> + <kbd>V</kbd> pega.'],
+    objetivo: ['B4', 'C4'],
+    bien: 'Pulsa C4 y mira arriba: pone <code>=SUMA(C2:C3)</code>. Excel ha cambiado la columna él solo.' },
+  { t: 'Restar y dividir',
+    setup: { A1: { raw: 'Mis cuentas', b: true }, A2: 'Lo que gano', B2: { raw: '1200', cur: true }, A3: 'Lo que gasto', B3: { raw: '845', cur: true }, A4: 'Me sobra', B4: { raw: '', cur: true },
+             A6: 'Cena con amigos', B6: { raw: '120', cur: true }, A7: 'Somos', B7: '4', A8: 'Paga cada uno', B8: { raw: '', cur: true } },
+    intro: '<p>Restar se hace con el signo <code>-</code> y dividir con la barra <code>/</code>.</p><p>Como antes, en vez de números usas los nombres de las casillas: así, si algo cambia, la cuenta se hace sola.</p>',
+    pasos: [{ x: 'En <b>B4</b> calcula lo que te sobra: <code>=B2-B3</code>', ok: () => S.usa('B4', /B2/i) && S.usa('B4', /B3/i) && S.cerca(S.v('B4'), 355) },
+            { x: 'En <b>B8</b> calcula cuánto paga cada uno: <code>=B6/B7</code>', ok: () => S.usa('B8', /B6/i) && S.usa('B8', /B7/i) && S.cerca(S.v('B8'), 30) }],
+    pistas: ['El signo <b>-</b> está abajo a la derecha de las letras, al lado del punto.', 'La barra <b>/</b> se escribe con <kbd>⇧ Mayúsculas</kbd> y el <kbd>7</kbd>.'],
+    objetivo: ['B4', 'B8'],
+    bien: 'Ya sabes las cuatro cuentas: <code>+</code> <code>-</code> <code>*</code> <code>/</code>. Si un amigo no viene, cambia B7 a 3 y mira el nuevo reparto.' },
+  { t: 'Porcentajes: rebajas e IVA',
+    setup: { A1: { raw: 'Rebajas', b: true }, A2: 'Precio', B2: { raw: '80', cur: true }, A3: 'Descuento', B3: { raw: '25%', pct: true },
+             A4: 'Te ahorras', B4: { raw: '', cur: true }, A5: 'Pagas', B5: { raw: '', cur: true } },
+    intro: '<p>Un porcentaje se escribe con el signo <code>%</code>, por ejemplo <code>25%</code>. Para saber cuánto es el 25 % de algo, se <b>multiplica</b>: <code>=B2*B3</code>.</p><p>El IVA funciona igual: <code>=B2*21%</code> te dice el IVA de B2.</p>',
+    pasos: [{ x: 'En <b>B4</b> calcula cuánto te ahorras: <code>=B2*B3</code>', ok: () => S.raw('B4').startsWith('=') && S.cerca(S.v('B4'), 20) },
+            { x: 'En <b>B5</b> calcula lo que pagas: <code>=B2-B4</code>', ok: () => S.raw('B5').startsWith('=') && S.cerca(S.v('B5'), 60) }],
+    pistas: ['El signo <b>%</b> se escribe con <kbd>⇧ Mayúsculas</kbd> y el <kbd>5</kbd>.', 'Lo que pagas es el precio menos lo que te ahorras.'],
+    objetivo: ['B4', 'B5'],
+    bien: 'Cambia el descuento a 50% y mira cómo cambia todo. Truco: el precio con IVA es <code>=B2*121%</code>.' },
+  { t: 'Fijar una casilla con $',
+    setup: { A1: { raw: 'IVA', b: true }, B1: { raw: '21%', pct: true }, A3: { raw: 'Producto', b: true }, B3: { raw: 'Precio', b: true }, C3: { raw: 'Su IVA', b: true },
+             A4: 'Sofá', B4: '500', A5: 'Mesa', B5: '200', A6: 'Silla', B6: '60', A7: 'Lámpara', B7: '40' },
+    intro: '<p>Al arrastrar una cuenta, Excel cambia las filas. Pero a veces una casilla <b>no se tiene que mover</b>: aquí, el IVA de B1.</p><p>Si escribes <code>$B$1</code>, el signo <b>$</b> la deja <b>fija</b>: al arrastrar, siempre será B1.</p>',
+    pasos: [{ x: 'En <b>C4</b> escribe <code>=B4*$B$1</code> (el IVA del sofá).', ok: () => S.usa('C4', /\$B\$1/i) && S.cerca(S.v('C4'), 105) },
+            { x: 'Arrastra el cuadradito verde de C4 hasta <b>C7</b>.', ok: () => ['C5', 'C6', 'C7'].every(r => /\$B\$1/i.test(S.raw(r))) && S.cerca(S.v('C5'), 42) && S.cerca(S.v('C6'), 12.6) && S.cerca(S.v('C7'), 8.4) }],
+    pistas: ['El signo <b>$</b> se escribe con <kbd>⇧ Mayúsculas</kbd> y el <kbd>4</kbd>.', 'Prueba a hacerlo sin $: abajo saldrá 0, porque B1 se convierte en B2, B3… que están vacías. Con ↶ Deshacer vuelves atrás.'],
+    objetivo: ['C4', 'C5', 'C6', 'C7'],
+    bien: 'Pulsa C6 y mira arriba: <code>=B6*$B$1</code>. La B6 ha bajado, pero <b>$B$1</b> se ha quedado quieta.' },
+  { t: 'Contar cosas',
+    setup: { A1: { raw: 'Invitado', b: true }, B1: { raw: '¿Viene?', b: true }, A2: 'Carmen', B2: 'Sí', A3: 'Paco', B3: 'No', A4: 'Lola', B4: 'Sí', A5: 'Manolo', B5: 'Sí',
+             A6: 'Pilar', A7: 'Juan', B7: 'No', A8: 'Rosario', B8: 'Sí', A10: 'Invitados', A11: 'Vienen' },
+    intro: '<p><code>CONTARA</code> cuenta las casillas que tienen <b>algo escrito</b>.</p><p><code>CONTAR.SI</code> cuenta solo las que <b>cumplen algo</b>, por ejemplo las que dicen «Sí». Lo que buscas va entre comillas: <code>"Sí"</code>.</p>',
+    pasos: [{ x: 'En <b>B10</b> cuenta los invitados: <code>=CONTARA(A2:A8)</code>', ok: () => S.usa('B10', /CONTARA|COUNTA/i) && S.cerca(S.v('B10'), 7) },
+            { x: 'En <b>B11</b> cuenta los que vienen: <code>=CONTAR.SI(B2:B8;"Sí")</code>', ok: () => S.usa('B11', /CONTAR\.SI|COUNTIF/i) && S.cerca(S.v('B11'), 4) }],
+    pistas: ['Las comillas <b>"</b> se escriben con <kbd>⇧ Mayúsculas</kbd> y el <kbd>2</kbd>.', 'El punto y coma <b>;</b> separa las dos partes: dónde buscar y qué buscar. Se escribe con <kbd>⇧ Mayúsculas</kbd> y la coma.'],
+    objetivo: ['B10', 'B11'],
+    bien: 'Pilar todavía no ha contestado. Escribe «Sí» en B6 y mira cómo B11 pasa a 5.' },
+  { t: 'La función SI',
+    setup: { A1: { raw: 'Alumno', b: true }, B1: { raw: 'Nota', b: true }, C1: { raw: 'Resultado', b: true },
+             A2: 'Ana', B2: '7', A3: 'Pedro', B3: '4', A4: 'Lucía', B4: '9', A5: 'Jorge', B5: '5', A6: 'Marta', B6: '3' },
+    intro: '<p><code>SI</code> elige entre dos cosas según una pregunta. Se lee así: «<b>si</b> la nota es 5 o más, pon Aprobado; si no, pon Suspenso».</p><p><code>=SI(B2&gt;=5;"Aprobado";"Suspenso")</code></p><p>Signos para preguntar: <code>&gt;</code> mayor que, <code>&lt;</code> menor que, <code>&gt;=</code> mayor o igual, <code>=</code> igual.</p>',
+    pasos: [{ x: 'En <b>C2</b> escribe <code>=SI(B2&gt;=5;"Aprobado";"Suspenso")</code>', ok: () => S.usa('C2', /SI\s*\(|IF\s*\(/i) && S.norm(S.v('C2')) === 'aprobado' },
+            { x: 'Arrastra el cuadradito verde de C2 hasta <b>C6</b>.', ok: () => ['C3', 'C4', 'C5', 'C6'].every(r => S.raw(r).startsWith('=')) && ['C3', 'C4', 'C5', 'C6'].map(r => S.norm(S.v(r))).join() === 'suspenso,aprobado,aprobado,suspenso' }],
+    pistas: ['Los signos <b>&lt;</b> y <b>&gt;</b> están en la tecla de al lado de la Z: <kbd>&lt;</kbd> sola y <kbd>&gt;</kbd> con <kbd>⇧ Mayúsculas</kbd>.', 'El orden es: primero la pregunta, luego lo que sale si es que sí y al final lo que sale si es que no. Separados por punto y coma <b>;</b>.'],
+    objetivo: ['C2'],
+    bien: 'Cambia la nota de Pedro a 6 y mira cómo su resultado pasa solo a Aprobado.' },
+  { t: 'Reto final: tu presupuesto',
+    setup: { A1: 'Mi presupuesto del mes', A2: 'Alquiler', B2: '450', A3: 'Luz', B3: '60', A4: 'Agua', B4: '25', A5: 'Teléfono', B5: '30', A6: 'Comida', B6: '280', A7: 'Total' },
+    intro: '<p>Ahora te toca a ti solo. Haz un presupuesto de verdad con todo lo que has aprendido.</p><p>Si te atascas, pide una pista. No hay prisa.</p>',
+    pasos: [{ x: 'En <b>B7</b> calcula el total de los gastos.', ok: () => S.raw('B7').startsWith('=') && S.cerca(S.v('B7'), 845) },
+            { x: 'Pon los gastos y el total (<b>B2 a B7</b>) en euros.', ok: () => S.todas('B2:B7', r => S.celda(r).cur) },
+            { x: 'Pon el título <b>A1</b> en negrita.', ok: () => S.celda('A1').b }],
+    pistas: ['Para el total: pulsa B7 y el botón Σ Autosuma. O escribe =SUMA(B2:B6).', 'Para los euros: elige de B2 a B7 arrastrando y pulsa €.', 'Para la negrita: pulsa A1 y luego N.'],
+    objetivo: ['B7'],
+    bien: 'Has hecho una hoja de Excel tú solo, de principio a fin.' },
+  { t: '¡Lo has conseguido!', eti: 'Final', final: true,
+    intro: '', setup: () => {
+      const n = guardado.nombre ? ', ' + guardado.nombre : '';
+      return { A1: { raw: '¡Enhorabuena' + n + '!', b: true, fill: 'f1' }, A3: { raw: 'Ya sabes:', b: true },
+        A4: 'Escribir, corregir, copiar y pegar', A5: 'Cuentas: + - * /', A6: 'Porcentajes e IVA', A7: 'SUMA, media y máximo', A8: 'Contar y la función SI',
+        A9: 'Fijar casillas con $', A10: 'Euros, negrita y color', A11: 'Arrastrar cuentas y ordenar', A12: 'Hacer gráficos',
+        D4: '✔', D5: '✔', D6: '✔', D7: '✔', D8: '✔', D9: '✔', D10: '✔', D11: '✔', D12: '✔' };
+    }, pasos: [] }
+];
+const TODAS = ORDEN_HERR.slice();
+const CHULETA = '<p><b>Elegir:</b> pulsa la casilla. Varias: arrastra sin soltar.</p><p><b>Escribir:</b> escribe y pulsa <kbd>Intro ↵</kbd>.</p><p><b>Cuentas:</b> empiezan por <code>=</code>. Por ejemplo <code>=B2*C2</code>.</p><p><b>Funciones:</b> <code>=SUMA(B2:B6)</code>, <code>=PROMEDIO(B2:B6)</code>, <code>=MAX(…)</code>, <code>=MIN(…)</code>.</p><p><b>Copiar una cuenta:</b> arrastra el cuadradito verde, o <kbd>Ctrl</kbd> + <kbd>C</kbd> y <kbd>Ctrl</kbd> + <kbd>V</kbd>. Para que una casilla no se mueva: <code>$B$1</code>.</p><p><b>Porcentajes:</b> <code>=B2*21%</code>. <b>Contar:</b> <code>=CONTAR.SI(B2:B8;"Sí")</code>. <b>Elegir:</b> <code>=SI(B2&gt;=5;"Sí";"No")</code>.</p>';
+const LIBRE = { t: 'Práctica libre', eti: 'Hoja en blanco', libre: true, herr: TODAS, intro: CHULETA, pasos: [] };
+
+function leccion() { return iL === 'libre' ? LIBRE : LEC[iL]; }
+function herrDe(i) {
+  if (i === 'libre') return TODAS;
+  for (let k = i; k >= 0; k--) if (LEC[k].herr) return LEC[k].herr;
+  return [];
+}
+
+/* ---------- Construir la hoja ---------- */
+const tabla = $('#tabla'), wrap = $('#wrap'), marco = $('#marco'), asa = $('#asa'), fx = $('#fx');
+(function construir() {
+  let h = '<thead><tr><th></th>';
+  for (let c = 0; c < COLS; c++) h += `<th data-col="${c}">${letra(c)}</th>`;
+  h += '</tr></thead><tbody>';
+  for (let r = 0; r < ROWS; r++) {
+    h += `<tr><th data-fila="${r}">${r + 1}</th>`;
+    for (let c = 0; c < COLS; c++) h += `<td data-r="${r}" data-c="${c}"></td>`;
+    h += '</tr>';
+  }
+  tabla.innerHTML = h + '</tbody>';
+})();
+const td = (r, c) => tabla.rows[r + 1].cells[c + 1];
+
+function posicion(el) {
+  const a = el.getBoundingClientRect(), w = wrap.getBoundingClientRect();
+  return { x: a.left - w.left + wrap.scrollLeft - wrap.clientLeft, y: a.top - w.top + wrap.scrollTop - wrap.clientTop, w: a.width, h: a.height };
+}
+
+function render() {
+  cache = {};
+  const g = rango(), multi = g.r0 !== g.r1 || g.c0 !== g.c1;
+  const L = leccion(), objetivo = mostrarObjetivo && L.objetivo ? L.objetivo : [];
+  for (let r = 0; r < ROWS; r++) for (let c = 0; c < COLS; c++) {
+    const ref = nom(r, c), cel = hoja[ref], el = td(r, c), v = valor(ref);
+    const texto = mostrar(v, cel);
+    if (el.textContent !== texto) el.textContent = texto;
+    el.className = '';
+    if (typeof v === 'number') el.classList.add('num');
+    else if (v instanceof XErr) el.classList.add('err');
+    else if (typeof v === 'string' && c < COLS - 1) { const sig = hoja[nom(r, c + 1)]; if (!sig || !sig.raw) el.classList.add('desborda'); }
+    if (cel && cel.b) el.classList.add('b');
+    if (cel && cel.fill) el.classList.add(cel.fill);
+    if (multi && r >= g.r0 && r <= g.r1 && c >= g.c0 && c <= g.c1) el.classList.add('en-rango');
+    if (objetivo.includes(ref)) el.classList.add('objetivo');
+    if (portapapeles) { const p = portapapeles.g; if (r >= p.r0 && r <= p.r1 && c >= p.c0 && c <= p.c1) el.classList.add('copiado'); }
+    if (relleno && relleno.dest && r >= relleno.dest.r0 && r <= relleno.dest.r1 && c >= relleno.dest.c0 && c <= relleno.dest.c1) el.classList.add('en-relleno');
+  }
+  tabla.querySelectorAll('thead th[data-col]').forEach(th => th.classList.toggle('hl', +th.dataset.col >= g.c0 && +th.dataset.col <= g.c1));
+  tabla.querySelectorAll('tbody th[data-fila]').forEach(th => th.classList.toggle('hl', +th.dataset.fila >= g.r0 && +th.dataset.fila <= g.r1));
+  const a = posicion(td(g.r0, g.c0)), b = posicion(td(g.r1, g.c1));
+  Object.assign(marco.style, { left: a.x - 1 + 'px', top: a.y - 1 + 'px', width: b.x + b.w - a.x + 2 + 'px', height: b.y + b.h - a.y + 2 + 'px' });
+  Object.assign(asa.style, { left: b.x + b.w - 8 + 'px', top: b.y + b.h - 8 + 'px' });
+  asa.hidden = !!editando;
+  asa.classList.toggle('llamada', !!L.asa && !hecha && S_activaIgual('D2'));
+  $('#nombreCasilla').textContent = textoRango();
+  if (document.activeElement !== fx && !editando) fx.value = (hoja[activa()] && hoja[activa()].raw) || '';
+  pintarGrafico();
+  comprobar();
+}
+function S_activaIgual(ref) { return activa() === ref && sel.ar === sel.fr && sel.ac === sel.fc; }
+
+/* ---------- Cambios en la hoja ---------- */
+function apuntar() { pila.push(JSON.stringify(hoja)); if (pila.length > 60) pila.shift(); }
+function deshacer() {
+  if (!pila.length) { aviso('No hay nada que deshacer.'); return; }
+  hoja = JSON.parse(pila.pop()); render(); aviso('Hecho: has vuelto atrás.');
+}
+function escribir(ref, texto) {
+  const antes = (hoja[ref] && hoja[ref].raw) || '';
+  if (texto === antes) return;
+  apuntar();
+  hoja[ref] = Object.assign({}, hoja[ref], { raw: texto });
+  if (/€\s*$/.test(texto) && typeof literal(texto) === 'number') hoja[ref].cur = true;
+  if (typeof literal(texto) === 'number' && !texto.trim().startsWith('=')) hoja[ref].pct = /%\s*$/.test(texto);
+  cache = {};
+  const v = valor(ref), t = texto.trim();
+  if (v instanceof XErr) aviso(ERR_TXT[v.c] || ERR_TXT['#ERROR'], true);
+  else if (!t.startsWith('=') && (/^\d+([.,]\d+)?\s*[+\-*/]\s*\d/.test(t) || /^(suma|promedio|max|min)\s*\(/i.test(t)))
+    aviso('Para que Excel haga la cuenta, tiene que empezar con el signo = (igual). Por ejemplo: =' + t, true);
+}
+function borrarSel() {
+  const g = rango(); let algo = false;
+  cadaCelda(g, (r, c, ref) => { if (hoja[ref] && hoja[ref].raw) algo = true; });
+  if (!algo) return;
+  apuntar();
+  cadaCelda(g, (r, c, ref) => { if (hoja[ref]) hoja[ref].raw = ''; });
+  render();
+}
+function formato(prop, valorFijo) {
+  const g = rango(); apuntar();
+  let todas = true; cadaCelda(g, (r, c, ref) => { if (!(hoja[ref] && hoja[ref][prop])) todas = false; });
+  cadaCelda(g, (r, c, ref) => { hoja[ref] = Object.assign({}, hoja[ref]); hoja[ref][prop] = valorFijo !== undefined ? valorFijo : !todas; });
+  render();
+}
+function moverFormula(raw, dr, dc) {
+  return raw.replace(/(^|[^A-Za-z$])(\$?)([A-Za-z]{1,2})(\$?)(\d+)(?![A-Za-z(])/g, (m, pre, d1, col, d2, fila) => {
+    let c = parseNom(col.toUpperCase() + '1').c, r = +fila;
+    if (!d1) c += dc; if (!d2) r += dr;
+    if (c < 0 || r < 1) return pre + '#¡REF!';
+    return pre + d1 + letra(c) + d2 + r;
+  });
+}
+function copiarCelda(de, a, dr, dc) {
+  const c = hoja[de];
+  if (!c) { delete hoja[a]; return; }
+  const n = Object.assign({}, c);
+  if (n.raw && n.raw.startsWith('=')) n.raw = moverFormula(n.raw, dr, dc);
+  hoja[a] = n;
+}
+function rellenarHasta(src, dest, dir) {
+  apuntar();
+  if (dir === 'abajo') {
+    const alto = src.r1 - src.r0 + 1;
+    for (let c = src.c0; c <= src.c1; c++) for (let r = src.r1 + 1; r <= dest; r++) {
+      const rs = src.r0 + ((r - src.r0) % alto); copiarCelda(nom(rs, c), nom(r, c), r - rs, 0);
+    }
+    sel = { ar: src.r0, ac: src.c0, fr: dest, fc: src.c1 };
+  } else {
+    const ancho = src.c1 - src.c0 + 1;
+    for (let r = src.r0; r <= src.r1; r++) for (let c = src.c1 + 1; c <= dest; c++) {
+      const cs = src.c0 + ((c - src.c0) % ancho); copiarCelda(nom(r, cs), nom(r, c), 0, c - cs);
+    }
+    sel = { ar: src.r0, ac: src.c0, fr: src.r1, fc: dest };
+  }
+  render();
+}
+const ACCION = {
+  copiar: () => {
+    const g = rango(); const celdas = [];
+    for (let r = g.r0; r <= g.r1; r++) { const fila = []; for (let c = g.c0; c <= g.c1; c++) { const x = hoja[nom(r, c)]; fila.push(x ? Object.assign({}, x) : null); } celdas.push(fila); }
+    portapapeles = { g, celdas, desde: textoRango() };
+    render(); aviso(`Copiado ${portapapeles.desde}. Ahora pulsa dónde quieres ponerlo y luego Pegar.`);
+  },
+  pegar: () => {
+    if (!portapapeles) return aviso('Primero tienes que copiar algo: elige las casillas y pulsa Copiar.', true);
+    apuntar();
+    const { g, celdas } = portapapeles, dest = rango();
+    // Una sola casilla copiada y varias elegidas: se pega en todas (como en Excel).
+    if (celdas.length === 1 && celdas[0].length === 1 && (dest.r1 > dest.r0 || dest.c1 > dest.c0)) {
+      const x = celdas[0][0];
+      cadaCelda(dest, (r, c, ref) => {
+        if (!x) { delete hoja[ref]; return; }
+        const n = Object.assign({}, x);
+        if (n.raw && n.raw.startsWith('=')) n.raw = moverFormula(n.raw, r - g.r0, c - g.c0);
+        hoja[ref] = n;
+      });
+      pegadas++; render(); return;
+    }
+    celdas.forEach((fila, i) => fila.forEach((x, j) => {
+      const r = sel.ar + i, c = sel.ac + j; if (r >= ROWS || c >= COLS) return;
+      const ref = nom(r, c);
+      if (!x) { delete hoja[ref]; return; }
+      const n = Object.assign({}, x);
+      if (n.raw && n.raw.startsWith('=')) n.raw = moverFormula(n.raw, r - (g.r0 + i), c - (g.c0 + j));
+      hoja[ref] = n;
+    }));
+    const r1 = Math.min(ROWS - 1, sel.ar + celdas.length - 1), c1 = Math.min(COLS - 1, sel.ac + celdas[0].length - 1);
+    sel = { ar: sel.ar, ac: sel.ac, fr: r1, fc: c1 };
+    pegadas++;
+    render();
+  },
+  borrar: borrarSel,
+  deshacer: deshacer,
+  negrita: () => formato('b'),
+  euro: () => formato('cur'),
+  color: () => { colorAbierto = !colorAbierto; pintarHerramientas(); },
+  autosuma: () => {
+    const g = rango();
+    let destino, desde, hasta;
+    if (g.c0 === g.c1 && g.r1 > g.r0) { destino = nom(g.r1 + 1, g.c0); desde = nom(g.r0, g.c0); hasta = nom(g.r1, g.c0); if (g.r1 + 1 >= ROWS) return aviso('No queda sitio debajo para el total.'); }
+    else {
+      destino = activa(); cache = {};
+      let r = sel.ar - 1; while (r >= 0 && typeof valor(nom(r, sel.ac)) === 'number') r--;
+      if (r + 1 <= sel.ar - 1) { desde = nom(r + 1, sel.ac); hasta = nom(sel.ar - 1, sel.ac); }
+      else {
+        let c = sel.ac - 1; while (c >= 0 && typeof valor(nom(sel.ar, c)) === 'number') c--;
+        if (c + 1 <= sel.ac - 1) { desde = nom(sel.ar, c + 1); hasta = nom(sel.ar, sel.ac - 1); }
+      }
+    }
+    if (!desde) return aviso('Pulsa primero la casilla vacía que está justo debajo de los números que quieres sumar.', true);
+    escribir(destino, `=SUMA(${desde}:${hasta})`);
+    const p = parseNom(destino); sel = { ar: p.r, ac: p.c, fr: p.r, fc: p.c };
+    render(); aviso(`Excel ha escrito =SUMA(${desde}:${hasta}) en ${destino}.`);
+  },
+  rellenar: () => {
+    const g = rango();
+    if (g.r1 === g.r0) return aviso('Primero elige desde la casilla con la cuenta hasta donde quieras copiarla (arrastrando hacia abajo).', true);
+    const keep = Object.assign({}, g);
+    rellenarHasta({ r0: g.r0, r1: g.r0, c0: g.c0, c1: g.c1 }, g.r1, 'abajo');
+    sel = { ar: keep.r0, ac: keep.c0, fr: keep.r1, fc: keep.c1 }; render();
+  },
+  ordenar: () => {
+    cache = {};
+    const col = sel.ac; let ultima = -1;
+    for (let r = 0; r < ROWS; r++) for (let c = 0; c < COLS; c++) if (hoja[nom(r, c)] && hoja[nom(r, c)].raw) ultima = Math.max(ultima, r);
+    const v0 = valor(nom(0, col));
+    const inicio = typeof v0 === 'string' ? 1 : 0;
+    if (ultima <= inicio) return aviso('No hay ninguna lista que ordenar.');
+    apuntar();
+    const filas = [];
+    for (let r = inicio; r <= ultima; r++) { const f = []; for (let c = 0; c < COLS; c++) f.push(hoja[nom(r, c)]); filas.push({ f, v: valor(nom(r, col)) }); }
+    filas.sort((a, b) => {
+      const x = a.v, y = b.v;
+      if (x == null || x === '') return 1; if (y == null || y === '') return -1;
+      if (typeof x === 'number' && typeof y === 'number') return x - y;
+      if (typeof x === 'number') return -1; if (typeof y === 'number') return 1;
+      return String(x).localeCompare(String(y), 'es', { sensitivity: 'base' });
+    });
+    filas.forEach((o, i) => o.f.forEach((cel, c) => { const ref = nom(inicio + i, c); if (cel) hoja[ref] = cel; else delete hoja[ref]; }));
+    render(); aviso(`Ordenado de la A a la Z por la columna ${letra(col)}.`);
+  },
+  grafico: () => {
+    cache = {};
+    const g = rango(); const etiquetas = [], valores = []; let titulo = 'Gráfico';
+    if (g.c1 > g.c0) {
+      for (let r = g.r0; r <= g.r1; r++) {
+        const e = valor(nom(r, g.c0)), v = valor(nom(r, g.c0 + 1));
+        if (typeof v === 'number') { etiquetas.push(e == null ? '' : String(e)); valores.push(v); }
+        else if (r === g.r0 && v != null) titulo = String(v);
+      }
+    } else {
+      for (let r = g.r0; r <= g.r1; r++) { const v = valor(nom(r, g.c0)); if (typeof v === 'number') { etiquetas.push('Fila ' + (r + 1)); valores.push(v); } }
+    }
+    if (valores.length < 1) return aviso('Elige primero los nombres y los números (por ejemplo de A1 a B5), y después pulsa Gráfico.', true);
+    grafico = { g, titulo, etiquetas, valores };
+    render();
+    $('#grafico').scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+  }
+};
+const COLORES = [['f1', 'Amarillo'], ['f2', 'Verde'], ['f3', 'Azul'], ['f4', 'Rosa'], ['', 'Sin color']];
+
+function pintarHerramientas() {
+  const L = leccion(), lista = herrDe(iL), nuevas = L.nuevo || [];
+  const caja = $('#herr');
+  if (!lista.length) { caja.innerHTML = '<span class="sin-herr">Aquí irán apareciendo los botones según los aprendas.</span>'; return; }
+  let h = '';
+  for (const k of ORDEN_HERR) if (lista.includes(k)) {
+    const d = HERR[k];
+    h += `<button type="button" class="herr${nuevas.includes(k) && !hecha ? ' nueva' : ''}" data-h="${k}" title="${esc(d.a)}"><span class="ico"${k === 'negrita' ? ' style="font-weight:900"' : ''}>${d.i}</span>${d.t}</button>`;
+    if (k === 'color' && colorAbierto) {
+      h += '<div class="colores" role="group" aria-label="Elige un color">' + COLORES.map(([f, n]) => `<button type="button" data-color="${f}" title="${n}" aria-label="${n}" style="background:${f ? 'var(--' + f + ')' : 'var(--paper)'}">${f ? '' : '✕'}</button>`).join('') + '</div>';
+    }
+  }
+  caja.innerHTML = h;
+}
+$('#herr').addEventListener('pointerdown', e => { if (e.target.closest('button')) e.preventDefault(); });
+$('#herr').addEventListener('click', e => {
+  const c = e.target.closest('[data-color]');
+  if (c) { formato('fill', c.dataset.color); colorAbierto = false; pintarHerramientas(); return; }
+  const b = e.target.closest('[data-h]'); if (!b) return;
+  if (editando) terminarEdicion(true);
+  ACCION[b.dataset.h]();
+});
+
+/* ---------- Ratón, dedo y teclado ---------- */
+function elegir(r, c, ampliar) {
+  r = Math.max(0, Math.min(ROWS - 1, r)); c = Math.max(0, Math.min(COLS - 1, c));
+  if (ampliar) { sel.fr = r; sel.fc = c; } else sel = { ar: r, ac: c, fr: r, fc: c };
+  tocado = true; visitadas.add(nom(r, c));
+  if (colorAbierto && !ampliar) { /* el menú de colores se queda abierto para seguir pintando */ }
+  render();
+}
+tabla.addEventListener('pointerdown', e => {
+  const t = e.target.closest('td'); if (!t) return;
+  if (editando) terminarEdicion(true);
+  if (document.activeElement && document.activeElement !== document.body) document.activeElement.blur();
+  e.preventDefault();
+  const r = +t.dataset.r, c = +t.dataset.c;
+  const yaEra = sel.ar === r && sel.ac === c && sel.fr === r && sel.fc === c;
+  elegir(r, c, e.shiftKey);
+  arrastre = { r, c, yaEra, tipo: e.pointerType, movido: false };
+});
+asa.addEventListener('pointerdown', e => {
+  e.preventDefault(); e.stopPropagation();
+  if (editando) terminarEdicion(true);
+  relleno = { src: rango(), dest: null, dir: null };
+});
+document.addEventListener('pointermove', e => {
+  if (!arrastre && !relleno) return;
+  const el = document.elementFromPoint(e.clientX, e.clientY);
+  const t = el && el.closest ? el.closest('#tabla td') : null; if (!t) return;
+  const r = +t.dataset.r, c = +t.dataset.c;
+  if (arrastre) {
+    if (r !== sel.fr || c !== sel.fc) { arrastre.movido = true; sel.fr = r; sel.fc = c; visitadas.add(nom(r, c)); render(); }
+  } else {
+    const s = relleno.src; let d = null, dir = null;
+    if (r > s.r1 && (r - s.r1) >= (c - s.c1)) { d = { r0: s.r1 + 1, r1: r, c0: s.c0, c1: s.c1 }; dir = 'abajo'; }
+    else if (c > s.c1) { d = { r0: s.r0, r1: s.r1, c0: s.c1 + 1, c1: c }; dir = 'derecha'; }
+    relleno.dest = d; relleno.dir = dir; render();
+  }
+});
+document.addEventListener('pointerup', () => {
+  if (arrastre) {
+    const a = arrastre; arrastre = null;
+    if (!a.movido && a.yaEra && a.tipo !== 'mouse') empezarEdicion(null);
+  }
+  if (relleno) {
+    const { src, dest, dir } = relleno; relleno = null;
+    if (dest) rellenarHasta(src, dir === 'abajo' ? dest.r1 : dest.c1, dir); else render();
+  }
+});
+tabla.addEventListener('dblclick', e => { if (e.target.closest('td')) empezarEdicion(null); });
+
+function empezarEdicion(inicial) {
+  if (editando) return;
+  sel = { ar: sel.ar, ac: sel.ac, fr: sel.ar, fc: sel.ac };
+  const ref = activa(); render();
+  const p = posicion(td(sel.ar, sel.ac));
+  const inp = document.createElement('input');
+  inp.className = 'editor'; inp.id = 'editorCasilla'; inp.autocomplete = 'off'; inp.spellcheck = false;
+  inp.setAttribute('aria-label', 'Escribiendo en la casilla ' + ref);
+  inp.value = inicial != null ? inicial : ((hoja[ref] && hoja[ref].raw) || '');
+  Object.assign(inp.style, { left: p.x - 1 + 'px', top: p.y - 1 + 'px', height: p.h + 2 + 'px', width: Math.max(p.w + 2, 170) + 'px' });
+  wrap.appendChild(inp);
+  editando = { inp, ref };
+  asa.hidden = true;
+  inp.focus(); inp.setSelectionRange(inp.value.length, inp.value.length);
+  fx.value = inp.value;
+  inp.addEventListener('input', () => { fx.value = inp.value; });
+  inp.addEventListener('keydown', ev => {
+    if (ev.key === 'Enter') { ev.preventDefault(); terminarEdicion(true); elegir(sel.ar + 1, sel.ac); }
+    else if (ev.key === 'Tab') { ev.preventDefault(); terminarEdicion(true); elegir(sel.ar, sel.ac + 1); }
+    else if (ev.key === 'Escape') { ev.preventDefault(); terminarEdicion(false); }
+  });
+  inp.addEventListener('blur', () => { if (editando && editando.inp === inp) terminarEdicion(true); });
+}
+function terminarEdicion(guarda) {
+  if (!editando) return;
+  const { inp, ref } = editando; editando = null;
+  if (guarda) escribir(ref, inp.value);
+  inp.remove(); render();
+}
+document.addEventListener('keydown', e => {
+  if (editando || !$('#velo').hidden) return;
+  const a = document.activeElement;
+  if (a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName)) return;
+  if (a && a.tagName === 'BUTTON' && (e.key === 'Enter' || e.key === ' ')) return;
+  if (e.ctrlKey || e.metaKey) {
+    const k = e.key.toLowerCase();
+    if (k === 'z') { e.preventDefault(); deshacer(); }
+    else if (k === 'c') { e.preventDefault(); ACCION.copiar(); }
+    else if (k === 'v') { e.preventDefault(); ACCION.pegar(); }
+    return;
+  }
+  const mov = { ArrowUp: [-1, 0], ArrowDown: [1, 0], ArrowLeft: [0, -1], ArrowRight: [0, 1] }[e.key];
+  if (mov) { e.preventDefault(); e.shiftKey ? elegir(sel.fr + mov[0], sel.fc + mov[1], true) : elegir(sel.ar + mov[0], sel.ac + mov[1]); return; }
+  if (e.key === 'Enter') { e.preventDefault(); elegir(sel.ar + 1, sel.ac); return; }
+  if (e.key === 'Tab') { e.preventDefault(); elegir(sel.ar, sel.ac + (e.shiftKey ? -1 : 1)); return; }
+  if (e.key === 'Delete' || e.key === 'Backspace') { e.preventDefault(); borrarSel(); return; }
+  if (e.key === 'F2') { e.preventDefault(); empezarEdicion(null); return; }
+  if (e.key.length === 1 && !e.altKey) { e.preventDefault(); tocado = true; empezarEdicion(e.key); }
+});
+fx.addEventListener('focus', () => { tocado = true; });
+fx.addEventListener('keydown', e => {
+  if (e.key === 'Enter') { e.preventDefault(); escribir(activa(), fx.value); fx.blur(); elegir(sel.ar + 1, sel.ac); }
+  else if (e.key === 'Escape') { fx.value = (hoja[activa()] && hoja[activa()].raw) || ''; fx.blur(); }
+});
+fx.addEventListener('blur', () => { const r = (hoja[activa()] && hoja[activa()].raw) || ''; if (fx.value !== r) { escribir(activa(), fx.value); render(); } });
+wrap.addEventListener('scroll', () => { if (!editando) render(); });
+window.addEventListener('resize', () => { if (!editando) render(); });
+
+/* ---------- Gráfico ---------- */
+function redondo(x) { if (x <= 0) return 1; const p = Math.pow(10, Math.floor(Math.log10(x))), n = x / p; return (n <= 1 ? 1 : n <= 2 ? 2 : n <= 5 ? 5 : 10) * p; }
+function pintarGrafico() {
+  const box = $('#grafico');
+  if (!grafico) { box.hidden = true; box.innerHTML = ''; return; }
+  // vuelve a leer los números por si han cambiado en la hoja
+  const g = grafico.g, vals = [], etq = [];
+  if (g.c1 > g.c0) { for (let r = g.r0; r <= g.r1; r++) { const v = valor(nom(r, g.c0 + 1)); if (typeof v === 'number') { vals.push(v); const e = valor(nom(r, g.c0)); etq.push(e == null ? '' : String(e)); } } }
+  else { for (let r = g.r0; r <= g.r1; r++) { const v = valor(nom(r, g.c0)); if (typeof v === 'number') { vals.push(v); etq.push('Fila ' + (r + 1)); } } }
+  if (!vals.length) { grafico = null; box.hidden = true; return; }
+  const W = 640, H = 300, ml = 58, mr = 12, mt = 30, mb = 44, alto = H - mt - mb;
+  const paso = redondo(Math.max(...vals, 0) / 4), techo = paso * 4;
+  const bw = (W - ml - mr) / vals.length;
+  let s = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Gráfico de barras: ${esc(grafico.titulo)}">`;
+  for (let i = 0; i <= 4; i++) { const y = mt + alto * (1 - i / 4); s += `<line class="g-linea" x1="${ml}" x2="${W - mr}" y1="${y}" y2="${y}"/><text class="g-eje" x="${ml - 8}" y="${y + 4}" text-anchor="end">${(paso * i).toLocaleString('es-ES')}</text>`; }
+  vals.forEach((v, i) => {
+    const h = Math.max(0, alto * v / techo), x = ml + i * bw + bw * 0.18, w = bw * 0.64, y = mt + alto - h;
+    s += `<rect class="g-barra" x="${x}" y="${y}" width="${w}" height="${h}" rx="6"/><text class="g-valor" x="${x + w / 2}" y="${y - 7}" text-anchor="middle">${v.toLocaleString('es-ES')}</text><text class="g-eje" x="${x + w / 2}" y="${H - mb + 20}" text-anchor="middle">${esc(etq[i].slice(0, 12))}</text>`;
+  });
+  s += '</svg>';
+  box.hidden = false;
+  box.innerHTML = `<header><h3>${esc(grafico.titulo)}</h3><button class="btn" type="button" id="bQuitarGraf">✕ Quitar gráfico</button></header>` + s;
+  $('#bQuitarGraf').onclick = () => { grafico = null; render(); };
+}
+
+/* ---------- Guía ---------- */
+function pintarGuia() {
+  const L = leccion();
+  const numeradas = LEC.filter(x => !x.eti).length;
+  const pos = iL === 'libre' ? 0 : LEC.slice(0, iL + 1).filter(x => !x.eti).length;
+  $('#etiLeccion').textContent = L.eti || `Lección ${pos} de ${numeradas}`;
+  $('#titulo').textContent = L.t;
+  let intro = L.intro;
+  if (L.final) intro = `<p>${guardado.nombre ? esc(guardado.nombre) + ', has' : 'Has'} terminado el curso. Ya sabes hacer lo más importante de Excel, lo que se usa todos los días.</p><p>Mira tu hoja: es tu diploma. Ahora puedes <b>practicar libre</b> en una hoja en blanco o repasar cualquier lección.</p>${CHULETA}`;
+  $('#intro').innerHTML = intro;
+  $('#tareaBox').hidden = !L.pasos.length;
+  $('#pasos').innerHTML = L.pasos.map((p, i) => `<li class="${p.op ? 'opcional' : ''}"><span class="caja">${i + 1}</span><span class="texto">${p.x}</span></li>`).join('');
+  $('#bEmpezar').hidden = !L.empezar && !L.final;
+  $('#bEmpezar').textContent = L.final ? 'Practicar libre' : 'Empezar';
+  $('#exito').hidden = true;
+  $('#pista').hidden = true; $('#pista').innerHTML = '';
+  $('#bPista').hidden = !(L.pistas && L.pistas.length);
+  $('#bOtraVez').hidden = !!(L.empezar);
+  $('#bAnt').disabled = iL === 0;
+  $('#bAnt').style.visibility = iL === 0 ? 'hidden' : '';
+  $('#bSalta').hidden = iL === 'libre' || L.final || L.empezar;
+  $('#mascota').classList.remove('feliz');
+  $('#boca').setAttribute('d', 'M30 48 Q39 56 48 48');
+  pintarTramos();
+}
+function comprobar() {
+  const L = leccion(); if (!L.pasos.length) return;
+  let todo = true;
+  $('#pasos').querySelectorAll('li').forEach((li, i) => {
+    let ok = false; try { ok = !!L.pasos[i].ok(); } catch (e) {}
+    li.classList.toggle('ok', ok); li.querySelector('.caja').textContent = ok ? '✓' : String(i + 1);
+    if (!ok && !L.pasos[i].op) todo = false;
+  });
+  if (todo && !hecha) {
+    hecha = true;
+    if (L.alAcabar) L.alAcabar();
+    marcarHecha(iL);
+    guardar();
+    mostrarObjetivo = false;
+    $('#aprendido').innerHTML = L.bien || '';
+    $('#exito').hidden = false;
+    $('#bSig').textContent = LEC[iL + 1] && LEC[iL + 1].final ? 'Ver mi diploma →' : 'Siguiente lección →';
+    $('#pista').hidden = true;
+    $('#mascota').classList.add('feliz');
+    $('#boca').setAttribute('d', 'M27 46 Q39 62 51 46 Z');
+    pintarHerramientas(); pintarTramos(); confeti();
+    setTimeout(() => $('#exito').scrollIntoView({ behavior: 'smooth', block: 'nearest' }), 120);
+  }
+}
+function cargar(i) {
+  if (editando) terminarEdicion(false);
+  iL = i;
+  const L = leccion();
+  const base = typeof L.setup === 'function' ? L.setup() : (L.setup || {});
+  hoja = {};
+  for (const [k, v] of Object.entries(base)) hoja[k] = typeof v === 'string' ? { raw: v } : Object.assign({}, v);
+  sel = { ar: 0, ac: 0, fr: 0, fc: 0 };
+  grafico = null; pila = []; tocado = false; visitadas = new Set(); pistaN = 0; mostrarObjetivo = false; hecha = false; colorAbierto = false; portapapeles = null; pegadas = 0;
+  if (L.final) marcarHecha(iL);
+  pintarGuia(); pintarHerramientas(); render(); guardar();
+  if ('speechSynthesis' in window) speechSynthesis.cancel();
+}
+function pintarTramos() {
+  $('#tramos').innerHTML = LEC.map((L, i) => `<button type="button" data-i="${i}" class="${esHecha(i) ? 'hecha' : ''}${i === iL ? ' actual' : ''}" title="${esc(L.t)}" aria-label="Ir a: ${esc(L.t)}"></button>`).join('');
+  const n = LEC.filter((x, i) => !x.eti && esHecha(i)).length, total = LEC.filter(x => !x.eti).length;
+  $('#progTexto').textContent = n ? `Llevas ${n} de ${total} lecciones` : 'Tu camino: ' + total + ' lecciones cortas';
+}
+$('#tramos').addEventListener('click', e => { const b = e.target.closest('[data-i]'); if (b) cargar(+b.dataset.i); });
+$('#bEmpezar').onclick = () => { const L = leccion(); if (L.final) { cargar('libre'); return; } marcarHecha(iL); cargar(iL + 1); };
+$('#bSig').onclick = () => { cargar(iL + 1); window.scrollTo({ top: 0, behavior: 'smooth' }); };
+$('#bAnt').onclick = () => cargar(iL === 'libre' ? LEC.length - 1 : Math.max(0, iL - 1));
+$('#bSalta').onclick = () => cargar(iL + 1);
+$('#bOtraVez').onclick = () => { cargar(iL); aviso('Hoja como al principio. ¡Otra vez!'); };
+$('#bLibre').onclick = () => cargar('libre');
+$('#bPista').onclick = () => {
+  const L = leccion(); const ps = L.pistas || [];
+  pistaN = Math.min(pistaN + 1, ps.length);
+  $('#pista').innerHTML = ps.slice(0, pistaN).map(p => `<p>${p}</p>`).join('') + (L.objetivo ? '<p><b>Mira la hoja:</b> te marco en amarillo dónde tienes que ir.</p>' : '');
+  $('#pista').hidden = false;
+  mostrarObjetivo = true; render();
+  if (pistaN >= ps.length) $('#bPista').textContent = '💡 Ver la pista otra vez';
+};
+$('#bLeer').onclick = () => {
+  if (!('speechSynthesis' in window)) { aviso('Este navegador no puede leer en voz alta.'); return; }
+  const L = leccion(), d = document.createElement('div');
+  d.innerHTML = `<p>${L.t}.</p>` + $('#intro').innerHTML + (L.pasos.length ? '<p>Tu tarea.</p>' + L.pasos.map(p => `<p>${p.x}</p>`).join('') : '');
+  const texto = d.innerText.replace(/↵/g, '').replace(/=/g, ' igual ').replace(/\*/g, ' por ').replace(/:/g, ' hasta ');
+  speechSynthesis.cancel();
+  const u = new SpeechSynthesisUtterance(texto); u.lang = 'es-ES'; u.rate = 0.92;
+  const voz = speechSynthesis.getVoices().find(v => /^es(-|_)ES/i.test(v.lang)) || speechSynthesis.getVoices().find(v => /^es/i.test(v.lang));
+  if (voz) u.voice = voz;
+  speechSynthesis.speak(u);
+};
+
+/* ---------- Menú de lecciones ---------- */
+function abrirMenu() {
+  $('#listaLecciones').innerHTML = LEC.map((L, i) => `<li><button type="button" data-i="${i}" class="${esHecha(i) ? 'hecha' : ''}${i === iL ? ' actual' : ''}"><span class="n">${esHecha(i) ? '✓' : i + 1}</span>${esc(L.t)}</button></li>`).join('');
+  $('#velo').hidden = false;
+  $('#listaLecciones button').focus();
+}
+$('#bMenu').onclick = abrirMenu;
+$('#bCerrarMenu').onclick = () => { $('#velo').hidden = true; };
+$('#velo').addEventListener('click', e => {
+  if (e.target === $('#velo')) { $('#velo').hidden = true; return; }
+  const b = e.target.closest('[data-i]'); if (b) { $('#velo').hidden = true; cargar(+b.dataset.i); }
+});
+document.addEventListener('keydown', e => { if (e.key === 'Escape' && !$('#velo').hidden) $('#velo').hidden = true; });
+
+/* ---------- Avisos y fiesta ---------- */
+let avisoT = null;
+function aviso(t, error) {
+  const a = $('#aviso'); a.textContent = t; a.classList.toggle('error', !!error); a.hidden = false;
+  clearTimeout(avisoT); avisoT = setTimeout(() => { a.hidden = true; }, error ? 7000 : 3800);
+}
+$('#aviso').addEventListener('click', () => { $('#aviso').hidden = true; });
+function confeti() {
+  if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  const cv = $('#confeti'), cx = cv.getContext('2d'); cv.hidden = false;
+  cv.width = innerWidth; cv.height = innerHeight;
+  const est = getComputedStyle(document.documentElement);
+  const cols = ['--green', '--mark', '--f3', '--f4', '--coral'].map(k => est.getPropertyValue(k).trim());
+  const ps = Array.from({ length: 120 }, () => ({ x: innerWidth / 2 + (Math.random() - .5) * 200, y: innerHeight * .35, vx: (Math.random() - .5) * 14, vy: -Math.random() * 13 - 4, s: 6 + Math.random() * 8, r: Math.random() * 6, c: cols[Math.floor(Math.random() * cols.length)] }));
+  let t = 0;
+  (function paso() {
+    cx.clearRect(0, 0, cv.width, cv.height);
+    ps.forEach(p => { p.vy += .35; p.x += p.vx; p.y += p.vy; p.r += .15; cx.save(); cx.translate(p.x, p.y); cx.rotate(p.r); cx.fillStyle = p.c; cx.fillRect(-p.s / 2, -p.s / 4, p.s, p.s / 2); cx.restore(); });
+    if (++t < 110) requestAnimationFrame(paso); else { cx.clearRect(0, 0, cv.width, cv.height); cv.hidden = true; }
+  })();
+}
+
+/* ---------- Arranque ---------- */
+let inicio = 0;
+if (guardado.ultima) { const k = LEC.findIndex(x => x.t === guardado.ultima); if (k > 0) inicio = k; }
+cargar(inicio);
+if (inicio > 0) aviso('Seguimos donde lo dejaste. Puedes cambiar de lección en «☰ Lecciones».');
+})();
+</script>
+<script>
+// Página privada: solo la cuenta de Arturo (staff.user_id). Lo demás ve un aviso.
+// Ojo: el fichero está en el repositorio público, así que esto impide usarla, no leer su código.
+(async () => {
+  const SOLO = "0078186d-d71b-46c7-a5a6-ab55d6550ba6";
+  const caja = document.getElementById("candado");
+  try {
+    const client = supabase.createClient("https://gdwrbhcklpemxseudchu.supabase.co","eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Imdkd3JiaGNrbHBlbXhzZXVkY2h1Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTYyMzAzNjYsImV4cCI6MjExMTgwNjM2Nn0.p-TuVZbvDFs4WcYtzMXnzBIxidwH5fNpW_K76vjhBJ0");
+    const { data: { session } } = await client.auth.getSession();
+    if (!session) { window.irAlLogin ? irAlLogin() : location.replace("login.html?volver=aprende-excel.html"); return; }
+    const { data: { user } } = await client.auth.getUser();
+    if (user && user.id === SOLO) { caja.remove(); return; }
+    caja.innerHTML = '<div><b>Esta página es privada.</b><br><a href="inicio.html">Volver al inicio</a></div>';
+  } catch (e) {
+    caja.innerHTML = '<div>No se ha podido comprobar el acceso.<br><a href="aprende-excel.html">Probar otra vez</a></div>';
+  }
+})();
+</script>
+<div style="position:fixed;left:0;right:0;bottom:0;z-index:2147483647;background:#ea580c;color:#fff;font:700 12px/1.6 sans-serif;text-align:center;pointer-events:none;opacity:.92">BASE DE PRUEBAS · datos inventados · aquí se puede probar sin miedo</div></body>
+</html>

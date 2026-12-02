@@ -1,0 +1,225 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ALMMA - Detalle de la orden</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="sesion.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.min.js"></script>
+<script src="imprimir_movil.js"></script>
+<script src="bajar_fotos.js"></script>
+<style>
+:root{--primary:#2563eb;--bg:#f5f6fa;--card:#fff;--border:#e2e4eb;--text:#1f2430;--muted:#6b7280;}
+*{box-sizing:border-box;}
+body{margin:0;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Arial,sans-serif;background:var(--bg);color:var(--text);}
+button{background:#dbeafe;color:#1e3a8a;border:1px solid #93c5fd;font-weight:600;padding:8px 16px;border-radius:6px;cursor:pointer;font-size:14px;}
+#toolbar{display:flex;gap:8px;padding:10px 16px;background:var(--card);border-bottom:1px solid var(--border);align-items:center;}
+.wrap{max-width:1000px;margin:0 auto;padding:20px 16px;}
+.card{background:var(--card);border:1px solid #bfdbfe;border-radius:8px;padding:16px;margin-bottom:16px;}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px;}
+.k{font-size:11px;color:var(--muted);font-weight:600;text-transform:uppercase;} .v{font-size:14px;margin-top:2px;}
+table{width:100%;border-collapse:collapse;font-size:13px;} th{background:#dbeafe;color:#1e3a8a;text-align:left;padding:8px;} td{padding:8px;border-top:1px solid #dbeafe;}
+.muted{color:var(--muted);font-size:13px;}
+.est{display:inline-block;padding:3px 10px;border-radius:12px;background:#dbeafe;color:#1e3a8a;font-weight:600;font-size:12px;}
+.est-en_proceso{background:#f1f5f9;color:#475569;} .est-recepcionado_parcial{background:#fef9c3;color:#a16207;} .est-recepcionado_total{background:#ffedd5;color:#c2410c;} .est-agendado{background:#dbeafe;color:#1d4ed8;}
+.est-completado{background:#bbf7d0;color:#166534;} .est-incidencia{background:#fee2e2;color:#b91c1c;} .est-conincid,.est-terminado_incidencia{background:#bbf7d0;color:#b91c1c;}
+
+.chat{max-height:340px;overflow-y:auto;display:flex;flex-direction:column;gap:8px;padding:4px 2px;margin-bottom:10px}
+.msg{max-width:78%;padding:8px 12px;border-radius:10px;font-size:13px;line-height:1.4;white-space:pre-wrap;word-break:break-word}
+.msg .quien{font-size:11px;font-weight:600;opacity:.75;margin-bottom:2px}
+.msg.mio{align-self:flex-end;background:#dbeafe;color:#1e3a8a}
+.msg.otro{align-self:flex-start;background:#f1f5f9;color:#1f2430;border:1px solid #e2e4eb}
+.chat-form{display:flex;gap:8px}.chat-form textarea{flex:1;padding:8px;border:1px solid #93c5fd;border-radius:6px;font:inherit;font-size:13px;resize:vertical;min-height:40px}
+</style>
+<link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="apple-touch-icon.png"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="ALMMA"><script src="pwa.js" defer></script>
+<script src="campana.js"></script>
+<script src="volver.js" defer></script>
+</head>
+<body>
+<div id="toolbar"><button onclick="volver()">&larr; Volver</button><button onclick="location.href='inicio.html'">🏠 Inicio</button><b id="titulo" style="color:#1e3a8a">Orden</b><span style="flex:1"></span><span class="muted">Consulta (puedes adjuntar documentos)</span></div>
+<div class="wrap" id="cont"><span class="muted">Cargando...</span></div>
+<script src="condiciones.js"></script>
+<script>
+const client = supabase.createClient("https://gdwrbhcklpemxseudchu.supabase.co","eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Imdkd3JiaGNrbHBlbXhzZXVkY2h1Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTYyMzAzNjYsImV4cCI6MjExMTgwNjM2Nn0.p-TuVZbvDFs4WcYtzMXnzBIxidwH5fNpW_K76vjhBJ0");
+const esc = t => String(t ?? "").replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const f = d => d ? new Date(d).toLocaleDateString("es-ES") : "—";
+
+// --- chat de la orden (migracion/60_chat_de_la_orden.sql) ---
+async function cargarChat(anyo, orden, soy) {
+  const { data } = await client.from("mensajes_orden").select("id, autor_tipo, autor_nombre, texto, creado_en").eq("anyo", anyo).eq("orden", orden).order("creado_en");
+  const cont = document.getElementById("chat_lista");
+  cont.innerHTML = (data || []).map(m => '<div class="msg ' + (m.autor_tipo === soy ? "mio" : "otro") + '"><div class="quien">' +
+    esc(m.autor_tipo === "almma" ? "ALMMA" + (m.autor_nombre ? " · " + m.autor_nombre : "") : (m.autor_nombre || "Tienda")) + " · " + new Date(m.creado_en).toLocaleString("es-ES") +
+    '</div>' + esc(m.texto) + '</div>').join("") || '<div class="muted">Aún no hay mensajes. Escribe el primero.</div>';
+  cont.scrollTop = cont.scrollHeight;
+  await client.rpc("marcar_chat_leido", { p_anyo: anyo, p_orden: orden });
+}
+async function enviarChat(anyo, orden, soy) {
+  const ta = document.getElementById("chat_texto"), texto = ta.value.trim();
+  if (!texto) return;
+  const { error } = await client.from("mensajes_orden").insert({ anyo, orden, texto });
+  if (error) { alert("No se pudo enviar: " + error.message); return; }
+  ta.value = ""; await cargarChat(anyo, orden, soy);
+}
+let destino = "mis-pedidos.html";
+function volver(){ location.href = destino; }
+(async () => {
+  const p = new URLSearchParams(location.search), anyo = +p.get("anyo"), orden = +p.get("orden");
+  const { data:{ user } } = await client.auth.getUser();
+  if (!user) { location.href = "login.html"; return; }
+  const { data: dep } = await client.from("dependientes").select("es_admin_tienda").eq("user_id", user.id).maybeSingle();
+  if (!dep) { location.href = "login.html"; return; }
+  await exigirCondiciones(client);
+  if (dep.es_admin_tienda) destino = "tienda.html";
+  const { data: o, error } = await client.from("ordenes").select("anyo, orden, nombre_cli, domicilio_cli, localidad_cli, telefono_cli, telefono2_cli, num_pedido, estado, fecha_creacion, fecha_prev_recepcion, fecha_recepcion, fecha_prev_montaje, horamont, fecha_montaje, con_incidencia, cierre_motivo, dependiente_id, tiendas(nombre)").eq("anyo", anyo).eq("orden", orden).maybeSingle();
+  if (error || !o) { document.getElementById("cont").innerHTML = '<span class="muted">No se encuentra esa orden o no tienes acceso a ella.</span>'; return; }
+  document.getElementById("titulo").textContent = "Orden " + o.anyo + "/" + o.orden;
+  const [li, ci] = await Promise.all([
+    client.from("linorden").select("linea, tipolinea, articulo, descripcion, cantidad, recibido, ubicacion").neq("tipolinea", 4).eq("anyo", anyo).eq("orden", orden).order("linea"),
+    client.from("citas_montaje").select("fecha_hora, estado").eq("anyo", anyo).eq("orden", orden).neq("estado", "cancelada").order("fecha_hora")
+  ]);
+  const vend = ((await client.rpc("nombres_vendedores")).data || []).find(v => v.id === o.dependiente_id);
+  const k = (a,b) => '<div><div class="k">'+a+'</div><div class="v">'+(b || "—")+'</div></div>';
+  const lineas = (li.data || []).filter(l => l.tipolinea !== 4);
+  document.getElementById("cont").innerHTML =
+    '<div class="card"><div style="margin-bottom:10px">'+(o.cierre_motivo ? '<span class="est" style="background:#e5e7eb;color:#374151">🚫 cerrada por anulación</span>' : '<span class="est est-'+(o.estado === "completado" && o.con_incidencia ? "conincid" : esc(o.estado || "en_proceso"))+'">'+esc(o.estado === "completado" && o.con_incidencia ? "⚠ completado con incidencias" : (o.estado||"").replace(/_/g," "))+'</span>')+'</div><div class="grid">'+
+      k("Cliente", esc(o.nombre_cli))+k("Dirección", esc([o.domicilio_cli, o.localidad_cli].filter(Boolean).join(" - ")))+
+      k("Teléfono", esc([o.telefono_cli, o.telefono2_cli].filter(Boolean).join(" / ")))+k("Referencia de pedido", esc(o.num_pedido))+k("Vendedor", esc(vend && vend.nombre))+
+      k("Creada", f(o.fecha_creacion))+k("Recepción prevista", f(o.fecha_prev_recepcion))+k("Recibida en almacén", f(o.fecha_recepcion))+
+      k("Montaje previsto", f(o.fecha_prev_montaje) + (o.horamont ? " · " + esc(o.horamont) : ""))+k("Montaje realizado", f(o.fecha_montaje))+
+    '</div></div>'+
+    '<div class="card"><b>Artículos</b><table style="margin-top:8px"><tr><th>Artículo</th><th>Descripción</th><th>Cant.</th><th>Recibido</th></tr>'+
+      (lineas.map(l => '<tr><td>'+esc(l.articulo)+'</td><td>'+esc(l.descripcion)+'</td><td>'+(l.cantidad ?? "")+'</td><td>'+(l.recibido === "S" ? "Sí" : "No")+'</td></tr>').join("") || '<tr><td colspan="4" class="muted">Sin líneas.</td></tr>')+'</table></div>'+
+    ((ci.data || []).length ? '<div class="card"><b>Citas de montaje</b><table style="margin-top:8px"><tr><th>Fecha y hora</th><th>Estado</th></tr>'+ci.data.map(c => '<tr><td>'+new Date(c.fecha_hora).toLocaleString("es-ES")+'</td><td>'+esc(c.estado)+'</td></tr>').join("")+'</table></div>' : "") +
+    '<div class="card"><b>Montaje</b><div id="montaje_cont" class="muted" style="margin-top:8px">Cargando…</div></div>'+
+    '<div class="card"><b>Documentos adjuntos</b><div class="muted" style="margin:4px 0 10px">El PDF o las fotos de esta orden. Puedes añadir más (varios a la vez).</div><div id="docs_lista"></div>'+
+    (["completado","terminado_incidencia"].includes(o.estado)
+      ? '<div class="muted" style="margin-top:10px">Esta orden está cerrada: ya no se pueden adjuntar archivos. Si necesitas algo, escríbelo en el chat con ALMMA.</div></div>'
+      : '<div style="margin-top:10px"><input type="file" id="docs_archivo" accept="application/pdf,image/*" multiple> <button id="docs_subir">Adjuntar</button></div></div>')+
+    '<div class="card"><b>Agendar el montaje</b><div class="muted" style="margin:4px 0 10px">Cuando el pedido esté listo para que ALMMA fije fecha de montaje, márcalo aquí y les llegará un aviso.</div>'+
+      '<label style="display:flex;gap:8px;align-items:center"><input type="checkbox" id="listo_agendar" style="width:auto"> Se puede agendar el pedido</label></div>'+
+    '<div class="card"><b>Chat con ALMMA</b><div class="muted" style="margin:4px 0 10px">Escribe aquí comentarios sobre esta orden; el personal de ALMMA te responderá.</div><div class="chat" id="chat_lista"></div>'+
+    '<div class="chat-form"><textarea id="chat_texto" maxlength="2000" placeholder="Escribe un mensaje..."></textarea><button id="chat_enviar">Enviar</button></div>'+
+    '<div style="margin-top:8px"><button class="secondary" id="chat_nolei" title="Devuelve los últimos mensajes a «sin leer» para que los vea tu compañero">Marcar como no leído</button></div></div>';
+  client.from("ordenes").select("listo_agendar").eq("anyo", anyo).eq("orden", orden).maybeSingle().then(r => { if (r.data) document.getElementById("listo_agendar").checked = !!r.data.listo_agendar; });
+  document.getElementById("listo_agendar").onchange = async e => {
+    const { error } = await client.rpc("marcar_listo_agendar", { p_anyo: anyo, p_orden: orden, p_listo: e.target.checked });
+    if (error) { alert("No se pudo guardar: " + error.message); e.target.checked = !e.target.checked; }
+  };
+  document.getElementById("chat_enviar").onclick = () => enviarChat(anyo, orden, "tienda");
+  document.getElementById("chat_nolei").onclick = async () => {
+    const { error } = await client.rpc("marcar_chat_no_leido", { p_anyo: anyo, p_orden: orden });
+    alert(error ? "No se pudo marcar: " + error.message : "Hecho: el chat queda como NO LEÍDO para tus compañeros. No vuelvas a abrir esta orden hasta que lo lean, o se marcará como leído otra vez.");
+  };
+  await cargarChat(anyo, orden, "tienda");
+  const btnSubir = document.getElementById("docs_subir");   // no existe si la orden está cerrada
+  if (btnSubir) btnSubir.onclick = () => subirDocumentos(anyo, orden);
+  await cargarDocumentos(anyo, orden);
+  // fotos y firma del montaje (solo lectura)
+  try {
+    const [fo, en] = await Promise.all([
+      client.from("fotos_orden").select("storage_path, categoria, comentario, created_at").eq("anyo", anyo).eq("orden", orden).order("created_at"),
+      client.from("entregas").select("firmante_nombre, firmado_at, firma_storage_path").eq("anyo", anyo).eq("orden", orden)
+    ]);
+    const rutas = [...(fo.data || []).map(x => x.storage_path), ...(en.data || []).map(x => x.firma_storage_path)].filter(Boolean);
+    const urls = {};
+    if (rutas.length) { const { data } = await client.storage.from("ordenes-adjuntos").createSignedUrls(rutas, 3600); (data || []).forEach(d => urls[d.path] = d.signedUrl); }
+    const img = (r, t) => urls[r] && /\.(mp4|mov|webm|m4v|3gp)$/i.test(r) ? '<div style="display:inline-block;width:240px;margin:0 8px 8px 0;vertical-align:top"><video src="'+urls[r]+'" controls preload="metadata" playsinline style="width:240px;border-radius:8px;border:1px solid #cbd5e1;background:#000"></video>'+(t ? '<div style="font-size:11px">'+esc(t)+'</div>' : "")+'</div>' : urls[r] ? '<a href="'+urls[r]+'" target="_blank"><div style="display:inline-block;width:120px;margin:0 8px 8px 0;vertical-align:top"><img src="'+urls[r]+'" style="width:120px;height:120px;object-fit:cover;border-radius:8px;border:1px solid #cbd5e1">'+(t ? '<div style="font-size:11px">'+esc(t)+'</div>' : "")+'</div></a>' : "";
+    const firmas = (en.data || []).map(x => '<div style="margin-bottom:8px">Firmado por <b>'+esc(x.firmante_nombre)+'</b> · '+(x.firmado_at ? new Date(x.firmado_at).toLocaleString("es-ES") : "")+'<br>'+img(x.firma_storage_path)+'</div>').join("");
+    const fotosL = fo.data || [];
+    const fotos = (fotosL.length ? '<div style="margin:4px 0 10px">' + botonBajarFotos(anyo, orden, fotosL) + '</div>' : "") +
+      fotosL.map((x, i) => '<div style="display:inline-block;vertical-align:top;margin-right:8px;margin-bottom:10px">' + img(x.storage_path, x.comentario) + '<div>' + botonBajarUna(anyo, orden, fotosL, i, { estilo:"padding:4px 10px;font-size:12px" }) + '</div></div>').join("");
+    document.getElementById("montaje_cont").innerHTML = (firmas || fotos) ? firmas + fotos : "Todavía no hay fotos ni firma del montaje.";
+  } catch (_) { document.getElementById("montaje_cont").textContent = "No se pudo cargar."; }
+})();
+
+// --- documentos de la orden (migracion/64 y 65: la tienda puede ver y subir PDF o foto a sus órdenes) ---
+async function cargarDocumentos(anyo, orden) {
+  const { data } = await client.from("documentos_orden").select("storage_path, nombre, created_at").eq("anyo", anyo).eq("orden", orden).order("created_at", { ascending: false });
+  const cont = document.getElementById("docs_lista");
+  cont.innerHTML = (data || []).map(d =>
+    '<div style="display:flex;gap:12px;align-items:flex-start;margin-bottom:10px">'+
+      '<div class="miniatura" data-ruta="'+esc(d.storage_path)+'" style="width:90px;height:120px;flex:none;border:1px solid var(--border);border-radius:6px;background:#f1f5f9;display:flex;align-items:center;justify-content:center;overflow:hidden;cursor:pointer;font-size:11px;color:var(--muted)">…</div>'+
+      '<div><b>'+esc(d.nombre || "documento")+'</b><div class="muted">'+new Date(d.created_at).toLocaleString("es-ES")+'</div></div></div>'
+  ).join("") || '<div class="muted">Sin documentos.</div>';
+  cont.querySelectorAll(".miniatura").forEach(el => { el.onclick = () => abrirDocumento(el.dataset.ruta); pintarMiniatura(el); });
+}
+async function abrirDocumento(ruta) {
+  const { data, error } = await client.storage.from("ordenes-adjuntos").createSignedUrl(ruta, 300);
+  if (error) { alert("No se pudo abrir: " + error.message); return; }
+  abrirNueva(data.signedUrl);
+}
+async function pintarMiniatura(el) {
+  const ruta = el.dataset.ruta;
+  try {
+    const { data, error } = await client.storage.from("ordenes-adjuntos").createSignedUrl(ruta, 300);
+    if (error) throw error;
+    if (/\.pdf$/i.test(ruta)) {
+      pdfjsLib.GlobalWorkerOptions.workerSrc = "https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.worker.min.js";
+      const pag = await (await pdfjsLib.getDocument(data.signedUrl).promise).getPage(1);
+      const vp = pag.getViewport({ scale: 240 / pag.getViewport({ scale: 1 }).width });
+      const lienzo = document.createElement("canvas");
+      lienzo.width = vp.width; lienzo.height = vp.height; lienzo.style.cssText = "width:100%;height:auto;";
+      await pag.render({ canvasContext: lienzo.getContext("2d"), viewport: vp }).promise;
+      el.textContent = ""; el.appendChild(lienzo);
+    } else el.innerHTML = '<img src="'+data.signedUrl+'" alt="" style="width:100%;height:100%;object-fit:cover">';
+  } catch (_) { el.textContent = /\.pdf$/i.test(ruta) ? "PDF" : "foto"; }
+}
+// un PDF se sube tal cual (máx. 5 MB); una foto se reduce a 2000 px y se pasa a JPG
+async function prepararArchivo(file) {
+  if (file.type === "application/pdf" || /\.pdf$/i.test(file.name)) {
+    if (file.size > 5 * 1024 * 1024) throw new Error("El PDF pesa más de 5 MB.");
+    return file;
+  }
+  if (!file.type.startsWith("image/")) throw new Error("Solo se pueden subir PDF o fotos.");
+  let bmp;
+  try { bmp = await createImageBitmap(file); }
+  catch (_) { throw new Error("No se pudo abrir la foto. Si es de iPhone (HEIC), guárdala como JPG."); }
+  const k = Math.min(1, 2000 / Math.max(bmp.width, bmp.height));
+  const lienzo = document.createElement("canvas");
+  lienzo.width = Math.round(bmp.width * k); lienzo.height = Math.round(bmp.height * k);
+  lienzo.getContext("2d").drawImage(bmp, 0, 0, lienzo.width, lienzo.height);
+  const blob = await new Promise(ok => lienzo.toBlob(ok, "image/jpeg", 0.85));
+  if (!blob) throw new Error("No se pudo preparar la foto.");
+  return new File([blob], file.name.replace(/\.[^.]+$/, "") + ".jpg", { type: "image/jpeg" });
+}
+function nombreSeguroArchivo(file) {
+  const base = file.name.replace(/\.(pdf|jpe?g|png|webp|gif)$/i, "").normalize("NFD").replace(/[̀-ͯ]/g, "")
+    .replace(/[^A-Za-z0-9._-]+/g, "_").slice(0, 60) || "documento";
+  return base + (file.type === "application/pdf" ? ".pdf" : ".jpg");
+}
+async function subirDocumentos(anyo, orden) {
+  const input = document.getElementById("docs_archivo"), btn = document.getElementById("docs_subir");
+  const originales = [...input.files];
+  if (!originales.length) { alert("Elige uno o varios PDF o fotos primero."); return; }
+  btn.disabled = true; btn.textContent = "Subiendo...";
+  const fallos = [], subidos = [];
+  for (const [n, original] of originales.entries()) {
+    try {
+      const archivo = await prepararArchivo(original);
+      const ruta = anyo + "/" + orden + "/documentos/" + Date.now() + "_" + n + "_" + nombreSeguroArchivo(archivo);
+      const { error: e1 } = await client.storage.from("ordenes-adjuntos").upload(ruta, archivo, { contentType: archivo.type });
+      if (e1) throw new Error(e1.message);
+      const { error: e2 } = await client.from("documentos_orden").insert({ anyo, orden, storage_path: ruta, nombre: original.name });
+      if (e2) throw new Error(e2.message);
+      subidos.push(original.name);
+    } catch (e) { fallos.push(original.name + ": " + e.message); }
+  }
+  btn.disabled = false; btn.textContent = "Adjuntar"; input.value = "";
+  if (fallos.length) alert("No se pudieron subir:\n" + fallos.join("\n"));
+  await cargarDocumentos(anyo, orden);
+  if (subidos.length) {   // aviso en el chat para que el almacén se entere
+    const texto = "📎 Ha adjuntado " + (subidos.length === 1 ? "1 documento nuevo" : subidos.length + " documentos nuevos") + ": " + subidos.join(", ");
+    const { error } = await client.from("mensajes_orden").insert({ anyo, orden, texto: texto.slice(0, 2000) });
+    if (error) alert("Se subió, pero no se pudo avisar en el chat: " + error.message);
+    await cargarChat(anyo, orden, "tienda");
+  }
+}
+
+// campanita de avisos (campana.js; migracion/114): incluye los mensajes de chat sin leer
+iniciarCampana(client, "tienda");
+
+</script>
+<div style="position:fixed;left:0;right:0;bottom:0;z-index:2147483647;background:#ea580c;color:#fff;font:700 12px/1.6 sans-serif;text-align:center;pointer-events:none;opacity:.92">BASE DE PRUEBAS · datos inventados · aquí se puede probar sin miedo</div></body>
+</html>

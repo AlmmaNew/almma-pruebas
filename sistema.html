@@ -1,0 +1,737 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ALMMA - Sistema</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="sesion.js"></script>
+<script src="tiendas_activas.js"></script>
+<script src="busqueda.js"></script>
+<link href="https://cdn.jsdelivr.net/npm/tabulator-tables@5.6.1/dist/css/tabulator.min.css" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/tabulator-tables@5.6.1/dist/js/tabulator.min.js"></script>
+<style>
+:root{--primary:#2563eb;--bg:#f5f6fa;--card:#fff;--border:#e2e4eb;--text:#1f2430;--muted:#6b7280;}
+*{box-sizing:border-box;}
+body{margin:0;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Arial,sans-serif;background:var(--bg);color:var(--text);}
+button{background:var(--primary);color:#fff;border:none;padding:8px 16px;border-radius:6px;cursor:pointer;font-size:14px;}
+button:hover{opacity:.9;}
+button.secondary{background:#fff;color:var(--text);border:1px solid var(--border);}
+input,select{padding:8px 10px;border:1px solid var(--border);border-radius:6px;font-size:14px;font-family:inherit;}
+
+#menubar{background:#1f2430;color:#e5e7eb;display:flex;align-items:center;padding:0 12px;font-size:13px;position:relative;z-index:20;}
+#menubar .brand{font-weight:700;color:#fff;padding:10px 16px 10px 0;font-size:15px;}
+.menu-item{position:relative;}
+.menu-item > span{display:block;padding:10px 14px;cursor:pointer;}
+.menu-item:hover > span, .menu-item.abierto > span{background:#374151;}
+.menu-drop{display:none;position:absolute;top:100%;left:0;background:#fff;color:var(--text);min-width:220px;box-shadow:0 10px 30px -10px rgba(0,0,0,.4);border-radius:0 0 8px 8px;overflow:hidden;}
+.menu-item.abierto .menu-drop{display:block;}
+.menu-drop a{display:block;padding:10px 16px;color:var(--text);text-decoration:none;font-size:13px;border-bottom:1px solid var(--border);}
+.menu-drop a:hover{background:var(--bg);}
+#toolbar{display:flex;gap:8px;padding:10px 16px;background:var(--card);border-bottom:1px solid var(--border);flex-wrap:wrap;align-items:center;}
+#toolbar .spacer{flex:1;}
+
+.cat-tabs{display:flex;gap:2px;padding:12px 24px 0;border-bottom:1px solid var(--border);background:var(--card);}
+.cat-tab{background:none;border:none;color:var(--muted);padding:10px 16px;font-size:14px;font-weight:600;border-bottom:2px solid transparent;}
+.cat-tab.activa{color:var(--primary);border-bottom-color:var(--primary);}
+.cat-panel{display:none;}
+.cat-panel.activa{display:block;}
+
+.barra{display:flex;gap:10px;align-items:center;flex-wrap:wrap;padding:16px 24px;}
+.barra input{flex:1;min-width:220px;max-width:420px;}
+#filtros_articulos{align-items:flex-end;}
+#filtros_articulos label{display:block;font-size:11px;color:var(--muted);margin-bottom:4px;font-weight:600;}
+#filtros_articulos input{min-width:200px;}
+.tabla-scroll{margin:0 24px 24px;overflow-x:auto;}
+
+#overlay{display:none;position:fixed;inset:0;background:rgba(0,0,0,.15);z-index:30;}
+#panel_editar{display:none;position:fixed;top:0;right:0;bottom:0;width:min(480px,100vw);background:var(--card);border-left:1px solid var(--border);box-shadow:-10px 0 30px -20px rgba(0,0,0,.3);z-index:31;padding:24px;overflow-y:auto;}
+.campo{margin-bottom:14px;}
+.campo label{display:block;font-size:12px;color:var(--muted);margin-bottom:4px;font-weight:600;}
+.campo select,.campo input{width:100%;}
+.aviso-carga{color:var(--muted);font-size:13px;}
+#toolbar button:not([onclick="logout()"]){background:#dbeafe;color:#1e3a8a;border:1px solid #93c5fd;font-weight:600;}
+#toolbar button:not([onclick="logout()"]):hover{background:#bfdbfe;opacity:1;}
+#toolbar button.activo,#toolbar button.activo:hover{background:#1e40af;color:#fff;border:1px solid #1e3a8a;box-shadow:0 2px 6px rgba(30,64,175,.4);}
+#menubar .menu-item > span{background:#dbeafe;color:#1e3a8a;font-weight:600;margin:5px 3px;padding:6px 14px;border-radius:6px;border:1px solid #93c5fd;}
+#menubar .menu-item:hover > span,#menubar .menu-item.abierto > span{background:#bfdbfe;}
+#menubar .menu-item.activo-menu > span{background:#1e40af;color:#fff;border-color:#1e3a8a;box-shadow:0 2px 6px rgba(30,64,175,.4);}
+.menu-drop a{background:#eff6ff;color:#1e3a8a;}
+.menu-drop a:hover{background:#dbeafe;}
+.menu-drop a.activo-link{background:#1e40af;color:#fff;font-weight:600;}
+/* --- listados con el formato de las líneas de la orden: cabecera azul, filas alternas y banda de color a la izquierda --- */
+.tabulator{border:1px solid #bfdbfe;border-radius:8px;}
+.tabulator .tabulator-header{background:#dbeafe;border-bottom:2px solid #93c5fd;color:#1e3a8a;}
+.tabulator .tabulator-header .tabulator-col{background:#dbeafe;border-right:1px solid #bfdbfe;}
+.tabulator .tabulator-header .tabulator-col .tabulator-col-content{padding:9px 8px;}
+.tabulator .tabulator-header .tabulator-col .tabulator-col-title{font-weight:700;}
+.tabulator .tabulator-row{border-bottom:1px solid #dbeafe;}
+.tabulator .tabulator-row.tabulator-row-even{background:#f5f9ff;}
+.tabulator .tabulator-row:hover{background:#e0efff;}
+.tabulator .tabulator-row .tabulator-cell{padding:9px 8px;border-right:1px solid #eaf2ff;}
+.tabulator .tabulator-row .tabulator-cell:first-child{border-left:5px solid #94a3b8;}
+.tabulator .tabulator-row.est-en_proceso .tabulator-cell:first-child{border-left-color:#94a3b8;}
+.tabulator .tabulator-row.est-recepcionado_parcial .tabulator-cell:first-child{border-left-color:#eab308;}
+.tabulator .tabulator-row.est-recepcionado_total .tabulator-cell:first-child{border-left-color:#f97316;}
+.tabulator .tabulator-row.est-agendado .tabulator-cell:first-child{border-left-color:#2563eb;}
+.tabulator .tabulator-row.est-completado .tabulator-cell:first-child{border-left-color:#16a34a;}
+.tabulator .tabulator-row.est-incidencia .tabulator-cell:first-child{border-left-color:#dc2626;}
+.tabulator .tabulator-row.rec-si .tabulator-cell:first-child,.tabulator .tabulator-row.ent-exacta .tabulator-cell:first-child{border-left-color:#16a34a;}
+.tabulator .tabulator-row.rec-no .tabulator-cell:first-child{border-left-color:#d97706;background:#fffbeb;}
+.tabulator .tabulator-row.ent-deducida .tabulator-cell:first-child{border-left-color:#94a3b8;}
+.leyenda-listado{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:11px;color:#6b7280;padding:6px 24px 8px;}
+.leyenda-listado span{border-left:5px solid var(--c,#94a3b8);padding-left:6px;}
+.mini-list .item{border-left:5px solid #2563eb;background:#f9fbff;border-color:#bfdbfe;border-left-color:#2563eb;}
+.item-pendiente{border-left:5px solid #d97706 !important;background:#fffbeb !important;}
+.linea-recibida{border-left:5px solid #16a34a !important;background:#f6fef9 !important;}
+</style>
+<link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="apple-touch-icon.png"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="ALMMA"><script src="pwa.js" defer></script>
+<link rel="stylesheet" href="estilo_oficina.css">
+<script src="volver.js" defer></script>
+</head>
+<body>
+
+<div id="menubar">
+  <div class="brand">ALMMA</div>
+  <div class="menu-item" data-menu="sistema">
+    <span>Sistema</span>
+    <div class="menu-drop">
+      <a href="sistema.html?cat=tiendas">Tiendas</a>
+      <a href="sistema.html?cat=fabricantes">Fabricantes</a>
+      <a href="sistema.html?cat=dependientes">Dependientes</a>
+      <a href="sistema.html?cat=montadores">Montadores</a>
+      <a href="sistema.html?cat=articulos">Artículos</a>
+    </div>
+  </div>
+  <div class="menu-item" data-menu="ordenes">
+    <span>Ordenes de Trabajo</span>
+    <div class="menu-drop">
+      <a href="pedidos.html">Introducción/Consulta</a>
+      <a href="punteo.html">Punteo de Ordenes</a>
+      <a href="rutas.html">Listado de Rutas</a>
+      <a href="#" onclick="proximamente('Realizar Montajes');return false;">Realizar Montajes</a>
+      <a href="incidencias.html">Gestión de Incidencias</a>
+      <a href="devoluciones.html">Gestión de Devoluciones</a>
+      <a href="#" onclick="proximamente('Contacto Cliente');return false;">Contacto Cliente</a>
+    </div>
+  </div>
+  <div class="menu-item" data-menu="facturacion">
+    <span>Facturación</span>
+    <div class="menu-drop">
+      <a href="facturas.html?tab=pendiente">Pendientes de facturar</a>
+      <a href="facturas.html?tab=web">Facturas emitidas</a>
+    </div>
+  </div>
+</div>
+
+<div id="toolbar">
+  <button class="secondary" onclick="window.location.href='inicio.html'">🏠 Inicio</button>
+  <button class="secondary" onclick="window.location.href='pedidos.html'">Ordenes</button>
+  <button class="secondary" onclick="window.location.href='recepcion.html'">Consulta almacén</button>
+  <button class="secondary" onclick="window.location.href='entrada_albaranes.html'">Entrada por albarán</button>
+  <button class="secondary" id="btn_modo_mont" style="display:none" onclick="window.location.href='mi-dia.html'">📱 Modo montador</button>
+  <button class="secondary" onclick="window.location.href='deca.html'">DeCA</button>
+  <button class="secondary" onclick="window.location.href='facturas.html'">Facturación</button>
+  <button class="secondary" id="btn_admin" style="display:none" onclick="window.location.href='admin.html'">Administración</button>
+  <div class="spacer"></div>
+  <button class="secondary" onclick="logout()">Salir</button>
+</div>
+
+<div class="cat-tabs">
+  <button class="cat-tab" data-cat="tiendas" onclick="cambiarCatalogo('tiendas')">Tiendas</button>
+  <button class="cat-tab" data-cat="fabricantes" onclick="cambiarCatalogo('fabricantes')">Fabricantes</button>
+  <button class="cat-tab" data-cat="dependientes" onclick="cambiarCatalogo('dependientes')">Dependientes</button>
+  <button class="cat-tab" data-cat="montadores" onclick="cambiarCatalogo('montadores')">Montadores</button>
+  <button class="cat-tab" data-cat="articulos" onclick="cambiarCatalogo('articulos')">Artículos</button>
+</div>
+
+<div class="barra">
+  <input id="buscador" type="text" placeholder="Buscar..." oninput="buscarEnCatalogo()">
+  <label id="lbl_antiguos" style="display:none;font-size:13px;align-items:center;gap:6px;cursor:pointer;"><input type="checkbox" id="chk_antiguos" onchange="cargarCatalogo()" style="width:auto;"> <span id="txt_antiguos">Ver antiguos (no usados en los últimos 3 años)</span></label>
+  <div class="spacer" style="flex:1;"></div>
+  <button id="btn_nuevo" onclick="abrirNuevo()">+ Nuevo</button>
+</div>
+<div class="barra" id="filtros_articulos" style="display:none;">
+  <div><label>Tienda (código o nombre)</label><input id="fa_tienda" list="dl_tiendas_art" placeholder="Ej.: 354 o Tempur" oninput="buscarArticulosDebounce()" autocomplete="off"></div>
+  <div><label>Código de artículo</label><input id="fa_codigo" placeholder="Ej.: 354C21" oninput="buscarArticulosDebounce()" autocomplete="off"></div>
+  <div><label>Descripción</label><input id="fa_desc" placeholder="Ej.: colchón 150" oninput="buscarArticulosDebounce()" autocomplete="off"></div>
+  <datalist id="dl_tiendas_art"></datalist>
+</div>
+<div class="aviso-carga" id="aviso_carga" style="padding:0 24px;"></div>
+<div class="tabla-scroll"><div id="tabla_catalogo"></div></div>
+
+<div id="overlay" onclick="cerrarPanel()"></div>
+<div id="panel_editar">
+  <button class="secondary" onclick="cerrarPanel()" style="float:right;">✕</button>
+  <h3 id="p_titulo"></h3>
+  <div id="p_campos"></div>
+  <button onclick="guardarRegistro()" style="margin-top:10px;">Grabar</button>
+  <button id="btn_borrar" class="secondary" onclick="borrarRegistro()" style="margin-top:10px;margin-left:8px;color:#dc2626;border-color:#fca5a5;display:none;">Borrar</button>
+</div>
+
+<script>
+const client = supabase.createClient(
+  "https://gdwrbhcklpemxseudchu.supabase.co",
+  "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Imdkd3JiaGNrbHBlbXhzZXVkY2h1Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTYyMzAzNjYsImV4cCI6MjExMTgwNjM2Nn0.p-TuVZbvDFs4WcYtzMXnzBIxidwH5fNpW_K76vjhBJ0"
+);
+
+let tabla = null;
+let catalogoActivo = null;
+let registroActivo = null;
+let tiendasCache = null;
+
+document.querySelectorAll(".menu-item").forEach(item => {
+  item.querySelector("span").addEventListener("click", (e) => {
+    e.stopPropagation();
+    const yaAbierto = item.classList.contains("abierto");
+    document.querySelectorAll(".menu-item").forEach(i => i.classList.remove("abierto"));
+    if (!yaAbierto) item.classList.add("abierto");
+  });
+});
+document.addEventListener("click", () => document.querySelectorAll(".menu-item").forEach(i => i.classList.remove("abierto")));
+
+function proximamente(nombre) {
+  alert(`"${nombre}" todavía no está construido en la app nueva — próximamente.`);
+}
+
+async function logout() {
+  await client.auth.signOut();
+  window.location.href = "login.html";
+}
+
+async function comprobarSesion() {
+  const { data: { user } } = await client.auth.getUser();
+  if (!user) { window.location.href = "login.html"; return; }
+  const { data: staffRow } = await client.from("staff").select("user_id, es_montador, solo_deca, solo_montajes").eq("user_id", user.id).maybeSingle();
+  if (!staffRow) { await client.auth.signOut(); window.location.href = "login.html"; return; }
+  if (staffRow.solo_deca) { window.location.href = "deca.html"; return; }
+  if (staffRow.solo_montajes) { window.location.href = "montador.html"; return; }
+
+  const params = new URLSearchParams(window.location.search);
+  cambiarCatalogo(params.get("cat") || "tiendas");
+}
+
+async function cargarTiendas() {
+  if (tiendasCache) return tiendasCache;
+  const { data } = await client.from("tiendas").select("id, nombre").order("nombre");
+  tiendasCache = data || [];
+  return tiendasCache;
+}
+
+// --- definicion de catalogos ---
+
+const CATALOGOS = {
+  tiendas: {
+    tabla: "tiendas", pk: "id", pkGenerado: true, titulo: "Tienda",
+    autoCodigo: { principal: "codigo", espejo: "codigo_legado" },   // código correlativo automático
+    columnasLista: ["codigo_legado", "nombre", "cif", "localidad", "telefono", "listado_albaranes"],
+    cabeceras: { codigo_legado: "Cód.", nombre: "Nombre", cif: "CIF", localidad: "Localidad", telefono: "Teléfono", listado_albaranes: "Albarán c/ tienda" },
+    campos: [
+      { tipo: "titulo", id: "_t1", label: "Datos de la tienda" },
+      { id: "codigo_legado", label: "Código", soloLectura: true },
+      { id: "nombre", label: "Razón social / nombre", requerido: true },
+      { id: "nombre_comercial", label: "Nombre comercial" },
+      { id: "persona_contacto", label: "Persona de contacto" },
+      { id: "telefono", label: "Teléfono de la tienda (genérico; lo ve el montador para llamar)" },
+      { id: "telefono2", label: "Teléfono del local (tienda física, si tiene otro)" },
+      { tipo: "titulo", id: "_te", label: "Emails de la tienda (uno o varios separados por coma; la tienda también los puede cambiar desde su perfil)" },
+      { id: "email", label: "Email general" },
+      { id: "email_facturacion", label: "Email de facturación (se usará para enviar las facturas)" },
+      { id: "email_incidencias", label: "Email de incidencias" },
+      { id: "email_administracion", label: "Email de administración" },
+      { tipo: "titulo", id: "_t2", label: "Datos fiscales y de facturación" },
+      { id: "cif", label: "CIF / NIF" },
+      { id: "direccion", label: "Dirección fiscal" },
+      { id: "cp", label: "Código postal" },
+      { id: "localidad", label: "Localidad" },
+      { id: "provincia", label: "Provincia" },
+      { id: "forma_pago", label: "Forma de pago (ej.: contado, transferencia, recibo a 30 días)" },
+      { id: "iban", label: "IBAN" },
+      { id: "cuenta_contable", label: "Cuenta contable" },
+      { id: "vendedores_ven_todo", label: "Todos los vendedores ven todas las órdenes de la tienda (si no, cada uno solo las suyas)", tipo: "checkbox" },
+      { tipo: "titulo", id: "_t3", label: "Albaranes" },
+      { id: "listado_albaranes", label: "Listado Albaranes (mostrar datos de la tienda en el albarán)", tipo: "checkbox" },
+      { tipo: "copiar-articulos", id: "_copiar", label: "Copiar los artículos de otra tienda (solo al crear la tienda; después solo hay que modificar los importes)" },
+    ],
+    buscarCampos: ["nombre", "localidad", "telefono"],
+    orden: "nombre",
+  },
+  fabricantes: {
+    tabla: "fabricantes", pk: "codigo", pkGenerado: false, titulo: "Fabricante",
+    autoCodigo: { principal: "codigo" },
+    columnasLista: ["codigo", "nombre", "localidad", "telefono1", "email"],
+    cabeceras: { codigo: "Cód.", nombre: "Nombre", localidad: "Localidad", telefono1: "Teléfono", email: "Email" },
+    campos: [
+      { id: "codigo", label: "Código", requerido: true, tipo: "number" },
+      { id: "nombre", label: "Nombre", requerido: true },
+      { id: "nombre_comercial", label: "Nombre comercial" },
+      { id: "direccion", label: "Dirección" },
+      { id: "localidad", label: "Localidad" },
+      { id: "telefono1", label: "Teléfono 1" },
+      { id: "telefono2", label: "Teléfono 2" },
+      { id: "email", label: "Email" },
+      { id: "persona", label: "Persona de contacto" },
+      { id: "cif", label: "CIF" },
+    ],
+    buscarCampos: ["nombre", "localidad"],
+    orden: "nombre",
+  },
+  montadores: {
+    tabla: "montadores", pk: "id", pkGenerado: true, titulo: "Montador (persona)",
+    columnasLista: ["nombre", "activo", "especial"],
+    cabeceras: { nombre: "Nombre", activo: "Activo", especial: "Entrada especial (recoge…)" },
+    campos: [
+      { id: "nombre", label: "Nombre (corto: el que sale en órdenes y listas)", requerido: true },
+      { id: "nombre_completo", label: "Nombre completo (solo sale en el DeCA)" },
+      { id: "dni", label: "DNI (solo sale en el DeCA)" },
+      { id: "activo", label: "Activo (sale en la lista al asignar una orden)", tipo: "checkbox" },
+      { id: "especial", label: "Entrada especial (Sin montador, Recoge cliente…)", tipo: "checkbox" },
+    ],
+    buscarCampos: ["nombre"],
+    orden: "nombre",
+  },
+  dependientes: {
+    tabla: "dependientes", pk: "id", pkGenerado: true, titulo: "Dependiente",
+    autoCodigo: { principal: "codigo_legado", texto: true },
+    columnasLista: ["codigo_legado", "nombre", "telefono1", "email", "_tienda", "_acceso"],
+    cabeceras: { codigo_legado: "Cód.", nombre: "Nombre", telefono1: "Teléfono", email: "Email", _tienda: "Tienda", _acceso: "Acceso" },
+    campos: [
+      { id: "codigo_legado", label: "Código legado", soloLectura: true },
+      { id: "nombre", label: "Nombre", requerido: true },
+      { id: "telefono1", label: "Teléfono del vendedor (móvil; lo ve el montador para llamarle)" },
+      { id: "email", label: "Email de contacto del vendedor (no es con el que entra a la web)" },
+      { id: "tienda_id", label: "Tienda", tipo: "select-tienda" },
+    ],
+    buscarCampos: ["codigo_legado", "nombre", "_tienda", "telefono1", "email"],
+    orden: "nombre",
+  },
+  articulos: {
+    tabla: "articulos", pk: "articulo", pkGenerado: false, titulo: "Artículo",
+    columnasLista: ["articulo", "descripcion", "_tienda", "importe", "porcentaje", "serie"],
+    cabeceras: { articulo: "Código", descripcion: "Descripción", _tienda: "Tienda", importe: "Importe", porcentaje: "% a cobrar a la tienda", serie: "Serie" },
+    campos: [
+      { id: "articulo", label: "Código de artículo", requerido: true },
+      { id: "descripcion", label: "Descripción", requerido: true },
+      { id: "proveedor", label: "Código de tienda", tipo: "number" },
+      { id: "porcentaje", label: "% a cobrar a la tienda", tipo: "number" },
+      { id: "importe", label: "Importe", tipo: "number" },
+      { id: "serie", label: "Serie", tipo: "number" },
+      { id: "esmercancia", label: "Es mercancía (S/N)" },
+      { id: "esincidencia", label: "Es incidencia (S/N)" },
+    ],
+    buscarCampos: ["articulo", "descripcion"],
+    orden: "articulo",
+    requiereBusqueda: true,
+  },
+};
+
+function cambiarCatalogo(cat) {
+  catalogoActivo = cat;
+  document.querySelectorAll(".cat-tab").forEach(b => b.classList.toggle("activa", b.dataset.cat === cat));
+  document.getElementById("buscador").value = "";
+  document.getElementById("btn_nuevo").style.display = "inline-block";
+  // artículos: tres filtros separados (tienda, código y descripción) en lugar de un buscador único
+  const esArticulos = cat === "articulos";
+  document.getElementById("buscador").style.display = esArticulos ? "none" : "";
+  document.getElementById("filtros_articulos").style.display = esArticulos ? "flex" : "none";
+  if (esArticulos) prepararFiltrosArticulos();
+  document.getElementById("lbl_antiguos").style.display = (cat === "fabricantes" || cat === "dependientes" || cat === "tiendas") ? "inline-flex" : "none";
+  document.getElementById("chk_antiguos").checked = false;
+  document.getElementById("txt_antiguos").textContent = cat === "tiendas" ? "Ver antiguas (sin órdenes en los últimos 3 meses)" : "Ver antiguos (no usados en los últimos 3 años)";
+  cargarCatalogo();
+}
+
+let ocultosAntiguos = 0;
+let catalogoCompleto = [];   // lista entera del catálogo abierto: el buscador filtra siempre sobre ella
+async function cargarCatalogo() {
+  const cfg = CATALOGOS[catalogoActivo];
+  const avisoBox = document.getElementById("aviso_carga");
+  if (cfg.requiereBusqueda) {
+    avisoBox.textContent = "Rellena algún filtro (tienda, código o descripción) para ver artículos: hay demasiados para listarlos todos.";
+    renderTabla(cfg, []);
+    return;
+  }
+  avisoBox.textContent = "Cargando...";
+  // se pide en trozos de 1000 (el servidor no da más de golpe) hasta 5000 filas
+  let data = [], desde = 0, error = null;
+  for (;;) {
+    const r = await client.from(cfg.tabla).select("*").order(cfg.orden).range(desde, desde + 999);
+    if (r.error) { error = r.error; break; }
+    data = data.concat(r.data);
+    if (r.data.length < 1000 || data.length >= 5000) break;
+    desde += 1000;
+  }
+  if (error) { avisoBox.textContent = "Error: " + error.message; return; }
+
+  // fabricantes y vendedores: por defecto solo los usados en los últimos 3 años (migracion/81)
+  ocultosAntiguos = 0;
+  if (["fabricantes", "dependientes", "tiendas"].includes(catalogoActivo) && !document.getElementById("chk_antiguos").checked) {
+    const rpc = { fabricantes: "fabricantes_recientes", dependientes: "dependientes_recientes", tiendas: "tiendas_recientes" }[catalogoActivo];
+    let usados, eU;
+    if (catalogoActivo === "tiendas") {   // tiendas: la regla común de tiendas_activas.js (órdenes en los últimos 3 meses…)
+      const act = await idsTiendasActivas(client);
+      usados = act ? [...act] : null; eU = act ? null : { message: "no se han podido calcular las tiendas activas" };
+    } else ({ data: usados, error: eU } = await client.rpc(rpc));
+    if (!eU && Array.isArray(usados)) {
+      const set = new Set(usados);
+      const clave = catalogoActivo === "fabricantes" ? "codigo" : "id";   // fabricantes por código; tiendas y vendedores por id
+      const total = data.length;
+      data = data.filter(f => set.has(f[clave]));
+      ocultosAntiguos = total - data.length;
+    } else console.warn("No se pudo filtrar por uso reciente (¿falta el SQL 81?):", eU);
+  }
+
+  if (catalogoActivo === "dependientes") {
+    const tiendas = await cargarTiendas();
+    const porId = Object.fromEntries(tiendas.map(t => [t.id, t.nombre]));
+    data.forEach(d => { d._tienda = porId[d.tienda_id] || ""; d._acceso = d.user_id ? "Sí" : "No"; });
+  }
+
+  avisoBox.textContent = `${data.length} registros.` + (ocultosAntiguos ? ` (${ocultosAntiguos} antiguos ocultos: marca «Ver antiguos» para verlos)` : "");
+  catalogoCompleto = data;
+  renderTabla(cfg, data);
+}
+
+// no usamos la opcion rowClick de Tabulator: bloquea el callback si detecta
+// cualquier seleccion de texto activa en la pagina (falso positivo frecuente
+// en Safari/trackpad de Mac), dejando el click sin efecto. Escuchamos el click
+// directamente sobre el contenedor para evitar ese bloqueo. #tabla_catalogo se
+// reutiliza tanto para los catalogos normales como para montadores (caso
+// especial), asi que el listener despacha segun catalogoActivo.
+document.getElementById("tabla_catalogo").addEventListener("click", (e) => {
+  if (!tabla) return;
+  const rowEl = e.target.closest(".tabulator-row");
+  if (!rowEl) return;
+  const row = tabla.getRows().find(r => r.getElement() === rowEl);
+  if (!row) return;
+  abrirEditar(row.getData());
+});
+
+function renderTabla(cfg, data) {
+  const columnas = cfg.columnasLista.map(campo => ({
+    title: cfg.cabeceras[campo] || campo, field: campo,
+    formatter: ["listado_albaranes", "activo", "especial"].includes(campo) ? (c => c.getValue() ? "Sí" : "No") : undefined,
+  }));
+  if (!tabla) {
+    tabla = new Tabulator("#tabla_catalogo", {
+      data, columns: columnas, layout: "fitColumns", height: "calc(100vh - 260px)",
+    });
+  } else {
+    tabla.setColumns(columnas);
+    tabla.setData(data);
+  }
+}
+
+let tiendasArticulosListas = false;
+let tiendasNombres = [];
+async function prepararFiltrosArticulos() {
+  if (tiendasArticulosListas) return;
+  const { data } = await client.from("tiendas").select("id, codigo, nombre").not("codigo", "is", null).order("nombre");
+  document.getElementById("dl_tiendas_art").innerHTML = soloTiendasActivas(data, await idsTiendasActivas(client))   // solo activas (tiendas_activas.js)
+    .map(t => `<option value="${t.codigo} · ${(t.nombre || "").replace(/"/g, "&quot;")}">`).join("");
+  tiendasArticulosListas = true;
+}
+
+let debounceArticulos = null;
+function buscarArticulosDebounce() { clearTimeout(debounceArticulos); debounceArticulos = setTimeout(buscarArticulos, 300); }
+
+async function buscarArticulos() {
+  const cfg = CATALOGOS.articulos;
+  const aviso = document.getElementById("aviso_carga");
+  const tienda = document.getElementById("fa_tienda").value.trim();
+  const codigo = document.getElementById("fa_codigo").value.trim();
+  const desc = document.getElementById("fa_desc").value.trim();
+  if (!tienda && !codigo && desc.length < 2) {
+    aviso.textContent = "Rellena algún filtro (tienda, código o descripción de al menos 2 letras) para ver artículos.";
+    renderTabla(cfg, []);
+    return;
+  }
+  aviso.textContent = "Buscando...";
+  let q = client.from("articulos").select("*").order("articulo").limit(300);
+  if (codigo) q = q.ilike("articulo", patronBusq(codigo));
+  if (desc) q = q.ilike("descripcion", patronBusq(desc));
+  if (tienda) {
+    const m = tienda.match(/^(\d+)/);   // "354" o "354 · TEMPUR SEALY": manda el código
+    if (m) q = q.eq("proveedor", parseInt(m[1], 10));
+    else {
+      if (!tiendasNombres.length) { const { data: todas } = await client.from("tiendas").select("codigo, nombre").not("codigo", "is", null); tiendasNombres = todas || []; }
+      const sa = (s) => String(s || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();   // sin acentos ni mayúsculas
+      const palabras = sa(tienda).split(/\s+/).filter(Boolean);
+      const codigos = tiendasNombres.filter(t => palabras.every(p => sa(t.nombre).includes(p))).map(t => t.codigo);
+      if (!codigos.length) { aviso.textContent = "Ninguna tienda coincide con ese nombre."; renderTabla(cfg, []); return; }
+      q = q.in("proveedor", codigos);
+    }
+  }
+  const { data, error } = await q;
+  if (error) { aviso.textContent = "Error: " + error.message; return; }
+  const codigosTienda = [...new Set(data.map(a => a.proveedor).filter(x => x !== null && x !== undefined))];
+  const nombres = {};
+  if (codigosTienda.length) {
+    const { data: ts } = await client.from("tiendas").select("codigo, nombre").in("codigo", codigosTienda);
+    (ts || []).forEach(t => { nombres[t.codigo] = t.nombre; });
+  }
+  data.forEach(a => { a._tienda = (a.proveedor !== null && a.proveedor !== undefined) ? `${a.proveedor} · ${nombres[a.proveedor] || ""}` : ""; });
+  aviso.textContent = `${data.length} resultados` + (data.length >= 300 ? " (puede haber más: acota los filtros)" : "") + ".";
+  renderTabla(cfg, data);
+}
+
+async function buscarEnCatalogo() {
+  if (catalogoActivo === "articulos") { buscarArticulosDebounce(); return; }
+  const cfg = CATALOGOS[catalogoActivo];
+  const texto = document.getElementById("buscador").value.trim();
+  const avisoBox = document.getElementById("aviso_carga");
+
+  if (cfg.requiereBusqueda) {
+    if (texto.length < 2) { avisoBox.textContent = "Escribe al menos 2 caracteres."; renderTabla(cfg, []); return; }
+    avisoBox.textContent = "Buscando...";
+    const or = cfg.buscarCampos.map(c => `${c}.ilike.${patronBusq(texto)}`).join(",");
+    const { data, error } = await client.from(cfg.tabla).select("*").or(or).order(cfg.orden).limit(200);
+    if (error) { avisoBox.textContent = "Error: " + error.message; return; }
+    avisoBox.textContent = `${data.length} resultados.`;
+    renderTabla(cfg, data);
+    return;
+  }
+  // catalogos pequeños: filtro en cliente sobre lo ya cargado
+  if (!tabla) return;
+  if (!texto) { tabla.setData(catalogoCompleto); return; }
+  const filas = catalogoCompleto;   // antes se filtraba sobre lo ya filtrado y borrar letras no devolvía filas
+  const _sa = (s) => String(s || "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
+  const ptexto = _sa(texto).split(/\s+/).filter(Boolean);
+  const filtradas = filas.filter(f => { const todo = _sa(cfg.buscarCampos.map(c => f[c] || "").join(" ")); return ptexto.every(p => todo.includes(p)); });
+  tabla.setData(filtradas);
+  if (!filtradas.length && ocultosAntiguos) document.getElementById("aviso_carga").textContent = `Sin resultados entre los usados. Hay ${ocultosAntiguos} antiguos ocultos: marca «Ver antiguos».`;
+}
+
+async function abrirEditar(registro) {
+  registroActivo = registro;
+  const cfg = CATALOGOS[catalogoActivo];
+  document.getElementById("p_titulo").textContent = `Editar ${cfg.titulo}`;
+  await renderFormulario(cfg, registro);
+  document.getElementById("btn_borrar").style.display = "inline-block";
+  document.getElementById("panel_editar").style.display = "block";
+  document.getElementById("overlay").style.display = "block";
+}
+
+async function abrirNuevo() {
+  registroActivo = null;
+  const cfg = CATALOGOS[catalogoActivo];
+  document.getElementById("p_titulo").textContent = `Nuevo ${cfg.titulo}`;
+  await renderFormulario(cfg, {});
+  document.getElementById("btn_borrar").style.display = "none";
+  document.getElementById("panel_editar").style.display = "block";
+  document.getElementById("overlay").style.display = "block";
+}
+
+// ¿este campo es un código que se asigna solo (siguiente número) al crear un registro nuevo?
+function esCodigoAutomatico(cfg, campoId) {
+  return !!cfg.autoCodigo && (campoId === cfg.autoCodigo.principal || campoId === cfg.autoCodigo.espejo);
+}
+
+// siguiente código correlativo: el mayor que existe + 1
+async function siguienteCodigo(cfg) {
+  const ac = cfg.autoCodigo;
+  if (ac.texto) {   // columna de texto (dependientes): se calcula sobre los valores numéricos
+    const { data, error } = await client.from(cfg.tabla).select(ac.principal).limit(10000);
+    if (error) throw error;
+    return (data || []).reduce((m, r) => { const n = parseInt(r[ac.principal], 10); return isNaN(n) ? m : Math.max(m, n); }, 0) + 1;
+  }
+  const { data, error } = await client.from(cfg.tabla).select(ac.principal)
+    .not(ac.principal, "is", null).order(ac.principal, { ascending: false }).limit(1);
+  if (error) throw error;
+  return (data && data.length ? data[0][ac.principal] : 0) + 1;
+}
+
+async function renderFormulario(cfg, registro) {
+  const cont = document.getElementById("p_campos");
+  let html = "";
+  for (const campo of cfg.campos) {
+    const valor = registro[campo.id] ?? "";
+    if (campo.tipo === "titulo") {
+      html += `<h4 style="margin:20px 0 8px;padding-top:12px;border-top:1px solid var(--border);">${campo.label}</h4>`;
+    } else if (campo.tipo === "copiar-articulos") {
+      if (registroActivo) continue;   // solo se ofrece al crear una tienda nueva
+      await prepararFiltrosArticulos();
+      html += `<div class="campo" style="margin-top:14px;padding:12px;background:#eff6ff;border-radius:8px;"><label>${campo.label}</label>
+        <input id="f_${campo.id}" list="dl_tiendas_art" placeholder="Escribe el código o el nombre de la tienda de la que copiar (opcional)" autocomplete="off"></div>`;
+    } else if (campo.tipo === "checkbox") {
+      html += `<div class="campo"><label><input type="checkbox" id="f_${campo.id}" ${valor ? "checked" : ""} style="width:auto;"> ${campo.label}</label></div>`;
+    } else if (campo.tipo === "select-tienda") {
+      const tiendas = soloTiendasActivas(await cargarTiendas(), await idsTiendasActivas(client), valor);   // activas + la que ya tiene
+      html += `<div class="campo"><label>${campo.label}</label><select id="f_${campo.id}">
+        <option value="">-- sin asignar --</option>
+        ${tiendas.map(t => `<option value="${t.id}" ${t.id === valor ? "selected" : ""}>${t.nombre}</option>`).join("")}
+      </select></div>`;
+    } else {
+      const soloLectura = campo.soloLectura ? "readonly" : "";
+      const tipo = campo.tipo === "number" ? "number" : "text";
+      const deshabilitadoEdicion = (campo.id === cfg.pk && registroActivo) ? "readonly" : "";
+      if (esCodigoAutomatico(cfg, campo.id) && !registroActivo) {
+        html += `<div class="campo"><label>${campo.label}</label><input id="f_${campo.id}" type="text" value="" placeholder="Se asigna solo al grabar (el siguiente número)" readonly></div>`;
+        continue;
+      }
+      html += `<div class="campo"><label>${campo.label}</label><input id="f_${campo.id}" type="${tipo}" value="${valor ?? ""}" ${soloLectura} ${deshabilitadoEdicion}></div>`;
+    }
+  }
+  if (catalogoActivo === "dependientes") {
+    html += `<div class="campo"><label>Último acceso</label><div>${registro.user_id ? "Cuenta creada (ver Supabase)" : "Sin cuenta de acceso todavía"}</div></div>
+      <button type="button" class="secondary" onclick="proximamente('Crear acceso de dependiente')">Crear acceso</button>`;
+  }
+  cont.innerHTML = html;
+}
+
+// --- borrar: solo si nada lo usa (para no dejar órdenes, líneas o facturas apuntando a algo que ya no existe) ---
+async function contar(tabla, columna, valor, soloConUsuario) {
+  let q = client.from(tabla).select("*", { count: "exact", head: true }).eq(columna, valor);
+  if (soloConUsuario) q = q.not("user_id", "is", null);
+  const { count, error } = await q;
+  if (error) throw error;
+  return count || 0;
+}
+
+const USOS_CATALOGO = {
+  tiendas:      (r) => [["órdenes", "ordenes", "tienda_id", r.id], ["facturas", "cabfacturas", "tienda_id", r.id], ["movimientos de almacén", "alm_movimientos", "tienda_id", r.id]],
+  fabricantes:  (r) => [["órdenes", "ordenes", "proveedor", r.codigo], ["líneas de pedido", "linorden", "proveedor", r.codigo]],
+  dependientes: (r) => [["órdenes", "ordenes", "dependiente_id", r.id]],
+  montadores:   (r) => [["asignaciones a órdenes", "ordenes_montadores", "montador_id", r.id]],
+  articulos:    (r) => [["líneas de pedido", "linorden", "articulo", r.articulo], ["líneas de factura", "linfacturas", "articulo", r.articulo], ["movimientos de almacén", "alm_movimientos", "articulo", r.articulo]],
+};
+
+async function borrarRegistro() {
+  if (!registroActivo) return;
+  const cfg = CATALOGOS[catalogoActivo];
+  const nombre = registroActivo.nombre || registroActivo.articulo || "este registro";
+  let extra = "";
+  let nArticulos = 0, nDependientes = 0;
+  try {
+    const usos = [];
+    for (const [etiqueta, tabla, columna, valor] of USOS_CATALOGO[catalogoActivo](registroActivo)) {
+      const n = await contar(tabla, columna, valor);
+      if (n) usos.push(`${n.toLocaleString("es-ES")} ${etiqueta}`);
+    }
+    if (usos.length) {
+      alert(`No se puede borrar "${nombre}": se usa en ${usos.join(", ")}.` +
+        (catalogoActivo === "montadores" ? "\n\nSi ya no trabaja, desmárcalo como Activo y dejará de salir en la lista de asignar." : "") +
+        (catalogoActivo === "tiendas" ? "\n\nUna tienda con historial no se puede borrar, para no perder sus órdenes y facturas." : ""));
+      return;
+    }
+    if (catalogoActivo === "tiendas") {
+      if (await contar("dependientes", "tienda_id", registroActivo.id, true)) {
+        alert(`No se puede borrar "${nombre}": tiene dependientes con cuenta de acceso.`);
+        return;
+      }
+      nArticulos = await contar("articulos", "proveedor", registroActivo.codigo);
+      nDependientes = await contar("dependientes", "tienda_id", registroActivo.id);
+      if (nArticulos || nDependientes) extra = `\n\nSe borrarán también sus ${nArticulos} artículos y sus ${nDependientes} dependientes.`;
+    }
+    if (!confirm(`¿Borrar "${nombre}"?${extra}\n\nNo se puede deshacer.`)) return;
+    if (catalogoActivo === "tiendas") {
+      if (nArticulos) { const { error } = await client.from("articulos").delete().eq("proveedor", registroActivo.codigo); if (error) throw error; }
+      if (nDependientes) { const { error } = await client.from("dependientes").delete().eq("tienda_id", registroActivo.id); if (error) throw error; }
+    }
+    const { error } = await client.from(cfg.tabla).delete().eq(cfg.pk, registroActivo[cfg.pk]);
+    if (error) throw error;
+  } catch (e) {
+    alert("No se pudo borrar: " + (e.message || e));
+    return;
+  }
+  cerrarPanel();
+  if (catalogoActivo === "articulos") buscarArticulos(); else cargarCatalogo();
+}
+
+function cerrarPanel() {
+  document.getElementById("panel_editar").style.display = "none";
+  document.getElementById("overlay").style.display = "none";
+  registroActivo = null;
+}
+
+async function guardarRegistro() {
+  const cfg = CATALOGOS[catalogoActivo];
+  const valores = {};
+  for (const campo of cfg.campos) {
+    if (campo.tipo === "titulo" || campo.tipo === "copiar-articulos") continue;
+    if (!registroActivo && esCodigoAutomatico(cfg, campo.id)) continue;   // lo pone siguienteCodigo()
+    if (campo.tipo === "checkbox") {
+      valores[campo.id] = document.getElementById(`f_${campo.id}`).checked;
+    } else if (campo.tipo === "select-tienda") {
+      valores[campo.id] = document.getElementById(`f_${campo.id}`).value || null;
+    } else if (campo.tipo === "number") {
+      const v = document.getElementById(`f_${campo.id}`).value;
+      valores[campo.id] = v === "" ? null : parseFloat(v);
+    } else {
+      const v = document.getElementById(`f_${campo.id}`).value.trim();
+      valores[campo.id] = v || null;
+    }
+  }
+
+  let error;
+  let codigoAsignado = null;
+  const campoCopia = document.getElementById("f__copiar");
+  const origenCopia = (!registroActivo && campoCopia) ? ((campoCopia.value.trim().match(/^(\d+)/) || [])[1] || null) : null;
+  if (!registroActivo && campoCopia && campoCopia.value.trim() && !origenCopia) {
+    alert("Para copiar artículos, elige una tienda de la lista (empieza por su código) o deja el campo vacío.");
+    return;
+  }
+  if (registroActivo) {
+    ({ error } = await client.from(cfg.tabla).update(valores).eq(cfg.pk, registroActivo[cfg.pk]));
+  } else if (cfg.autoCodigo) {
+    // código correlativo automático; si otra persona coge el mismo número a la vez, se reintenta con el siguiente
+    for (let intento = 0; intento < 5; intento++) {
+      let n;
+      try { n = await siguienteCodigo(cfg); } catch (e) { error = e; break; }
+      const ac = cfg.autoCodigo;
+      const fila = { ...valores, [ac.principal]: ac.texto ? String(n) : n };
+      if (ac.espejo) fila[ac.espejo] = String(n);
+      ({ error } = await client.from(cfg.tabla).insert(fila));
+      if (!error) { codigoAsignado = n; break; }
+      if (error.code !== "23505") break;   // 23505 = código repetido
+    }
+  } else {
+    ({ error } = await client.from(cfg.tabla).insert(valores));
+  }
+  if (error) { alert("No se pudo guardar: " + error.message); return; }
+  cerrarPanel();
+  let textoFinal = codigoAsignado !== null ? `${cfg.titulo}: creado con el código ${codigoAsignado}.` : "";
+  if (origenCopia && codigoAsignado !== null) {
+    const { data: copiados, error: errCopia } = await client.rpc("copiar_articulos_tienda", { p_origen: parseInt(origenCopia, 10), p_destino: codigoAsignado });
+    textoFinal += errCopia
+      ? `\n\nLa tienda se creó, pero NO se pudieron copiar los artículos: ${errCopia.message}`
+      : `\n\nSe copiaron ${copiados} artículos de la tienda ${origenCopia}. Ahora solo hay que modificar los importes (Artículos → filtra por la tienda ${codigoAsignado}).`;
+  }
+  if (textoFinal) alert(textoFinal);
+  if (catalogoActivo === "articulos") buscarArticulos(); else cargarCatalogo();
+}
+
+comprobarSesion();
+// leyendas de color de los listados
+(function () {
+  const estados = [["en_proceso", "En proceso", "#94a3b8"], ["recepcionado_parcial", "Recepción parcial", "#eab308"], ["recepcionado_total", "Recepcionado", "#f97316"],                    ["agendado", "Agendado", "#2563eb"], ["completado", "Completado", "#16a34a"], ["incidencia", "Incidencia", "#dc2626"], ["terminado_incidencia", "Terminado con incidencia", "#dc2626"]];
+  const pon = (id, items) => { const el = document.getElementById(id); if (el) el.innerHTML = items.map(([c, t]) => `<span style="--c:${c}">${t}</span>`).join(""); };
+  pon("leyenda_estados", estados.map(([k, t, c]) => [c, t]));
+  pon("leyenda_recibido", [["#16a34a", "Recibido"], ["#d97706", "Pendiente de recibir"]]);
+  pon("leyenda_entradas", [["#16a34a", "Enlazada con su orden (exacta)"], ["#94a3b8", "Deducida por la referencia de pedido (entrada antigua)"]]);
+})();
+// marca en azul en qué pantalla y en qué menú estás
+(function () {
+  const pagina = location.pathname.split("/").pop() || "index.html";
+  const destino = { "punteo.html": "pedidos.html", "facturacion.html": "facturas.html" }[pagina] || pagina;
+  document.querySelectorAll("#toolbar button[onclick]").forEach(b => {
+    if ((b.getAttribute("onclick") || "").includes("'" + destino + "'")) b.classList.add("activo");
+  });
+  const menu = { "pedidos.html": "ordenes", "punteo.html": "ordenes", "sistema.html": "sistema", "facturacion.html": "facturacion", "facturas.html": "facturacion" }[pagina];
+  if (menu) { const m = document.querySelector('.menu-item[data-menu="' + menu + '"]'); if (m) m.classList.add("activo-menu"); }
+  // y, dentro de los menús desplegables, la opción de la pantalla actual
+  const cat = new URLSearchParams(location.search).get("cat") || "";
+  document.querySelectorAll(".menu-drop a[href]").forEach(a => {
+    const [ruta, consulta] = a.getAttribute("href").split("?");
+    if (ruta === pagina && (!consulta || (new URLSearchParams(consulta).get("cat") || "") === cat)) a.classList.add("activo-link");
+  });
+})();
+</script>
+<script>
+/* Botón Administración: solo lo ven los administradores (staff.es_admin; ver migracion/54) */
+(async()=>{try{const{data:{user}}=await client.auth.getUser();if(!user)return;
+const{data}=await client.from("staff").select("es_admin, es_montador").eq("user_id",user.id).maybeSingle();
+if(data&&data.es_admin)document.getElementById("btn_admin").style.display="";if(data&&data.es_montador){const bm=document.getElementById("btn_modo_mont");if(bm)bm.style.display="";}}catch(e){}})();
+</script>
+<div style="position:fixed;left:0;right:0;bottom:0;z-index:2147483647;background:#ea580c;color:#fff;font:700 12px/1.6 sans-serif;text-align:center;pointer-events:none;opacity:.92">BASE DE PRUEBAS · datos inventados · aquí se puede probar sin miedo</div></body>
+</html>

@@ -1,0 +1,464 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ALMMA - Listado de Rutas</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="sesion.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/pdf-lib@1.17.1/dist/pdf-lib.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+<script src="imprimir_movil.js"></script>
+<style>
+:root{--primary:#2563eb;--bg:#f5f6fa;--card:#fff;--border:#e2e4eb;--text:#1f2430;--muted:#6b7280;}
+*{box-sizing:border-box;}
+body{margin:0;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Arial,sans-serif;background:var(--bg);color:var(--text);}
+button{background:var(--primary);color:#fff;border:none;padding:8px 16px;border-radius:6px;cursor:pointer;font-size:14px;}
+button.secondary{background:#dbeafe;color:#1e3a8a;border:1px solid #93c5fd;font-weight:600;}
+input,select{padding:8px 10px;border:1px solid var(--border);border-radius:6px;font-size:14px;font-family:inherit;}
+#toolbar{display:flex;gap:8px;padding:10px 16px;background:var(--card);border-bottom:1px solid var(--border);flex-wrap:wrap;align-items:center;}
+#toolbar .spacer{flex:1;} #toolbar b{color:#1e3a8a;font-size:15px;margin-right:8px;}
+.tabs{display:flex;gap:2px;padding:12px 24px 0;border-bottom:1px solid var(--border);background:var(--card);flex-wrap:wrap;}
+.tab{background:none;color:var(--muted);padding:10px 16px;font-weight:600;border-radius:0;border-bottom:2px solid transparent;}
+.tab.activa{color:var(--primary);border-bottom-color:var(--primary);}
+.panel{display:none;padding:20px 24px;} .panel.activa{display:block;}
+.tarjetas{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:14px;}
+.tarjeta{background:var(--card);border:1px solid #bfdbfe;border-left:5px solid #2563eb;border-radius:8px;padding:14px 16px;cursor:pointer;}
+.tarjeta .n{font-size:30px;font-weight:700;color:#1e3a8a;} .tarjeta .t{font-size:13px;color:var(--muted);}
+.tarjeta.aviso{border-left-color:#d97706;background:#fffbeb;} .tarjeta.ok{border-left-color:#16a34a;}
+.barra{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:14px;}
+table{width:100%;border-collapse:collapse;background:var(--card);border:1px solid #bfdbfe;border-radius:8px;overflow:hidden;font-size:13px;}
+th{background:#dbeafe;color:#1e3a8a;text-align:left;padding:9px 8px;} td{padding:8px;border-top:1px solid #dbeafe;vertical-align:top;}
+tr.sin td:first-child{border-left:5px solid #d97706;} tr.con td:first-child{border-left:5px solid #16a34a;}
+tr.dia th{background:#eff6ff;font-size:12px;}
+tr.hecha td{background:#dcfce7;} tr.hecha td:first-child{border-left:5px solid #15803d;}
+tr.hecha.conincid td:first-child{border-left-color:#dc2626;} tr.incid td{background:#fee2e2;} tr.incid td:first-child{border-left:5px solid #dc2626;}
+.etq{display:inline-block;border-radius:10px;padding:1px 8px;font-size:12px;font-weight:600;white-space:nowrap;}
+.etq.ok{background:#bbf7d0;color:#14532d;} .etq.fact{background:#e0e7ff;color:#3730a3;} .etq.nofact{background:#fef3c7;color:#92400e;} .etq.inc{background:#fecaca;color:#991b1b;}
+tr.urg td{background:#fef3c7;} tr.urg td:first-child{border-left:5px solid #f59e0b;} .etq.urg{background:#f59e0b;color:#451a03;}
+.urg-mot{color:#92400e;font-size:12px;font-weight:600;}
+.chip{display:inline-block;background:#dbeafe;color:#1e3a8a;border-radius:12px;padding:2px 4px 2px 10px;margin:0 4px 4px 0;font-size:12px;}
+.chip button{background:none;color:#1e3a8a;padding:0 6px;font-size:14px;}
+.muted{color:var(--muted);font-size:13px;}
+tr.eq td{background:#eff6ff;border-top:2px solid #93c5fd;}
+#overlay{display:none;position:fixed;inset:0;background:rgba(0,0,0,.2);z-index:30;}
+#detalle{display:none;position:fixed;top:0;right:0;bottom:0;width:min(780px,100vw);background:var(--card);border-left:1px solid var(--border);box-shadow:-10px 0 30px -20px rgba(0,0,0,.3);z-index:31;padding:20px;overflow-y:auto;}
+.tarjeta{transition:box-shadow .1s;} .tarjeta:hover{box-shadow:0 4px 12px -6px rgba(30,64,175,.6);}
+.caja{background:var(--card);border:1px dashed #93c5fd;border-radius:8px;padding:16px;max-width:760px;line-height:1.5;}
+td.num,th.num{text-align:right;white-space:nowrap;}
+tr.sub td{background:#f8fafc;font-weight:600;border-top:1px solid #93c5fd;}
+tr.tot td{background:#dbeafe;font-weight:700;border-top:2px solid #2563eb;}
+#cab_imp{display:none;}
+@media print{
+  #toolbar,.barra,.noprint,#hoja_msg{display:none !important;}
+  body{background:#fff;font-size:11px;} .panel{padding:0;}
+  #cab_imp{display:block;font-size:15px;font-weight:700;margin-bottom:8px;}
+  table{font-size:10.5px;border:none;} th,td{padding:3px 4px;}
+  tr.eq,tr.dia,tr.sub,tr.tot{break-inside:avoid;} tr{break-inside:avoid;}
+  @page{size:A4 landscape;margin:10mm;}
+}
+</style>
+<link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="apple-touch-icon.png"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="ALMMA"><script src="pwa.js" defer></script>
+<link rel="stylesheet" href="estilo_oficina.css">
+<script src="volver.js" defer></script>
+</head>
+<body>
+<div id="toolbar">
+  <button class="secondary" onclick="location.href='inicio.html'">🏠 Inicio</button>
+  <button class="secondary" onclick="location.href='pedidos.html'">Ordenes</button>
+  <button class="secondary" onclick="location.href='recepcion.html'">Consulta almacén</button>
+  <button class="secondary" onclick="window.location.href='entrada_albaranes.html'">Entrada por albarán</button>
+  <button class="secondary" onclick="location.href='planificar.html'">📍 Planificar montajes</button>
+  <button class="secondary" id="btn_modo_mont" style="display:none" onclick="location.href='mi-dia.html'">📱 Modo montador</button>
+  <button class="secondary" onclick="location.href='deca.html'">DeCA</button>
+  <button class="secondary" onclick="location.href='facturas.html'">Facturación</button>
+  <button class="secondary" id="btn_admin" style="display:none" onclick="location.href='admin.html'">Administración</button>
+  <div class="spacer"></div>
+  <span id="quien" class="muted"></span>
+  <button class="secondary" onclick="logout()">Salir</button>
+</div>
+
+<div class="panel activa" id="p_montajes">
+  <div class="barra">
+    <button class="secondary" onclick="moverSemana(-1)">&larr; Semana anterior</button>
+    <b id="rango_semana"></b>
+    <button class="secondary" onclick="moverSemana(1)">Semana siguiente &rarr;</button>
+    <button class="secondary" onclick="moverSemana(0)">Hoy</button>
+    <button class="secondary" onclick="verAyer()">Ayer</button>
+    <button class="secondary" onclick="imprimirListado()">🖨 Imprimir listado (PDF)</button>
+    <select id="f_dia" onchange="pintarMontajes()"><option value="">Todos los días</option></select>
+    <select id="f_eq" onchange="pintarMontajes()"><option value="">Todos los equipos</option></select>
+    <label class="muted" id="l_mios" style="display:none"><input type="checkbox" id="solo_mios" onchange="pintarMontajes()"> <b>Solo mis montajes</b></label>
+    <label class="muted"><input type="checkbox" id="solo_sin" onchange="pintarMontajes()"> Solo sin montador</label>
+    <label class="muted" title="Quita de la lista (y del listado impreso) las órdenes que ya están montadas"><input type="checkbox" id="ocultar_hechas" onchange="guardarOcultar(); pintarMontajes()"> Ocultar las ya montadas</label>
+  </div>
+  <div id="hoja_msg" class="muted" style="margin-bottom:10px"></div>
+  <div id="cab_imp"></div>
+  <div id="montajes_tabla"><span class="muted">Cargando...</span></div>
+</div>
+
+<script>
+const client = supabase.createClient("https://gdwrbhcklpemxseudchu.supabase.co","eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Imdkd3JiaGNrbHBlbXhzZXVkY2h1Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTYyMzAzNjYsImV4cCI6MjExMTgwNjM2Nn0.p-TuVZbvDFs4WcYtzMXnzBIxidwH5fNpW_K76vjhBJ0");
+let camiones = [], rutasCam = {};
+let miMontador = null, montadores = [], semanaIni = lunes(new Date()), ordenesSemana = [];
+
+function lunes(d){ d = new Date(d.getFullYear(), d.getMonth(), d.getDate()); const w = (d.getDay()+6)%7; d.setDate(d.getDate()-w); return d; }
+function iso(d){ return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0"); }
+function esc(t){ return String(t ?? "").replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c])); }
+async function logout(){ await client.auth.signOut(); location.href = "login.html"; }
+
+async function iniciar(){
+  const { data:{ user } } = await client.auth.getUser();
+  if (!user) { location.href = "login.html"; return; }
+  const { data: st } = await client.from("staff").select("nombre, solo_deca, solo_montajes, es_admin, es_montador").eq("user_id", user.id).maybeSingle();
+  if (!st || st.solo_deca || st.solo_montajes) { location.href = "login.html"; return; }
+  document.getElementById("quien").textContent = st.nombre || user.email;
+  if (st.es_admin) document.getElementById("btn_admin").style.display = "";
+  if (st.es_montador) document.getElementById("btn_modo_mont").style.display = "";
+  const r = await client.from("montadores").select("id, nombre, nombre_completo, dni, activo, especial, staff_user_id").eq("activo", true).order("especial").order("nombre");
+  montadores = r.data || [];
+  try { const c = await client.from("camiones").select("id, matricula, nombre").eq("activo", true).order("matricula"); camiones = c.data || []; } catch(_){}
+  miMontador = (montadores.find(m => m.staff_user_id === user.id) || {}).id || null;
+  if (miMontador) document.getElementById("l_mios").style.display = "";
+  cargarMontajes();
+}
+
+/* ---------- Montajes de la semana ---------- */
+function moverSemana(n){ semanaIni = n === 0 ? lunes(new Date()) : new Date(semanaIni.getFullYear(), semanaIni.getMonth(), semanaIni.getDate() + 7*n); cargarMontajes(); }
+async function cargarMontajes(){
+  const fin = new Date(semanaIni.getFullYear(), semanaIni.getMonth(), semanaIni.getDate()+7);
+  document.getElementById("rango_semana").textContent = semanaIni.toLocaleDateString("es-ES") + " – " + new Date(+fin-864e5).toLocaleDateString("es-ES");
+  const { data, error } = await client.from("ordenes")
+    .select("anyo, orden, nombre_cli, localidad_cli, estado, con_incidencia, fecha_prev_montaje, fecha_montaje, horamont, importe_cobrado, tipo_cobro, facturada, anyo_factura, serie_factura, numero_factura, ordenes_montadores(montador_id), linorden(tipolinea, importe_cobrar, facturada, facturada_anyo, facturada_serie, facturada_factura)")
+    .gte("fecha_prev_montaje", iso(semanaIni)).lt("fecha_prev_montaje", iso(fin)).order("fecha_prev_montaje");
+  if (error) { document.getElementById("montajes_tabla").innerHTML = '<span class="muted">Error: '+esc(error.message)+'</span>'; return; }
+  ordenesSemana = data || []; rutasCam = {}; urgentes = {};
+  try {   // ⚡ pedidos urgentes (planificar_urgentes, SQL 135): se marcan en la ficha de la orden o en Planificar
+    const ru = await client.from("planificar_urgentes").select("anyo, orden, motivo");
+    (ru.data || []).forEach(u => urgentes[u.anyo + "/" + u.orden] = u);
+  } catch(_){}
+  try { const rc = await client.from("rutas_camion").select("dia, equipo, camion_id").gte("dia", iso(semanaIni)).lt("dia", iso(fin)); (rc.data || []).forEach(x => rutasCam[x.dia + "|" + x.equipo] = x.camion_id); } catch(_){}
+  cobros = {};
+  try {
+    const porAnyo = {}; ordenesSemana.forEach(o => (porAnyo[o.anyo] ||= []).push(o.orden));
+    for (const [a, lst] of Object.entries(porAnyo)) {
+      const rc2 = await client.from("cobros_orden").select("anyo, orden, importe, forma").eq("anyo", +a).in("orden", lst);
+      (rc2.data || []).forEach(c => { const k = c.anyo + "/" + c.orden; (cobros[k] ||= []).push(c); });
+    }
+  } catch(_){}
+  rellenarFiltros(); pintarMontajes();
+}
+let cobros = {}, urgentes = {};
+const urgente = o => montada(o) ? null : urgentes[o.anyo + "/" + o.orden];   // una ya montada no se resalta
+function verAyer(){
+  const a = new Date(); a.setDate(a.getDate()-1);
+  semanaIni = lunes(a);
+  cargarMontajes().then(() => { const f = document.getElementById("f_dia"), v = iso(a); if ([...f.options].some(o => o.value === v)) { f.value = v; pintarMontajes(); } });
+}
+const eur = n => (Number(n)||0).toLocaleString("es-ES",{minimumFractionDigits:2,maximumFractionDigits:2}) + " €";
+function importeOrden(o){ return (o.linorden||[]).filter(l => l.tipolinea === 4).reduce((s,l) => s + (Number(l.importe_cobrar)||0), 0); }
+// lo cobrado al cliente: lo apuntado por el montador (efectivo / datáfono) o, si no hay, lo que figura en la orden
+function cobroOrden(o){
+  const c = cobros[o.anyo + "/" + o.orden] || [];
+  let ef = 0, da = 0, otro = 0, otroTxt = "";
+  c.forEach(x => { if (x.forma === "efectivo") ef += Number(x.importe)||0; else da += Number(x.importe)||0; });
+  if (!c.length && Number(o.importe_cobrado) > 0) {
+    const f = String(o.tipo_cobro || "").toLowerCase();
+    if (f === "e" || f.includes("efect")) ef = Number(o.importe_cobrado); else if (f === "da" || f.includes("dat")) da = Number(o.importe_cobrado);
+    else { otro = Number(o.importe_cobrado); otroTxt = o.tipo_cobro || "sin forma"; }
+  }
+  return { ef, da, otro, otroTxt };
+}
+function textoCobro(c){
+  const p = [];
+  if (c.ef) p.push("Efectivo " + eur(c.ef)); if (c.da) p.push("Datáfono " + eur(c.da)); if (c.otro) p.push(esc(c.otroTxt) + " " + eur(c.otro));
+  return p.length ? p.join("<br>") : '<span class="muted">—</span>';
+}
+const SIN_EQ = "SIN MONTADOR";
+function rellenarFiltros(){
+  const fd = document.getElementById("f_dia"), fe = document.getElementById("f_eq"), antD = fd.value, antE = fe.value;
+  const dias = [...new Set(ordenesSemana.map(o => String(o.fecha_prev_montaje).slice(0,10)))].sort();
+  const eqs = [...new Set(ordenesSemana.map(claveEquipo))].sort((a,b) => (a === SIN_EQ) - (b === SIN_EQ) || a.localeCompare(b));
+  fd.innerHTML = '<option value="">Todos los días</option>' + dias.map(d => '<option value="'+d+'">'+new Date(d+"T12:00").toLocaleDateString("es-ES",{weekday:"long",day:"numeric",month:"long"})+'</option>').join("");
+  fe.innerHTML = '<option value="">Todos los equipos</option>' + eqs.map(e => '<option value="'+esc(e)+'">'+esc(e)+'</option>').join("");
+  if (dias.includes(antD)) fd.value = antD; if (eqs.includes(antE)) fe.value = antE;
+}
+function claveEquipo(o){
+  const nom = Object.fromEntries(montadores.map(m => [m.id, m.nombre]));
+  const n = o.ordenes_montadores.map(a => (nom[a.montador_id] || "?").toUpperCase()).sort();
+  return n.length ? n.join("/") : SIN_EQ;
+}
+const porHora = (a,b) => (a.horamont || "99").localeCompare(b.horamont || "99") || a.orden - b.orden;
+const horaPdf = h => h ? String(h).replace(/:00/g, "").replace(/^0(\d)/, "$1").replace(/-0(\d)/, "-$1") : "-";   // «16:00-18:00» → «16-18» (la columna del PDF es estrecha)
+// ya montada: completada (o el estado antiguo terminado_incidencia) o con fecha de montaje real
+const montada = o => o.estado === "completado" || o.estado === "terminado_incidencia" || !!o.fecha_montaje;
+// números de factura de la orden (línea a línea si se facturó desde la web; si no, el de la cabecera del programa antiguo)
+function facturasOrden(o){
+  const s = new Set((o.linorden || []).filter(l => l.facturada && l.facturada_factura).map(l => l.facturada_serie + "-" + l.facturada_anyo + "/" + l.facturada_factura));
+  if (!s.size && o.facturada === "S" && Number(o.numero_factura) > 0) s.add(o.serie_factura + "-" + o.anyo_factura + "/" + o.numero_factura);
+  return [...s];
+}
+const ESTADOS = { en_proceso:"En proceso", recepcionado_parcial:"Recepción parcial", recepcionado_total:"Recepcionada", agendado:"Agendada", completado:"Completada", incidencia:"Incidencia", terminado_incidencia:"Completada" };
+function celdaEstado(o){
+  if (!montada(o)) return o.estado === "incidencia" ? '<span class="etq inc">⚠ Incidencia</span>' : esc(ESTADOS[o.estado] || o.estado);
+  const inc = o.con_incidencia || o.estado === "terminado_incidencia";
+  const f = facturasOrden(o);
+  return '<span class="etq ok">✔ Montada' + (inc ? ' ⚠' : '') + '</span>' + (inc ? '<br><span class="muted">con incidencia</span>' : '') + '<br>' +
+    (f.length ? '<span class="etq fact" title="Factura">Facturada ' + esc(f.join(", ")) + '</span>' : '<span class="etq nofact">Sin facturar</span>');
+}
+function guardarOcultar(){ try { localStorage.setItem("almma_rutas_ocultar_hechas", document.getElementById("ocultar_hechas").checked ? "1" : ""); } catch(_){} }
+try { if (localStorage.getItem("almma_rutas_ocultar_hechas") === "1") document.getElementById("ocultar_hechas").checked = true; } catch(_){}
+function filasFiltradas(){
+  const soloSin = document.getElementById("solo_sin").checked, fDia = document.getElementById("f_dia").value, fEq = document.getElementById("f_eq").value;
+  const soloMios = document.getElementById("solo_mios").checked, ocultar = document.getElementById("ocultar_hechas").checked;
+  return ordenesSemana.filter(o => (!ocultar || !montada(o)) && (!soloSin || (!o.ordenes_montadores.length && !montada(o))) &&(!soloMios || o.ordenes_montadores.some(a => a.montador_id === miMontador)) && (!fDia || String(o.fecha_prev_montaje).slice(0,10) === fDia) && (!fEq || claveEquipo(o) === fEq));
+}
+function pintarMontajes(){
+  const soloSin = document.getElementById("solo_sin").checked, nom = Object.fromEntries(montadores.map(m => [m.id, m.nombre]));
+  const fDia = document.getElementById("f_dia").value, fEq = document.getElementById("f_eq").value;
+  const soloMios = document.getElementById("solo_mios").checked;
+  const filas = filasFiltradas();
+  if (!filas.length) { document.getElementById("montajes_tabla").innerHTML = '<span class="muted">No hay montajes con esos criterios.</span>'; return; }
+  const dias = [...new Set(filas.map(o => String(o.fecha_prev_montaje).slice(0,10)))].sort();
+  let h = '<table><tr><th>Hora</th><th>Orden</th><th>Cliente</th><th>Localidad</th><th>Estado</th><th>Montadores</th><th class="num">Importe (líneas 4)</th><th>Cobrado al cliente</th><th class="noprint">Añadir</th></tr>';
+  for (const d of dias) {
+    h += '<tr class="dia"><th colspan="9">'+new Date(d+"T12:00").toLocaleDateString("es-ES",{weekday:"long",day:"numeric",month:"long"})+'</th></tr>';
+    const delDia = filas.filter(o => String(o.fecha_prev_montaje).slice(0,10) === d);
+    const equipos = [...new Set(delDia.map(claveEquipo))].sort((a,b) => (a === SIN_EQ) - (b === SIN_EQ) || a.localeCompare(b));
+    for (const eq of equipos) {
+      const delEq = delDia.filter(o => claveEquipo(o) === eq).sort(porHora);
+      const selCam = eq === SIN_EQ ? '' : ' <span class="noprint">Camión: <select data-d="'+d+'" data-e="'+esc(eq)+'" onchange="elegirCamion(this)"><option value="">— sin elegir —</option>'+
+        camiones.map(c => '<option value="'+c.id+'"'+(rutasCam[d+"|"+eq] === c.id ? ' selected' : '')+'>'+esc(c.matricula + (c.nombre ? " · " + c.nombre : ""))+'</option>').join("")+'</select></span> ';
+      h += '<tr class="eq"><td colspan="9"><b>'+esc(eq)+'</b> <span class="muted">· '+delEq.length+' montaje'+(delEq.length>1?'s':'')+'</span> '+selCam+
+        (eq !== SIN_EQ ? '<button class="secondary noprint" onclick="imprimirHoja(\''+d+'\',\''+eq.replace(/'/g,"")+'\',this,false)" title="Borrador para revisar: sin QR y NO se envía a DeCA">Imprimir borrador</button> <button class="noprint" onclick="imprimirHoja(\''+d+'\',\''+eq.replace(/'/g,"")+'\',this,true)" title="Lo envía a DeCA (el montador lo ve) y abre el PDF con QR para imprimir">Enviar a DeCA e imprimir (con QR)</button>' : '')+'</td></tr>';
+      for (const o of delEq) {
+        const hecha = montada(o);
+        // una orden ya montada no se toca desde aquí: el equipo que fue queda fijo (si hay que cambiarlo, desde Órdenes)
+        const asig = o.ordenes_montadores.map(a => '<span class="chip"'+(hecha ? ' style="padding-right:10px"' : '')+'>'+esc(nom[a.montador_id] || "?")+(hecha ? '' : '<button title="Quitar" onclick="quitar('+o.anyo+','+o.orden+',\''+a.montador_id+'\')">×</button>')+'</span>').join("");
+        const opts = montadores.filter(m => !o.ordenes_montadores.some(a => a.montador_id === m.id)).map(m => '<option value="'+m.id+'">'+esc(m.nombre)+'</option>').join("");
+        const clase = hecha ? 'hecha' + (o.con_incidencia || o.estado === "terminado_incidencia" ? ' conincid' : '') : o.estado === "incidencia" ? 'incid' : (o.ordenes_montadores.length ? 'con' : 'sin');
+        const anadirTd = hecha ? '<span class="muted" title="Ya montada: no se asignan montadores">—</span>' : '<select onchange="anadir('+o.anyo+','+o.orden+',this)"><option value="">Elegir...</option>'+opts+'</select>';
+        const u = urgente(o);
+        h += '<tr class="'+clase+(u ? ' urg' : '')+'"><td><b>'+esc(o.horamont || "—")+'</b></td><td><a href="pedidos.html?anyo='+o.anyo+'&orden='+o.orden+'">'+o.anyo+'/'+o.orden+'</a>'+(u ? '<br><span class="etq urg" title="Pedido urgente">⚡ URGENTE</span>'+(u.motivo ? '<div class="urg-mot">'+esc(u.motivo)+'</div>' : '') : '')+'</td><td>'+esc(o.nombre_cli)+'</td><td>'+esc(o.localidad_cli)+'</td><td>'+celdaEstado(o)+'</td><td>'+(asig||'<span class="muted">Sin montador</span>')+'</td><td class="num">'+eur(importeOrden(o))+'</td><td>'+textoCobro(cobroOrden(o))+'</td><td class="noprint">'+anadirTd+'</td></tr>';
+      }
+      h += filaSuma("Subtotal " + eq, delEq, "sub");
+    }
+    h += filaSuma("TOTAL DÍA " + new Date(d+"T12:00").toLocaleDateString("es-ES",{weekday:"long",day:"numeric",month:"long"}), delDia, "tot");
+  }
+  document.getElementById("cab_imp").textContent = "ALMMA · Listado de montajes · " + (fDia ? new Date(fDia+"T12:00").toLocaleDateString("es-ES",{weekday:"long",day:"numeric",month:"long",year:"numeric"}) : document.getElementById("rango_semana").textContent);
+  document.getElementById("montajes_tabla").innerHTML = h + '</table>';
+}
+function filaSuma(titulo, ords, clase){
+  const imp = ords.reduce((s,o) => s + importeOrden(o), 0), c = ords.map(cobroOrden);
+  const ef = c.reduce((s,x) => s + x.ef, 0), da = c.reduce((s,x) => s + x.da, 0), ot = c.reduce((s,x) => s + x.otro, 0);
+  const txt = ['Efectivo '+eur(ef), 'Datáfono '+eur(da)].concat(ot ? ['Otros '+eur(ot)] : []).join("<br>");
+  return '<tr class="'+clase+'"><td colspan="6">'+esc(titulo)+' <span class="muted">· '+ords.length+' montaje'+(ords.length>1?'s':'')+'</span></td><td class="num">'+eur(imp)+'</td><td>'+txt+'</td><td class="noprint"></td></tr>';
+}
+async function elegirCamion(sel){
+  const dia = sel.dataset.d, equipo = sel.dataset.e;
+  const { error } = await client.from("rutas_camion").upsert({ dia, equipo, camion_id: sel.value || null });
+  if (error) { alert("No se pudo guardar el camión: " + error.message); return; }
+  rutasCam[dia + "|" + equipo] = sel.value || null;
+}
+async function anadir(anyo, orden, sel){
+  if (!sel.value) return;
+  const { data:{ user } } = await client.auth.getUser();
+  const { error } = await client.from("ordenes_montadores").insert({ anyo, orden, montador_id: sel.value, asignado_por: user.id });
+  if (error) alert("No se pudo asignar: " + error.message); else cargarMontajes();
+}
+async function quitar(anyo, orden, mid){
+  const { error } = await client.from("ordenes_montadores").delete().eq("anyo", anyo).eq("orden", orden).eq("montador_id", mid);
+  if (error) alert("No se pudo quitar: " + error.message); else cargarMontajes();
+}
+
+/* ---------- Listado en PDF (vale desde el móvil: se abre en el visor y se imprime o comparte desde ahí) ---------- */
+async function imprimirListado(){
+  const w = ventanaPrevia();
+  try {
+    const filas = filasFiltradas();
+    if (!filas.length) throw new Error("No hay montajes con esos criterios");
+    const nom = Object.fromEntries(montadores.map(m => [m.id, m.nombre]));
+    const { PDFDocument, StandardFonts, rgb } = PDFLib, doc = await PDFDocument.create();
+    const F = await doc.embedFont(StandardFonts.Helvetica), B = await doc.embedFont(StandardFonts.HelveticaBold);
+    const W = 842, H = 595, M = 28, X = { hora:M, orden:62, cli:118, loc:330, mon:450, imp:600, cob:690 };
+    const fmt = n => (Number(n)||0).toLocaleString("es-ES",{minimumFractionDigits:2,maximumFractionDigits:2}) + " EUR";
+    const fDia = document.getElementById("f_dia").value;
+    const titulo = "ALMMA - Listado de montajes - " + (fDia ? new Date(fDia+"T12:00").toLocaleDateString("es-ES",{weekday:"long",day:"numeric",month:"long",year:"numeric"}) : document.getElementById("rango_semana").textContent);
+    let page, y;
+    const t = (s, x, yy, sz = 8.5, f = F) => page.drawText(limpiar(s), { x, y: yy, size: sz, font: f, color: rgb(0,0,0) });
+    const cobroTxt = c => [c.ef ? "Efectivo " + fmt(c.ef) : "", c.da ? "Datafono " + fmt(c.da) : "", c.otro ? limpiar(c.otroTxt) + " " + fmt(c.otro) : ""].filter(Boolean);
+    const cabecera = () => {
+      page = doc.addPage([W, H]); t(titulo, M, H-30, 13, B); t("Impreso el " + new Date().toLocaleString("es-ES"), M, H-44, 8);
+      y = H-64; page.drawRectangle({ x: M, y: y-4, width: W-2*M, height: 14, color: rgb(.86,.92,.99) });
+      [["HORA",X.hora],["ORDEN",X.orden],["CLIENTE",X.cli],["LOCALIDAD",X.loc],["MONTADORES",X.mon],["IMPORTE (L.4)",X.imp],["COBRADO",X.cob]].forEach(([s,x]) => t(s, x, y, 8, B));
+      y -= 16;
+    };
+    const hay = alto => { if (y - alto < 30) cabecera(); };
+    const suma = (txt, ords, fondo) => {
+      const imp = ords.reduce((s,o) => s + importeOrden(o), 0), c = ords.map(cobroOrden);
+      const ef = c.reduce((s,x) => s + x.ef, 0), da = c.reduce((s,x) => s + x.da, 0), ot = c.reduce((s,x) => s + x.otro, 0);
+      const lin = ["Efectivo " + fmt(ef), "Datafono " + fmt(da)].concat(ot ? ["Otros " + fmt(ot)] : []);
+      hay(12 + lin.length * 10);
+      page.drawRectangle({ x: M, y: y - lin.length*10 + 6, width: W-2*M, height: lin.length*10 + 4, color: fondo });
+      t(txt + " - " + ords.length + " montaje" + (ords.length>1?"s":""), M+4, y, 9, B); t(fmt(imp), X.imp, y, 9, B);
+      lin.forEach((s,i) => t(s, X.cob, y - i*10, 8.5, B)); y -= lin.length*10 + 6;
+    };
+    cabecera();
+    const dias = [...new Set(filas.map(o => String(o.fecha_prev_montaje).slice(0,10)))].sort();
+    for (const d of dias) {
+      const delDia = filas.filter(o => String(o.fecha_prev_montaje).slice(0,10) === d);
+      hay(40); t(new Date(d+"T12:00").toLocaleDateString("es-ES",{weekday:"long",day:"numeric",month:"long"}).toUpperCase(), M, y, 10, B); y -= 14;
+      const equipos = [...new Set(delDia.map(claveEquipo))].sort((a,b) => (a === SIN_EQ) - (b === SIN_EQ) || a.localeCompare(b));
+      for (const eq of equipos) {
+        const delEq = delDia.filter(o => claveEquipo(o) === eq).sort(porHora);
+        hay(40); t(eq, M, y, 9.5, B); const cam = camiones.find(c => c.id === rutasCam[d+"|"+eq]); if (cam) t("Camion: " + cam.matricula, X.loc, y, 8.5); y -= 13;
+        for (const o of delEq) {
+          const cli = envolver(F, 8.5, o.nombre_cli || "", 205), loc = envolver(F, 8.5, o.localidad_cli || "", 112);
+          const mon = envolver(F, 8.5, o.ordenes_montadores.map(a => nom[a.montador_id] || "?").join(", ") || "Sin montador", 142), cob = cobroTxt(cobroOrden(o));
+          const u = urgente(o), n = Math.max(cli.length, loc.length, mon.length, cob.length, u ? 2 : 1); hay(n * 10.5 + 4);
+          if (u) { page.drawRectangle({ x: M, y: y - (n-1)*10.5 - 3, width: W-2*M, height: n*10.5 + 1, color: rgb(1,.93,.7) }); t("URGENTE", X.orden, y - 10.5, 8, B); }
+          t(horaPdf(o.horamont), X.hora, y, 8.5, B); t(o.anyo + "/" + o.orden, X.orden, y, 8.5);
+          cli.forEach((s,i) => t(s, X.cli, y - i*10.5)); loc.forEach((s,i) => t(s, X.loc, y - i*10.5)); mon.forEach((s,i) => t(s, X.mon, y - i*10.5));
+          t(fmt(importeOrden(o)), X.imp, y); (cob.length ? cob : ["-"]).forEach((s,i) => t(s, X.cob, y - i*10.5));
+          y -= n * 10.5 + 3; page.drawLine({ start:{x:M,y:y+5}, end:{x:W-M,y:y+5}, thickness:.3, color:rgb(.8,.8,.8) });
+        }
+        suma("Subtotal " + eq, delEq, rgb(.95,.97,1)); y -= 4;
+      }
+      suma("TOTAL DIA", delDia, rgb(.86,.92,.99)); y -= 10;
+    }
+    doc.getPages().forEach((p,i,a) => p.drawText("Pagina " + (i+1) + " de " + a.length, { x: W-M-70, y: 14, size: 8, font: F }));
+    const bytes = await doc.save();
+    await abrirPdf(new Blob([bytes], { type: "application/pdf" }), "listado_montajes_" + (fDia || iso(semanaIni)) + ".pdf", w);
+  } catch (e) { if (w) w.close(); alert("No se pudo crear el listado: " + (e.message || e)); }
+}
+
+/* ---------- Hoja de reparto de un equipo (PDF con QR, se guarda como los DeCA) ---------- */
+function generarQrDataUrl(texto, tamano){
+  const c = document.createElement("div"); c.style.display = "none"; document.body.appendChild(c);
+  new QRCode(c, { text: texto, width: tamano, height: tamano, correctLevel: QRCode.CorrectLevel.M });
+  const url = c.querySelector("canvas").toDataURL("image/png"); document.body.removeChild(c); return url;
+}
+const limpiar = t => String(t ?? "").replace(/[‘’]/g,"'").replace(/[“”]/g,'"').replace(/[–—]/g,"-").replace(/\s+/g," ").trim().replace(/[^\x20-\x7E\xA0-\xFF]/g,"?");
+function envolver(font, size, texto, ancho){
+  const out = []; let cur = "";
+  for (const w of limpiar(texto).split(" ")) {
+    const t = cur ? cur + " " + w : w;
+    if (font.widthOfTextAtSize(t, size) <= ancho || !cur) cur = t; else { out.push(cur); cur = w; }
+  }
+  if (cur) out.push(cur); return out.length ? out : [""];
+}
+async function imprimirHoja(dia, equipo, btn, enviar){
+  const nombreDeca = "Hoja " + equipo + " " + new Date(dia+"T12:00").toLocaleDateString("es-ES");
+  if (enviar) {   // aviso para no duplicar: ya hay una hoja de este equipo y día en DeCA
+    const { data: ya } = await client.from("deca_documentos").select("id").eq("nombre", nombreDeca).limit(1);
+    if (ya && ya.length && !confirm("Ya hay una hoja de " + equipo + " de ese día enviada a DeCA.\n\nSi continúas, se enviará OTRA más (la anterior se queda).\n\n¿Enviar de todos modos?")) return;
+  }
+  const txtBtn = btn.textContent; btn.disabled = true; btn.textContent = "Generando...";
+  const w = enviar ? null : ventanaPrevia();   // ventana abierta ya (con el clic) para que el navegador no la bloquee
+  try {
+    const ords = ordenesSemana.filter(o => String(o.fecha_prev_montaje).slice(0,10) === dia && claveEquipo(o) === equipo).sort(porHora);
+    const porAnyo = {}; ords.forEach(o => (porAnyo[o.anyo] ||= []).push(o.orden));
+    let det = [];
+    for (const [a, lst] of Object.entries(porAnyo)) {
+      const { data, error } = await client.from("ordenes")
+        .select("anyo, orden, nombre_cli, telefono_cli, telefono2_cli, domicilio_cli, localidad_cli, num_pedido, horamont, obs_albaran, observaciones, tiendas(nombre), linorden(linea, tipolinea, descripcion, cantidad, ubicacion, bultos, peso_kg, proveedor)")
+        .eq("anyo", +a).in("orden", lst);
+      if (error) throw error; det.push(...data);
+    }
+    det.sort((a,b) => porHora(b,a));   // al revés que la entrega: lo primero que se carga en el camión es lo último que se entrega
+    const codigos = [...new Set(det.flatMap(o => o.linorden.map(l => l.proveedor)).filter(Boolean))];
+    const fab = {};
+    if (codigos.length) { const { data } = await client.from("fabricantes").select("codigo, nombre").in("codigo", codigos); (data||[]).forEach(f => fab[f.codigo] = f.nombre); }
+
+    const pesoTotal = Math.round(det.reduce((s, o) => s + o.linorden.filter(l => l.tipolinea !== 4).reduce((a, l) => a + (Number(l.peso_kg) || 0), 0), 0) * 100) / 100;
+    const ids = new Set(ords.flatMap(o => o.ordenes_montadores.map(a => a.montador_id)));
+    const personas = montadores.filter(m => ids.has(m.id)).slice(0, 4).map(m => (m.nombre_completo || m.nombre) + (m.dni ? "  -  DNI " + m.dni : ""));
+    const cam = camiones.find(c => c.id === rutasCam[dia + "|" + equipo]);
+    const { data:{ user } } = await client.auth.getUser();
+    const ruta = Date.now() + "-" + crypto.randomUUID().slice(0, 8) + "-HOJA_" + equipo.replace(/[^A-Za-z0-9._-]/g, "_") + "_" + dia + ".pdf";
+    // El almacén de DeCA es privado (desde el 28-11-2026): el QR lleva un enlace firmado que caduca a los DIAS_QR_DECA días.
+    // Para firmarlo el archivo tiene que existir: se sube un PDF vacío y luego se sustituye por la hoja de verdad.
+    const DIAS_QR_DECA = 30;
+    let urlPublica = null;
+    if (enviar) {
+      const { error: e0 } = await client.storage.from("deca-documentos").upload(ruta, new Blob(["%PDF-1.4\n%%EOF"], { type:"application/pdf" }), { contentType:"application/pdf" });
+      if (e0) throw e0;
+      const { data: sg, error: es } = await client.storage.from("deca-documentos").createSignedUrl(ruta, DIAS_QR_DECA * 86400);
+      if (es) { await client.storage.from("deca-documentos").remove([ruta]); throw es; }
+      urlPublica = sg.signedUrl;
+    }
+
+    const { PDFDocument, StandardFonts, rgb } = PDFLib, doc = await PDFDocument.create();
+    const F = await doc.embedFont(StandardFonts.Helvetica), B = await doc.embedFont(StandardFonts.HelveticaBold);
+    const qr = enviar ? await doc.embedPng(await fetch(generarQrDataUrl(urlPublica, 300)).then(r => r.arrayBuffer())) : null;
+    const W = 842, H = 595, M = 30, fechaLarga = new Date(dia + "T12:00").toLocaleDateString("es-ES", { weekday:"long", day:"numeric", month:"long", year:"numeric" });
+    const COL = { hora:M, orden:66, pedido:118, cli:222, tel:460, prov:548 }, L = { bul:66, ubi:100, desc:178, cant:500, fab:540 };
+    // hasta el 05/06/2026 la empresa facturaba con el CIF de la sociedad; desde el 06/06/2026 con el de Arturo Vera Sierra
+    const cif = dia >= "2026-06-06" ? "22690383D - Arturo Vera Sierra" : "E98819030";
+    let page, y;
+    const t = (s, x, yy, sz = 8.5, f = F) => page.drawText(limpiar(s), { x, y: yy, size: sz, font: f, color: rgb(0,0,0) });
+    const nueva = () => {
+      page = doc.addPage([W, H]);
+      t("C/.San Isidro 73 - 46133 - Meliana - Valencia   CIF: " + cif, M, H-30, 8);
+      t("ALBARANES DIARIOS", M, H-48, 14, B); t("muebles almma", M+160, H-48, 10);
+      t(fechaLarga, M, H-64, 10); t(equipo, M, H-82, 13, B);
+      t("MONTADORES:", 400, H-38, 8, B); personas.forEach((s, i) => t(s, 400, H-50 - i*11, 9));
+      t("CAMION: " + (cam ? cam.matricula : "________________"), M+200, H-82, 11, B);
+      t("PESO TOTAL: " + pesoTotal.toLocaleString("es-ES") + " kg", M+200, H-64, 11, B);
+      if (qr) page.drawImage(qr, { x: W-M-70, y: H-M-60, width: 70, height: 70 });
+      else { t("BORRADOR", W-M-100, H-M-20, 18, B); t("sin QR · no enviado a DeCA", W-M-130, H-M-36, 9); }
+      y = H-104;
+      page.drawRectangle({ x: M, y: y-4, width: W-2*M, height: 14, color: rgb(.86,.92,.99) });
+      [["HORA",COL.hora],["ORDEN",COL.orden],["PEDIDO",COL.pedido],["CLIENTE / DIRECCIÓN",COL.cli],["TELÉFONO",COL.tel],["PROVEEDOR",COL.prov]].forEach(([s,x]) => t(s, x, y, 8, B));
+      y -= 15;
+      page.drawRectangle({ x: M, y: y-4, width: W-2*M, height: 13, color: rgb(.93,.96,1) });
+      [["BULTOS",L.bul],["UBICACIÓN",L.ubi],["DESCRIPCIÓN",L.desc],["CANT",L.cant],["FÁBRICA",L.fab]].forEach(([s,x]) => t(s, x, y, 7.5, B));
+      y -= 16;
+    };
+    nueva();
+    for (const o of det) {
+      const nom = envolver(B, 9, o.nombre_cli || "", 232), ped = envolver(F, 8.5, o.num_pedido || "", 98);
+      const dir = envolver(F, 8.5, [o.domicilio_cli, o.localidad_cli].filter(Boolean).join(" - "), 232);
+      const obs = o.obs_albaran || o.observaciones ? envolver(F, 8.5, "Observaciones: " + (o.obs_albaran || o.observaciones), 232) : [];
+      const lineas = o.linorden.filter(l => l.tipolinea !== 4).sort((a,b) => a.linea - b.linea).map(l => ({ ubi: l.ubicacion || "", desc: envolver(F, 8.5, l.descripcion || "", 320), cant: l.cantidad ?? "", fab: envolver(F, 8.5, fab[l.proveedor] || "", 210), bul: l.bultos ?? "" }));
+      const hCab = 12 + (nom.length + dir.length + obs.length) * 10.5, hLin = lineas.reduce((s,l) => s + Math.max(l.desc.length, l.fab.length) * 10.5, 0);
+      if (y - (hCab + hLin + 30) < 36 && y < H-130) nueva();
+      t(horaPdf(o.horamont), COL.hora, y, 9, B); t(o.anyo + "/" + o.orden, COL.orden, y, 9, B);
+      ped.forEach((s,i) => t(s, COL.pedido, y - i*10.5, 8.5));
+      nom.forEach((s,i) => t(s, COL.cli, y - i*10.5, 9, B));
+      [o.telefono_cli, o.telefono2_cli].filter(Boolean).forEach((s,i) => t(s, COL.tel, y - i*10.5, 8.5));
+      envolver(F, 8.5, o.tiendas?.nombre || "", 245).slice(0,2).forEach((s,i) => t(s, COL.prov, y - i*10.5, 8.5));
+      let yy = y - nom.length * 10.5 - 1; [...dir, ...obs].forEach((s,i) => { t(s, COL.cli, yy, 8.5, i >= dir.length ? B : F); yy -= 10.5; });
+      y = Math.min(yy, y - Math.max(ped.length, 2) * 10.5 - 2);
+      for (const l of lineas) {
+        if (y < 40) nueva();
+        t(String(l.bul), L.bul, y); t(l.ubi, L.ubi, y); t(String(l.cant), L.cant, y);
+        l.desc.forEach((s,i) => t(s, L.desc, y - i*10.5)); l.fab.forEach((s,i) => t(s, L.fab, y - i*10.5));
+        y -= Math.max(l.desc.length, l.fab.length) * 10.5;
+      }
+      if (y < 60) nueva();   // cuadro para anotar a mano las observaciones de ESTA orden
+      page.drawRectangle({ x: M, y: y-24, width: W-2*M, height: 26, borderColor: rgb(.45,.45,.45), borderWidth: .8 });
+      t("OBSERVACIONES:", M+4, y-7, 7.5, B); y -= 32;
+      page.drawLine({ start:{x:M,y:y+3}, end:{x:W-M,y:y+3}, thickness:.5, color:rgb(.6,.6,.6) }); y -= 10;
+    }
+    const pags = doc.getPages(); pags.forEach((p,i) => p.drawText("Página "+(i+1)+" de "+pags.length, { x: W-M-80, y: 14, size: 8, font: F }));
+    const bytes = await doc.save();
+    if (!enviar) {
+      await abrirPdf(new Blob([bytes], { type:"application/pdf" }), "BORRADOR_" + equipo.replace(/[^A-Za-z0-9._-]/g, "_") + "_" + dia + ".pdf", w);
+      document.getElementById("hoja_msg").innerHTML = 'Borrador de <b>'+esc(equipo)+'</b> abierto. No se ha enviado a DeCA: cuando esté bien, pulsa «Enviar a DeCA e imprimir».';
+      btn.disabled = false; btn.textContent = txtBtn; return;
+    }
+    const { error: eu } = await client.storage.from("deca-documentos").upload(ruta, new Blob([bytes], { type:"application/pdf" }), { contentType:"application/pdf", upsert:true });
+    if (eu) { await client.storage.from("deca-documentos").remove([ruta]); throw eu; }
+    const { error: ef } = await client.from("deca_documentos").insert({ nombre: nombreDeca, pdf_path: ruta, subido_por: user.id, fecha_documento: dia });
+    if (ef) throw ef;
+    abrirNueva(urlPublica);
+    document.getElementById("hoja_msg").innerHTML = 'Hoja de <b>'+esc(equipo)+'</b> lista: <a href="'+urlPublica+'" target="_blank">abrir PDF</a> (también está en la pantalla DeCA).';
+  } catch (e) { if (w) w.close(); alert("No se pudo generar la hoja: " + (e.message || e)); }
+  btn.disabled = false; btn.textContent = txtBtn;
+}
+
+iniciar();
+</script>
+<div style="position:fixed;left:0;right:0;bottom:0;z-index:2147483647;background:#ea580c;color:#fff;font:700 12px/1.6 sans-serif;text-align:center;pointer-events:none;opacity:.92">BASE DE PRUEBAS · datos inventados · aquí se puede probar sin miedo</div></body>
+</html>

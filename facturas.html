@@ -1,0 +1,1041 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ALMMA - Facturas emitidas</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="sesion.js"></script>
+<script src="calendario.js"></script>
+<script src="tiendas_activas.js"></script>
+<link href="https://cdn.jsdelivr.net/npm/tabulator-tables@5.6.1/dist/css/tabulator.min.css" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/tabulator-tables@5.6.1/dist/js/tabulator.min.js"></script>
+<style>
+:root{--primary:#2563eb;--bg:#f5f6fa;--card:#fff;--border:#e2e4eb;--text:#1f2430;--muted:#6b7280;}
+*{box-sizing:border-box;}
+body{margin:0;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Arial,sans-serif;background:var(--bg);color:var(--text);}
+button{background:var(--primary);color:#fff;border:none;padding:8px 16px;border-radius:6px;cursor:pointer;font-size:14px;}
+button:hover{opacity:.9;}
+button.secondary{background:#fff;color:var(--text);border:1px solid var(--border);}
+input,select{padding:8px 10px;border:1px solid var(--border);border-radius:6px;font-size:14px;font-family:inherit;}
+
+#menubar{background:#1f2430;color:#e5e7eb;display:flex;align-items:center;padding:0 12px;font-size:13px;position:relative;z-index:20;}
+#menubar .brand{font-weight:700;color:#fff;padding:10px 16px 10px 0;font-size:15px;}
+.menu-item{position:relative;}
+.menu-item > span{display:block;padding:10px 14px;cursor:pointer;}
+.menu-item:hover > span, .menu-item.abierto > span{background:#374151;}
+.menu-drop{display:none;position:absolute;top:100%;left:0;background:#fff;color:var(--text);min-width:220px;box-shadow:0 10px 30px -10px rgba(0,0,0,.4);border-radius:0 0 8px 8px;overflow:hidden;}
+.menu-item.abierto .menu-drop{display:block;}
+.menu-drop a{display:block;padding:10px 16px;color:var(--text);text-decoration:none;font-size:13px;border-bottom:1px solid var(--border);}
+.menu-drop a:hover{background:var(--bg);}
+#toolbar{display:flex;gap:8px;padding:10px 16px;background:var(--card);border-bottom:1px solid var(--border);flex-wrap:wrap;align-items:center;}
+#toolbar .spacer{flex:1;}
+
+.cat-tabs{display:flex;gap:2px;padding:12px 24px 0;border-bottom:1px solid var(--border);background:var(--card);}
+.cat-tab{background:none;border:none;color:var(--muted);padding:10px 16px;font-size:14px;font-weight:600;border-bottom:2px solid transparent;}
+.cat-tab.activa{color:var(--primary);border-bottom-color:var(--primary);}
+.cat-panel{display:none;}
+.cat-panel.activa{display:block;}
+
+.barra{display:flex;gap:10px;align-items:center;flex-wrap:wrap;padding:16px 24px;}
+.barra input{flex:1;min-width:220px;max-width:420px;}
+#filtros_articulos{align-items:flex-end;}
+#filtros_articulos label{display:block;font-size:11px;color:var(--muted);margin-bottom:4px;font-weight:600;}
+#filtros_articulos input{min-width:200px;}
+.tabla-scroll{margin:0 24px 24px;overflow-x:auto;}
+
+#overlay{display:none;position:fixed;inset:0;background:rgba(0,0,0,.15);z-index:30;}
+#panel_editar{display:none;position:fixed;top:0;right:0;bottom:0;width:min(480px,100vw);background:var(--card);border-left:1px solid var(--border);box-shadow:-10px 0 30px -20px rgba(0,0,0,.3);z-index:31;padding:24px;overflow-y:auto;}
+.campo{margin-bottom:14px;}
+.campo label{display:block;font-size:12px;color:var(--muted);margin-bottom:4px;font-weight:600;}
+.campo select,.campo input{width:100%;}
+.aviso-carga{color:var(--muted);font-size:13px;}
+#toolbar button:not([onclick="logout()"]){background:#dbeafe;color:#1e3a8a;border:1px solid #93c5fd;font-weight:600;}
+#toolbar button:not([onclick="logout()"]):hover{background:#bfdbfe;opacity:1;}
+#toolbar button.activo,#toolbar button.activo:hover{background:#1e40af;color:#fff;border:1px solid #1e3a8a;box-shadow:0 2px 6px rgba(30,64,175,.4);}
+#menubar .menu-item > span{background:#dbeafe;color:#1e3a8a;font-weight:600;margin:5px 3px;padding:6px 14px;border-radius:6px;border:1px solid #93c5fd;}
+#menubar .menu-item:hover > span,#menubar .menu-item.abierto > span{background:#bfdbfe;}
+#menubar .menu-item.activo-menu > span{background:#1e40af;color:#fff;border-color:#1e3a8a;box-shadow:0 2px 6px rgba(30,64,175,.4);}
+.menu-drop a{background:#eff6ff;color:#1e3a8a;}
+.menu-drop a:hover{background:#dbeafe;}
+.menu-drop a.activo-link{background:#1e40af;color:#fff;font-weight:600;}
+/* --- listados con el formato de las líneas de la orden: cabecera azul, filas alternas y banda de color a la izquierda --- */
+.tabulator{border:1px solid #bfdbfe;border-radius:8px;}
+.tabulator .tabulator-header{background:#dbeafe;border-bottom:2px solid #93c5fd;color:#1e3a8a;}
+.tabulator .tabulator-header .tabulator-col{background:#dbeafe;border-right:1px solid #bfdbfe;}
+.tabulator .tabulator-header .tabulator-col .tabulator-col-content{padding:9px 8px;}
+.tabulator .tabulator-header .tabulator-col .tabulator-col-title{font-weight:700;}
+.tabulator .tabulator-row{border-bottom:1px solid #dbeafe;}
+.tabulator .tabulator-row.tabulator-row-even{background:#f5f9ff;}
+.tabulator .tabulator-row:hover{background:#e0efff;}
+.tabulator .tabulator-row .tabulator-cell{padding:9px 8px;border-right:1px solid #eaf2ff;}
+.tabulator .tabulator-row .tabulator-cell:first-child{border-left:5px solid #94a3b8;}
+.tabulator .tabulator-row.est-en_proceso .tabulator-cell:first-child{border-left-color:#94a3b8;}
+.tabulator .tabulator-row.est-recepcionado_parcial .tabulator-cell:first-child{border-left-color:#eab308;}
+.tabulator .tabulator-row.est-recepcionado_total .tabulator-cell:first-child{border-left-color:#f97316;}
+.tabulator .tabulator-row.est-agendado .tabulator-cell:first-child{border-left-color:#2563eb;}
+.tabulator .tabulator-row.est-completado .tabulator-cell:first-child{border-left-color:#16a34a;}
+.tabulator .tabulator-row.est-incidencia .tabulator-cell:first-child{border-left-color:#dc2626;}
+.tabulator .tabulator-row.rec-si .tabulator-cell:first-child,.tabulator .tabulator-row.ent-exacta .tabulator-cell:first-child{border-left-color:#16a34a;}
+.tabulator .tabulator-row.rec-no .tabulator-cell:first-child{border-left-color:#d97706;background:#fffbeb;}
+.tabulator .tabulator-row.ent-deducida .tabulator-cell:first-child{border-left-color:#94a3b8;}
+.leyenda-listado{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:11px;color:#6b7280;padding:6px 24px 8px;}
+.leyenda-listado span{border-left:5px solid var(--c,#94a3b8);padding-left:6px;}
+.mini-list .item{border-left:5px solid #2563eb;background:#f9fbff;border-color:#bfdbfe;border-left-color:#2563eb;}
+.item-pendiente{border-left:5px solid #d97706 !important;background:#fffbeb !important;}
+.linea-recibida{border-left:5px solid #16a34a !important;background:#f6fef9 !important;}
+.lineas-table{width:100%;font-size:13px;border-collapse:separate;border-spacing:0;margin-top:8px;border:1px solid #bfdbfe;border-radius:8px;overflow:hidden;}
+.lineas-table th{background:#dbeafe;color:#1e3a8a;font-weight:700;padding:8px 8px;text-align:left;border-bottom:2px solid #93c5fd;}
+.lineas-table td{border-bottom:1px solid #dbeafe;padding:9px 8px;text-align:left;vertical-align:middle;}
+.lineas-table tr:last-child td{border-bottom:none;}
+.lineas-table tbody tr:nth-child(even) td{background:#f5f9ff;}
+.lineas-table td:first-child{border-left:5px solid #94a3b8;font-weight:600;}
+.lineas-table tr.lin-t1 td:first-child{border-left-color:#2563eb;}   /* mercancía */
+.lineas-table tr.lin-t4 td:first-child{border-left-color:#d97706;}   /* servicio */
+.lineas-table tr.lin-t3 td:first-child{border-left-color:#7c3aed;}   /* texto libre */
+.lineas-table tr.lin-t2 td:first-child{border-left-color:#dc2626;}   /* devolución */
+.lineas-table tr.lin-pendiente td:first-child{background:#fffbeb;}
+.lineas-table tr:hover td{background:#e0efff;}
+.meta{color:var(--muted);font-size:12px;}
+.badge-tipo{display:inline-block;padding:1px 7px;border-radius:4px;font-size:11px;font-weight:700;}
+.tabulator .tabulator-row.f-rectificativa .tabulator-cell:first-child{border-left-color:#dc2626;}
+.tabulator .tabulator-row.f-adicional .tabulator-cell:first-child{border-left-color:#2563eb;}
+.tabulator .tabulator-row.f-proforma .tabulator-cell:first-child{border-left-color:#94a3b8;}
+.tabulator .tabulator-row.f-ordinaria .tabulator-cell:first-child{border-left-color:#16a34a;}
+.tabulator .tabulator-row.f-rectificativa{background:#fff5f5 !important;}
+.pestanas{background:#1e40af;border-radius:8px 8px 0 0;padding-top:4px !important;}
+.tab-origen{background:transparent;color:#dbeafe;border:none;border-bottom:4px solid transparent;border-radius:6px 6px 0 0;padding:10px 18px;font-size:14px;font-weight:600;letter-spacing:.3px;}
+.tab-origen:hover{background:rgba(255,255,255,.12);}
+.tab-origen.activa{background:#fff;color:#1e40af;border-bottom-color:#f59e0b;font-weight:700;}
+.lbl-f{display:block;font-size:11px;color:var(--muted);font-weight:600;margin-bottom:4px;}
+.fila-tienda td{background:#eef2f8;font-weight:600;}
+.tabulator-cell.col-acciones{white-space:normal !important;line-height:2.5;}   /* los botones caben en dos renglones */
+.modal-f{display:none;position:fixed;inset:0;background:rgba(0,0,0,.35);align-items:flex-start;justify-content:center;padding:30px 16px;overflow-y:auto;z-index:60;}
+.modal-f .caja{background:var(--card);border:1px solid var(--border);border-radius:10px;width:100%;max-width:900px;padding:20px;}
+</style>
+<link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="apple-touch-icon.png"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="ALMMA"><script src="pwa.js" defer></script>
+<link rel="stylesheet" href="estilo_oficina.css">
+<script src="volver.js" defer></script>
+</head>
+<body>
+
+<div id="menubar">
+  <div class="brand">ALMMA</div>
+  <div class="menu-item" data-menu="sistema">
+    <span>Sistema</span>
+    <div class="menu-drop">
+      <a href="sistema.html?cat=tiendas">Tiendas</a>
+      <a href="sistema.html?cat=fabricantes">Fabricantes</a>
+      <a href="sistema.html?cat=dependientes">Dependientes</a>
+      <a href="sistema.html?cat=montadores">Montadores</a>
+      <a href="sistema.html?cat=articulos">Artículos</a>
+    </div>
+  </div>
+  <div class="menu-item" data-menu="ordenes">
+    <span>Ordenes de Trabajo</span>
+    <div class="menu-drop">
+      <a href="pedidos.html">Introducción/Consulta</a>
+      <a href="punteo.html">Punteo de Ordenes</a>
+      <a href="rutas.html">Listado de Rutas</a>
+      <a href="#" onclick="proximamente('Realizar Montajes');return false;">Realizar Montajes</a>
+      <a href="incidencias.html">Gestión de Incidencias</a>
+      <a href="devoluciones.html">Gestión de Devoluciones</a>
+      <a href="#" onclick="proximamente('Contacto Cliente');return false;">Contacto Cliente</a>
+    </div>
+  </div>
+  <div class="menu-item" data-menu="facturacion">
+    <span>Facturación</span>
+    <div class="menu-drop">
+      <a href="facturas.html?tab=pendiente">Pendientes de facturar</a>
+      <a href="facturas.html?tab=web">Facturas emitidas</a>
+    </div>
+  </div>
+</div>
+
+<div id="toolbar">
+  <button class="secondary" onclick="window.location.href='inicio.html'">🏠 Inicio</button>
+  <button class="secondary" onclick="window.location.href='pedidos.html'">Ordenes</button>
+  <button class="secondary" onclick="window.location.href='recepcion.html'">Consulta almacén</button>
+  <button class="secondary" onclick="window.location.href='entrada_albaranes.html'">Entrada por albarán</button>
+  <button class="secondary" id="btn_modo_mont" style="display:none" onclick="window.location.href='mi-dia.html'">📱 Modo montador</button>
+  <button class="secondary" onclick="window.location.href='deca.html'">DeCA</button>
+  <button class="secondary" onclick="window.location.href='facturas.html'">Facturación</button>
+  <button class="secondary" id="btn_admin" style="display:none" onclick="window.location.href='admin.html'">Administración</button>
+  <div class="spacer"></div>
+  <button class="secondary" onclick="logout()">Salir</button>
+</div>
+
+<div class="pestanas" style="display:flex;gap:2px;padding:0 24px;margin-top:14px;border-bottom:1px solid var(--border);">
+  <button id="tab_pendiente" class="tab-origen activa" onclick="cambiarTab('pendiente')">PENDIENTES</button>
+  <button id="tab_borrador" class="tab-origen" onclick="cambiarTab('borrador')">BORRADORES</button>
+  <button id="tab_web" class="tab-origen" onclick="cambiarTab('web')">EMITIDAS</button>
+  <button id="tab_antiguo" class="tab-origen" onclick="cambiarTab('programa_antiguo')">Anteriores (programa antiguo)</button>
+</div>
+
+<!-- ============ PENDIENTES: todas las líneas de importes por facturar ============ -->
+<div id="vista_pendiente">
+  <div class="leyenda-listado" style="padding-top:12px;">
+    <span style="--c:#2563eb">Líneas de importes (tipo 4) de órdenes montadas, de tipo 1, aún sin facturar. Marca las que quieras: se emite una factura por cada tienda marcada.</span>
+  </div>
+  <div style="display:flex;gap:12px;flex-wrap:wrap;align-items:flex-end;padding:8px 24px 4px;">
+    <div><label class="lbl-f">Tienda</label><input id="fp_tienda" placeholder="Código o parte del nombre" oninput="pintarPendDebounce()" autocomplete="off"></div>
+    <div><label class="lbl-f">Montaje desde</label><input id="fp_desde" type="date" onchange="pintarPendientes()"></div>
+    <div><label class="lbl-f">Montaje hasta</label><input id="fp_hasta" type="date" onchange="pintarPendientes()"></div>
+    <button class="secondary" onclick="limpiarPendientes()">Quitar filtros</button>
+    <span id="aviso_p" class="meta" style="margin-left:auto;"></span>
+  </div>
+  <div style="display:flex;gap:12px;flex-wrap:wrap;align-items:center;padding:8px 24px;border-top:1px solid var(--border);margin-top:8px;">
+    <button id="fp_emitir" onclick="abrirEmision()" disabled>Facturar lo marcado…</button>
+    <button class="secondary" onclick="abrirLibre()">Factura con conceptos propios…</button>
+    <span class="meta">Al pulsar te pregunta con qué serie y te enseña el resumen (y un PDF de prueba) antes de emitir nada.</span>
+  </div>
+  <div id="fp_totales" style="padding:4px 24px 8px;font-size:14px;"></div>
+  <div id="fp_resultado" style="display:none;margin:0 24px 10px;padding:12px;border:1px solid #16a34a;background:#f0fdf4;border-radius:8px;"></div>
+  <div class="tabla-scroll" style="margin:0 24px 24px;"><div id="tabla_pend"></div></div>
+</div>
+
+<!-- ============ BORRADORES: facturas preparadas, aún sin número ni efecto ============ -->
+<div id="vista_borrador" style="display:none;">
+  <div class="leyenda-listado" style="padding-top:12px;">
+    <span style="--c:#d97706">Un borrador no tiene número y no es definitivo. Imprímelo y revísalo: «Contabilizar» lo emite de verdad (número y fecha de hoy); «Cancelar» lo borra y devuelve sus líneas a Pendientes.</span>
+  </div>
+  <div style="padding:0 24px 8px;"><button class="secondary" onclick="abrirLibre()">Factura con conceptos propios…</button></div>
+  <div id="fb_resultado" style="display:none;margin:0 24px 10px;padding:12px;border:1px solid #16a34a;background:#f0fdf4;border-radius:8px;"></div>
+  <div style="padding:0 24px 24px;"><div id="lista_borradores"></div></div>
+</div>
+
+<!-- ============ EMITIDAS / ANTERIORES ============ -->
+<div id="vista_emitidas" style="display:none;">
+<div class="filtros-entradas" style="display:flex;gap:12px;flex-wrap:wrap;align-items:flex-end;padding:14px 24px 4px;">
+  <div id="caja_anyo"><label class="lbl-f">Año</label><input id="ff_anyo" type="number" style="width:90px;" onchange="cargar()"></div>
+  <div><label class="lbl-f">Serie</label><select id="ff_serie" onchange="cargar()"></select></div>
+  <div><label class="lbl-f">Tipo</label>
+    <select id="ff_tipo" onchange="cargar()"><option value="">Todos</option><option value="ordinaria">Facturas</option><option value="rectificativa">Rectificativas</option><option value="adicional">Adicionales</option><option value="proforma">Proformas</option></select></div>
+  <div><label class="lbl-f">Tienda</label><input id="ff_tienda" placeholder="Parte del nombre" oninput="cargarDebounce()" autocomplete="off"></div>
+  <div><label class="lbl-f">Fecha desde</label><input id="ff_desde" type="date" onchange="cargar()"></div>
+  <div><label class="lbl-f">Fecha hasta</label><input id="ff_hasta" type="date" onchange="cargar()"></div>
+  <div><label class="lbl-f">Importe desde (€)</label><input id="ff_imin" type="number" step="0.01" style="width:110px;" oninput="cargarDebounce()"></div>
+  <div><label class="lbl-f">Importe hasta (€)</label><input id="ff_imax" type="number" step="0.01" style="width:110px;" oninput="cargarDebounce()"></div>
+  <button class="secondary" onclick="limpiar()">Quitar filtros</button>
+</div>
+<div style="display:flex;gap:12px;align-items:center;flex-wrap:wrap;padding:6px 24px;">
+  <button id="btn_imprimir_sel" onclick="imprimirSeleccion()" disabled>Imprimir seleccionadas</button>
+  <span id="aviso_sel" class="meta"></span>
+  <span id="aviso" class="meta" style="margin-left:auto;"></span>
+</div>
+<div class="leyenda-listado" style="padding-top:0;">
+  <span style="--c:#16a34a">Factura</span><span style="--c:#dc2626">Rectificativa</span><span style="--c:#2563eb">Adicional</span><span style="--c:#94a3b8">Proforma</span>
+</div>
+<div class="tabla-scroll" style="margin:0 24px 24px;"><div id="tabla_facturas"></div></div>
+</div>
+
+<!-- ventana de emisión de facturas pendientes -->
+<div id="modal_em" class="modal-f"><div class="caja">
+  <button class="secondary" style="float:right;" onclick="cerrarEmision()">✕</button>
+  <h3 style="margin-top:0;">Preparar facturas</h3>
+  <div style="display:flex;gap:14px;flex-wrap:wrap;align-items:flex-end;">
+    <div><label class="lbl-f">¿Con qué serie se factura?</label><select id="fp_serie" onchange="resumenEmision()" style="min-width:260px;"></select></div>
+    <div><label class="lbl-f">Fecha de la factura</label><input id="fp_fecha" type="date" readonly style="background:#f3f4f6;" title="La factura lleva siempre la fecha del día en que se emite"></div>
+    <div><label class="lbl-f">Forma de pago (vacío = la de cada tienda)</label><input id="fp_forma" style="width:230px;" oninput="resumenEmision()"></div>
+    <div style="flex:1;min-width:200px;"><label class="lbl-f">Notas</label><input id="fp_notas" style="width:100%;" oninput="resumenEmision()"></div>
+  </div>
+  <div id="em_resumen" style="margin-top:14px;"></div>
+  <div style="display:flex;gap:8px;margin-top:14px;flex-wrap:wrap;">
+    <button id="em_pdf" class="secondary" onclick="vistaPreviaPendientes()" disabled>Ver PDF de cómo quedará</button>
+    <button id="em_ok" onclick="emitirPendientes()" disabled>Crear borrador</button>
+    <button class="secondary" onclick="cerrarEmision()">Cancelar</button>
+  </div>
+</div></div>
+
+<!-- ventana de factura con conceptos propios (no son montajes) -->
+<div id="modal_libre" class="modal-f"><div class="caja">
+  <button class="secondary" style="float:right;" onclick="cerrarLibre()">✕</button>
+  <h3 style="margin-top:0;">Factura con conceptos propios</h3>
+  <p class="meta" style="margin-top:0;">Para facturar algo que no es un montaje. Con las series normales se guarda como BORRADOR (sin número) y lo contabilizas después desde la pestaña Borradores. Las proformas se emiten directamente.</p>
+  <div style="display:flex;gap:14px;flex-wrap:wrap;align-items:flex-end;">
+    <div><label class="lbl-f">Serie</label><select id="fl_serie" onchange="totalLibre()" style="min-width:260px;"></select></div>
+    <div><label class="lbl-f">Tienda (cliente)</label><input id="fl_tienda" list="fl_tiendas" placeholder="Escribe y elige" style="width:300px;" autocomplete="off"><datalist id="fl_tiendas"></datalist></div>
+    <div><label class="lbl-f">Forma de pago (vacío = la de la tienda)</label><input id="fl_forma" style="width:220px;"></div>
+  </div>
+  <table class="lineas-table" style="margin-top:12px;"><thead><tr><th>Concepto</th><th style="width:90px;">Cantidad</th><th style="width:120px;">Precio (€)</th><th style="width:110px;text-align:right;">Importe</th><th style="width:40px;"></th></tr></thead><tbody id="fl_lineas"></tbody></table>
+  <div style="margin:8px 0;"><button class="secondary btn-mini" onclick="anyadirConcepto()">+ Añadir concepto</button></div>
+  <div><label class="lbl-f">Notas (salen en la factura)</label><input id="fl_notas" style="width:100%;"></div>
+  <div id="fl_totales" style="margin-top:12px;font-size:15px;"></div>
+  <p id="fl_error" class="error" style="display:none;color:#dc2626;"></p>
+  <div style="display:flex;gap:8px;margin-top:14px;flex-wrap:wrap;">
+    <button class="secondary" onclick="vistaPreviaLibre()">Ver PDF de cómo quedará</button>
+    <button id="fl_ok" onclick="crearBorradorLibre()">Crear borrador</button>
+    <button class="secondary" onclick="cerrarLibre()">Cancelar</button>
+  </div>
+</div></div>
+
+<!-- ventana de rectificativa / adicional -->
+<div id="modal_rect" class="modal-f"><div class="caja">
+  <button class="secondary" style="float:right;" onclick="cerrarModal()">✕</button>
+  <h3 id="mr_titulo" style="margin-top:0;"></h3>
+  <p class="meta" id="mr_explica"></p>
+  <table class="lineas-table" id="mr_tabla"></table>
+  <div style="margin:8px 0;"><button class="secondary btn-mini" onclick="anyadirLineaLibre()">+ Añadir línea libre</button></div>
+  <div style="margin-top:10px;"><label style="font-size:12px;font-weight:600;color:var(--muted);">Motivo (obligatorio, sale en la factura)</label>
+    <textarea id="mr_motivo" rows="2" style="width:100%;"></textarea></div>
+  <label id="mr_liberar_caja" style="display:flex;gap:8px;align-items:center;margin-top:10px;"><input type="checkbox" id="mr_liberar" style="width:auto;" checked> Dejar las órdenes otra vez pendientes de facturar (para volver a facturarlas bien)</label>
+  <div id="mr_totales" style="margin-top:12px;font-size:15px;"></div>
+  <p id="mr_error" class="error" style="display:none;color:#dc2626;"></p>
+  <div style="display:flex;gap:8px;margin-top:14px;"><button id="mr_emitir" onclick="emitirRect()">Emitir</button><button class="secondary" onclick="cerrarModal()">Cancelar</button></div>
+</div></div>
+
+<!-- ventana para corregir importes de una factura del programa antiguo -->
+<div id="modal_corr" class="modal-f"><div class="caja">
+  <button class="secondary" style="float:right;" onclick="cerrarCorreccion()">✕</button>
+  <h3 id="mc_titulo" style="margin-top:0;"></h3>
+  <p class="meta">Cambia el importe de cada línea; la base, el IVA, la retención y el total de la factura se recalculan solos. Mientras no esté activo Veri*Factu se pueden corregir también las emitidas desde la web.</p>
+  <table class="lineas-table" id="mc_tabla"></table>
+  <div id="mc_totales" style="margin-top:12px;font-size:15px;"></div>
+  <p id="mc_error" class="error" style="display:none;color:#dc2626;"></p>
+  <div style="display:flex;gap:8px;margin-top:14px;"><button id="mc_guardar" onclick="guardarCorreccion()">Guardar importes</button><button class="secondary" onclick="cerrarCorreccion()">Cancelar</button></div>
+</div></div>
+
+<!-- ventana para añadir líneas a una factura ya emitida (SQL 137) -->
+<div id="modal_any" class="modal-f"><div class="caja">
+  <button class="secondary" style="float:right;" onclick="cerrarAnyadir()">✕</button>
+  <h3 id="ma_titulo" style="margin-top:0;"></h3>
+  <p class="meta">Escribe a qué orden pertenece el servicio, la referencia del pedido y el importe a cobrar (sin IVA), y pulsa «Añadir a la lista». Un servicio nuevo se añade también a esa orden como línea de importe. Puedes añadir varias. Se suman al total de la factura al guardar.</p>
+  <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:flex-end;">
+    <div><label class="meta">Año</label><br><input id="ma_anyo" type="number" style="width:90px;" oninput="buscarOrdenAnyadir()"></div>
+    <div><label class="meta">Nº de orden</label><br><input id="ma_orden" type="number" min="1" style="width:120px;" oninput="buscarOrdenAnyadir()" onkeydown="if(event.key==='Enter')g('ma_importe').focus()"></div>
+    <div><label class="meta">Ref. del pedido</label><br><input id="ma_ref" style="width:150px;" placeholder="La de la orden"></div>
+    <div style="flex:1;min-width:200px;"><label class="meta">Concepto</label><br><input id="ma_desc" style="width:100%;" placeholder="Servicio de montaje"></div>
+    <div><label class="meta">Importe a cobrar (€)</label><br><input id="ma_importe" type="number" step="0.01" style="width:130px;text-align:right;" onkeydown="if(event.key==='Enter')meterLineaAnyadir()"></div>
+    <button id="ma_meter" onclick="meterLineaAnyadir()">Añadir a la lista</button>
+  </div>
+  <div id="ma_info" style="margin-top:10px;font-size:13px;"></div>
+  <p id="ma_error" class="error" style="display:none;color:#dc2626;"></p>
+  <table class="lineas-table" id="ma_tabla" style="display:none;"></table>
+  <div id="ma_totales" style="margin-top:12px;font-size:15px;"></div>
+  <div style="display:flex;gap:8px;margin-top:14px;"><button id="ma_guardar" onclick="guardarAnyadir()">Guardar en la factura</button><button class="secondary" onclick="cerrarAnyadir()">Cancelar</button></div>
+</div></div>
+
+<script>
+const client = supabase.createClient("https://gdwrbhcklpemxseudchu.supabase.co", "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Imdkd3JiaGNrbHBlbXhzZXVkY2h1Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTYyMzAzNjYsImV4cCI6MjExMTgwNjM2Nn0.p-TuVZbvDFs4WcYtzMXnzBIxidwH5fNpW_K76vjhBJ0");
+
+document.querySelectorAll(".menu-item").forEach(item => {
+  item.querySelector("span").addEventListener("click", (e) => {
+    e.stopPropagation();
+    const yaAbierto = item.classList.contains("abierto");
+    document.querySelectorAll(".menu-item").forEach(i => i.classList.remove("abierto"));
+    if (!yaAbierto) item.classList.add("abierto");
+  });
+});
+document.addEventListener("click", () => document.querySelectorAll(".menu-item").forEach(i => i.classList.remove("abierto")));
+function proximamente(nombre) { alert(`"${nombre}" todavía no está construido en la app nueva — próximamente.`); }
+async function logout() { await client.auth.signOut(); window.location.href = "login.html"; }
+
+// ---- utilidades comunes de facturación ----
+const euros = (n) => (n === null || n === undefined || n === "" || isNaN(n)) ? "" : Number(n).toLocaleString("es-ES", { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + " €";
+const esc = (s) => String(s ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/"/g, "&quot;");
+const fechaES = (v) => v ? String(v).slice(8, 10) + "/" + String(v).slice(5, 7) + "/" + String(v).slice(0, 4) : "";
+const diaSiguiente = (s) => { const [a, m, d] = s.split("-").map(Number); const x = new Date(a, m - 1, d + 1); return `${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, "0")}-${String(x.getDate()).padStart(2, "0")}`; };
+const hoyISO = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; };
+const TIPOS = { ordinaria: "Factura", rectificativa: "Rectificativa", adicional: "Adicional", proforma: "Proforma" };
+// nº de factura visible: prefijo de la serie (PF si es proforma) - año / número
+function numeroFactura(c, seriePorCodigo) {
+  return `${c.serie}-${c.anyo}/${c.factura}`;   // la serie manda: 1-2026/118, 5-2026/32 (proforma)
+}
+async function cargarSeries(soloActivas) {
+  let q = client.from("series").select("*").order("codigo");
+  if (soloActivas) q = q.eq("activa", true);
+  const { data } = await q;
+  return data || [];
+}
+async function comprobarSesionStaff() {
+  const { data: { user } } = await client.auth.getUser();
+  if (!user) { window.location.href = "login.html"; return false; }
+  const { data: staffRow } = await client.from("staff").select("user_id, solo_deca, solo_montajes").eq("user_id", user.id).maybeSingle();
+  if (!staffRow) { await client.auth.signOut(); window.location.href = "login.html"; return false; }
+  if (staffRow.solo_deca) { window.location.href = "deca.html"; return false; }
+  if (staffRow.solo_montajes) { window.location.href = "montador.html"; return false; }
+  return true;
+}
+
+
+let tiendasLista = [], tiendasActivasFact = null;
+let tabla = null, seriePorCodigo = {}, datos = [], seleccion = new Set(), debounce = null, origenActual = "web";
+const g = (id) => document.getElementById(id);
+const sinAcentos = (s) => String(s || "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
+const idDe = (c) => `${c.anyo}-${c.serie}-${c.factura}`;
+
+let pestana = "pendiente";
+async function iniciar() {
+  if (!(await comprobarSesionStaff())) return;
+  const series = await cargarSeries(false);
+  const activas = series.filter(s => s.activa);
+  tiendasLista = (await client.from("tiendas").select("id, codigo, nombre, nombre_comercial, cif, direccion, cp, localidad, provincia, forma_pago").order("nombre")).data || [];
+  tiendasActivasFact = await idsTiendasActivas(client);   // para las sugerencias de tienda (tiendas_activas.js)
+  seriePorCodigo = Object.fromEntries(series.map(s => [s.codigo, s]));
+  g("ff_serie").innerHTML = '<option value="">Todas</option>' + series.map(s => `<option value="${s.codigo}">${s.codigo} — ${esc(s.emisor_nombre || s.descripcion)}</option>`).join("");
+  g("fp_serie").innerHTML = '<option value="">-- elige la serie --</option>' + activas.map(s =>
+    `<option value="${s.codigo}">${s.codigo} · ${s.es_proforma ? "PROFORMA (sin IVA)" : esc(s.emisor_nombre || s.descripcion)}${s.codigo === 2 ? " (almacenaje)" : ""}</option>`).join("");
+  g("fp_fecha").value = hoyISO();
+  const pedida = new URLSearchParams(location.search).get("tab");
+  cambiarTab(["web", "programa_antiguo", "borrador"].includes(pedida) ? pedida : "pendiente");
+}
+// PENDIENTES (por defecto) | EMITIDAS (las de esta web) | Anteriores (las del programa antiguo, aparte para que no molesten)
+function cambiarTab(p) {
+  pestana = p;
+  g("tab_pendiente").classList.toggle("activa", p === "pendiente");
+  g("tab_borrador").classList.toggle("activa", p === "borrador");
+  g("tab_web").classList.toggle("activa", p === "web");
+  g("tab_antiguo").classList.toggle("activa", p === "programa_antiguo");
+  g("vista_pendiente").style.display = p === "pendiente" ? "block" : "none";
+  g("vista_borrador").style.display = p === "borrador" ? "block" : "none";
+  g("vista_emitidas").style.display = (p === "pendiente" || p === "borrador") ? "none" : "block";
+  document.querySelectorAll('.menu-drop a[href^="facturas.html?tab="]').forEach(a => a.classList.toggle("activo-link", a.getAttribute("href").endsWith(p === "pendiente" ? "pendiente" : "web") && p !== "programa_antiguo"));
+  if (p === "pendiente") { cargarPendientes(); return; }
+  if (p === "borrador") { cargarBorradores(); return; }
+  origenActual = p;
+  seleccion = new Set();
+  g("caja_anyo").style.display = p === "web" ? "none" : "block";
+  g("ff_anyo").value = p === "web" ? "" : new Date().getFullYear();
+  cargar();
+}
+function cargarDebounce() { clearTimeout(debounce); debounce = setTimeout(cargar, 350); }
+function limpiar() { ["ff_anyo", "ff_serie", "ff_tipo", "ff_tienda", "ff_desde", "ff_hasta", "ff_imin", "ff_imax"].forEach(i => { g(i).value = ""; }); g("ff_anyo").value = origenActual === "web" ? "" : new Date().getFullYear(); cargar(); }
+
+// ---------------------------------------------------------------- PENDIENTES
+let pend = [];          // todas las líneas por facturar: {anyo, orden, linea, tienda_id, ..., marcada}
+async function cargarPendientes() {
+  g("aviso_p").textContent = "Cargando...";
+  const t0 = performance.now();
+  // una sola llamada a la función facturas_pendientes() (migracion/53_facturas_pendientes_rapido.sql): la base empieza por las líneas pendientes, que son pocas
+  const { data, error } = await client.rpc("facturas_pendientes");
+  if (error) { g("aviso_p").textContent = "Error: " + error.message; return; }
+  pend = (data || []).map((l, i) => ({ anyo: l.anyo, orden: l.orden, num_pedido: l.num_pedido, nombre_cli: l.nombre_cli, fecha_montaje: l.fecha_montaje, tienda_id: l.tienda_id,
+    linea: l.linea, descripcion: l.descripcion, importe: Number(l.importe_cobrar), importe_base: l.importe, porcentaje: l.porcentaje,
+    cobrado: l.importe_cobrado, forma_cobro: l.tipo_cobro, estado: l.estado, marcada: false, idx: i }));
+  pintarPendientes();
+  console.log(`pendientes: ${pend.length} líneas en ${Math.round(performance.now() - t0)} ms`);
+}
+let debP = null;
+function pintarPendDebounce() { clearTimeout(debP); debP = setTimeout(pintarPendientes, 250); }
+function limpiarPendientes() { ["fp_tienda", "fp_desde", "fp_hasta"].forEach(i => { g(i).value = ""; }); pintarPendientes(); }
+function visiblesPend() {
+  const palabras = sinAcentos(g("fp_tienda").value).split(/\s+/).filter(Boolean);
+  const d = g("fp_desde").value, h = g("fp_hasta").value;
+  const ok = new Set(tiendasLista.filter(t => palabras.every(p => sinAcentos(t.codigo + " " + t.nombre).includes(p))).map(t => t.id));
+  return pend.filter(l => ok.has(l.tienda_id)
+    && (!d || (l.fecha_montaje || "").slice(0, 10) >= d) && (!h || (l.fecha_montaje || "").slice(0, 10) <= h));
+}
+function pintarPendientes() {
+  const vis = visiblesPend();
+  // lo marcado que ya no se ve se desmarca: no se factura lo que no se está viendo
+  const visSet = new Set(vis);
+  pend.forEach(l => { if (!visSet.has(l)) l.marcada = false; });
+  const porTienda = new Map();
+  vis.forEach(l => { if (!porTienda.has(l.tienda_id)) porTienda.set(l.tienda_id, []); porTienda.get(l.tienda_id).push(l); });
+  const nom = (id) => tiendasLista.find(t => t.id === id) || { codigo: "", nombre: "(tienda desconocida)" };
+  const grupos = [...porTienda.entries()].sort((a, b) => nom(a[0]).nombre.localeCompare(nom(b[0]).nombre, "es"));
+  let h = "";
+  grupos.forEach(([tid, ls]) => {
+    const t = nom(tid), sub = ls.reduce((a, l) => a + l.importe, 0), todas = ls.every(l => l.marcada);
+    h += `<tr class="fila-tienda"><td><input type="checkbox" ${todas ? "checked" : ""} onchange="marcarTienda('${tid}', this.checked)"></td>
+      <td colspan="5">${t.codigo} · ${esc(t.nombre)} <span class="meta">${ls.length} líneas</span></td><td style="text-align:right;">${euros(sub)}</td></tr>`;
+    ls.forEach(l => { const i = l.idx;
+      h += `<tr class="lin-t4"><td><input type="checkbox" ${l.marcada ? "checked" : ""} onchange="marcarLinea(${i}, this.checked)"></td>
+        <td><a href="pedidos.html?anyo=${l.anyo}&orden=${l.orden}" target="_blank" style="color:var(--primary);font-weight:600;">${l.anyo}/${l.orden}</a> <span class="meta">línea ${l.linea}</span>${l.estado === "incidencia" ? ' <span style="background:#fee2e2;color:#991b1b;border-radius:10px;padding:1px 7px;font-size:11px;font-weight:700;">⚠ INCIDENCIA (sin terminar)</span>' : l.estado === "terminado_incidencia" ? ' <span style="background:#ffedd5;color:#9a3412;border-radius:10px;padding:1px 7px;font-size:11px;font-weight:700;">⚠ terminado con incidencia</span>' : ""}</td>
+        <td>${esc(l.num_pedido)}</td><td>${esc(l.nombre_cli)}</td><td>${fechaES(l.fecha_montaje)}</td><td>${esc(l.descripcion)}</td>
+        <td style="text-align:right;font-weight:600;">${euros(l.importe)}</td></tr>`; });
+  });
+  g("tabla_pend").innerHTML = vis.length
+    ? `<table class="lineas-table"><tr><th style="width:36px;"><input type="checkbox" onchange="marcarTodasPend(this.checked)"></th>
+       <th>Orden</th><th>Referencia de pedido</th><th>Cliente final</th><th>F. montaje</th><th>Concepto</th><th style="text-align:right;">A facturar</th></tr>${h}</table>`
+    : '<p class="meta" style="padding:16px;">No hay líneas pendientes de facturar con esos filtros.</p>';
+  g("aviso_p").textContent = `${vis.length} líneas pendientes en ${grupos.length} tiendas · ${euros(vis.reduce((a, l) => a + l.importe, 0))}${vis.length < pend.length ? ` (de ${pend.length} en total)` : ""}`;
+  totalesPend();
+}
+function marcarLinea(i, v) { pend[i].marcada = v; pintarPendientes(); }
+function marcarTienda(tid, v) { visiblesPend().filter(l => l.tienda_id === tid).forEach(l => { l.marcada = v; }); pintarPendientes(); }
+function marcarTodasPend(v) { visiblesPend().forEach(l => { l.marcada = v; }); pintarPendientes(); }
+function totalesPend() {
+  const sel = pend.filter(l => l.marcada);
+  const base = Math.round(sel.reduce((a, l) => a + l.importe, 0) * 100) / 100;
+  const nt = new Set(sel.map(l => l.tienda_id)).size;
+  g("fp_totales").innerHTML = sel.length
+    ? `<strong>${sel.length}</strong> líneas marcadas de <strong>${nt}</strong> ${nt === 1 ? "tienda (1 factura)" : "tiendas (" + nt + " facturas)"} · Base <strong>${euros(base)}</strong>`
+    : '<span class="meta">Marca las líneas (o una tienda entera) que quieras facturar.</span>';
+  g("fp_emitir").disabled = !sel.length;
+}
+const grupoSeleccion = () => {
+  const m = new Map();
+  pend.filter(l => l.marcada).forEach(l => { if (!m.has(l.tienda_id)) m.set(l.tienda_id, []); m.get(l.tienda_id).push(l); });
+  return [...m.entries()].map(([tid, ls]) => ({ tid, t: tiendasLista.find(x => x.id === tid) || { nombre: "(desconocida)" }, ls, base: Math.round(ls.reduce((a, l) => a + l.importe, 0) * 100) / 100 }))
+    .sort((a, b) => a.t.nombre.localeCompare(b.t.nombre, "es"));
+};
+function abrirEmision() {
+  g("fp_fecha").value = hoyISO();
+  g("fp_serie").value = "";          // sin serie por defecto: hay que elegirla a propósito
+  g("modal_em").style.display = "flex";
+  resumenEmision();
+}
+function cerrarEmision() { g("modal_em").style.display = "none"; }
+function resumenEmision() {
+  const s = seriePorCodigo[g("fp_serie").value], gr = grupoSeleccion();
+  if (!s) {
+    g("em_resumen").innerHTML = `<p class="meta">Elige la serie para ver el resumen. Hay <strong>${gr.reduce((a, x) => a + x.ls.length, 0)}</strong> líneas marcadas de ${gr.length} ${gr.length === 1 ? "tienda" : "tiendas"}.</p>`;
+    g("em_ok").disabled = true; g("em_pdf").disabled = true; return;
+  }
+  const pct = s.con_iva ? Number(s.iva_pct) : 0;
+  let tb = 0, ti = 0, tr = 0;
+  const filas = gr.map(x => { const iva = Math.round(x.base * pct) / 100, ret = retencionDe(s, x.base); tb += x.base; ti += iva; tr += ret;
+    return `<tr><td>${x.t.codigo || ""} · ${esc(x.t.nombre)}</td><td style="text-align:right;">${x.ls.length}</td><td style="text-align:right;">${euros(x.base)}</td>` +
+      (s.es_proforma ? "" : `<td style="text-align:right;">${euros(iva)}</td><td style="text-align:right;"><strong>${euros(x.base + iva - ret)}</strong></td>`) + "</tr>"; }).join("");
+  const emisor = s.es_proforma ? "<em>Proforma: sin cabecera ni IVA; las líneas quedan marcadas como facturadas.</em>"
+    : `<strong>${esc(s.emisor_nombre)}</strong> · NIF ${esc(s.emisor_nif)} · ${esc(s.emisor_direccion)}, ${esc(s.emisor_cp_localidad)}<br>Cobro por transferencia a ${esc(s.emisor_iban)}`;
+  g("em_resumen").innerHTML = `<div style="padding:10px 12px;background:#f8fafc;border:1px solid var(--border);border-radius:8px;margin-bottom:10px;"><span class="lbl-f">Emisor (serie ${s.codigo})</span>${emisor}<br>
+      <span class="meta">Fecha de factura ${fechaES(g("fp_fecha").value)} · ${gr.length} ${s.es_proforma ? "proformas" : "facturas"} · IVA ${pct ? pct + " %" : "no se aplica"}</span></div>
+    <table class="lineas-table"><tr><th>Tienda (una factura cada una)</th><th style="text-align:right;">Líneas</th><th style="text-align:right;">Base</th>${s.es_proforma ? "" : '<th style="text-align:right;">IVA</th><th style="text-align:right;">Total</th>'}</tr>${filas}
+    <tr><td><strong>TOTAL</strong></td><td style="text-align:right;"><strong>${gr.reduce((a, x) => a + x.ls.length, 0)}</strong></td><td style="text-align:right;"><strong>${euros(tb)}</strong></td>${s.es_proforma ? "" : `<td style="text-align:right;"><strong>${euros(ti)}</strong></td><td style="text-align:right;"><strong>${euros(tb + ti - tr)}</strong></td>`}</tr></table>${tr ? `<p class="meta" style="margin:6px 0 0;">El total ya descuenta la retención del ${s.retencion_pct} % sobre la base (${euros(tr)}).</p>` : ""}
+    <p class="meta" style="margin:8px 0 0;">${s.es_proforma ? "Las proformas se emiten directamente." : "Se guardará como BORRADOR: sin número y sin efecto. Podrás imprimirlo y, si está bien, contabilizarlo; si no, cancelarlo y las líneas vuelven a Pendientes."} Pulsa «Ver PDF» para revisar cómo quedará.</p>`;
+  g("em_ok").textContent = s.es_proforma ? "Emitir proforma" : "Crear borrador";
+  g("em_ok").disabled = !gr.length; g("em_pdf").disabled = !gr.length;
+}
+// retención (serie 3: 1 % sobre la base, no sobre el IVA); las proformas no la llevan
+function retencionDe(s, base) { return s && !s.es_proforma && Number(s.retencion_pct) > 0 ? Math.round(base * Number(s.retencion_pct)) / 100 : 0; }
+// PDF de prueba: se prepara en este navegador con los mismos datos y el mismo formato, SIN emitir nada ni gastar número
+function payloadPrevia(s) {
+  const pct = s.con_iva ? Number(s.iva_pct) : 0, fecha = g("fp_fecha").value, cabs = [], lins = [];
+  grupoSeleccion().forEach((x, i) => {
+    const iva = Math.round(x.base * pct) / 100, ret = retencionDe(s, x.base);
+    cabs.push({ anyo: Number(fecha.slice(0, 4)), serie: s.codigo, factura: 9000 + i, previa: true, tienda_id: x.tid, ffactura: fecha,
+      tipo_factura: s.es_proforma ? "proforma" : "ordinaria", impbruto: x.base, impiva: iva, retencion: ret, impneto: x.base + iva - ret, iva_pct: pct,
+      forma_pago: g("fp_forma").value.trim() || x.t.forma_pago || null, notas: g("fp_notas").value.trim() || null,
+      emisor: { nombre: s.emisor_nombre, nif: s.emisor_nif, direccion: s.emisor_direccion, cp_localidad: s.emisor_cp_localidad, iban: s.emisor_iban, con_cabecera: s.con_cabecera },
+      receptor: { nombre: x.t.nombre, nombre_comercial: x.t.nombre_comercial, cif: x.t.cif, direccion: x.t.direccion, cp: x.t.cp, localidad: x.t.localidad, provincia: x.t.provincia } });
+    x.ls.forEach((l, j) => lins.push({ anyo: Number(fecha.slice(0, 4)), serie: s.codigo, factura: 9000 + i, linea: j + 1, descripcion: l.descripcion, cantidad: 1, porcentaje: l.porcentaje,
+      importe: l.importe_base, importecobrar: l.importe, anyoord: l.anyo, numeroord: l.orden, referencia_pedido: l.num_pedido, cliente_final: l.nombre_cli,
+      fecha_montaje: (l.fecha_montaje || "").slice(0, 10) || null, cobrado: l.cobrado, forma_cobro: l.forma_cobro }));
+  });
+  return { cabs, lins };
+}
+// PDF de prueba: se prepara en este navegador con los mismos datos y el mismo formato, SIN emitir nada ni gastar número
+function vistaPreviaPendientes() {
+  const s = seriePorCodigo[g("fp_serie").value]; if (!s) return;
+  const { cabs, lins } = payloadPrevia(s);
+  try { localStorage.setItem("almma_factura_previa", JSON.stringify({ cabs, lins, series: [s] })); }
+  catch (e) { alert("El navegador no permite preparar la vista previa: " + e.message); return; }
+  window.open("factura_imprimir.html?previa=1", "_blank");
+}
+// Series normales: se guarda un BORRADOR por tienda (sin número). Proformas: se emiten directamente.
+async function emitirPendientes() {
+  const s = seriePorCodigo[g("fp_serie").value], gr = grupoSeleccion();
+  if (!s || !gr.length) return;
+  if (!s.es_proforma) return crearBorradores(s, gr);
+  return emitirDirecto(s, gr);
+}
+async function crearBorradores(s, gr) {
+  g("em_ok").disabled = true; g("em_pdf").disabled = true;
+  const { cabs, lins } = payloadPrevia(s);
+  const hechos = [], fallos = [];
+  for (let i = 0; i < gr.length; i++) {
+    const x = gr[i], cab = cabs[i], ls = lins.filter(l => l.factura === cab.factura).map(l => ({ ...l, factura: 1 }));
+    const { data, error } = await client.rpc("crear_borrador", {
+      p_serie: s.codigo, p_tienda_id: x.tid, p_lineas: x.ls.map(l => ({ anyo: l.anyo, orden: l.orden, linea: l.linea })),
+      p_forma_pago: cab.forma_pago, p_notas: cab.notas, p_cab: { ...cab, factura: 1 }, p_lins: ls });
+    if (error) fallos.push(`${x.t.nombre}: ${error.message}`); else hechos.push({ id: data, t: x.t, n: x.ls.length, base: x.base });
+  }
+  cerrarEmision();
+  const caja = g("fp_resultado"); caja.style.display = "block";
+  caja.innerHTML = (hechos.length ? `<strong>${hechos.length} borradores creados</strong> (sin número, nada es definitivo todavía):<ul style="margin:6px 0;">` +
+      hechos.map(h => `<li>${esc(h.t.nombre)} · ${h.n} líneas · ${euros(h.base)}</li>`).join("") + "</ul>" +
+      `<button onclick="window.open('factura_imprimir.html?borrador=${hechos.map(h => h.id).join(",")}&auto=1','_blank')">Imprimir borradores</button> <button class="secondary" onclick="cambiarTab('borrador')">Ir a Borradores</button>` : "") +
+    (fallos.length ? `<p class="error" style="color:#dc2626;"><strong>No se pudieron crear:</strong><br>${fallos.map(esc).join("<br>")}</p>` : "");
+  caja.style.borderColor = fallos.length ? "#dc2626" : "#16a34a";
+  await cargarPendientes();
+}
+
+// ---------------------------------------------------------------- FACTURA CON CONCEPTOS PROPIOS
+let conceptos = [];
+const r2 = (n) => Math.sign(n) * Math.round(Math.abs(n) * 100 + 1e-6) / 100;   // igual que el redondeo de la base de datos
+function abrirLibre() {
+  g("fl_serie").innerHTML = '<option value="">-- elige la serie --</option>' + Object.values(seriePorCodigo).filter(s => s.activa).map(s =>
+    `<option value="${s.codigo}">${s.codigo} · ${s.es_proforma ? "PROFORMA (sin IVA)" : esc(s.emisor_nombre || s.descripcion)}${s.codigo === 2 ? " (almacenaje)" : ""}</option>`).join("");
+  g("fl_tiendas").innerHTML = soloTiendasActivas(tiendasLista, tiendasActivasFact).map(t => `<option value="${esc((t.codigo ? t.codigo + " · " : "") + t.nombre)}"></option>`).join("");
+  g("fl_tienda").value = ""; g("fl_forma").value = ""; g("fl_notas").value = ""; g("fl_error").style.display = "none";
+  conceptos = [{ descripcion: "", cantidad: 1, precio: "" }];
+  pintarConceptos(); g("modal_libre").style.display = "flex";
+}
+function cerrarLibre() { g("modal_libre").style.display = "none"; }
+function pintarConceptos() {
+  g("fl_lineas").innerHTML = conceptos.map((c, i) => `<tr>
+    <td><input value="${esc(c.descripcion)}" style="width:100%;" oninput="conceptos[${i}].descripcion=this.value"></td>
+    <td><input type="number" step="any" value="${c.cantidad}" style="width:80px;" oninput="conceptos[${i}].cantidad=this.value;totalLibre()"></td>
+    <td><input type="number" step="0.01" value="${c.precio}" style="width:110px;" oninput="conceptos[${i}].precio=this.value;totalLibre()"></td>
+    <td id="fl_imp_${i}" style="text-align:right;"></td>
+    <td>${conceptos.length > 1 ? `<button class="secondary btn-mini" onclick="conceptos.splice(${i},1);pintarConceptos()">✕</button>` : ""}</td></tr>`).join("");
+  totalLibre();
+}
+function anyadirConcepto() { conceptos.push({ descripcion: "", cantidad: 1, precio: "" }); pintarConceptos(); }
+function totalLibre() {
+  let base = 0;
+  conceptos.forEach((c, i) => { const imp = r2(Number(c.cantidad || 0) * Number(c.precio || 0)); base += imp; const el = g("fl_imp_" + i); if (el) el.textContent = euros(imp); });
+  base = r2(base);
+  const s = seriePorCodigo[g("fl_serie").value], pct = s && s.con_iva ? Number(s.iva_pct) : 0, iva = r2(base * pct / 100), ret = retencionDe(s, base);
+  g("fl_ok").textContent = s && s.es_proforma ? "Emitir proforma" : "Crear borrador";
+  g("fl_totales").innerHTML = `Base <strong>${euros(base)}</strong> · IVA ${pct} % <strong>${euros(iva)}</strong>${ret ? ` · Retención ${s.retencion_pct} % <strong>−${euros(ret)}</strong>` : ""} · Total <strong>${euros(base + iva - ret)}</strong>`;
+}
+// valida y devuelve { s, t, cab, lins, lineas } o null (con el error en pantalla)
+function datosLibre() {
+  const err = (m) => { g("fl_error").textContent = m; g("fl_error").style.display = "block"; return null; };
+  g("fl_error").style.display = "none";
+  const s = seriePorCodigo[g("fl_serie").value]; if (!s) return err("Elige la serie.");
+  const txt = g("fl_tienda").value.trim();
+  const t = tiendasLista.find(x => ((x.codigo ? x.codigo + " · " : "") + x.nombre) === txt);
+  if (!t) return err("Elige la tienda de la lista desplegable.");
+  if (conceptos.some(c => !c.descripcion.trim() || !Number(c.cantidad) || !Number(c.precio))) return err("Cada concepto necesita descripción, cantidad y precio (distintos de cero).");
+  const fecha = hoyISO(), pct = s.con_iva ? Number(s.iva_pct) : 0;
+  const lineas = conceptos.map(c => ({ descripcion: c.descripcion.trim(), cantidad: Number(c.cantidad), precio: Number(c.precio) }));
+  const base = r2(lineas.reduce((a, l) => a + r2(l.cantidad * l.precio), 0)), iva = r2(base * pct / 100), ret = retencionDe(s, base);
+  const cab = { anyo: Number(fecha.slice(0, 4)), serie: s.codigo, factura: 1, previa: true, tienda_id: t.id, ffactura: fecha, tipo_factura: s.es_proforma ? "proforma" : "ordinaria",
+    impbruto: base, impiva: iva, retencion: ret, impneto: base + iva - ret, iva_pct: pct, forma_pago: g("fl_forma").value.trim() || t.forma_pago || null, notas: g("fl_notas").value.trim() || null,
+    emisor: { nombre: s.emisor_nombre, nif: s.emisor_nif, direccion: s.emisor_direccion, cp_localidad: s.emisor_cp_localidad, iban: s.emisor_iban, con_cabecera: s.con_cabecera },
+    receptor: { nombre: t.nombre, nombre_comercial: t.nombre_comercial, cif: t.cif, direccion: t.direccion, cp: t.cp, localidad: t.localidad, provincia: t.provincia } };
+  const lins = lineas.map((l, j) => ({ anyo: cab.anyo, serie: s.codigo, factura: 1, linea: j + 1, descripcion: l.descripcion, cantidad: l.cantidad, porcentaje: 100, importe: l.precio, importecobrar: r2(l.cantidad * l.precio) }));
+  return { s, t, cab, lins, lineas };
+}
+function vistaPreviaLibre() {
+  const d = datosLibre(); if (!d) return;
+  try { localStorage.setItem("almma_factura_previa", JSON.stringify({ cabs: [d.cab], lins: d.lins, series: [d.s] })); }
+  catch (e) { alert("El navegador no permite preparar la vista previa: " + e.message); return; }
+  window.open("factura_imprimir.html?previa=1", "_blank");
+}
+async function crearBorradorLibre() {
+  const d = datosLibre(); if (!d) return;
+  if (d.s.es_proforma) return emitirProformaLibre(d);
+  g("fl_ok").disabled = true;
+  const { data, error } = await client.rpc("crear_borrador_libre", { p_serie: d.s.codigo, p_tienda_id: d.t.id, p_lineas: d.lineas,
+    p_forma_pago: d.cab.forma_pago, p_notas: d.cab.notas, p_cab: d.cab, p_lins: d.lins });
+  g("fl_ok").disabled = false;
+  if (error) { g("fl_error").textContent = "No se pudo crear: " + error.message; g("fl_error").style.display = "block"; return; }
+  cerrarLibre();
+  cambiarTab("borrador");
+  const caja = g("fb_resultado"); caja.style.display = "block";
+  caja.innerHTML = `<strong>Borrador creado</strong> para ${esc(d.t.nombre)} (${euros(d.cab.impneto)}). Sin número hasta que lo contabilices. <button onclick="imprimirBorrador('${data}')">Imprimir borrador</button>`;
+}
+
+// Proforma con conceptos propios: se emite directamente (sin borrador), como el resto de proformas
+async function emitirProformaLibre(d) {
+  g("fl_ok").disabled = true;
+  const { data, error } = await client.rpc("emitir_factura_libre", { p_serie: d.s.codigo, p_tienda_id: d.t.id, p_lineas: d.lineas,
+    p_fecha: hoyISO(), p_forma_pago: d.cab.forma_pago, p_notas: d.cab.notas });
+  g("fl_ok").disabled = false;
+  if (error) { g("fl_error").textContent = "No se pudo emitir: " + error.message; g("fl_error").style.display = "block"; return; }
+  cerrarLibre();
+  const r = data[0];
+  cambiarTab("pendiente");
+  const caja = g("fp_resultado"); caja.style.display = "block"; caja.style.borderColor = "#16a34a";
+  caja.innerHTML = `<strong>Proforma ${esc(numeroFactura({ anyo: r.anyo, serie: r.serie, factura: r.factura, tipo_factura: "proforma" }, seriePorCodigo))} emitida</strong> para ${esc(d.t.nombre)} (${euros(d.cab.impbruto)}). <button onclick="imprimirUna('${r.anyo}-${r.serie}-${r.factura}')">Imprimir</button>`;
+}
+
+// ---------------------------------------------------------------- BORRADORES
+let borradores = [];
+async function cargarBorradores() {
+  const { data, error } = await client.from("facturas_borrador").select("id, serie, forma_pago, creada_at, cab").order("creada_at", { ascending: false });
+  if (error) { g("lista_borradores").innerHTML = `<p style="color:#dc2626;">Error: ${esc(error.message)}</p>`; return; }
+  borradores = data || [];
+  g("lista_borradores").innerHTML = borradores.length
+    ? `<table class="lineas-table"><tr><th>Creado</th><th>Serie</th><th>Tienda</th><th style="text-align:right;">Base</th><th style="text-align:right;">Total</th><th></th></tr>` +
+      borradores.map(b => `<tr><td>${fechaES(b.creada_at)}</td><td>${b.serie}</td><td>${esc(b.cab.receptor?.nombre)}</td>
+        <td style="text-align:right;">${euros(b.cab.impbruto)}</td><td style="text-align:right;"><strong>${euros(b.cab.impneto)}</strong></td>
+        <td><button class="btn-mini" onclick="imprimirBorrador('${b.id}')">Imprimir</button>
+        <button class="btn-mini" onclick="contabilizarBorrador('${b.id}')">Contabilizar</button>
+        <button class="secondary btn-mini" onclick="cancelarBorrador('${b.id}')">Cancelar</button></td></tr>`).join("") + "</table>"
+    : '<p class="meta">No hay borradores.</p>';
+}
+function imprimirBorrador(id) { window.open(`factura_imprimir.html?borrador=${id}&auto=1`, "_blank"); }
+async function contabilizarBorrador(id) {
+  const b = borradores.find(x => x.id === id); if (!b) return;
+  if (!confirm(`Contabilizar el borrador de ${b.cab.receptor?.nombre} (${euros(b.cab.impneto)}).\n\nSe emite de verdad: recibe número y la fecha de HOY, y ya no se podrá modificar ni borrar (solo rectificar).\n\n¿Seguro?`)) return;
+  const { data, error } = await client.rpc("contabilizar_borrador", { p_id: id });
+  if (error) { alert("No se pudo contabilizar: " + error.message); return; }
+  const r = data[0], n = numeroFactura({ anyo: r.anyo, serie: r.serie, factura: r.factura, tipo_factura: "ordinaria" }, seriePorCodigo);
+  const caja = g("fb_resultado"); caja.style.display = "block";
+  caja.innerHTML = `<strong>Factura ${esc(n)} emitida.</strong> <button onclick="imprimirUna('${r.anyo}-${r.serie}-${r.factura}')">Imprimir factura definitiva</button>`;
+  await cargarBorradores();
+}
+async function cancelarBorrador(id) {
+  const b = borradores.find(x => x.id === id); if (!b) return;
+  if (!confirm(`Cancelar el borrador de ${b.cab.receptor?.nombre} (${euros(b.cab.impneto)}).\n\nSe borra y sus líneas vuelven a Pendientes de facturar. No se gasta ningún número.`)) return;
+  const { error } = await client.rpc("cancelar_borrador", { p_id: id });
+  if (error) { alert("No se pudo cancelar: " + error.message); return; }
+  g("fb_resultado").style.display = "none";
+  await cargarBorradores();
+}
+async function emitirDirecto(s, gr) {
+  g("em_ok").disabled = true; g("em_pdf").disabled = true;
+  const hechas = [], fallos = [];
+  for (const x of gr) {
+    const { data, error } = await client.rpc("emitir_factura", {
+      p_serie: s.codigo, p_tienda_id: x.tid, p_lineas: x.ls.map(l => ({ anyo: l.anyo, orden: l.orden, linea: l.linea })),
+      p_fecha: g("fp_fecha").value, p_forma_pago: g("fp_forma").value.trim() || x.t.forma_pago || null, p_notas: g("fp_notas").value.trim() || null });
+    if (error) fallos.push(`${x.t.nombre}: ${error.message}`);
+    else hechas.push({ r: data[0], t: x.t, n: x.ls.length, base: x.base });
+  }
+  cerrarEmision();
+  const caja = g("fp_resultado"); caja.style.display = "block";
+  const ids = hechas.map(h => `${h.r.anyo}-${h.r.serie}-${h.r.factura}`);
+  caja.innerHTML = (hechas.length ? `<strong>${hechas.length} ${s.es_proforma ? "proformas" : "facturas"} emitidas:</strong><ul style="margin:6px 0;">` +
+      hechas.map(h => `<li>${numeroFactura({ anyo: h.r.anyo, serie: h.r.serie, factura: h.r.factura }, {})} · ${esc(h.t.nombre)} · ${h.n} líneas · ${euros(h.base)}</li>`).join("") + "</ul>" +
+      `<button onclick="window.open('factura_imprimir.html?ids=${ids.join(",")}&auto=1','_blank')">Imprimir todas</button> <button class="secondary" onclick="cambiarTab('web')">Ver emitidas</button>` : "") +
+    (fallos.length ? `<p class="error" style="color:#dc2626;"><strong>No se pudieron emitir:</strong><br>${fallos.map(esc).join("<br>")}</p>` : "");
+  caja.style.borderColor = fallos.length ? "#dc2626" : "#16a34a";
+  await cargarPendientes();
+}
+
+async function cargar() {
+  g("aviso").textContent = "Cargando...";
+  const anyo = g("ff_anyo").value, tienda = g("ff_tienda").value.trim();
+  let q = client.from("cabfacturas")
+    .select("anyo, serie, factura, ffactura, tipo_factura, origen, impbruto, impiva, impneto, retencion, iva_pct, motivo, rectifica_anyo, rectifica_serie, rectifica_factura, tienda_id, tiendas!tienda_id(nombre)")
+    .order("ffactura", { ascending: false }).order("factura", { ascending: false }).limit(500);
+  q = q.eq("origen", origenActual);
+  if (anyo) q = q.eq("anyo", anyo);
+  if (g("ff_serie").value) q = q.eq("serie", g("ff_serie").value);
+  if (g("ff_tipo").value) q = q.eq("tipo_factura", g("ff_tipo").value);
+  if (g("ff_desde").value) q = q.gte("ffactura", g("ff_desde").value);
+  if (g("ff_hasta").value) q = q.lt("ffactura", diaSiguiente(g("ff_hasta").value));
+  if (g("ff_imin").value !== "") q = q.gte("impneto", g("ff_imin").value);
+  if (g("ff_imax").value !== "") q = q.lte("impneto", g("ff_imax").value);
+  if (tienda) {   // la búsqueda por tienda no distingue mayúsculas ni acentos: se resuelve aquí y se filtra por identificador
+    const palabras = sinAcentos(tienda).split(/\s+/).filter(Boolean);
+    const ids = tiendasLista.filter(t => palabras.every(p => sinAcentos(t.nombre).includes(p))).map(t => t.id);
+    if (!ids.length) { datos = []; g("aviso").textContent = "Ninguna tienda coincide con ese nombre."; pintar(); return; }
+    q = q.in("tienda_id", ids);
+  }
+  const { data, error } = await q;
+  if (error) { g("aviso").textContent = "Error: " + error.message; return; }
+  datos = (data || []).map(c => ({
+    ...c, id: idDe(c), numero: numeroFactura(c, seriePorCodigo), tienda_txt: c.tiendas?.nombre || "",
+    tipo_txt: TIPOS[c.tipo_factura] || c.tipo_factura, origen_txt: c.origen === "web" ? "Web" : "Programa antiguo",
+    rect_txt: c.rectifica_factura ? numeroFactura({ anyo: c.rectifica_anyo, serie: c.rectifica_serie, factura: c.rectifica_factura, tipo_factura: "ordinaria" }, seriePorCodigo) : "",
+  }));
+  g("aviso").textContent = `${datos.length} facturas${datos.length >= 500 ? " (las 500 más recientes: usa los filtros)" : ""}.`;
+  seleccion = new Set([...seleccion].filter(id => datos.some(d => d.id === id)));
+  pintar();
+}
+
+function pintar() {
+  const columnas = [
+    { title: '<input type="checkbox" id="chk_todas" title="Seleccionar todas las del listado">', field: "id", width: 44, headerSort: false, hozAlign: "center",
+      formatter: (c) => `<input type="checkbox" data-id="${c.getValue()}" ${seleccion.has(c.getValue()) ? "checked" : ""}>` },
+    { title: "Nº factura", field: "numero", minWidth: 120, sorter: (a, b) => String(a).localeCompare(String(b), "es", { numeric: true }), formatter: (c) => `<strong>${esc(c.getValue())}</strong>` },
+    { title: "Acciones", field: "id", width: 500, headerSort: false, variableHeight: true, cssClass: "col-acciones", formatter: (c) => {
+        const d = c.getRow().getData(), id = d.id;
+        return `<button class="btn-mini" onclick="imprimirUna('${id}')">Imprimir</button> <button class="secondary btn-mini" onclick="window.open('factura_imprimir.html?ids=${id}&descargar=1','_blank')">PDF</button> <button class="secondary btn-mini" onclick="window.open('factura_imprimir.html?ids=${id}&albaranes=1&descargar=1','_blank')">PDF + albaranes</button> ` +
+          (d.tipo_factura === "proforma" ? "" : `<button class="secondary btn-mini" onclick="abrirCorreccion('${id}')">Corregir importes</button> `) +
+          (["proforma", "rectificativa"].includes(d.tipo_factura) ? "" : `<button class="secondary btn-mini" onclick="abrirAnyadir('${id}')">➕ Añadir líneas</button> `) +
+          (d.tipo_factura === "proforma" ? "" : `<button class="secondary btn-mini" onclick="abrirModal('${id}','rectificativa')">Rectificativa</button> <button class="secondary btn-mini" onclick="abrirModal('${id}','adicional')">Adicional</button>`);
+      } },
+    { title: "Fecha", field: "ffactura", width: 100, formatter: (c) => fechaES(c.getValue()), sorter: "string" },
+    { title: "Tienda", field: "tienda_txt", minWidth: 180 },
+    { title: "Tipo", field: "tipo_txt", width: 110 },
+    { title: "Base", field: "impbruto", hozAlign: "right", width: 105, formatter: (c) => euros(c.getValue()) },
+    { title: "IVA", field: "impiva", hozAlign: "right", width: 95, formatter: (c) => euros(c.getValue()) },
+    { title: "Total", field: "impneto", hozAlign: "right", width: 110, formatter: (c) => `<strong>${euros(c.getValue())}</strong>` },
+    { title: "Rectifica / amplía a", field: "rect_txt", minWidth: 130 },
+    { title: "Origen", field: "origen_txt", width: 130 },
+  ];
+  const opciones = { data: datos, columns: columnas, layout: "fitColumns", height: "calc(100vh - 300px)", placeholder: origenActual === "web" ? "No hay facturas emitidas con esos filtros" : "No hay facturas del programa antiguo con esos filtros",
+    rowFormatter: (row) => { row.getElement().classList.add("f-" + row.getData().tipo_factura); } };
+  if (!tabla) {
+    tabla = new Tabulator("#tabla_facturas", opciones);
+    g("tabla_facturas").addEventListener("change", (e) => {
+      const chk = e.target.closest('input[type="checkbox"]'); if (!chk) return;
+      if (chk.id === "chk_todas") { seleccion = chk.checked ? new Set(datos.map(d => d.id)) : new Set(); tabla.redraw(true); }
+      else if (chk.dataset.id) { chk.checked ? seleccion.add(chk.dataset.id) : seleccion.delete(chk.dataset.id); }
+      resumenSeleccion();
+    });
+  } else { tabla.setData(datos); }
+  resumenSeleccion();
+}
+function resumenSeleccion() {
+  g("btn_imprimir_sel").disabled = !seleccion.size;
+  g("aviso_sel").textContent = seleccion.size ? `${seleccion.size} seleccionadas` : "Marca las facturas que quieras imprimir juntas";
+}
+function imprimirUna(id) { window.open(`factura_imprimir.html?ids=${id}&auto=1`, "_blank"); }
+function imprimirSeleccion() {
+  if (!seleccion.size) return;
+  const ids = datos.filter(d => seleccion.has(d.id)).sort((a, b) => (a.ffactura + a.serie + String(a.factura).padStart(8, "0")).localeCompare(b.ffactura + b.serie + String(b.factura).padStart(8, "0"))).map(d => d.id);
+  window.open(`factura_imprimir.html?ids=${ids.join(",")}&auto=1`, "_blank");
+}
+
+// ---------------------------------------------------------------- corregir importes (facturas del programa antiguo)
+let mc = null;   // { cab, lineas: [{ linea, descripcion, ref, valor }] }
+async function abrirCorreccion(id) {
+  const cab = datos.find(d => d.id === id); if (!cab) return;
+  const { data, error } = await client.from("linfacturas").select("linea, descripcion, importecobrar, anyoord, numeroord, referencia_pedido, cliente_final")
+    .eq("anyo", cab.anyo).eq("serie", cab.serie).eq("factura", cab.factura).order("linea");
+  if (error) { alert("No se pudieron cargar las líneas: " + error.message); return; }
+  if (!(data || []).length) { alert("Esta factura no tiene líneas que corregir."); return; }
+  mc = { cab, lineas: data.map(l => ({ ...l, valor: Number(l.importecobrar || 0) })) };
+  g("mc_titulo").textContent = `Corregir importes de ${cab.numero}`;
+  g("mc_error").style.display = "none";
+  g("mc_tabla").innerHTML = `<tr><th>Orden / referencia</th><th>Descripción</th><th style="width:140px;text-align:right;">Importe (€)</th></tr>` +
+    mc.lineas.map((l, i) => `<tr class="lin-t4"><td class="meta">${l.anyoord ? l.anyoord + "/" + l.numeroord : ""} ${esc(l.referencia_pedido)} ${esc(l.cliente_final)}</td><td>${esc(l.descripcion)}</td>
+      <td style="text-align:right;"><input type="number" step="0.01" value="${l.valor}" style="width:120px;text-align:right;" oninput="mc.lineas[${i}].valor=parseFloat(this.value)||0;totalCorreccion()"></td></tr>`).join("");
+  totalCorreccion();
+  g("modal_corr").style.display = "flex";
+}
+function cerrarCorreccion() { g("modal_corr").style.display = "none"; mc = null; }
+function totalCorreccion() {
+  const base = Math.round(mc.lineas.reduce((a, l) => a + (l.valor || 0), 0) * 100) / 100;
+  const pct = Number(mc.cab.iva_pct ?? (mc.cab.impbruto ? mc.cab.impiva / mc.cab.impbruto * 100 : 21));
+  const iva = Math.round(base * pct) / 100;
+  g("mc_totales").innerHTML = `Base ${euros(base)} · IVA ${pct}% ${euros(iva)} · <strong>Total ${euros(base + iva)}</strong> <span class="meta">(la retención, si la serie lleva, se descuenta al guardar)</span>`;
+}
+async function guardarCorreccion() {
+  const caja = g("mc_error"); caja.style.display = "none";
+  if (!confirm(`¿Guardar los nuevos importes de ${mc.cab.numero}?\n\nCambia la factura y su apunte en Contabilidad. Queda anotado en las notas de la factura.`)) return;
+  g("mc_guardar").disabled = true;
+  const { error } = await client.rpc("corregir_factura_antigua", {
+    p_anyo: mc.cab.anyo, p_serie: mc.cab.serie, p_factura: mc.cab.factura,
+    p_lineas: mc.lineas.map(l => ({ linea: l.linea, importecobrar: l.valor })) });
+  g("mc_guardar").disabled = false;
+  if (error) { caja.textContent = "No se pudo guardar: " + error.message; caja.style.display = "block"; return; }
+  cerrarCorreccion();
+  await cargar();
+}
+
+// ---------------------------------------------------------------- añadir líneas a una factura emitida (SQL 137)
+let ma = null;   // { cab, lineas: [...], orden: {...} | null, pendientes: [...], turno }
+function abrirAnyadir(id) {
+  const cab = datos.find(d => d.id === id); if (!cab) return;
+  ma = { cab, lineas: [], orden: null, pendientes: [], turno: 0 };
+  g("ma_titulo").textContent = `Añadir líneas a ${cab.numero} · ${cab.tienda_txt}`;
+  g("ma_anyo").value = cab.anyo;
+  limpiarAnyadir();
+  pintarAnyadir();
+  g("modal_any").style.display = "flex";
+  g("ma_orden").focus();
+}
+function cerrarAnyadir() {
+  if (ma?.lineas.length && !confirm("Hay líneas sin guardar. ¿Cerrar sin guardarlas?")) return;
+  g("modal_any").style.display = "none"; ma = null;
+}
+function limpiarAnyadir() {
+  ma.orden = null; ma.pendientes = []; ma.turno++;
+  g("ma_orden").value = ""; g("ma_ref").value = ""; g("ma_desc").value = ""; g("ma_importe").value = "";
+  g("ma_info").innerHTML = ""; g("ma_error").style.display = "none";
+  g("ma_meter").disabled = true;
+}
+function errorAnyadir(txt) { g("ma_error").textContent = txt; g("ma_error").style.display = txt ? "block" : "none"; }
+let esperaAnyadir = null;
+function buscarOrdenAnyadir() {
+  ma.orden = null; ma.pendientes = []; ma.turno++;
+  g("ma_meter").disabled = true; g("ma_info").innerHTML = ""; g("ma_ref").value = ""; errorAnyadir("");
+  clearTimeout(esperaAnyadir);
+  esperaAnyadir = setTimeout(cargarOrdenAnyadir, 350);
+}
+async function cargarOrdenAnyadir() {
+  if (!ma) return;
+  const anyo = parseInt(g("ma_anyo").value), num = parseInt(g("ma_orden").value), turno = ma.turno;
+  if (!anyo || !num) return;
+  g("ma_info").innerHTML = '<span class="meta">Buscando la orden…</span>';
+  const [ro, rl, rf] = await Promise.all([
+    client.from("ordenes").select("anyo, orden, nombre_cli, localidad_cli, num_pedido, tienda_id, estado, fecha_montaje").eq("anyo", anyo).eq("orden", num).maybeSingle(),
+    client.from("linorden").select("linea, descripcion, importe_cobrar, facturada, borrador_id, cerrada_sin_factura").eq("anyo", anyo).eq("orden", num).eq("tipolinea", 4).order("linea"),
+    client.from("linfacturas").select("anyo, serie, factura, descripcion, importecobrar").eq("anyoord", anyo).eq("numeroord", num),
+  ]);
+  if (!ma || ma.turno !== turno) return;   // mientras tanto se ha escrito otra orden
+  const error = ro.error || rl.error || rf.error;
+  if (error) { g("ma_info").innerHTML = ""; errorAnyadir("No se pudo buscar la orden: " + error.message); return; }
+  const o = ro.data;
+  if (!o) { g("ma_info").innerHTML = ""; errorAnyadir(`La orden ${anyo}/${num} no existe.`); return; }
+  if (o.tienda_id !== ma.cab.tienda_id) {
+    g("ma_info").innerHTML = "";
+    errorAnyadir(`La orden ${anyo}/${num} (${o.nombre_cli || "sin cliente"}) es de ${tiendasLista.find(t => t.id === o.tienda_id)?.nombre || "otra tienda"}, no de ${ma.cab.tienda_txt}. No se puede añadir a esta factura.`);
+    return;
+  }
+  ma.orden = o;
+  g("ma_ref").value = o.num_pedido || "";   // se puede cambiar: solo afecta a la factura
+  // las líneas de importes de la orden que aún no están facturadas (ni ya puestas en esta lista)
+  const puestas = new Set(ma.lineas.filter(l => l.linea && l.anyoord === anyo && l.numeroord === num).map(l => l.linea));
+  ma.pendientes = (rl.data || []).filter(l => !l.facturada && !l.borrador_id && !l.cerrada_sin_factura && Number(l.importe_cobrar || 0) !== 0 && !puestas.has(l.linea));
+  const enBorrador = (rl.data || []).filter(l => !l.facturada && l.borrador_id);
+  const fact = [...new Set((rf.data || []).map(f => numeroFactura(f, seriePorCodigo)))];
+  const avisos = [];
+  if (!["completado", "terminado_incidencia", "incidencia"].includes(o.estado)) avisos.push("Esta orden todavía no está montada.");
+  if (fact.length) avisos.push(`Esta orden ya está en ${fact.length > 1 ? "las facturas" : "la factura"} ${fact.join(", ")}: ${(rf.data || []).map(f => `${f.descripcion || "línea"} ${euros(f.importecobrar)}`).join(" · ")}`);
+  if (enBorrador.length) avisos.push(`Tiene líneas reservadas en un borrador (${enBorrador.map(l => `${l.descripcion || "línea"} ${euros(l.importe_cobrar)}`).join(" · ")}): si añades aquí el mismo importe, se cobraría dos veces.`);
+  g("ma_info").innerHTML = `<div><strong>${esc(o.nombre_cli) || "Sin cliente"}</strong> · ${esc(o.localidad_cli)}${o.num_pedido ? ` · Ref. ${esc(o.num_pedido)}` : ""}${o.fecha_montaje ? ` · montada el ${fechaES(o.fecha_montaje)}` : ""}</div>` +
+    avisos.map(a => `<div style="color:#b45309;margin-top:4px;">⚠ ${esc(a)}</div>`).join("") +
+    (ma.pendientes.length ? `<div style="margin-top:8px;"><strong>Esta orden tiene importes pendientes de facturar.</strong> Elige qué es lo que añades:</div>` +
+      ma.pendientes.map((l, i) => `<label style="display:flex;gap:8px;align-items:center;margin-top:4px;"><input type="radio" name="ma_que" value="${l.linea}" style="width:auto;" ${i === 0 ? "checked" : ""} onchange="elegirPendienteAnyadir()"> ${esc(l.descripcion) || "(sin concepto)"} — ${euros(l.importe_cobrar)} <span class="meta">(deja de salir en Pendientes)</span></label>`).join("") +
+      `<label style="display:flex;gap:8px;align-items:center;margin-top:4px;"><input type="radio" name="ma_que" value="" style="width:auto;" onchange="elegirPendienteAnyadir()"> Un servicio nuevo <span class="meta">(se añade a la orden como línea de importe; lo pendiente sigue en Pendientes)</span></label>` : `<div class="meta" style="margin-top:6px;">El servicio se añadirá a la orden ${anyo}/${num} como línea de importe (tipo 4), ya facturada.</div>`);
+  g("ma_meter").disabled = false;
+  if (ma.pendientes.length) elegirPendienteAnyadir();
+}
+function lineaElegidaAnyadir() {
+  const v = document.querySelector('input[name="ma_que"]:checked')?.value;
+  return v ? ma.pendientes.find(l => String(l.linea) === v) : null;
+}
+function elegirPendienteAnyadir() {
+  const l = lineaElegidaAnyadir();
+  g("ma_desc").value = l ? (l.descripcion || "") : "";
+  g("ma_importe").value = l ? Number(l.importe_cobrar || 0) : "";
+  if (!l) g("ma_importe").focus();
+}
+function meterLineaAnyadir() {
+  errorAnyadir("");
+  if (!ma.orden) { errorAnyadir("Escribe primero un número de orden que exista."); return; }
+  const imp = Math.round((parseFloat(g("ma_importe").value) || 0) * 100) / 100;
+  if (!imp) { errorAnyadir("Escribe el importe a cobrar."); g("ma_importe").focus(); return; }
+  const l = lineaElegidaAnyadir();
+  ma.lineas.push({ anyoord: ma.orden.anyo, numeroord: ma.orden.orden, linea: l ? l.linea : null, cliente: ma.orden.nombre_cli || "", referencia_pedido: g("ma_ref").value.trim() || ma.orden.num_pedido || "",
+    descripcion: g("ma_desc").value.trim() || (l && l.descripcion) || "Servicio de montaje", importecobrar: imp });
+  limpiarAnyadir();
+  pintarAnyadir();
+  g("ma_orden").focus();
+}
+function quitarLineaAnyadir(i) { ma.lineas.splice(i, 1); pintarAnyadir(); if (g("ma_orden").value) buscarOrdenAnyadir(); }
+function totalAnyadir() {
+  const c = ma.cab, r2 = (n) => Math.sign(n) * Math.round(Math.abs(n) * 100 + 1e-6) / 100;   // igual que el redondeo de la base de datos
+  const suma = r2(ma.lineas.reduce((a, l) => a + l.importecobrar, 0));
+  const base = r2(Number(c.impbruto || 0) + suma);
+  const pct = Number(c.iva_pct ?? (c.impbruto ? Math.round(c.impiva / c.impbruto * 100) : 21));
+  const ret = (c.impbruto && !Number(c.retencion || 0)) ? 0 : r2(base * Number(seriePorCodigo[c.serie]?.retencion_pct || 0) / 100);
+  const iva = r2(base * pct / 100);
+  return { suma, base, pct, iva, ret, total: r2(base + iva - ret) };
+}
+function pintarAnyadir() {
+  const hay = ma.lineas.length > 0;
+  g("ma_tabla").style.display = hay ? "" : "none";
+  g("ma_tabla").innerHTML = `<tr><th>Orden</th><th>Ref. del pedido</th><th>Concepto</th><th style="width:120px;text-align:right;">Importe</th><th style="width:40px;"></th></tr>` +
+    ma.lineas.map((l, i) => `<tr class="lin-t4"><td>${l.anyoord}/${l.numeroord} <span class="meta">${esc(l.cliente)}</span></td><td>${esc(l.referencia_pedido)}</td><td>${esc(l.descripcion)}${l.linea ? "" : ` <span class="meta">(nueva en la orden)</span>`}</td><td style="text-align:right;">${euros(l.importecobrar)}</td><td><button class="secondary btn-mini" title="Quitar" onclick="quitarLineaAnyadir(${i})">✕</button></td></tr>`).join("");
+  g("ma_guardar").disabled = !hay;
+  const x = totalAnyadir();
+  g("ma_totales").innerHTML = hay
+    ? `Se añaden <strong>${euros(x.suma)}</strong> · Base ${euros(x.base)} · IVA ${x.pct}% ${euros(x.iva)}${x.ret ? ` · Retención −${euros(x.ret)}` : ""} · <strong>Total ${euros(x.total)}</strong> <span class="meta">(antes ${euros(ma.cab.impneto)})</span>`
+    : `<span class="meta">Total actual de la factura: ${euros(ma.cab.impneto)}</span>`;
+}
+async function guardarAnyadir() {
+  errorAnyadir("");
+  if (!ma.lineas.length) return;
+  if (g("ma_orden").value && !confirm(`Has escrito la orden ${g("ma_orden").value} pero no la has añadido a la lista. ¿Guardar sin ella?`)) return;
+  const x = totalAnyadir();
+  // trimestre ya pasado: el IVA puede estar presentado
+  const f = String(ma.cab.ffactura || "").slice(0, 10), trim = (s) => s.slice(0, 4) + "-" + Math.ceil(Number(s.slice(5, 7)) / 3);
+  const viejo = f && trim(f) < trim(hoyISO()) ? `\n\n⚠ Es una factura del ${fechaES(f)}, de un trimestre anterior: puede que su IVA ya esté presentado.` : "";
+  if (!confirm(`¿Añadir ${ma.lineas.length} ${ma.lineas.length > 1 ? "líneas" : "línea"} (${euros(x.suma)}) a ${ma.cab.numero}?\n\nEl total pasa de ${euros(ma.cab.impneto)} a ${euros(x.total)}. Cambia la factura y su apunte en Contabilidad${ma.lineas.some(l => !l.linea) ? ", los servicios nuevos se añaden a su orden" : ""} y queda anotado en las notas de la factura.${viejo}`)) return;
+  g("ma_guardar").disabled = true;
+  const { error } = await client.rpc("anyadir_lineas_factura", { p_anyo: ma.cab.anyo, p_serie: ma.cab.serie, p_factura: ma.cab.factura,
+    p_lineas: ma.lineas.map(l => ({ anyoord: l.anyoord, numeroord: l.numeroord, linea: l.linea, referencia_pedido: l.referencia_pedido, descripcion: l.descripcion, importecobrar: l.importecobrar })) });
+  g("ma_guardar").disabled = false;
+  if (error) { errorAnyadir("No se pudo guardar: " + error.message); return; }
+  ma.lineas = [];
+  cerrarAnyadir();
+  await cargar();
+}
+
+// ---------------------------------------------------------------- rectificativa / adicional
+let mr = null;   // { cab, modo, lineas: [{...}] }
+async function abrirModal(id, modo) {
+  const cab = datos.find(d => d.id === id); if (!cab) return;
+  const { data, error } = await client.from("linfacturas").select("linea, descripcion, cantidad, porcentaje, importe, importecobrar, anyoord, numeroord, orden_linea, referencia_pedido, cliente_final, fecha_montaje, cobrado, forma_cobro")
+    .eq("anyo", cab.anyo).eq("serie", cab.serie).eq("factura", cab.factura).order("linea");
+  if (error) { alert("No se pudieron cargar las líneas: " + error.message); return; }
+  mr = { cab, modo, lineas: (data || []).map(l => ({ ...l, incluir: true, valor: Math.abs(Number(l.importecobrar || 0)), libre: false })) };
+  const rect = modo === "rectificativa";
+  g("mr_titulo").textContent = `${rect ? "Emitir factura rectificativa" : "Emitir factura adicional"} sobre ${cab.numero}`;
+  g("mr_explica").textContent = rect
+    ? "Se genera una factura con los importes en NEGATIVO (se restan de la original) y queda enlazada con ella. Quita las líneas que no se rectifican o baja el importe para una rectificación parcial."
+    : "Se genera una factura nueva enlazada con la original, para cargar importes adicionales. Cambia los importes o quita líneas; también puedes añadir líneas libres.";
+  g("mr_liberar_caja").style.display = rect ? "flex" : "none";
+  g("mr_liberar").checked = rect;
+  g("mr_motivo").value = ""; g("mr_error").style.display = "none";
+  pintarModal();
+  g("modal_rect").style.display = "flex";
+}
+function cerrarModal() { g("modal_rect").style.display = "none"; mr = null; }
+function pintarModal() {
+  const rect = mr.modo === "rectificativa";
+  g("mr_tabla").innerHTML = `<tr><th style="width:36px;"></th><th>Orden / referencia</th><th>Descripción</th><th style="width:140px;text-align:right;">Importe ${rect ? "a restar" : "a cargar"} (€)</th></tr>` +
+    mr.lineas.map((l, i) => `<tr class="lin-t4">
+      <td><input type="checkbox" ${l.incluir ? "checked" : ""} onchange="mr.lineas[${i}].incluir=this.checked;totalModal()"></td>
+      <td class="meta">${l.libre ? "Línea libre" : `${l.anyoord ? l.anyoord + "/" + l.numeroord : ""} ${esc(l.referencia_pedido)} ${esc(l.cliente_final)}`}</td>
+      <td>${l.libre ? `<input value="${esc(l.descripcion)}" style="width:100%;" oninput="mr.lineas[${i}].descripcion=this.value" placeholder="Descripción">` : esc(l.descripcion)}</td>
+      <td style="text-align:right;"><input type="number" step="0.01" min="0" value="${l.valor}" style="width:120px;text-align:right;" oninput="mr.lineas[${i}].valor=parseFloat(this.value)||0;totalModal()"></td></tr>`).join("");
+  totalModal();
+}
+function anyadirLineaLibre() { mr.lineas.push({ descripcion: "", cantidad: 1, porcentaje: 100, importe: 0, importecobrar: 0, incluir: true, valor: 0, libre: true }); pintarModal(); }
+function totalModal() {
+  const rect = mr.modo === "rectificativa";
+  const base = mr.lineas.filter(l => l.incluir).reduce((a, l) => a + (l.valor || 0), 0);
+  const pct = Number(mr.cab.iva_pct ?? (mr.cab.impbruto ? mr.cab.impiva / mr.cab.impbruto * 100 : 0));
+  const iva = Math.round(base * pct) / 100, s = rect ? -1 : 1;
+  g("mr_totales").innerHTML = `Base ${euros(s * Math.round(base * 100) / 100)} · IVA ${pct}% ${euros(s * iva)} · <strong>Total ${euros(s * (Math.round(base * 100) / 100 + iva))}</strong>`;
+}
+async function emitirRect() {
+  const caja = g("mr_error"); caja.style.display = "none";
+  const rect = mr.modo === "rectificativa", s = rect ? -1 : 1;
+  const motivo = g("mr_motivo").value.trim();
+  const lineas = mr.lineas.filter(l => l.incluir && l.valor > 0);
+  if (!lineas.length) { caja.textContent = "No hay ninguna línea con importe."; caja.style.display = "block"; return; }
+  if (!motivo) { caja.textContent = "Escribe el motivo."; caja.style.display = "block"; return; }
+  if (lineas.some(l => l.libre && !l.descripcion.trim())) { caja.textContent = "Las líneas libres necesitan descripción."; caja.style.display = "block"; return; }
+  if (!confirm(`¿Emitir la factura ${rect ? "rectificativa" : "adicional"} sobre ${mr.cab.numero}?\n\nUna factura emitida no se puede modificar ni borrar.`)) return;
+  const payload = lineas.map(l => {
+    const original = Math.abs(Number(l.importecobrar || 0));
+    const editada = l.libre || Math.abs(l.valor - original) > 0.001;
+    return { descripcion: l.descripcion, cantidad: l.cantidad || 1,
+      importe: s * (editada ? l.valor : Math.abs(Number(l.importe || 0))), porcentaje: editada ? 100 : (l.porcentaje ?? 100),
+      importecobrar: s * l.valor, anyoord: l.anyoord || null, numeroord: l.numeroord || null, orden_linea: l.orden_linea || null,
+      referencia_pedido: l.referencia_pedido || null, cliente_final: l.cliente_final || null,
+      fecha_montaje: l.fecha_montaje || null, cobrado: l.cobrado ?? null, forma_cobro: l.forma_cobro || null };
+  });
+  g("mr_emitir").disabled = true;
+  const { data, error } = await client.rpc("emitir_rectificativa", {
+    p_anyo: mr.cab.anyo, p_serie: mr.cab.serie, p_factura: mr.cab.factura, p_modo: mr.modo, p_motivo: motivo,
+    p_lineas: payload, p_liberar_ordenes: rect && g("mr_liberar").checked,
+  });
+  g("mr_emitir").disabled = false;
+  if (error) { caja.textContent = "No se pudo emitir: " + error.message; caja.style.display = "block"; return; }
+  const r = data[0], nueva = `${r.anyo}-${r.serie}-${r.factura}`;
+  cerrarModal();
+  await cargar();
+  if (confirm(`Factura ${rect ? "rectificativa" : "adicional"} ${numeroFactura({ anyo: r.anyo, serie: r.serie, factura: r.factura, tipo_factura: mr?.modo || "ordinaria" }, seriePorCodigo)} emitida.\n\n¿Imprimirla ahora?`)) imprimirUna(nueva);
+}
+
+iniciar();
+// leyendas de color de los listados
+(function () {
+  const estados = [["en_proceso", "En proceso", "#94a3b8"], ["recepcionado_parcial", "Recepción parcial", "#eab308"], ["recepcionado_total", "Recepcionado", "#f97316"],                    ["agendado", "Agendado", "#2563eb"], ["completado", "Completado", "#16a34a"], ["incidencia", "Incidencia", "#dc2626"], ["terminado_incidencia", "Terminado con incidencia", "#dc2626"]];
+  const pon = (id, items) => { const el = document.getElementById(id); if (el) el.innerHTML = items.map(([c, t]) => `<span style="--c:${c}">${t}</span>`).join(""); };
+  pon("leyenda_estados", estados.map(([k, t, c]) => [c, t]));
+  pon("leyenda_recibido", [["#16a34a", "Recibido"], ["#d97706", "Pendiente de recibir"]]);
+  pon("leyenda_entradas", [["#16a34a", "Enlazada con su orden (exacta)"], ["#94a3b8", "Deducida por la referencia de pedido (entrada antigua)"]]);
+})();
+// marca en azul en qué pantalla y en qué menú estás
+(function () {
+  const pagina = location.pathname.split("/").pop() || "index.html";
+  const destino = { "punteo.html": "pedidos.html", "facturacion.html": "facturas.html" }[pagina] || pagina;
+  document.querySelectorAll("#toolbar button[onclick]").forEach(b => {
+    if ((b.getAttribute("onclick") || "").includes("'" + destino + "'")) b.classList.add("activo");
+  });
+  const menu = { "pedidos.html": "ordenes", "punteo.html": "ordenes", "sistema.html": "sistema", "facturacion.html": "facturacion", "facturas.html": "facturacion" }[pagina];
+  if (menu) { const m = document.querySelector('.menu-item[data-menu="' + menu + '"]'); if (m) m.classList.add("activo-menu"); }
+  // y, dentro de los menús desplegables, la opción de la pantalla actual
+  const cat = new URLSearchParams(location.search).get("cat") || "";
+  document.querySelectorAll(".menu-drop a[href]").forEach(a => {
+    const [ruta, consulta] = a.getAttribute("href").split("?");
+    if (consulta && consulta.startsWith("tab=")) return;   // las de Facturación las marca cambiarTab
+    if (ruta === pagina && (!consulta || (new URLSearchParams(consulta).get("cat") || "") === cat)) a.classList.add("activo-link");
+  });
+})();
+</script>
+<script>
+/* Botón Administración: solo lo ven los administradores (staff.es_admin; ver migracion/54) */
+(async()=>{try{const{data:{user}}=await client.auth.getUser();if(!user)return;
+const{data}=await client.from("staff").select("es_admin, es_montador").eq("user_id",user.id).maybeSingle();
+if(data&&data.es_admin)document.getElementById("btn_admin").style.display="";if(data&&data.es_montador){const bm=document.getElementById("btn_modo_mont");if(bm)bm.style.display="";}}catch(e){}})();
+</script>
+<div style="position:fixed;left:0;right:0;bottom:0;z-index:2147483647;background:#ea580c;color:#fff;font:700 12px/1.6 sans-serif;text-align:center;pointer-events:none;opacity:.92">BASE DE PRUEBAS · datos inventados · aquí se puede probar sin miedo</div></body>
+</html>

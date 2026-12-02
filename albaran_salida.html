@@ -1,0 +1,116 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ALMMA - Albarán de entrega</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="sesion.js"></script>
+<script src="imprimir_movil.js"></script>
+<script src="albaran_hoja.js"></script>
+<style>
+:root{--text:#1f2430;--muted:#6b7280;--line:#cfd6e4;}
+*{box-sizing:border-box;}
+body{margin:0;background:#e8ebf2;color:var(--text);font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Arial,sans-serif;font-size:13px;}
+#barra{position:sticky;top:0;z-index:5;background:#1f2430;color:#fff;padding:10px 20px;display:flex;gap:12px;align-items:center;}
+#barra button{background:#2563eb;color:#fff;border:none;padding:8px 16px;border-radius:6px;font-size:14px;cursor:pointer;}
+#barra button.sec{background:#fff;color:#1f2430;}
+.hoja{width:210mm;min-height:297mm;margin:16px auto;background:#fff;padding:16mm 16mm 14mm;box-shadow:0 2px 14px rgba(0,0,0,.18);display:flex;flex-direction:column;}
+.cab{display:flex;justify-content:space-between;gap:20px;align-items:flex-start;}
+.tienda{line-height:1.5;}
+.tienda strong{font-size:16px;}
+.logo{display:block;max-height:20mm;max-width:65mm;object-fit:contain;margin-bottom:6px;}
+.titulo{text-align:right;}
+.titulo .tipo{font-size:22px;font-weight:800;letter-spacing:.5px;}
+.titulo .num{font-size:14px;font-weight:700;margin-top:2px;}
+.caja{margin-top:14px;border:1px solid var(--line);border-radius:6px;padding:10px 14px;line-height:1.5;}
+.caja .et{font-size:10px;text-transform:uppercase;color:var(--muted);letter-spacing:.6px;}
+.datos{display:flex;gap:30px;margin-top:12px;color:var(--muted);flex-wrap:wrap;}
+.datos b{color:var(--text);}
+table{width:100%;border-collapse:collapse;margin-top:16px;}
+thead{display:table-header-group;}
+tr{break-inside:avoid;page-break-inside:avoid;}
+th{background:#f1f4fa;text-align:left;padding:7px 8px;border-bottom:2px solid var(--line);font-size:12px;}
+td{padding:7px 8px;border-bottom:1px solid #e6eaf2;vertical-align:top;}
+td.num,th.num{text-align:right;white-space:nowrap;}
+.obs{margin-top:14px;padding:8px 12px;border:1px solid var(--line);border-radius:6px;}
+.firmas{margin-top:auto;padding-top:30px;display:flex;gap:20px;break-inside:avoid;}
+.firma{width:50%;border:1px solid var(--text);border-radius:4px;height:38mm;padding:6px 10px;font-size:12px;}
+.firma .sub{color:var(--muted);font-size:11px;margin-top:2px;}
+.nota{margin-top:10px;font-size:11px;color:var(--muted);}
+@page{size:A4;margin:0;}
+@media print{
+  body{background:#fff;}
+  #barra{display:none;}
+  .hoja{margin:0;box-shadow:none;width:auto;min-height:0;height:277mm;}
+}
+@media screen and (max-width:850px){.hoja{zoom:.45;margin:8px auto;} #barra{padding:10px 12px;flex-wrap:wrap;}}
+</style>
+<script src="volver.js" defer></script>
+</head>
+<body>
+<div id="barra"><button onclick="imprimirAlbaran()">Imprimir / Guardar PDF</button><button class="sec" onclick="window.close()">Cerrar</button><label style="display:flex;gap:6px;align-items:center;font-size:13px;cursor:pointer" title="Junta en una sola línea los artículos repetidos, sumando las cantidades"><input type="checkbox" id="chk_agrupar" onchange="pintarAlbaran()" style="width:auto"> Agrupar líneas iguales</label><span id="estado">Cargando…</span></div>
+<div id="hojas"></div>
+<script>
+const client = supabase.createClient("https://gdwrbhcklpemxseudchu.supabase.co", "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Imdkd3JiaGNrbHBlbXhzZXVkY2h1Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTYyMzAzNjYsImV4cCI6MjExMTgwNjM2Nn0.p-TuVZbvDFs4WcYtzMXnzBIxidwH5fNpW_K76vjhBJ0");
+const esc = (s) => String(s ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/"/g, "&quot;");
+const fechaES = (v) => v ? String(v).slice(8, 10) + "/" + String(v).slice(5, 7) + "/" + String(v).slice(0, 4) : "";
+const estado = (t) => { document.getElementById("estado").textContent = t; };
+
+let datosAlb = null;
+function pintarAlbaran() {
+  if (!datosAlb) return;
+  const d = datosAlb;
+  document.getElementById("hojas").innerHTML = hojaAlbaran(d.o, d.t, d.lins, d.entrega, d.firmaImg, { agrupar: document.getElementById("chk_agrupar").checked });
+}
+async function iniciar() {
+  const { data: { user } } = await client.auth.getUser();
+  if (!user) { location.href = "login.html?volver=" + encodeURIComponent(location.pathname.split("/").pop() + location.search); return; }
+  const p = new URLSearchParams(location.search);
+  const anyo = Number(p.get("anyo")), orden = Number(p.get("orden"));
+  const lineasSel = (p.get("lineas") || "").split(",").map(Number).filter(n => !isNaN(n) && n > 0);
+  if (!anyo || !orden || !lineasSel.length) { estado("Faltan datos: elige la orden y las líneas desde la pantalla de pedidos."); return; }
+
+  const [{ data: o, error: e1 }, { data: lins, error: e2 }] = await Promise.all([
+    client.from("ordenes").select("*").eq("anyo", anyo).eq("orden", orden).maybeSingle(),
+    client.from("linorden").select("linea, tipolinea, articulo, descripcion, cantidad, bultos, peso_kg, ubicacion")
+      .eq("anyo", anyo).eq("orden", orden).in("linea", lineasSel).order("linea"),
+  ]);
+  if (e1 || e2 || !o) { estado("Error: " + ((e1 || e2) ? (e1 || e2).message : "no se encuentra la orden")); return; }
+  const { data: t } = o.tienda_id ? await client.from("tiendas").select("*").eq("id", o.tienda_id).maybeSingle() : { data: null };
+  const { data: lg } = o.tienda_id ? await client.from("tiendas_logo").select("logo").eq("tienda_id", o.tienda_id).maybeSingle() : { data: null };   // SQL 107; si no existe aún, sale sin logo
+  const { data: entrega } = await client.from("entregas").select("firmante_nombre, firmado_at, firma_storage_path")
+    .eq("anyo", anyo).eq("orden", orden).order("firmado_at", { ascending: false }).limit(1).maybeSingle();
+  const firmaImg = await firmaEntregaDataUrl(client, entrega);   // si el montador ya recogió la firma, sale en el albarán
+  datosAlb = { o, t: { ...(t || {}), _logo: lg && lg.logo }, lins: lins || [], entrega, firmaImg };
+  pintarAlbaran();
+  const ref = `${anyo}/${orden}`;
+  document.title = "Albarán de entrega " + ref;
+  estado("Albarán de entrega de la orden " + ref);
+}
+
+async function imprimirAlbaran() {
+  if (!esMovil()) { window.print(); return; }
+  const w = ventanaPrevia();
+  try {
+    await cargarPdfLibs();
+    const hojas = [...document.querySelectorAll(".hoja")];
+    if (!hojas.length) throw new Error("Todavía no hay albarán");
+    document.documentElement.style.setProperty("--z", 1);
+    const pdf = new window.jspdf.jsPDF({ unit: "mm", format: "a4", compress: true });
+    for (let i = 0; i < hojas.length; i++) {
+      const c = await html2canvas(hojas[i], { scale: 2, backgroundColor: "#ffffff", useCORS: true });
+      if (i) pdf.addPage();
+      pdf.addImage(c.toDataURL("image/jpeg", 0.92), "JPEG", 0, 0, 210, Math.min(297, c.height * 210 / c.width));
+    }
+    await abrirPdf(pdf.output("blob"), "albaran_entrega.pdf", w);
+  } catch (e) { if (w) w.close(); alert("No se pudo crear el PDF: " + (e.message || e)); }
+}
+function cargarPdfLibs() {
+  const cargar = (src) => new Promise((ok, ko) => { const s = document.createElement("script"); s.src = src; s.onload = ok; s.onerror = () => ko(new Error("No se pudo cargar el generador de PDF (¿sin conexión?)")); document.head.appendChild(s); });
+  return Promise.all([window.html2canvas || cargar("https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"), window.jspdf || cargar("https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js")]);
+}
+iniciar();
+</script>
+<div style="position:fixed;left:0;right:0;bottom:0;z-index:2147483647;background:#ea580c;color:#fff;font:700 12px/1.6 sans-serif;text-align:center;pointer-events:none;opacity:.92">BASE DE PRUEBAS · datos inventados · aquí se puede probar sin miedo</div></body>
+</html>

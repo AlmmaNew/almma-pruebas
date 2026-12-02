@@ -1,0 +1,933 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ALMMA - Recepción de mercancía</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="sesion.js"></script>
+<script src="calendario.js"></script>
+<script src="tiendas_activas.js"></script>
+<script src="busqueda.js"></script>
+<link href="https://cdn.jsdelivr.net/npm/tabulator-tables@5.6.1/dist/css/tabulator.min.css" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/tabulator-tables@5.6.1/dist/js/tabulator.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/pdf-lib@1.17.1/dist/pdf-lib.min.js"></script>
+<script src="imprimir_movil.js"></script>
+<style>
+:root{--primary:#2563eb;--bg:#f5f6fa;--card:#fff;--border:#e2e4eb;--text:#1f2430;--muted:#6b7280;}
+*{box-sizing:border-box;}
+body{margin:0;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Arial,sans-serif;background:var(--bg);color:var(--text);}
+#menubar{background:#1f2430;color:#e5e7eb;display:flex;align-items:center;padding:0 12px;font-size:13px;position:relative;z-index:20;}
+#menubar .brand{font-weight:700;color:#fff;padding:10px 16px 10px 0;font-size:15px;}
+.menu-item{position:relative;}
+.menu-item > span{display:block;padding:10px 14px;cursor:pointer;}
+.menu-item:hover > span, .menu-item.abierto > span{background:#374151;}
+.menu-drop{display:none;position:absolute;top:100%;left:0;background:#fff;color:var(--text);min-width:220px;box-shadow:0 10px 30px -10px rgba(0,0,0,.4);border-radius:0 0 8px 8px;overflow:hidden;}
+.menu-item.abierto .menu-drop{display:block;}
+.menu-drop a{display:block;padding:10px 16px;color:var(--text);text-decoration:none;font-size:13px;border-bottom:1px solid var(--border);}
+.menu-drop a:hover{background:var(--bg);}
+#toolbar{display:flex;gap:8px;padding:10px 16px;background:var(--card);border-bottom:1px solid var(--border);flex-wrap:wrap;align-items:center;}
+#toolbar .spacer{flex:1;}
+button{background:var(--primary);color:#fff;border:none;padding:8px 16px;border-radius:6px;cursor:pointer;font-size:14px;}
+button:hover{opacity:.9;}
+button.secondary{background:#fff;color:var(--text);border:1px solid var(--border);}
+input,select,textarea{padding:8px 10px;border:1px solid var(--border);border-radius:6px;font-size:14px;font-family:inherit;}
+.card{background:var(--card);border:1px solid var(--border);border-radius:10px;margin:24px;padding:20px;}
+.form-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:14px;}
+.campo label{display:block;font-size:12px;color:var(--muted);margin-bottom:4px;font-weight:600;}
+.campo input,.campo select,.campo textarea{width:100%;}
+.aviso-ok{display:none;background:#f0fdf4;color:#15803d;border:1px solid #bbf7d0;border-radius:8px;padding:10px 12px;font-size:13px;margin-bottom:16px;}
+.error{display:none;background:#fef2f2;color:#dc2626;border:1px solid #fecaca;border-radius:8px;padding:10px 12px;font-size:13px;margin-bottom:16px;}
+.tabla-scroll{margin:0 24px 24px;overflow-x:auto;}
+.meta{color:var(--muted);font-size:13px;}
+.mini-list{font-size:13px;}
+.mini-list .item{border:1px solid var(--border);border-radius:8px;padding:8px 10px;margin-bottom:8px;}
+.mini-list .item .meta{color:var(--muted);font-size:11px;margin-top:2px;}
+.buscador-articulo{position:relative;}
+.sugerencias{display:none;position:absolute;top:100%;left:0;right:0;background:#fff;border:1px solid var(--border);border-radius:8px;box-shadow:0 10px 20px -10px rgba(0,0,0,.2);max-height:220px;overflow-y:auto;z-index:5;}
+.sugerencias div{padding:8px 10px;cursor:pointer;font-size:13px;}
+.sugerencias div:hover{background:#f5f6fa;}
+.filtros-entradas{display:flex;gap:12px;flex-wrap:wrap;align-items:flex-end;margin-bottom:12px;}
+.filtros-entradas label{display:block;font-size:11px;color:var(--muted);margin-bottom:4px;font-weight:600;}
+.filtros-entradas input{min-width:170px;}
+.pestanas{display:flex;gap:2px;padding:0 24px;margin-top:14px;border-bottom:1px solid var(--border);}
+.pestanas button{background:transparent;color:var(--muted);border:none;border-bottom:3px solid transparent;border-radius:0;padding:10px 16px;font-size:14px;}
+.pestanas button.activa{color:var(--primary);border-bottom-color:var(--primary);font-weight:600;}
+.linea-nombre{font-size:19px;font-weight:700;line-height:1.3;}
+#toolbar button:not([onclick="logout()"]){background:#dbeafe;color:#1e3a8a;border:1px solid #93c5fd;font-weight:600;}
+#toolbar button:not([onclick="logout()"]):hover{background:#bfdbfe;opacity:1;}
+#toolbar button.activo,#toolbar button.activo:hover{background:#1e40af;color:#fff;border:1px solid #1e3a8a;box-shadow:0 2px 6px rgba(30,64,175,.4);}
+#menubar .menu-item > span{background:#dbeafe;color:#1e3a8a;font-weight:600;margin:5px 3px;padding:6px 14px;border-radius:6px;border:1px solid #93c5fd;}
+#menubar .menu-item:hover > span,#menubar .menu-item.abierto > span{background:#bfdbfe;}
+#menubar .menu-item.activo-menu > span{background:#1e40af;color:#fff;border-color:#1e3a8a;box-shadow:0 2px 6px rgba(30,64,175,.4);}
+.menu-drop a{background:#eff6ff;color:#1e3a8a;}
+.menu-drop a:hover{background:#dbeafe;}
+.menu-drop a.activo-link{background:#1e40af;color:#fff;font-weight:600;}
+/* --- listados con el formato de las líneas de la orden: cabecera azul, filas alternas y banda de color a la izquierda --- */
+.tabulator{border:1px solid #bfdbfe;border-radius:8px;}
+.tabulator .tabulator-header{background:#dbeafe;border-bottom:2px solid #93c5fd;color:#1e3a8a;}
+.tabulator .tabulator-header .tabulator-col{background:#dbeafe;border-right:1px solid #bfdbfe;}
+.tabulator .tabulator-header .tabulator-col .tabulator-col-content{padding:9px 8px;}
+.tabulator .tabulator-header .tabulator-col .tabulator-col-title{font-weight:700;}
+.tabulator .tabulator-row{border-bottom:1px solid #dbeafe;}
+.tabulator .tabulator-row.tabulator-row-even{background:#f5f9ff;}
+.tabulator .tabulator-row:hover{background:#e0efff;}
+.tabulator .tabulator-row .tabulator-cell{padding:9px 8px;border-right:1px solid #eaf2ff;}
+.tabulator .tabulator-row .tabulator-cell:first-child{border-left:5px solid #94a3b8;}
+.tabulator .tabulator-row.est-en_proceso .tabulator-cell:first-child{border-left-color:#94a3b8;}
+.tabulator .tabulator-row.est-recepcionado_parcial .tabulator-cell:first-child{border-left-color:#eab308;}
+.tabulator .tabulator-row.est-recepcionado_total .tabulator-cell:first-child{border-left-color:#f97316;}
+.tabulator .tabulator-row.est-agendado .tabulator-cell:first-child{border-left-color:#2563eb;}
+.tabulator .tabulator-row.est-completado .tabulator-cell:first-child{border-left-color:#16a34a;}
+.tabulator .tabulator-row.est-incidencia .tabulator-cell:first-child{border-left-color:#dc2626;}
+.tabulator .tabulator-row.rec-si .tabulator-cell:first-child,.tabulator .tabulator-row.ent-exacta .tabulator-cell:first-child{border-left-color:#16a34a;}
+.tabulator .tabulator-row.rec-no .tabulator-cell:first-child{border-left-color:#d97706;background:#fffbeb;}
+.tabulator .tabulator-row.ent-deducida .tabulator-cell:first-child{border-left-color:#94a3b8;}
+.leyenda-listado{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:11px;color:#6b7280;padding:6px 24px 8px;}
+.leyenda-listado span{border-left:5px solid var(--c,#94a3b8);padding-left:6px;}
+.mini-list .item{border-left:5px solid #2563eb;background:#f9fbff;border-color:#bfdbfe;border-left-color:#2563eb;}
+.item-pendiente{border-left:5px solid #d97706 !important;background:#fffbeb !important;}
+.linea-recibida{border-left:5px solid #16a34a !important;background:#f6fef9 !important;}
+</style>
+<link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="apple-touch-icon.png"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="ALMMA"><script src="pwa.js" defer></script>
+<link rel="stylesheet" href="estilo_oficina.css">
+<script src="volver.js" defer></script>
+</head>
+<body>
+
+<div id="menubar">
+  <div class="brand">ALMMA</div>
+  <div class="menu-item" data-menu="sistema">
+    <span>Sistema</span>
+    <div class="menu-drop">
+      <a href="sistema.html?cat=tiendas">Tiendas</a>
+      <a href="sistema.html?cat=fabricantes">Fabricantes</a>
+      <a href="sistema.html?cat=dependientes">Dependientes</a>
+      <a href="sistema.html?cat=montadores">Montadores</a>
+      <a href="sistema.html?cat=articulos">Artículos</a>
+    </div>
+  </div>
+  <div class="menu-item" data-menu="ordenes">
+    <span>Ordenes de Trabajo</span>
+    <div class="menu-drop">
+      <a href="pedidos.html">Introducción/Consulta</a>
+      <a href="punteo.html">Punteo de Ordenes</a>
+      <a href="rutas.html">Listado de Rutas</a>
+      <a href="#" onclick="proximamente('Realizar Montajes');return false;">Realizar Montajes</a>
+      <a href="incidencias.html">Gestión de Incidencias</a>
+      <a href="devoluciones.html">Gestión de Devoluciones</a>
+      <a href="#" onclick="proximamente('Contacto Cliente');return false;">Contacto Cliente</a>
+    </div>
+  </div>
+  <div class="menu-item" data-menu="facturacion">
+    <span>Facturación</span>
+    <div class="menu-drop">
+      <a href="facturas.html?tab=pendiente">Pendientes de facturar</a>
+      <a href="facturas.html?tab=web">Facturas emitidas</a>
+    </div>
+  </div>
+</div>
+
+<div id="toolbar">
+  <button class="secondary" onclick="window.location.href='inicio.html'">🏠 Inicio</button>
+  <button class="secondary" onclick="window.location.href='pedidos.html'">Ordenes</button>
+  <button class="secondary" onclick="window.location.href='recepcion.html'">Consulta almacén</button>
+  <button class="secondary" onclick="window.location.href='entrada_albaranes.html'">Entrada por albarán</button>
+  <button class="secondary" id="btn_modo_mont" style="display:none" onclick="window.location.href='mi-dia.html'">📱 Modo montador</button>
+  <button class="secondary" onclick="window.location.href='deca.html'">DeCA</button>
+  <button class="secondary" onclick="window.location.href='facturas.html'">Facturación</button>
+  <button class="secondary" id="btn_admin" style="display:none" onclick="window.location.href='admin.html'">Administración</button>
+  <div class="spacer"></div>
+  <button class="secondary" onclick="logout()">Salir</button>
+</div>
+
+<div class="pestanas">
+  <button id="tabbtn_recepcion" class="activa" onclick="cambiarPestana('recepcion')">Recepción</button>
+  <button id="tabbtn_movimientos" onclick="cambiarPestana('movimientos')">Últimas entradas registradas</button>
+  <button id="tabbtn_albaranes" onclick="cambiarPestana('albaranes')">Albaranes del día</button>
+  <button id="tabbtn_atienda" onclick="cambiarPestana('atienda')">Albaranes por tienda</button>
+</div>
+
+<div id="pestana_recepcion">
+<div class="card">
+  <h3 style="margin-top:0;">Buscar por referencia de pedido</h3>
+  <p id="error_busqueda" class="error"></p>
+  <div class="form-grid">
+    <div class="campo">
+      <label for="buscar_num_pedido">Referencia de pedido</label>
+      <input id="buscar_num_pedido" placeholder="Referencia de pedido de la tienda" onkeydown="if(event.key==='Enter')buscarPedido()">
+    </div>
+    <div class="campo" style="align-self:end;">
+      <label style="display:flex;gap:6px;align-items:center;font-weight:normal;"><input type="checkbox" id="incluir_anteriores" style="width:auto;"> Incluir años anteriores</label>
+    </div>
+  </div>
+  <div style="display:flex;gap:10px;margin-top:14px;align-items:center;">
+    <button onclick="buscarPedido()">Buscar</button>
+    <button id="btn_crear_orden" class="secondary" style="display:none;" onclick="crearOrdenDesdeRecepcion()">Crear como orden nueva</button>
+  </div>
+  <p id="resultado_busqueda" class="meta" style="margin-top:10px;"></p>
+  <div id="lista_resultados_pedido" class="mini-list" style="margin-top:10px;"></div>
+</div>
+
+<div class="card" id="card_entrada" style="display:none;">
+  <button onclick="reiniciarBusqueda()" style="float:right;">Buscar otra orden</button>
+  <h3 style="margin-top:0;">Entrada para la orden <span id="entrada_titulo"></span></h3>
+
+  <h4>Líneas de esta orden</h4>
+  <datalist id="dl_fabricantes"></datalist>
+  <div id="lista_lineas_pedido" class="mini-list"></div>
+
+  <h4 style="margin-top:24px;">Añadir línea que no estaba en la orden</h4>
+  <div class="form-grid">
+    <div class="campo">
+      <label for="ent_almacen">Almacén</label>
+      <select id="ent_almacen" required></select>
+    </div>
+    <div class="campo">
+      <label for="ent_fecha">F. Entrada</label>
+      <input id="ent_fecha" type="date">
+    </div>
+    <div class="campo buscador-articulo">
+      <label for="ent_fabricante_buscar">Fabricante</label>
+      <input id="ent_fabricante_buscar" placeholder="Buscar fabricante...">
+      <div id="ent_fabricante_sugerencias" class="sugerencias"></div>
+    </div>
+    <div class="campo">
+      <label for="ent_descripcion">Descripción</label>
+      <input id="ent_descripcion">
+    </div>
+    <div class="campo">
+      <label for="ent_cantidad">Cantidad</label>
+      <input id="ent_cantidad" type="number" step="any">
+    </div>
+    <div class="campo">
+      <label for="ent_ubicacion">Ubicación</label>
+      <input id="ent_ubicacion">
+    </div>
+    <div class="campo">
+      <label for="ent_bultos">Bultos</label>
+      <input id="ent_bultos" type="number">
+    </div>
+    <div class="campo">
+      <label for="ent_albaran">Albarán</label>
+      <input id="ent_albaran">
+    </div>
+  </div>
+  <p id="error_entrada" class="error"></p>
+  <button style="margin-top:14px;" onclick="anyadirLineaEntrada()">+ Añadir línea</button>
+
+  <h4>Líneas adicionales añadidas en esta entrada</h4>
+  <div id="lista_lineas_entrada" class="mini-list"><div class="meta">Todavía no has añadido ninguna línea.</div></div>
+</div>
+
+</div>
+
+<div id="pestana_atienda" style="display:none;">
+  <div class="tabla-scroll" style="margin-top:20px;">
+    <h4 style="margin:0 0 4px;">Albaranes por tienda</h4>
+    <p class="meta" style="margin:0 0 8px;">Albaranes ya confirmados, por fecha del albarán. Marca los que quieras y descárgalos en un solo PDF para enviárselo a la tienda.</p>
+    <div class="filtros-entradas">
+      <div><label>Tienda</label><select id="at_tienda" onchange="cargarAlbaranesTienda()"><option value="">Todas las tiendas</option></select></div>
+      <div><label>Desde</label><input id="at_desde" type="date" onchange="cargarAlbaranesTienda()"></div>
+      <div><label>Hasta</label><input id="at_hasta" type="date" onchange="cargarAlbaranesTienda()"></div>
+      <button class="secondary btn-mini" style="padding:8px 12px;" onclick="atMarcar(true)">Marcar todos</button>
+      <button class="secondary btn-mini" style="padding:8px 12px;" onclick="atMarcar(false)">Quitar marcas</button>
+      <button class="btn-mini" style="padding:8px 12px;" id="at_descargar" onclick="descargarAlbaranesTienda()">⬇ Descargar seleccionados (PDF)</button>
+      <button class="secondary btn-mini" style="padding:8px 12px;" onclick="correoTienda()">✉ Preparar correo</button>
+      <span id="at_aviso" class="meta" style="align-self:center;"></span>
+    </div>
+    <div id="at_tabla"></div>
+  </div>
+</div>
+
+<div id="pestana_albaranes" style="display:none;">
+  <div class="tabla-scroll" style="margin-top:20px;">
+    <h4 style="margin:0 0 8px;">Albaranes leídos con la IA</h4>
+    <div class="filtros-entradas">
+      <div><label>Día</label><input id="fa_dia" type="date" onchange="cargarAlbaranesDelDia()"></div>
+      <button class="secondary btn-mini" style="padding:8px 12px;" onclick="document.getElementById('fa_dia').value=hoyLocal();cargarAlbaranesDelDia()">Hoy</button>
+      <button class="btn-mini" style="padding:8px 12px;" onclick="window.location.href='entrada_albaranes.html'">Abrir «Entrada por albarán» →</button>
+      <span id="aviso_albaranes" class="meta" style="align-self:center;"></span>
+    </div>
+    <div id="tabla_albaranes"></div>
+  </div>
+</div>
+
+<div id="pestana_movimientos" style="display:none;">
+  <div class="tabla-scroll" style="margin-top:20px;">
+    <h4 style="margin:0 0 8px;">Últimas entradas registradas</h4>
+    <div class="filtros-entradas">
+      <div><label>Desde</label><input id="fm_desde" type="date" onchange="cargarMovimientos()"></div>
+      <div><label>Hasta</label><input id="fm_hasta" type="date" onchange="cargarMovimientos()"></div>
+      <div><label>Referencia de pedido</label><input id="fm_pedido" placeholder="Parte de la referencia" oninput="buscarMovimientosDebounce()" autocomplete="off"></div>
+      <div><label>Fabricante</label><input id="fm_fabricante" list="dl_fabricantes" placeholder="Nombre del fabricante" oninput="buscarMovimientosDebounce()" autocomplete="off"></div>
+      <button class="secondary btn-mini" style="padding:8px 12px;" onclick="limpiarFiltrosMovimientos()">Últimos 2 meses</button>
+      <span id="aviso_movimientos" class="meta" style="align-self:center;"></span>
+    </div>
+    <div class="leyenda-listado" id="leyenda_entradas" style="padding-left:0;"></div>
+    <div id="tabla_movimientos"></div>
+  </div>
+</div>
+
+<script>
+const client = supabase.createClient(
+  "https://gdwrbhcklpemxseudchu.supabase.co",
+  "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Imdkd3JiaGNrbHBlbXhzZXVkY2h1Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTYyMzAzNjYsImV4cCI6MjExMTgwNjM2Nn0.p-TuVZbvDFs4WcYtzMXnzBIxidwH5fNpW_K76vjhBJ0"
+);
+
+let tabla = null;
+let pedidoActivo = null;
+let fabricanteSeleccionado = null;
+let staffUserId = null;
+let fabricantesPorNombre = {};
+let fabricantesPorCodigo = {};
+let lineasActuales = {};   // líneas del pedido abierto, por número de línea
+
+function ahoraLocal() { const d = new Date(Date.now() - new Date().getTimezoneOffset() * 60000); return d.toISOString().slice(0, 19); }
+
+document.querySelectorAll(".menu-item").forEach(item => {
+  item.querySelector("span").addEventListener("click", (e) => {
+    e.stopPropagation();
+    const yaAbierto = item.classList.contains("abierto");
+    document.querySelectorAll(".menu-item").forEach(i => i.classList.remove("abierto"));
+    if (!yaAbierto) item.classList.add("abierto");
+  });
+});
+document.addEventListener("click", () => document.querySelectorAll(".menu-item").forEach(i => i.classList.remove("abierto")));
+
+function proximamente(nombre) {
+  alert(`"${nombre}" todavía no está construido en la app nueva — próximamente.`);
+}
+
+async function comprobarSesion() {
+  const { data: { user } } = await client.auth.getUser();
+  if (!user) { window.location.href = "login.html"; return; }
+  const { data: staffRow } = await client.from("staff").select("user_id, solo_deca, solo_montajes").eq("user_id", user.id).maybeSingle();
+  if (!staffRow) { await client.auth.signOut(); window.location.href = "login.html"; return; }
+  if (staffRow.solo_deca) { window.location.href = "deca.html"; return; }
+  if (staffRow.solo_montajes) { window.location.href = "montador.html"; return; }
+  staffUserId = staffRow.user_id;
+
+  const { data: almacenes } = await client.from("almacenes").select("codigo, texto").order("texto");
+  document.getElementById("ent_almacen").innerHTML = (almacenes || []).map(a => `<option value="${a.codigo}">${a.texto || a.codigo}</option>`).join("");
+  document.getElementById("ent_fecha").value = new Date().toISOString().slice(0, 10);
+
+  const { data: fabricantes } = await client.from("fabricantes").select("codigo, nombre").order("nombre");
+  let actF = null;   // solo fabricantes con pedidos en los últimos 2 años (SQL 103; sin él se ven todos)
+  try { const r = await client.rpc("fabricantes_activos", { p_anyo_desde: new Date().getFullYear() - 1 }); if (!r.error) actF = new Set((r.data || []).map(x => x.codigo)); } catch (_) {}
+  document.getElementById("dl_fabricantes").innerHTML = (fabricantes || []).filter(f => !actF || actF.has(f.codigo)).map(f => `<option value="${(f.nombre || "").replace(/"/g, "&quot;")}">`).join("");
+  (fabricantes || []).forEach(f => { if (f.nombre) { fabricantesPorNombre[f.nombre.toLowerCase()] = f.codigo; fabricantesPorCodigo[f.codigo] = f.nombre; } });
+}
+
+function cambiarPestana(p) {
+  document.getElementById("pestana_recepcion").style.display = p === "recepcion" ? "block" : "none";
+  document.getElementById("pestana_movimientos").style.display = p === "movimientos" ? "block" : "none";
+  document.getElementById("tabbtn_recepcion").classList.toggle("activa", p === "recepcion");
+  document.getElementById("pestana_albaranes").style.display = p === "albaranes" ? "block" : "none";
+  document.getElementById("tabbtn_movimientos").classList.toggle("activa", p === "movimientos");
+  document.getElementById("tabbtn_albaranes").classList.toggle("activa", p === "albaranes");
+  document.getElementById("pestana_atienda").style.display = p === "atienda" ? "block" : "none";
+  document.getElementById("tabbtn_atienda").classList.toggle("activa", p === "atienda");
+  if (p === "atienda") iniciarAlbaranesTienda();
+  if (p === "movimientos") cargarMovimientos();
+  if (p === "albaranes") { const d = document.getElementById("fa_dia"); if (!d.value) d.value = hoyLocal(); cargarAlbaranesDelDia(); }
+}
+
+// --- albaranes del día (lectura con IA, migracion/72 y 78) ---
+const nombresAlb = {};
+function hoyLocal() { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; }
+async function nombreStaff(id) {
+  if (!id) return "";
+  if (nombresAlb[id] !== undefined) return nombresAlb[id];
+  const { data } = await client.from("staff").select("nombre").eq("user_id", id).maybeSingle();
+  nombresAlb[id] = (data && data.nombre) || "—";
+  return nombresAlb[id];
+}
+function hm(t) { return t ? new Date(t).toLocaleTimeString("es-ES", { hour: "2-digit", minute: "2-digit" }) : ""; }
+function escAlb(s) { return String(s ?? "").replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c])); }
+async function cargarAlbaranesDelDia() {
+  const caja = document.getElementById("tabla_albaranes"), aviso = document.getElementById("aviso_albaranes");
+  const dia = document.getElementById("fa_dia").value || hoyLocal();
+  const [y, m, d] = dia.split("-").map(Number);
+  const desde = new Date(y, m - 1, d).toISOString(), hasta = new Date(y, m - 1, d + 1).toISOString();
+  caja.innerHTML = '<div class="meta">Cargando…</div>';
+  const { data: lecs, error } = await client.from("albaranes_lecturas")
+    .select("id, archivo, estado, creado_por, creado_en, confirmado_por, confirmado_en, descartado_por, descartado_en, lectura, ubicacion")
+    .gte("creado_en", desde).lt("creado_en", hasta).order("creado_en", { ascending: false });
+  if (error) { caja.innerHTML = `<div class="error" style="display:block">No se pudo cargar: ${escAlb(error.message)}</div>`; return; }
+  const filas = (lecs || []).filter(l => l.lectura && l.lectura.es_albaran !== false);
+  const ids = filas.map(l => l.id);
+  let grupos = [];
+  if (ids.length) { const r = await client.from("albaranes_lecturas_grupos").select("lectura_id, anyo, orden, linea").in("lectura_id", ids); grupos = r.data || []; }
+  const ordenesDe = {};
+  grupos.forEach(g => { const k = g.lectura_id; (ordenesDe[k] = ordenesDe[k] || {}); const o = `${g.anyo}/${g.orden}`; (ordenesDe[k][o] = ordenesDe[k][o] || []).push(g.linea); });
+  for (const l of filas) { l._sube = await nombreStaff(l.creado_por); l._proc = await nombreStaff(l.estado === "descartada" ? l.descartado_por : l.confirmado_por); }
+  const cuenta = { pendiente: 0, confirmada: 0, descartada: 0 }; filas.forEach(l => cuenta[l.estado] = (cuenta[l.estado] || 0) + 1);
+  aviso.textContent = `${filas.length} albarán(es) · ${cuenta.confirmada} confirmados · ${cuenta.pendiente} pendientes · ${cuenta.descartada} descartados`;
+  if (!filas.length) { caja.innerHTML = '<div class="meta" style="padding:10px 0;">No se subió ningún albarán ese día.</div>'; return; }
+  const chip = { pendiente: ["Pendiente", "#fef3c7", "#b45309"], confirmada: ["Confirmado", "#dcfce7", "#15803d"], descartada: ["Descartado", "#e5e7eb", "#4b5563"] };
+  caja.innerHTML = `<table style="width:100%;border-collapse:collapse;font-size:13px;">
+    <tr style="background:#eff6ff;color:#1e3a8a;text-align:left;"><th style="padding:6px 8px;">Subido</th><th>Fabricante</th><th>Albarán</th><th>Cliente</th><th>Estado</th><th>Subido por</th><th>Procesado por</th><th>Órdenes</th><th></th></tr>` +
+    filas.map(l => {
+      const L = l.lectura || {}, c = chip[l.estado] || chip.pendiente;
+      const ords = Object.entries(ordenesDe[l.id] || {}).map(([o, ls]) => `<a href="pedidos.html?anyo=${o.split("/")[0]}&orden=${o.split("/")[1]}">${o}</a> <span class="meta">(línea ${ls.join(", ")})</span>`).join("<br>") || '<span class="meta">—</span>';
+      const cuando = l.estado === "descartada" ? l.descartado_en : l.confirmado_en;
+      const proc = l.estado === "pendiente" ? '<span class="meta">sin procesar</span>' : `${escAlb(l._proc)}<div class="meta" style="font-size:11px;">${l.estado === "descartada" ? "descartó" : "confirmó"} a las ${hm(cuando)}</div>`;
+      return `<tr style="border-bottom:1px solid #e2e4eb;vertical-align:top;"><td style="padding:6px 8px;">${hm(l.creado_en)}</td><td>${escAlb((L.fabricante || "—").slice(0, 32))}</td><td>${escAlb(L.num_albaran || "—")}</td><td>${escAlb(String(L.cliente_final || (L.refs || [])[0] || "").slice(0, 30))}</td><td><span style="background:${c[1]};color:${c[2]};border-radius:10px;padding:1px 8px;font-size:11px;font-weight:600;">${c[0]}</span></td><td>${escAlb(l._sube)}</td><td>${proc}</td><td>${ords}</td><td><button class="secondary btn-mini" onclick="verAlbaranDia('${escAlb(l.archivo)}')">Ver albarán</button></td></tr>`;
+    }).join("") + "</table>";
+}
+// --- albaranes por tienda: filtrar, marcar y bajar en un PDF para mandárselos a la tienda ---
+let atFilas = [], atTiendas = null;
+async function iniciarAlbaranesTienda() {
+  if (!atTiendas) {
+    const { data } = await client.from("tiendas").select("id, nombre, email").order("nombre");
+    atTiendas = data || [];
+    const act = await idsTiendasActivas(client);   // solo tiendas activas (tiendas_activas.js; si falla, todas)
+    document.getElementById("at_tienda").innerHTML = '<option value="">Todas las tiendas</option>' + atTiendas.filter(t => !act || act.has(t.id)).map(t => `<option value="${t.id}">${escAlb(t.nombre)}</option>`).join("");
+    const d = new Date(), h = hoyLocal(); d.setDate(1);
+    document.getElementById("at_desde").value = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-01`; document.getElementById("at_hasta").value = h;
+  }
+  cargarAlbaranesTienda();
+}
+const fechaAlb = v => v ? String(v).slice(8, 10) + "/" + String(v).slice(5, 7) + "/" + String(v).slice(0, 4) : "";
+async function cargarAlbaranesTienda() {
+  const caja = document.getElementById("at_tabla"), tid = document.getElementById("at_tienda").value;
+  const desde = document.getElementById("at_desde").value, hasta = document.getElementById("at_hasta").value;
+  caja.innerHTML = '<div class="meta">Cargando…</div>';
+  let q = client.from("albaranes_lecturas").select("id, archivo, fabricante, num_albaran, fecha_albaran, creado_en, tienda_id, lectura").eq("estado", "confirmada").limit(1000);
+  if (tid) q = q.eq("tienda_id", tid);
+  if (desde && hasta) q = q.or(`and(fecha_albaran.gte.${desde},fecha_albaran.lte.${hasta}),and(fecha_albaran.is.null,creado_en.gte.${desde},creado_en.lt.${hasta}T23:59:59)`);
+  else if (desde) q = q.or(`fecha_albaran.gte.${desde},and(fecha_albaran.is.null,creado_en.gte.${desde})`);
+  else if (hasta) q = q.or(`fecha_albaran.lte.${hasta},and(fecha_albaran.is.null,creado_en.lt.${hasta}T23:59:59)`);
+  const { data, error } = await q;
+  if (error) { caja.innerHTML = `<div class="error" style="display:block">No se pudo cargar: ${escAlb(error.message)}</div>`; return; }
+  atFilas = (data || []).filter(l => l.archivo && !(l.lectura && l.lectura.es_albaran === false))
+    .map(l => Object.assign(l, { _f: l.fecha_albaran || String(l.creado_en).slice(0, 10) }))
+    .sort((a, b) => a._f.localeCompare(b._f) || String(a.creado_en).localeCompare(String(b.creado_en)));
+  const nom = Object.fromEntries((atTiendas || []).map(t => [t.id, t.nombre]));
+  document.getElementById("at_aviso").textContent = atFilas.length + " albarán(es)";
+  if (!atFilas.length) { caja.innerHTML = '<div class="meta" style="padding:10px 0;">No hay albaranes confirmados con esos filtros.</div>'; return; }
+  caja.innerHTML = `<table style="width:100%;border-collapse:collapse;font-size:13px;">
+    <tr style="background:#eff6ff;color:#1e3a8a;text-align:left;"><th style="padding:6px 8px;width:30px;"></th><th>Fecha</th><th>Tienda</th><th>Fabricante</th><th>Albarán</th><th>Cliente</th><th></th></tr>` +
+    atFilas.map((l, i) => { const L = l.lectura || {};
+      return `<tr style="border-bottom:1px solid #e2e4eb;vertical-align:top;"><td style="padding:6px 8px;"><input type="checkbox" class="at_chk" data-i="${i}" style="width:auto;" onchange="atContar()"></td><td>${fechaAlb(l._f)}</td><td>${escAlb(nom[l.tienda_id] || "—")}</td><td>${escAlb((l.fabricante || L.fabricante || "—").slice(0, 32))}</td><td>${escAlb(l.num_albaran || L.num_albaran || "—")}</td><td>${escAlb(String(L.cliente_final || (L.refs || [])[0] || "").slice(0, 30))}</td><td><button class="secondary btn-mini" onclick="verAlbaranDia('${escAlb(l.archivo)}')">Ver</button></td></tr>`;
+    }).join("") + "</table>";
+}
+function atMarcar(v) { document.querySelectorAll(".at_chk").forEach(c => c.checked = v); atContar(); }
+function atSeleccion() { return [...document.querySelectorAll(".at_chk:checked")].map(c => atFilas[+c.dataset.i]); }
+function atContar() { const n = atSeleccion().length; document.getElementById("at_aviso").textContent = atFilas.length + " albarán(es)" + (n ? " · " + n + " marcado(s)" : ""); }
+async function descargarAlbaranesTienda() {
+  const sel = atSeleccion();
+  if (!sel.length) { alert("Marca primero los albaranes que quieras descargar."); return; }
+  const btn = document.getElementById("at_descargar"), txt = btn.textContent; btn.disabled = true; btn.textContent = "Preparando PDF…";
+  try {
+    const rutas = [...new Set(sel.map(l => l.archivo))];   // varias lecturas pueden salir de la misma hoja: se incluye una vez
+    const { data: urls, error } = await client.storage.from("albaranes").createSignedUrls(rutas, 600);
+    if (error) throw error;
+    const { PDFDocument } = PDFLib, doc = await PDFDocument.create(), A4 = [595, 842];
+    for (const u of urls) {
+      if (!u.signedUrl) continue;
+      const bytes = await fetch(u.signedUrl).then(r => r.arrayBuffer());
+      if (/\.pdf$/i.test(u.path || "")) { const src = await PDFDocument.load(bytes); (await doc.copyPages(src, src.getPageIndices())).forEach(p => doc.addPage(p)); continue; }
+      const blob = new Blob([bytes]), bmp = await createImageBitmap(blob), cv = document.createElement("canvas");   // cualquier imagen (jpg, png, webp) pasa por aquí a JPEG
+      cv.width = bmp.width; cv.height = bmp.height; cv.getContext("2d").drawImage(bmp, 0, 0);
+      const img = await doc.embedJpg(await new Promise(r => cv.toBlob(b => b.arrayBuffer().then(r), "image/jpeg", 0.9)));
+      const k = Math.min((A4[0] - 30) / img.width, (A4[1] - 30) / img.height), w = img.width * k, h = img.height * k;
+      doc.addPage(A4).drawImage(img, { x: (A4[0] - w) / 2, y: (A4[1] - h) / 2, width: w, height: h });
+    }
+    const tienda = (atTiendas || []).find(t => t.id === document.getElementById("at_tienda").value);
+    const nombre = "Albaranes_" + (tienda ? tienda.nombre.replace(/[^A-Za-z0-9]+/g, "_") : "varias_tiendas") + "_" + hoyLocal() + ".pdf";
+    const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([await doc.save()], { type: "application/pdf" })); a.download = nombre; a.click();
+  } catch (e) { alert("No se pudo preparar el PDF: " + (e.message || e)); }
+  btn.disabled = false; btn.textContent = txt;
+}
+function correoTienda() {
+  const t = (atTiendas || []).find(x => x.id === document.getElementById("at_tienda").value);
+  if (!t) { alert("Elige primero una tienda en el filtro."); return; }
+  if (!t.email) { alert("Esta tienda no tiene email guardado (se puede añadir en Sistema → Tiendas)."); return; }
+  location.href = "mailto:" + t.email + "?subject=" + encodeURIComponent("Albaranes de entrada - ALMMA") + "&body=" + encodeURIComponent("Hola,\n\nTe adjunto los albaranes de la mercancía recibida.\n\nUn saludo.");
+}
+async function verAlbaranDia(ruta) {
+  const { data, error } = await client.storage.from("albaranes").createSignedUrl(ruta, 300);
+  if (error) { alert("No se pudo abrir el albarán: " + error.message); return; }
+  abrirNueva(data.signedUrl);
+}
+
+async function logout() {
+  await client.auth.signOut();
+  window.location.href = "login.html";
+}
+
+let resultadosPedidoActuales = [];
+
+async function buscarPedido() {
+  const errorBox = document.getElementById("error_busqueda");
+  const resultadoBox = document.getElementById("resultado_busqueda");
+  const btnCrear = document.getElementById("btn_crear_orden");
+  const listaBox = document.getElementById("lista_resultados_pedido");
+  errorBox.style.display = "none";
+  btnCrear.style.display = "none";
+  listaBox.innerHTML = "";
+  resultadoBox.textContent = "";
+  document.getElementById("card_entrada").style.display = "none";
+
+  const numPedido = document.getElementById("buscar_num_pedido").value.trim();
+  if (!numPedido) { errorBox.textContent = "Escribe la referencia de pedido."; errorBox.style.display = "block"; return; }
+
+  // por defecto solo los últimos 4 años (este y los 3 anteriores); la casilla amplía a todo el histórico
+  const incluirAnteriores = document.getElementById("incluir_anteriores").checked;
+  const anyoMinimo = new Date().getFullYear() - 3;
+  let consulta = client.from("ordenes")
+    .select("anyo, orden, num_pedido, nombre_cli, tienda_id, tiendas ( nombre )")
+    .ilike("num_pedido", patronBusq(numPedido))
+    .order("anyo", { ascending: false }).order("orden", { ascending: false })
+    .limit(20);
+  if (!incluirAnteriores) consulta = consulta.gte("anyo", anyoMinimo);
+  const { data, error } = await consulta;
+
+  if (error) { errorBox.textContent = "Error al buscar: " + error.message; errorBox.style.display = "block"; return; }
+
+  if (!data || !data.length) {
+    resultadoBox.textContent = `No se encontró ninguna orden con la referencia "${numPedido}"` +
+      (incluirAnteriores ? "." : ` en los últimos 4 años (desde ${anyoMinimo}). Marca "Incluir años anteriores" para buscar más atrás.`);
+    btnCrear.style.display = "inline-block";
+    return;
+  }
+
+  if (data.length === 1) { activarPedido(data[0], numPedido); return; }
+
+  resultadosPedidoActuales = data;
+  resultadoBox.textContent = `${data.length} órdenes coinciden — elige la correcta:`;
+  listaBox.innerHTML = data.map((o, i) => `
+    <div class="item" style="cursor:pointer;" onclick="activarPedido(resultadosPedidoActuales[${i}], '${numPedido.replace(/'/g, "\\'")}')">
+      <strong>${o.anyo}/${o.orden}</strong> — Referencia "${escAlb(o.num_pedido || "")}"${o.nombre_cli ? " — " + escAlb(o.nombre_cli) : ""}${o.tiendas?.nombre ? " (" + escAlb(o.tiendas.nombre) + ")" : ""}
+    </div>`).join("");
+}
+
+async function crearOrdenDesdeRecepcion() {
+  const numPedido = document.getElementById("buscar_num_pedido").value.trim();
+  if (!numPedido) return;
+  if (!confirm(`No existe ninguna orden con la referencia "${numPedido}". ¿Crear una orden nueva para poder recibir esta mercancía? La tienda se podrá asignar después desde Ordenes.`)) return;
+
+  const { data, error } = await client.rpc("crear_orden_staff", {
+    p_tienda_id: null, p_dependiente_id: null, p_tipo_orden: 1, p_num_pedido: numPedido,
+    p_nombre_cli: null, p_domicilio_cli: null, p_localidad_cli: null, p_provincia_cli: null,
+    p_telefono_cli: null, p_telefono2_cli: null, p_dni_cli: null,
+  });
+  if (error) { alert("No se pudo crear la orden: " + error.message); return; }
+
+  const nueva = data[0];
+  activarPedido({ anyo: nueva.anyo, orden: nueva.orden, num_pedido: numPedido, tienda_id: null, tiendas: null }, numPedido);
+}
+
+function activarPedido(orden, numPedido) {
+  pedidoActivo = { anyo: orden.anyo, orden: orden.orden, num_pedido: orden.num_pedido || numPedido, tienda_id: orden.tienda_id || null };
+  document.getElementById("resultado_busqueda").textContent = "";
+  document.getElementById("lista_resultados_pedido").innerHTML = "";
+  document.getElementById("btn_crear_orden").style.display = "none";
+  document.getElementById("entrada_titulo").textContent =
+    `${orden.anyo}/${orden.orden} — Referencia "${orden.num_pedido || numPedido}"${orden.nombre_cli ? " — " + orden.nombre_cli : ""}${orden.tiendas?.nombre ? " (" + orden.tiendas.nombre + ")" : ""}`;
+  document.getElementById("card_entrada").style.display = "block";
+  document.getElementById("lista_lineas_entrada").innerHTML = '<div class="meta">Todavía no has añadido ninguna línea.</div>';
+  cargarLineasPedido();
+}
+
+async function cargarLineasPedido() {
+  const { data: lineas, error } = await client.from("linorden")
+    .select("linea, tipolinea, articulo, descripcion, cantidad, ubicacion, bultos, albaran, proveedor, recibido, recibido_at, frecepcion, fabricantes ( nombre )")
+    .eq("anyo", pedidoActivo.anyo).eq("orden", pedidoActivo.orden)
+    .order("linea");
+
+  const cont = document.getElementById("lista_lineas_pedido");
+  if (error) { cont.innerHTML = `<div class="meta">Error al cargar líneas: ${error.message}</div>`; return; }
+  // las líneas de importes/servicios (tipo 4, "Valor del Servicio"...) no son mercancía: no se reciben
+  lineasActuales = {};
+  (lineas || []).forEach(l => { lineasActuales[l.linea] = l; });
+  const lineasMercancia = (lineas || []).filter(l => l.tipolinea !== 4);
+  if (!lineasMercancia.length) {
+    cont.innerHTML = lineas && lineas.length
+      ? '<div class="meta">Esta orden solo tiene líneas de importes (servicios): no hay mercancía que recibir.</div>'
+      : '<div class="meta">Esta orden todavía no tiene líneas.</div>';
+    return;
+  }
+
+  const esc = (v) => (v ?? "").toString().replace(/"/g, "&quot;");
+  // una línea está recibida si se marcó aquí (recibido_at) o ya venía recibida del programa antiguo (recibido = 'S')
+  const estaRecibida = (l) => !!l.recibido_at || l.recibido === "S";
+  const pendientes = lineasMercancia.filter(l => !estaRecibida(l));
+  const recibidas = lineasMercancia.filter(estaRecibida);
+
+  const htmlPendiente = (l) => {
+    const nombreLinea = l.descripcion || l.articulo || `línea ${l.linea}`;
+    return `<div class="item item-pendiente">
+      <span class="linea-nombre">${esc(nombreLinea)}</span> — ${l.cantidad ?? ""} ud. pedida(s)
+      <div class="form-grid" style="margin-top:8px;">
+        <div class="campo"><label>Fabricante</label><input id="rl_fab_${l.linea}" list="dl_fabricantes" value="${esc(l.fabricantes?.nombre)}"></div>
+        <div class="campo"><label>Cantidad recibida</label><input id="rl_cant_${l.linea}" type="number" step="any" value="${esc(l.cantidad)}"></div>
+        <div class="campo"><label>Ubicación</label><input id="rl_ubi_${l.linea}" value="${esc(l.ubicacion)}"></div>
+        <div class="campo"><label>Bultos</label><input id="rl_bul_${l.linea}" type="number" value="${esc(l.bultos)}"></div>
+        <div class="campo"><label>Albarán</label><input id="rl_alb_${l.linea}" value="${esc(l.albaran)}"></div>
+      </div>
+      <button class="btn-mini" style="margin-top:8px;" onclick="marcarLineaRecibida(${l.linea})">Marcar recibida</button>
+    </div>`;
+  };
+
+  // recibidas: solo texto, con un lápiz para modificar algo
+  const htmlRecibida = (l) => {
+    const nombreLinea = l.descripcion || l.articulo || `línea ${l.linea}`;
+    const fecha = l.recibido_at ? new Date(l.recibido_at).toLocaleDateString("es-ES")
+                : (l.frecepcion && !String(l.frecepcion).startsWith("1900") ? new Date(l.frecepcion).toLocaleDateString("es-ES") : "");
+    const datos = [l.fabricantes?.nombre, l.ubicacion ? "ubicación " + l.ubicacion : "", l.bultos ? l.bultos + " bultos" : "", l.albaran ? "albarán " + l.albaran : "", fecha ? "recibida el " + fecha : "recibida"]
+      .filter(Boolean).join(" · ");
+    return `<div class="item linea-recibida">
+      <div style="display:flex;gap:8px;align-items:baseline;">
+        <span style="color:#15803d;font-weight:700;">✓</span>
+        <div style="flex:1;"><strong>${esc(nombreLinea)}</strong> — ${l.cantidad ?? ""} ud.<div class="meta">${esc(datos)}</div></div>
+        <button class="secondary btn-mini" title="Modificar esta línea" onclick="editarLineaRecibida(${l.linea})">✎</button>
+      </div>
+      <div id="edit_${l.linea}" style="display:none;margin-top:10px;padding-top:10px;border-top:1px dashed var(--border);">
+        <div class="form-grid">
+          <div class="campo"><label>Fabricante</label><input id="re_fab_${l.linea}" list="dl_fabricantes" value="${esc(l.fabricantes?.nombre)}"></div>
+          <div class="campo"><label>Cantidad</label><input id="re_cant_${l.linea}" type="number" step="any" value="${esc(l.cantidad)}"></div>
+          <div class="campo"><label>Ubicación</label><input id="re_ubi_${l.linea}" value="${esc(l.ubicacion)}"></div>
+          <div class="campo"><label>Bultos</label><input id="re_bul_${l.linea}" type="number" value="${esc(l.bultos)}"></div>
+          <div class="campo"><label>Albarán</label><input id="re_alb_${l.linea}" value="${esc(l.albaran)}"></div>
+        </div>
+        <div style="margin-top:8px;display:flex;gap:8px;flex-wrap:wrap;">
+          <button class="btn-mini" onclick="guardarEdicionLineaRecibida(${l.linea})">Guardar cambios</button>
+          <button class="secondary btn-mini" onclick="editarLineaRecibida(${l.linea})">Cancelar</button>
+          <button class="secondary btn-mini" style="color:#dc2626;" onclick="deshacerRecepcionLinea(${l.linea})">Deshacer recepción</button>
+        </div>
+      </div>
+    </div>`;
+  };
+
+  cont.innerHTML =
+    (pendientes.length ? pendientes.map(htmlPendiente).join("") : '<div class="meta" style="margin-bottom:8px;">No queda nada pendiente de recibir en esta orden.</div>') +
+    (recibidas.length ? `<h5 style="margin:16px 0 6px;color:var(--muted);">Ya recibidas (${recibidas.length})</h5>` + recibidas.map(htmlRecibida).join("") : "");
+}
+
+async function marcarLineaRecibida(linea) {
+  const fabTexto = document.getElementById(`rl_fab_${linea}`).value.trim();
+  const cantidad = parseFloat(document.getElementById(`rl_cant_${linea}`).value);
+  const ubicacion = document.getElementById(`rl_ubi_${linea}`).value.trim() || null;
+  const bultos = document.getElementById(`rl_bul_${linea}`).value ? parseInt(document.getElementById(`rl_bul_${linea}`).value, 10) : null;
+  const albaran = document.getElementById(`rl_alb_${linea}`).value.trim() || null;
+
+  if (!ubicacion && !confirm("¡Atención! Esta línea no tiene ubicación (está en blanco).\n\n¿Marcarla como recibida de todos modos?")) return;
+
+  const valores = { ubicacion, bultos, albaran, recibido: "S", recibido_at: new Date().toISOString(), recibido_por: staffUserId };
+  if (!isNaN(cantidad)) valores.cantidad = cantidad;
+  if (fabTexto) {
+    const codigo = fabricantesPorNombre[fabTexto.toLowerCase()];
+    if (codigo) valores.proveedor = codigo;
+  }
+
+  const { error } = await client.from("linorden").update(valores)
+    .eq("anyo", pedidoActivo.anyo).eq("orden", pedidoActivo.orden).eq("linea", linea);
+  if (error) { alert("No se pudo marcar como recibida: " + error.message); return; }
+
+  // la entrada de almacén queda enlazada con la orden y la línea (ya no hay que adivinar a qué orden pertenece)
+  const l = lineasActuales[linea] || {};
+  const codFab = valores.proveedor ?? l.proveedor ?? null;
+  const { error: errEntrada } = await client.rpc("registrar_entrada_almacen", {
+    p_orden_anyo: pedidoActivo.anyo, p_orden_num: pedidoActivo.orden, p_orden_linea: linea,
+    p_almacen: codFab ?? 0, p_articulo: l.articulo || null, p_descripcion: l.descripcion || null,
+    p_cantidad: !isNaN(cantidad) ? cantidad : (l.cantidad ?? 1), p_ubicacion: ubicacion, p_bultos: bultos, p_albaran: albaran,
+    p_num_pedido: pedidoActivo.num_pedido || null, p_tienda_id: pedidoActivo.tienda_id || null,
+    p_fabricante: codFab, p_fecha: ahoraLocal(),
+  });
+  if (errEntrada) alert("La línea se marcó como recibida, pero no se pudo registrar la entrada de almacén: " + errEntrada.message);
+  await cargarLineasPedido();
+}
+
+function editarLineaRecibida(linea) {
+  const caja = document.getElementById(`edit_${linea}`);
+  caja.style.display = caja.style.display === "none" ? "block" : "none";
+}
+
+async function guardarEdicionLineaRecibida(linea) {
+  const fabTexto = document.getElementById(`re_fab_${linea}`).value.trim();
+  const cantidad = parseFloat(document.getElementById(`re_cant_${linea}`).value);
+  const valores = {
+    ubicacion: document.getElementById(`re_ubi_${linea}`).value.trim() || null,
+    bultos: document.getElementById(`re_bul_${linea}`).value ? parseInt(document.getElementById(`re_bul_${linea}`).value, 10) : null,
+    albaran: document.getElementById(`re_alb_${linea}`).value.trim() || null,
+  };
+  if (!isNaN(cantidad)) valores.cantidad = cantidad;
+  if (fabTexto) { const codigo = fabricantesPorNombre[fabTexto.toLowerCase()]; if (codigo) valores.proveedor = codigo; }
+  if (!valores.ubicacion && !confirm("¡Atención! Esta línea se queda sin ubicación (en blanco).\n\n¿Guardar de todos modos?")) return;
+  const { error } = await client.from("linorden").update(valores)
+    .eq("anyo", pedidoActivo.anyo).eq("orden", pedidoActivo.orden).eq("linea", linea);
+  if (error) { alert("No se pudo guardar: " + error.message); return; }
+  // si la entrada de almacén se creó desde la web, se corrige también
+  const cambiosEntrada = { ubicacion: valores.ubicacion, bultos: valores.bultos, albaran: valores.albaran };
+  if (valores.cantidad !== undefined) cambiosEntrada.cantidade = valores.cantidad;
+  if (valores.proveedor !== undefined) cambiosEntrada.fabricante = valores.proveedor;
+  await client.from("alm_movimientos").update(cambiosEntrada)
+    .eq("orden_anyo", pedidoActivo.anyo).eq("orden_num", pedidoActivo.orden).eq("orden_linea", linea).eq("observacion", "Entrada desde la web");
+  await cargarLineasPedido();
+}
+
+async function deshacerRecepcionLinea(linea) {
+  // se anula también la entrada de almacén que se creó al recibirla (las antiguas del programa viejo no se tocan)
+  await client.from("alm_movimientos").delete()
+    .eq("orden_anyo", pedidoActivo.anyo).eq("orden_num", pedidoActivo.orden).eq("orden_linea", linea).eq("observacion", "Entrada desde la web");
+  const { error } = await client.from("linorden").update({ recibido: "N", recibido_at: null, recibido_por: null })
+    .eq("anyo", pedidoActivo.anyo).eq("orden", pedidoActivo.orden).eq("linea", linea);
+  if (error) { alert("No se pudo deshacer: " + error.message); return; }
+  await cargarLineasPedido();
+}
+
+function reiniciarBusqueda() {
+  pedidoActivo = null;
+  document.getElementById("buscar_num_pedido").value = "";
+  document.getElementById("resultado_busqueda").textContent = "";
+  document.getElementById("lista_resultados_pedido").innerHTML = "";
+  document.getElementById("btn_crear_orden").style.display = "none";
+  document.getElementById("card_entrada").style.display = "none";
+  document.getElementById("buscar_num_pedido").focus();
+}
+
+let debounceFab = null;
+document.getElementById("ent_fabricante_buscar").addEventListener("input", (e) => {
+  fabricanteSeleccionado = null;
+  clearTimeout(debounceFab);
+  const texto = e.target.value.trim();
+  const caja = document.getElementById("ent_fabricante_sugerencias");
+  if (texto.length < 2) { caja.style.display = "none"; return; }
+  debounceFab = setTimeout(async () => {
+    const { data } = await client.from("fabricantes").select("codigo, nombre").ilike("nombre", patronBusq(texto)).limit(15);
+    caja.innerHTML = (data || []).map(f =>
+      `<div data-cod="${f.codigo}" data-nom="${(f.nombre || "").replace(/"/g, "&quot;")}">${f.nombre}</div>`
+    ).join("");
+    caja.style.display = data && data.length ? "block" : "none";
+  }, 250);
+});
+document.getElementById("ent_fabricante_sugerencias").addEventListener("click", (e) => {
+  const fila = e.target.closest("[data-cod]");
+  if (!fila) return;
+  fabricanteSeleccionado = { codigo: fila.dataset.cod, nombre: fila.dataset.nom };
+  document.getElementById("ent_fabricante_buscar").value = fila.dataset.nom;
+  document.getElementById("ent_fabricante_sugerencias").style.display = "none";
+});
+document.addEventListener("click", (e) => {
+  if (!e.target.closest(".buscador-articulo")) document.getElementById("ent_fabricante_sugerencias").style.display = "none";
+});
+
+async function anyadirLineaEntrada() {
+  if (!pedidoActivo) return;
+  const errorBox = document.getElementById("error_entrada");
+  errorBox.style.display = "none";
+
+  const almacen = parseInt(document.getElementById("ent_almacen").value, 10);
+  const descripcion = document.getElementById("ent_descripcion").value.trim();
+  const cantidad = parseFloat(document.getElementById("ent_cantidad").value);
+  const ubicacion = document.getElementById("ent_ubicacion").value.trim() || null;
+  const bultos = document.getElementById("ent_bultos").value ? parseInt(document.getElementById("ent_bultos").value, 10) : null;
+  const albaran = document.getElementById("ent_albaran").value.trim() || null;
+  const fecha = document.getElementById("ent_fecha").value;
+
+  if (!descripcion) { errorBox.textContent = "Falta la descripción."; errorBox.style.display = "block"; return; }
+  if (isNaN(cantidad)) { errorBox.textContent = "Falta la cantidad."; errorBox.style.display = "block"; return; }
+  if (!ubicacion && !confirm("¡Atención! Esta línea no tiene ubicación (está en blanco).\n\n¿Añadirla de todos modos?")) return;
+
+  const codFab = fabricanteSeleccionado ? parseInt(fabricanteSeleccionado.codigo, 10) : null;
+  const { error } = await client.rpc("registrar_entrada_almacen", {
+    p_orden_anyo: pedidoActivo.anyo, p_orden_num: pedidoActivo.orden, p_orden_linea: null,
+    p_almacen: isNaN(almacen) ? (codFab ?? 0) : almacen, p_articulo: null, p_descripcion: descripcion,
+    p_cantidad: cantidad, p_ubicacion: ubicacion, p_bultos: bultos, p_albaran: albaran,
+    p_num_pedido: pedidoActivo.num_pedido || null, p_tienda_id: pedidoActivo.tienda_id || null,
+    p_fabricante: codFab, p_fecha: fecha ? fecha + "T" + ahoraLocal().slice(11) : ahoraLocal(),
+  });
+
+  if (error) { errorBox.textContent = "No se pudo registrar: " + error.message; errorBox.style.display = "block"; return; }
+
+  const cont = document.getElementById("lista_lineas_entrada");
+  if (cont.querySelector(".meta")) cont.innerHTML = "";
+  cont.innerHTML += `<div class="item"><strong>${escAlb(descripcion)}</strong> — ${escAlb(cantidad)} ud.
+    <div class="meta">${fabricanteSeleccionado ? escAlb(fabricanteSeleccionado.nombre) + " · " : ""}${escAlb(ubicacion || "sin ubicación")}${bultos ? " · " + escAlb(bultos) + " bultos" : ""}${albaran ? " · albarán " + escAlb(albaran) : ""}</div>
+  </div>` + cont.innerHTML;
+
+  document.getElementById("ent_fabricante_buscar").value = "";
+  document.getElementById("ent_descripcion").value = "";
+  document.getElementById("ent_cantidad").value = "";
+  document.getElementById("ent_ubicacion").value = "";
+  document.getElementById("ent_bultos").value = "";
+  document.getElementById("ent_albaran").value = "";
+  fabricanteSeleccionado = null;
+  document.getElementById("ent_fabricante_buscar").focus();
+}
+
+// Una entrada de almacén no guarda a qué orden pertenece: solo el nº de pedido de la tienda y la tienda.
+// En el programa antiguo ese nº de pedido se guardaba CORTADO a 10 letras ("3877 Rober" en vez de
+// "3877 Roberto Zambelli"). Aquí se busca la orden cuyo nº de pedido EMPIEZA por ese texto y es de la
+// misma tienda, y se enseña su nº de pedido completo y su cliente.
+async function enlazarOrdenesConMovimientos(movs) {
+  // 1) entradas con enlace exacto a su orden (las creadas desde esta web)
+  const enlazadas = movs.filter(m => m.orden_anyo && m.orden_num);
+  if (enlazadas.length) {
+    const claves = [...new Set(enlazadas.map(m => `${m.orden_anyo}/${m.orden_num}`))];
+    const porClave = {};
+    for (let i = 0; i < claves.length; i += 30) {
+      const filtro = claves.slice(i, i + 30).map(c => { const [a, o] = c.split("/"); return `and(anyo.eq.${a},orden.eq.${o})`; }).join(",");
+      const { data } = await client.from("ordenes").select("anyo, orden, num_pedido, nombre_cli").or(filtro);
+      (data || []).forEach(o => { porClave[`${o.anyo}/${o.orden}`] = o; });
+    }
+    enlazadas.forEach(m => {
+      const o = porClave[`${m.orden_anyo}/${m.orden_num}`];
+      m.exacta = true;
+      m.orden_txt = `${m.orden_anyo}/${m.orden_num}`;
+      m.orden_url = `pedidos.html?anyo=${m.orden_anyo}&orden=${m.orden_num}`;
+      m.pedido_completo = o?.num_pedido || "";
+      m.cliente = o?.nombre_cli || "";
+      m.mas_ordenes = 0;
+    });
+  }
+  // 2) las antiguas (sin enlace) se deducen por el nº de pedido, como antes
+  movs = movs.filter(m => !m.exacta);
+  // (se saltan los textos con comillas, % o _ : son raros y romperían el filtro)
+  const anios = movs.map(m => m.fechmov ? new Date(m.fechmov).getFullYear() : null).filter(Boolean);
+  const anyoMinimo = (anios.length ? Math.min(...anios) : new Date().getFullYear()) - 1;
+  const patrones = [...new Set(movs.map(m => (m.num_pedido || "").trim()).filter(p => p && !/["%_\\]/.test(p)))];
+  const ordenes = [];
+  for (let i = 0; i < patrones.length; i += 30) {
+    const grupo = patrones.slice(i, i + 30);
+    const filtro = grupo.map(p => `num_pedido.ilike."${p}%"`).join(",");
+    // solo órdenes de los años de las entradas (y el anterior): así no se recorren las 70.000 órdenes
+    const { data } = await client.from("ordenes").select("anyo, orden, num_pedido, nombre_cli, tienda_id, fecha_creacion")
+      .gte("anyo", anyoMinimo).or(filtro).order("anyo", { ascending: false }).order("orden", { ascending: false }).limit(1000);
+    (data || []).forEach(o => ordenes.push(o));
+  }
+  movs.forEach(m => {
+    const np = (m.num_pedido || "").trim().toLowerCase();
+    if (!np) return;
+    const candidatas = ordenes.filter(o => (o.num_pedido || "").toLowerCase().startsWith(np) && (!m.tienda_id || o.tienda_id === m.tienda_id));
+    if (!candidatas.length) return;
+    // si varias órdenes de la tienda empiezan igual (el texto está cortado a 10 letras), se elige la última
+    // orden CREADA antes de que llegara la mercancía (con 3 días de margen, por si se creó después); si no
+    // hay ninguna, la primera creada después. Las demás se listan en el "+N".
+    const fm = m.fechmov ? new Date(m.fechmov).getTime() : null;
+    const margen = 3 * 24 * 3600 * 1000;
+    const creada = (o) => o.fecha_creacion ? new Date(o.fecha_creacion).getTime() : null;
+    candidatas.sort((a, b) => {
+      const ca = creada(a), cb = creada(b);
+      if (fm === null || ca === null || cb === null) return 0;
+      const antesA = ca <= fm + margen, antesB = cb <= fm + margen;
+      if (antesA !== antesB) return antesA ? -1 : 1;     // las creadas antes, primero
+      return antesA ? cb - ca : ca - cb;                 // antes: la más reciente; después: la más cercana
+    });
+    const o = candidatas[0];
+    m.otras_ordenes = candidatas.slice(1).map(x => `${x.anyo}/${x.orden} — ${x.nombre_cli || x.num_pedido || ""}`).join("\n");
+    m.orden_txt = `${o.anyo}/${o.orden}`;
+    m.orden_url = `pedidos.html?anyo=${o.anyo}&orden=${o.orden}`;
+    m.pedido_completo = o.num_pedido || "";
+    m.cliente = o.nombre_cli || "";
+    m.mas_ordenes = candidatas.length - 1;
+  });
+}
+
+let debounceMovimientos = null;
+function buscarMovimientosDebounce() { clearTimeout(debounceMovimientos); debounceMovimientos = setTimeout(cargarMovimientos, 350); }
+function limpiarFiltrosMovimientos() {
+  ["fm_desde", "fm_hasta", "fm_pedido", "fm_fabricante"].forEach(id => { document.getElementById(id).value = ""; });
+  cargarMovimientos();
+}
+
+// Por defecto solo las entradas de los últimos 2 meses (cargar todas tardaba mucho). Para ver más atrás
+// se usa el buscador de arriba: fechas, nº de pedido o fabricante.
+async function cargarMovimientos() {
+  const desde = document.getElementById("fm_desde").value;
+  const hasta = document.getElementById("fm_hasta").value;
+  const pedido = document.getElementById("fm_pedido").value.trim();
+  const fabTexto = document.getElementById("fm_fabricante").value.trim();
+  const codigoFab = fabTexto ? fabricantesPorNombre[fabTexto.toLowerCase()] : null;
+  const hayFiltros = !!(desde || hasta || pedido || codigoFab);
+  const hace2Meses = new Date(); hace2Meses.setMonth(hace2Meses.getMonth() - 2);
+  const aviso = document.getElementById("aviso_movimientos");
+  aviso.textContent = "Cargando...";
+
+  let consulta = client.from("alm_movimientos")
+    .select("almacen, anyo, nummov, articulo, descripcion, fechmov, cantidade, ubicacion, num_pedido, bultos, albaran, fabricante, tienda_id, orden_anyo, orden_num, orden_linea, tiendas ( nombre )")
+    .order("fechmov", { ascending: false })
+    .limit(300);
+  if (desde) consulta = consulta.gte("fechmov", desde);
+  else if (!hayFiltros) consulta = consulta.gte("fechmov", hace2Meses.toISOString().slice(0, 10));
+  if (hasta) consulta = consulta.lte("fechmov", hasta + "T23:59:59");
+  if (pedido) consulta = consulta.ilike("num_pedido", patronBusq(pedido));
+  if (codigoFab) consulta = consulta.eq("fabricante", codigoFab);
+  const { data, error } = await consulta;
+  if (error) { console.error(error); aviso.textContent = "Error: " + error.message; return; }
+  aviso.textContent = `${data.length} entradas` + (hayFiltros ? "." : " de los últimos 2 meses. Para ver más atrás, usa el buscador.") +
+    (data.length >= 300 ? " Se muestran las 300 más recientes: acota las fechas." : "");
+  data.forEach(m => {
+    // en el programa antiguo la columna "almacén" de las entradas es en realidad el código del fabricante
+    const cod = m.fabricante ?? m.almacen;
+    m.fabricante_txt = fabricantesPorCodigo[cod] || (cod !== null && cod !== undefined ? `Código ${cod}` : "");
+    m.tienda_txt = m.tiendas?.nombre || "";
+  });
+  try { await enlazarOrdenesConMovimientos(data); } catch (e) { console.warn("no se pudieron enlazar las órdenes:", e); }
+
+  const columnas = [
+    { title: "Fecha", field: "fechmov", width: 110, formatter: (c) => {
+        const v = c.getValue(); if (!v) return "";
+        const f = new Date(v); return (f.getHours() === 0 && f.getMinutes() === 0) ? f.toLocaleDateString("es-ES") : f.toLocaleString("es-ES");
+      } },
+    { title: "Fabricante", field: "fabricante_txt", minWidth: 150 },
+    { title: "Tienda", field: "tienda_txt", minWidth: 150 },
+    { title: "Referencia de pedido (como se guardó)", field: "num_pedido", minWidth: 150, tooltip: "En el programa antiguo esta referencia se cortaba a 10 letras" },
+    { title: "Orden", field: "orden_txt", width: 110, formatter: (c) => {
+        const d = c.getRow().getData();
+        return d.orden_txt ? `<a href="${d.orden_url}" style="color:var(--primary);font-weight:600;">${d.orden_txt}</a>${d.exacta ? ' <span title="Enlazada con la orden al registrar la entrada" style="color:#15803d;">✓</span>' : ' <span class="meta" title="Deducida por la referencia de pedido (entrada antigua, sin enlace)">≈</span>'}${d.mas_ordenes ? ` <span class="meta" style="cursor:help;" title="El nº de pedido está cortado y coincide también con estas órdenes de la misma tienda (se ha elegido la última creada antes de que llegara la mercancía):&#10;${(d.otras_ordenes || "").replace(/"/g, "&quot;")}">+${d.mas_ordenes}</span>` : ""}` : "";
+      } },
+    { title: "Referencia completa (de la orden)", field: "pedido_completo", minWidth: 220 },
+    { title: "Cliente", field: "cliente", minWidth: 170 },
+    { title: "Descripción", field: "descripcion", minWidth: 220 },
+    { title: "Cant.", field: "cantidade", width: 70 },
+    { title: "Ubicación", field: "ubicacion", width: 110 },
+    { title: "Bultos", field: "bultos", width: 80 },
+    { title: "Albarán", field: "albaran" },
+  ];
+
+  if (!tabla) {
+    tabla = new Tabulator("#tabla_movimientos", { data, columns: columnas, layout: "fitColumns", height: "calc(100vh - 290px)", rowFormatter: (row) => { row.getElement().classList.add(row.getData().exacta ? "ent-exacta" : "ent-deducida"); } });
+  } else {
+    tabla.setColumns(columnas);
+    tabla.setData(data);
+  }
+}
+
+comprobarSesion();
+// leyendas de color de los listados
+(function () {
+  const estados = [["en_proceso", "En proceso", "#94a3b8"], ["recepcionado_parcial", "Recepción parcial", "#eab308"], ["recepcionado_total", "Recepcionado", "#f97316"],                    ["agendado", "Agendado", "#2563eb"], ["completado", "Completado", "#16a34a"], ["incidencia", "Incidencia", "#dc2626"], ["terminado_incidencia", "Terminado con incidencia", "#dc2626"]];
+  const pon = (id, items) => { const el = document.getElementById(id); if (el) el.innerHTML = items.map(([c, t]) => `<span style="--c:${c}">${t}</span>`).join(""); };
+  pon("leyenda_estados", estados.map(([k, t, c]) => [c, t]));
+  pon("leyenda_recibido", [["#16a34a", "Recibido"], ["#d97706", "Pendiente de recibir"]]);
+  pon("leyenda_entradas", [["#16a34a", "Enlazada con su orden (exacta)"], ["#94a3b8", "Deducida por la referencia de pedido (entrada antigua)"]]);
+})();
+// marca en azul en qué pantalla y en qué menú estás
+(function () {
+  const pagina = location.pathname.split("/").pop() || "index.html";
+  const destino = { "punteo.html": "pedidos.html", "facturacion.html": "facturas.html" }[pagina] || pagina;
+  document.querySelectorAll("#toolbar button[onclick]").forEach(b => {
+    if ((b.getAttribute("onclick") || "").includes("'" + destino + "'")) b.classList.add("activo");
+  });
+  const menu = { "pedidos.html": "ordenes", "punteo.html": "ordenes", "sistema.html": "sistema", "facturacion.html": "facturacion", "facturas.html": "facturacion" }[pagina];
+  if (menu) { const m = document.querySelector('.menu-item[data-menu="' + menu + '"]'); if (m) m.classList.add("activo-menu"); }
+  // y, dentro de los menús desplegables, la opción de la pantalla actual
+  const cat = new URLSearchParams(location.search).get("cat") || "";
+  document.querySelectorAll(".menu-drop a[href]").forEach(a => {
+    const [ruta, consulta] = a.getAttribute("href").split("?");
+    if (ruta === pagina && (!consulta || (new URLSearchParams(consulta).get("cat") || "") === cat)) a.classList.add("activo-link");
+  });
+})();
+</script>
+<script>
+/* Botón Administración: solo lo ven los administradores (staff.es_admin; ver migracion/54) */
+(async()=>{try{const{data:{user}}=await client.auth.getUser();if(!user)return;
+const{data}=await client.from("staff").select("es_admin, es_montador").eq("user_id",user.id).maybeSingle();
+if(data&&data.es_admin)document.getElementById("btn_admin").style.display="";if(data&&data.es_montador){const bm=document.getElementById("btn_modo_mont");if(bm)bm.style.display="";}}catch(e){}})();
+</script>
+<div style="position:fixed;left:0;right:0;bottom:0;z-index:2147483647;background:#ea580c;color:#fff;font:700 12px/1.6 sans-serif;text-align:center;pointer-events:none;opacity:.92">BASE DE PRUEBAS · datos inventados · aquí se puede probar sin miedo</div></body>
+</html>

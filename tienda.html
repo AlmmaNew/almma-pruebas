@@ -1,0 +1,568 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ALMMA - Mi tienda</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="sesion.js"></script>
+<script src="calendario.js"></script>
+<script src="busqueda.js"></script>
+<script src="bajar_fotos.js"></script>
+<style>
+:root{--primary:#2563eb;--bg:#f5f6fa;--card:#fff;--border:#e2e4eb;--text:#1f2430;--muted:#6b7280;}
+*{box-sizing:border-box;}
+body{margin:0;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Arial,sans-serif;background:var(--bg);color:var(--text);}
+button{background:var(--primary);color:#fff;border:none;padding:8px 16px;border-radius:6px;cursor:pointer;font-size:14px;}
+button.secondary{background:#dbeafe;color:#1e3a8a;border:1px solid #93c5fd;font-weight:600;}
+input,select{padding:8px 10px;border:1px solid var(--border);border-radius:6px;font-size:14px;font-family:inherit;}
+#toolbar{display:flex;gap:8px;padding:10px 16px;background:var(--card);border-bottom:1px solid var(--border);flex-wrap:wrap;align-items:center;}
+#toolbar .spacer{flex:1;} #toolbar b{color:#1e3a8a;font-size:15px;margin-right:8px;}
+.tabs{display:flex;gap:2px;padding:12px 24px 0;border-bottom:1px solid var(--border);background:var(--card);flex-wrap:wrap;}
+.tab{background:none;color:var(--muted);padding:10px 16px;font-weight:600;border-radius:0;border-bottom:2px solid transparent;}
+.tab.activa{color:var(--primary);border-bottom-color:var(--primary);}
+.tabs.tiendas{background:#eff6ff;padding-top:8px;} .tabs.tiendas .tab{padding:8px 16px;}
+.panel{display:none;padding:20px 24px;} .panel.activa{display:block;}
+.tarjetas{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:14px;margin-bottom:18px;}
+.tarjeta{background:var(--card);border:1px solid #bfdbfe;border-left:5px solid #2563eb;border-radius:8px;padding:14px 16px;}
+.tarjeta .n{font-size:28px;font-weight:700;color:#1e3a8a;} .tarjeta .t{font-size:13px;color:var(--muted);}
+.tarjeta.aviso{border-left-color:#d97706;background:#fffbeb;}
+.barra{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:14px;}
+table{width:100%;border-collapse:collapse;background:var(--card);border:1px solid #bfdbfe;font-size:13px;}
+th{background:#dbeafe;color:#1e3a8a;text-align:left;padding:9px 8px;} td{padding:8px;border-top:1px solid #dbeafe;}
+tr.bloq td:first-child{border-left:5px solid #d97706;}
+.muted{color:var(--muted);font-size:13px;}
+button.on{background:#1e40af;color:#fff;border:1px solid #1e3a8a;font-weight:600;}
+tr.fila{cursor:pointer;} tr.fila:hover td{background:#eff6ff;}
+#overlay{display:none;position:fixed;inset:0;background:rgba(0,0,0,.2);z-index:30;}
+#det{display:none;position:fixed;top:0;right:0;bottom:0;width:min(640px,100vw);background:var(--card);border-left:1px solid var(--border);z-index:31;padding:20px;overflow-y:auto;}
+.k{font-size:11px;color:var(--muted);font-weight:600;text-transform:uppercase;} .v{font-size:14px;margin:2px 0 10px;}
+.fotos{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px;}
+.fotos img,.firma img{width:100%;border:1px solid var(--border);border-radius:6px;background:#fafbfe;}
+.ok{color:#15803d;font-weight:700;}
+.f{margin-bottom:10px;} .f label{display:block;font-size:12px;color:var(--muted);font-weight:600;margin-bottom:3px;} .f input,.f select{width:100%;}
+.caja{background:var(--card);border:1px dashed #93c5fd;border-radius:8px;padding:14px;margin-bottom:14px;}
+</style>
+<link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="apple-touch-icon.png"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="ALMMA"><script src="pwa.js" defer></script>
+<script src="campana.js"></script>
+<script src="volver.js" defer></script>
+</head>
+<body>
+<div id="toolbar">
+  <img id="tienda_logo" alt="" style="display:none;max-height:34px;max-width:120px;object-fit:contain;background:#fff;border-radius:4px;padding:2px 4px">
+  <b>ALMMA · <span id="tienda_nombre">Mi tienda</span></b>
+  <button class="secondary" onclick="location.href='inicio.html'">🏠 Inicio</button>
+  <button class="secondary" onclick="location.href='galeria.html'">📷 Fotos</button>
+  <button class="secondary" onclick="abrirNuevoPedido()">Nuevo pedido</button>
+  <div class="spacer"></div>
+  <span id="quien" class="muted"></span>
+  <button class="secondary" onclick="logout()">Salir</button>
+</div>
+<div class="tabs">
+  <button class="tab activa" data-t="ordenes">Órdenes de la tienda</button>
+  <button class="tab" data-t="facturas">Facturas</button>
+  <button class="tab" data-t="montajes">Montajes</button>
+  <button class="tab" data-t="recibidos">Recibidos</button>
+  <button class="tab" data-t="equipo">Mi equipo</button>
+</div>
+
+<div class="tabs tiendas" id="t_tabs" style="display:none"></div>
+
+<div class="panel activa" id="p_ordenes">
+  <div class="barra"><input id="o_buscar" placeholder="Buscar cliente, referencia, nº..." oninput="pintarOrdenes()" style="width:320px">
+  <select id="o_vend" onchange="pintarOrdenes()" title="Filtrar por vendedor"><option value="">Todos los vendedores</option></select>
+  <span class="muted">Desde</span> <input type="date" id="o_d" onchange="cargarOrdenes()"> <span class="muted">hasta</span> <input type="date" id="o_h" onchange="cargarOrdenes()"> <button class="secondary" onclick="limpiarFechas('o')">Quitar fechas</button></div>
+  <div id="o_tabla"><span class="muted">Cargando...</span></div>
+</div>
+
+<div class="panel" id="p_facturas">
+  <div class="barra"><input id="f_buscar" placeholder="Buscar nº de factura..." oninput="pintarFacturas()" style="width:260px">
+  <span class="muted">Desde</span> <input type="date" id="f_d" onchange="cargarFacturas()"> <span class="muted">hasta</span> <input type="date" id="f_h" onchange="cargarFacturas()"> <button class="secondary" onclick="limpiarFechas('f')">Quitar fechas</button></div>
+  <div id="f_tabla"><span class="muted">Cargando...</span></div>
+</div>
+
+<div class="panel" id="p_montajes">
+  <div class="barra">
+    <button id="m_b_prox" class="on" onclick="modoMontajes('prox')">Próximos montajes</button>
+    <button id="m_b_pas" class="secondary" onclick="modoMontajes('pas')">Montajes realizados</button>
+    <input id="m_buscar" placeholder="Buscar cliente, referencia, localidad..." oninput="pintarMontajes()" style="width:300px">
+    <select id="m_vend" onchange="pintarMontajes()" title="Filtrar por vendedor"><option value="">Todos los vendedores</option></select>
+    <span class="muted">Desde</span> <input type="date" id="m_d" onchange="cargarMontajes()"> <span class="muted">hasta</span> <input type="date" id="m_h" onchange="cargarMontajes()"> <button class="secondary" onclick="limpiarFechas('m')">Quitar fechas</button>
+  </div>
+  <div id="m_tabla"><span class="muted">Cargando...</span></div>
+</div>
+<div class="panel" id="p_recibidos">
+  <div class="barra">
+    <span class="muted">Mercancía de vuestros fabricantes que ha llegado a nuestro almacén, con la orden a la que corresponde.</span>
+    <span style="flex:1"></span>
+    <select id="r_periodo" onchange="cargarRecibidos()"><option value="30">Últimos 30 días</option><option value="90" selected>Últimos 90 días</option><option value="365">Desde enero 2026</option></select>
+    <select id="r_fab" onchange="repintarRecibidos()"><option value="">Todos los fabricantes</option></select>
+  </div>
+  <div id="r_tabla"><span class="muted">Cargando...</span></div>
+</div>
+<div id="overlay" onclick="cerrarMontaje()"></div>
+<div id="det"><div class="barra"><b id="det_t" style="font-size:16px"></b><span style="flex:1"></span><button class="secondary" onclick="cerrarMontaje()">Cerrar</button></div><div id="det_c"></div></div>
+
+<div class="panel" id="p_equipo">
+  <div class="barra">
+    <h3 style="margin:0;color:#1e3a8a">Equipo de la tienda</h3>
+    <span class="muted">Vendedores y personas con acceso a la web.</span>
+    <span style="flex:1"></span>
+    <label class="muted"><input type="checkbox" id="q_ant" onchange="pintarEquipo()"> Ver también vendedores antiguos</label>
+    <button onclick="abrirFicha(null)">+ Nueva persona</button>
+  </div>
+  <div id="e_tabla"><span class="muted">Cargando...</span></div>
+  <h3 style="margin:26px 0 8px;color:#1e3a8a">Datos de la tienda</h3>
+  <div class="caja"><b>Logo de la tienda</b>
+    <div class="muted" style="margin:4px 0 8px">Aparece en esta pantalla y en los albaranes de entrega que imprime ALMMA con vuestra mercancía. Mejor una imagen horizontal sobre fondo blanco o transparente (PNG o JPG); se reduce sola.</div>
+    <div id="lg_caja"><span class="muted">Cargando...</span></div></div>
+  <div class="caja"><b>Teléfonos de la tienda</b>
+    <div class="muted" style="margin:4px 0 8px">Los ven los montadores en su móvil para poder llamaros si tienen una duda con un pedido. El móvil de cada vendedor se cambia en su ficha (botón Editar).</div>
+    <div id="tt_caja"><span class="muted">Cargando...</span></div></div>
+  <div class="caja"><b>Órdenes de los vendedores</b>
+    <div class="muted" style="margin:4px 0 8px">Por defecto cada vendedor solo ve sus propias órdenes. Si activas esta opción, todos los vendedores verán todas las órdenes de la tienda (las de ahora y las anteriores). Tú, como administrador, siempre ves todas.</div>
+    <div id="vt_caja"><span class="muted">Cargando...</span></div></div>
+  <div class="caja"><b>Emails de la tienda</b>
+    <div class="muted" style="margin:4px 0 8px">Cada casilla admite uno o varios emails separados por coma (máximo 3). Facturación: donde se enviarán vuestras facturas. Incidencias y administración: para los avisos de cada tipo. El email de cada vendedor se cambia en su ficha.</div>
+    <div id="te_caja"><span class="muted">Cargando...</span></div></div>
+</div>
+
+<div id="ficha_fondo" onclick="cerrarFicha()" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,.35);z-index:40"></div>
+<div id="ficha" style="display:none;position:fixed;z-index:41;top:50%;left:50%;transform:translate(-50%,-50%);width:min(520px,94vw);max-height:92vh;overflow-y:auto;background:var(--card);border-radius:12px;padding:20px 22px;box-shadow:0 20px 40px -10px rgba(0,0,0,.35)">
+  <h3 id="f_titulo" style="margin:0 0 12px;color:#1e3a8a"></h3>
+  <div class="f"><label>Nombre *</label><input id="f_nombre"></div>
+  <div class="f"><label>Teléfono (móvil)</label><input id="f_tel" placeholder="6…"></div>
+  <div class="f"><label>Email de contacto (para avisos de sus pedidos)</label><input id="f_email" placeholder="vendedor@…"><div class="muted">Distinto del email con el que entra a la web. Hasta 3 separados por coma.</div></div>
+  <div class="f" id="f_tienda_f"><label>Tiendas que puede ver (haz clic para marcar o quitar)</label><div id="f_tiendas" style="display:flex;gap:8px;flex-wrap:wrap"></div></div>
+  <div class="f"><label>Rol</label><select id="f_rol"><option value="0">Vendedor</option><option value="1">Administrador de tienda (ve todo: órdenes, facturas y equipo)</option></select></div>
+  <div class="caja" style="margin:14px 0 0">
+    <b>Perfil de acceso a la web</b>
+    <div id="f_perfil_tiene" style="display:none" class="muted"></div>
+    <div id="f_perfil_no">
+      <label style="display:flex;gap:8px;align-items:center;margin:6px 0"><input type="checkbox" id="f_crear" onchange="verPerfil()"> Darle perfil para que entre a la web</label>
+      <div id="f_perfil_campos" style="display:none">
+        <div class="f"><label>Email de acceso *</label><input id="f_login" type="email" placeholder="el email con el que entrará"></div>
+        <div class="f"><label>Contraseña inicial * (mínimo 10 caracteres)</label><input id="f_pass"></div>
+      </div>
+      <div class="muted" id="f_sinperfil">Sin perfil: es solo un vendedor para anotar en los pedidos, no puede entrar a la web. Podrás darle perfil más adelante.</div>
+    </div>
+  </div>
+  <div class="barra" style="margin:16px 0 0;justify-content:flex-end"><button class="secondary" onclick="cerrarFicha()">Cancelar</button><button id="f_guardar" onclick="guardarFicha()">Guardar</button></div>
+</div>
+
+<script src="condiciones.js"></script>
+<script>
+const client = supabase.createClient("https://gdwrbhcklpemxseudchu.supabase.co","eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Imdkd3JiaGNrbHBlbXhzZXVkY2h1Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTYyMzAzNjYsImV4cCI6MjExMTgwNjM2Nn0.p-TuVZbvDFs4WcYtzMXnzBIxidwH5fNpW_K76vjhBJ0");
+let ordenes = [], misTiendas = [], tiendaSel = "";
+const esc = t => String(t ?? "").replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const eur = n => Number(n||0).toLocaleString("es-ES",{style:"currency",currency:"EUR"});
+const iso = d => d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0");
+async function logout(){ await client.auth.signOut(); location.href = "login.html"; }
+document.querySelectorAll(".tab[data-t]").forEach(b => b.onclick = () => {
+  document.querySelectorAll(".tab[data-t]").forEach(x => x.classList.toggle("activa", x === b));
+  document.querySelectorAll(".panel").forEach(p => p.classList.toggle("activa", p.id === "p_" + b.dataset.t));
+  history.replaceState(null, "", "#" + b.dataset.t);
+});
+/* Nuevo pedido: la ventana de mis-pedidos.html se abre aquí encima, sin cambiar de pantalla */
+function abrirNuevoPedido(){
+  if (document.getElementById("nuevo_if")) return;
+  const f = document.createElement("iframe"); f.id = "nuevo_if";
+  // «v» distinto cada vez: así el navegador no usa una copia vieja guardada y los arreglos llegan al momento
+  f.src = "mis-pedidos.html?embebido=1&tienda=" + encodeURIComponent(tiendaSel || "") + "&v=" + Date.now();
+  f.setAttribute("allowtransparency", "true");
+  f.style.cssText = "position:fixed;inset:0;width:100%;height:100%;border:0;z-index:60;background:transparent;color-scheme:normal";
+  document.body.appendChild(f);
+}
+window.addEventListener("message", ev => {
+  if (ev.origin !== location.origin || !ev.data || ev.data.ap !== "nuevo_pedido") return;
+  const f = document.getElementById("nuevo_if"); if (f) f.remove();
+  if (ev.data.creado) cargarOrdenes();
+});
+function abrirSeccion(t){ const b = document.querySelector('.tab[data-t="' + t + '"]'); if (b) b.click(); }
+
+async function iniciar(){
+  const { data:{ user } } = await client.auth.getUser();
+  if (!user) { location.href = "login.html"; return; }
+  const { data: d, error: errD } = await client.from("dependientes").select("nombre, es_admin_tienda, tienda_id").eq("user_id", user.id).maybeSingle();
+  if (errD) { document.body.innerHTML = '<div style="max-width:560px;margin:60px auto;font-family:sans-serif"><h3>No se pudo abrir tu cuenta</h3><p>Error: ' + String(errD.message).replace(/[<>&]/g, "") + '</p><button onclick="logout()">Volver al inicio de sesión</button></div>'; return; }
+  if (!d || !d.es_admin_tienda) { location.href = "mis-pedidos.html"; return; }
+  await exigirCondiciones(client);
+  const { data: ts } = await client.from("tiendas").select("id, nombre").order("nombre");
+  misTiendas = ts || [];
+  document.getElementById("tienda_nombre").textContent = (misTiendas.find(x => x.id === d.tienda_id) || {}).nombre || "Mi tienda";
+  if (misTiendas.length > 1) {
+    document.getElementById("tienda_nombre").textContent = "Mis tiendas";
+    tiendaSel = (misTiendas.find(x => x.id === d.tienda_id) || misTiendas[0]).id;
+    const tb = document.getElementById("t_tabs"); tb.style.display = "";
+    tb.innerHTML = misTiendas.map(t => '<button class="tab' + (t.id === tiendaSel ? ' activa' : '') + '" data-id="' + t.id + '">' + esc(t.nombre) + '</button>').join("");
+    tb.querySelectorAll(".tab").forEach(b => b.onclick = () => {
+      tb.querySelectorAll(".tab").forEach(x => x.classList.toggle("activa", x === b));
+      cambiaTienda(b.dataset.id);
+    });
+  }
+  if (location.hash === "#nuevo") { history.replaceState(null, "", "#ordenes"); abrirNuevoPedido(); }
+  else abrirSeccion((location.hash || "").slice(1));
+  document.getElementById("quien").textContent = d.nombre || user.email;
+  cargarOrdenes(); cargarFacturas(); cargarMontajes(); cargarRecibidos(); cargarEquipo();
+}
+function cambiaTienda(id){ tiendaSel = id; pintarLogoCabecera(); cargarOrdenes(); cargarFacturas(); cargarMontajes(); cargarRecibidos(); cargarEquipo(); }
+const multi = () => misTiendas.length > 1;
+
+/* Fechas de los buscadores: p = "o" (órdenes), "f" (facturas), "m" (montajes) */
+function fechas(p){ return [document.getElementById(p+"_d").value, document.getElementById(p+"_h").value]; }
+function sumaDia(f){ const d = new Date(f+"T00:00:00"); d.setDate(d.getDate()+1); return iso(d); }
+function limpiarFechas(p){ document.getElementById(p+"_d").value = ""; document.getElementById(p+"_h").value = ""; ({o:cargarOrdenes,f:cargarFacturas,m:cargarMontajes})[p](); }
+
+/* Órdenes */
+let conMensaje = new Set(), vendedores = {};
+async function cargarConMensaje() {
+  const { data } = await client.rpc("ordenes_con_chat_sin_leer");
+  conMensaje = new Set((data || []).map(r => r.anyo + "/" + r.orden));
+}
+const globo = (a, o) => conMensaje.has(a + "/" + o) ? ' <span title="Mensaje sin leer en el chat" style="background:#dc2626;color:#fff;border-radius:10px;padding:0 6px;font-size:11px">💬</span>' : "";
+
+async function cargarOrdenes(){
+  let q = client.from("ordenes").select("anyo, orden, nombre_cli, num_pedido, estado, cierre_motivo, fecha_creacion, dependiente_id, tiendas(nombre)")
+    .order("anyo",{ascending:false}).order("orden",{ascending:false}).limit(1000);
+  if (tiendaSel) q = q.eq("tienda_id", tiendaSel);
+  const [od, oh] = fechas("o");
+  if (od) q = q.gte("fecha_creacion", od);
+  if (oh) q = q.lt("fecha_creacion", sumaDia(oh));
+  q = q.gte("anyo", 2026);   // las tiendas solo ven 2026 en adelante (también lo impone la base de datos, SQL 105)
+  const [{ data, error }, , vs] = await Promise.all([q, cargarConMensaje(), client.rpc("nombres_vendedores")]);
+  vendedores = {}; ((vs && vs.data) || []).forEach(v => { vendedores[v.id] = v.nombre; });
+  if (error) { document.getElementById("o_tabla").innerHTML = '<span class="muted">Error: '+esc(error.message)+'</span>'; return; }
+  ordenes = data; pintarOrdenes();
+}
+// Rellena el desplegable de vendedores con los que aparecen en la lista y conserva la elección
+function rellenarVendedores(selId, lista){
+  const sel = document.getElementById(selId), actual = sel.value;
+  const ids = [...new Set(lista.map(o => o.dependiente_id).filter(Boolean))].sort((a, b) => String(vendedores[a] || "").localeCompare(String(vendedores[b] || ""), "es"));
+  sel.innerHTML = '<option value="">Todos los vendedores</option>' + ids.map(id => '<option value="' + id + '">' + esc(vendedores[id] || "(sin nombre)") + '</option>').join("");
+  sel.value = ids.includes(actual) ? actual : "";
+}
+function pintarOrdenes(){
+  rellenarVendedores("o_vend", ordenes);
+  const vsel = document.getElementById("o_vend").value;
+  const b = normBusq(document.getElementById("o_buscar").value);
+  const f = ordenes.filter(o => (!vsel || o.dependiente_id === vsel) && (!b || normBusqDato([o.nombre_cli,o.num_pedido,o.anyo+"/"+o.orden].join(" ")).includes(b))).slice(0,500);
+  document.getElementById("o_tabla").innerHTML = '<table><tr><th>Orden</th>'+(multi()?'<th>Tienda</th>':'')+'<th>Cliente</th><th>Referencia</th><th>Vendedor</th><th>Estado</th><th>Creada</th></tr>'+
+    f.map(o => '<tr><td><a href="orden_tienda.html?anyo='+o.anyo+'&orden='+o.orden+'">'+o.anyo+'/'+o.orden+'</a>'+globo(o.anyo,o.orden)+'</td>'+(multi()?'<td>'+esc(o.tiendas?.nombre)+'</td>':'')+'<td>'+esc(o.nombre_cli)+'</td><td>'+esc(o.num_pedido)+'</td><td>'+esc(vendedores[o.dependiente_id] || "")+'</td><td>'+(o.cierre_motivo?'<span style="color:#4b5563">🚫 cerrada por anulación</span>':esc((o.estado||"").replace(/_/g," ")))+'</td><td>'+(o.fecha_creacion?new Date(o.fecha_creacion).toLocaleDateString("es-ES"):"")+'</td></tr>').join("")+'</table>'+
+    '<div class="muted" style="margin-top:6px">'+f.length+' órdenes'+(ordenes.length>500?' (se muestran las 500 primeras; afina con el buscador)':'')+'</div>';
+}
+
+/* Facturas */
+let facturas = [];
+async function cargarFacturas(){
+  let q = client.from("cabfacturas").select("anyo, serie, factura, ffactura, impbruto, impiva, impneto, tiendas!tienda_id(nombre)")
+    .gte("anyo", 2026).order("ffactura",{ascending:false}).limit(1000);
+  if (tiendaSel) q = q.eq("tienda_id", tiendaSel);
+  const [fd_, fh] = fechas("f");
+  if (fd_) q = q.gte("ffactura", fd_);
+  if (fh) q = q.lt("ffactura", sumaDia(fh));
+  const { data, error } = await q;
+  if (error) { document.getElementById("f_tabla").innerHTML = '<span class="muted">Error: '+esc(error.message)+'</span>'; return; }
+  facturas = data; pintarFacturas();
+}
+function pintarFacturas(){
+  const b = normBusq(document.getElementById("f_buscar").value);
+  const data = facturas.filter(f => !b || normBusqDato(f.serie+"-"+f.anyo+"/"+f.factura).includes(b)).slice(0,500);
+  document.getElementById("f_tabla").innerHTML = data.length ? '<table><tr><th>Factura</th>'+(multi()?'<th>Tienda</th>':'')+'<th>Fecha</th><th>Base</th><th>IVA</th><th>Total</th><th></th></tr>'+
+    data.map(f => { const n = f.anyo+'-'+f.serie+'-'+f.factura; return '<tr><td>'+f.serie+'-'+f.anyo+'/'+f.factura+'</td>'+(multi()?'<td>'+esc(f.tiendas?.nombre)+'</td>':'')+'<td>'+(f.ffactura?new Date(f.ffactura).toLocaleDateString("es-ES"):"")+'</td><td>'+eur(f.impbruto)+'</td><td>'+eur(f.impiva)+'</td><td>'+eur(f.impneto)+'</td><td><a href="factura_imprimir.html?ids='+n+'" target="_blank">Ver / imprimir</a> · <a href="factura_imprimir.html?ids='+n+'&descargar=1" target="_blank">Descargar PDF</a> · <a href="factura_imprimir.html?ids='+n+'&albaranes=1&descargar=1" target="_blank">PDF con albaranes</a></td></tr>'; }).join("")+'</table>'
+    : '<span class="muted">No hay facturas'+(facturas.length?' con ese filtro':' todavía')+'.</span>';
+}
+
+/* Montajes (antes en montajes_tienda.html) */
+let montajes = [], vistaM = "prox";
+const fdM = d => d ? new Date(d).toLocaleDateString("es-ES") : "—";
+function modoMontajes(m){
+  vistaM = m;
+  document.getElementById("m_b_prox").className = m==="prox" ? "on" : "secondary";
+  document.getElementById("m_b_pas").className = m==="pas" ? "on" : "secondary";
+  cargarMontajes();
+}
+async function cargarMontajes(){
+  const cont = document.getElementById("m_tabla"); cont.innerHTML = '<span class="muted">Cargando...</span>';
+  let q = client.from("ordenes").select("anyo, orden, nombre_cli, domicilio_cli, localidad_cli, num_pedido, estado, fecha_prev_montaje, horamont, fecha_montaje, dependiente_id, tiendas(nombre)").limit(500);
+  if (tiendaSel) q = q.eq("tienda_id", tiendaSel);
+  const [md, mh] = fechas("m");
+  if (vistaM === "prox") {
+    q = q.neq("estado", "completado").order("fecha_prev_montaje");
+    q = q.gte("fecha_prev_montaje", md || new Date().toISOString().slice(0,10));
+    if (mh) q = q.lte("fecha_prev_montaje", mh);
+  } else {
+    q = q.not("fecha_montaje", "is", null).order("fecha_montaje", { ascending:false });
+    if (md) q = q.gte("fecha_montaje", md);
+    if (mh) q = q.lt("fecha_montaje", sumaDia(mh));
+    q = q.gte("anyo", 2026);
+  }
+  const [{ data, error }, vs] = await Promise.all([q, client.rpc("nombres_vendedores")]);
+  vendedores = {}; ((vs && vs.data) || []).forEach(v => { vendedores[v.id] = v.nombre; });
+  if (error) { cont.innerHTML = '<span class="muted">Error: '+esc(error.message)+'</span>'; return; }
+  montajes = data; pintarMontajes();
+}
+function pintarMontajes(){
+  rellenarVendedores("m_vend", montajes);
+  const vsel = document.getElementById("m_vend").value;
+  const b = normBusq(document.getElementById("m_buscar").value);
+  const l = montajes.filter(o => (!vsel || o.dependiente_id === vsel) && (!b || normBusqDato([o.nombre_cli,o.num_pedido,o.localidad_cli,o.anyo+"/"+o.orden].join(" ")).includes(b)));
+  const fecha = vistaM === "prox" ? "Montaje previsto" : "Montaje realizado";
+  document.getElementById("m_tabla").innerHTML = l.length ? '<table><tr><th>'+fecha+'</th><th>Orden</th>'+(multi()?'<th>Tienda</th>':'')+'<th>Cliente</th><th>Localidad</th><th>Referencia</th><th>Vendedor</th><th>Estado</th></tr>'+
+    l.map(o => '<tr class="fila" onclick="abrirMontaje('+montajes.indexOf(o)+')"><td><b>'+(vistaM==="prox" ? fdM(o.fecha_prev_montaje) + (o.horamont ? " · "+esc(o.horamont) : "") : new Date(o.fecha_montaje).toLocaleString("es-ES"))+'</b></td><td>'+o.anyo+'/'+o.orden+'</td>'+(multi()?'<td>'+esc(o.tiendas?.nombre)+'</td>':'')+'<td>'+esc(o.nombre_cli)+'</td><td>'+esc(o.localidad_cli)+'</td><td>'+esc(o.num_pedido)+'</td><td>'+esc(vendedores[o.dependiente_id] || "")+'</td><td>'+esc((o.estado||"").replace(/_/g," "))+'</td></tr>').join("")+'</table>'
+    : '<span class="muted">'+(vistaM==="prox" ? "No hay montajes próximos." : "No hay montajes realizados con ese filtro.")+'</span>';
+}
+function cerrarMontaje(){ document.getElementById("det").style.display = "none"; document.getElementById("overlay").style.display = "none"; }
+async function urlAdjunto(path){ const { data } = await client.storage.from("ordenes-adjuntos").createSignedUrl(path, 600); return data?.signedUrl || ""; }
+async function abrirMontaje(i){
+  const o = montajes[i]; document.getElementById("det").style.display = "block"; document.getElementById("overlay").style.display = "block";
+  document.getElementById("det_t").textContent = "Orden " + o.anyo + "/" + o.orden;
+  const c = document.getElementById("det_c"); c.innerHTML = '<span class="muted">Cargando...</span>';
+  const [en, fo, li] = await Promise.all([
+    client.from("entregas").select("firmante_nombre, firmado_at, firma_storage_path, observaciones").eq("anyo", o.anyo).eq("orden", o.orden).order("firmado_at", { ascending:false }),
+    client.from("fotos_orden").select("storage_path, categoria, comentario, created_at").eq("anyo", o.anyo).eq("orden", o.orden).order("created_at"),
+    client.from("linorden").select("linea, tipolinea, descripcion, cantidad").neq("tipolinea", 4).eq("anyo", o.anyo).eq("orden", o.orden).order("linea")
+  ]);
+  const ents = await Promise.all((en.data || []).map(async e => ({ ...e, u: await urlAdjunto(e.firma_storage_path) })));
+  const fots = await Promise.all((fo.data || []).map(async f => ({ ...f, u: await urlAdjunto(f.storage_path) })));
+  const k = (a,b) => '<div class="k">'+a+'</div><div class="v">'+(b || "—")+'</div>';
+  c.innerHTML = k("Cliente", esc(o.nombre_cli)) + k("Vendedor", esc(vendedores[o.dependiente_id] || "")) + k("Dirección", esc([o.domicilio_cli,o.localidad_cli].filter(Boolean).join(" - "))) +
+    k("Montaje previsto", fdM(o.fecha_prev_montaje) + (o.horamont ? " · " + esc(o.horamont) : "")) +
+    k("Montaje realizado", o.fecha_montaje ? '<span class="ok">'+new Date(o.fecha_montaje).toLocaleString("es-ES")+'</span>' : "Aún no realizado") +
+    '<div class="k">Artículos</div><div class="v">'+((li.data||[]).map(l => (l.cantidad ?? "")+" × "+esc(l.descripcion)).join("<br>") || "—")+'</div>' +
+    '<div class="k">Firma del cliente</div>' + (ents.length ? ents.map(e => '<div class="firma v">'+(e.u ? '<img src="'+e.u+'" alt="Firma" style="max-width:360px">' : '')+'<div class="muted">'+esc(e.firmante_nombre || "")+' · '+new Date(e.firmado_at).toLocaleString("es-ES")+(e.observaciones ? '<br>'+esc(e.observaciones) : '')+'</div></div>').join("") : '<div class="v muted">Sin firma todavía.</div>') +
+    '<div class="k">Fotos</div>' + (fots.length ? '<div style="margin:4px 0 10px">'+botonBajarFotos(o.anyo, o.orden, fots)+'</div><div class="fotos">'+fots.map((f, i) => '<div>'+(/\.(mp4|mov|webm|m4v|3gp)$/i.test(f.storage_path) ? '<video src="'+f.u+'" controls preload="metadata" playsinline style="width:100%;border-radius:6px;background:#000"></video>' : '<a href="'+f.u+'" target="_blank"><img src="'+f.u+'" alt="'+esc(f.categoria||"foto")+'"></a>')+'<div class="muted">'+esc(f.categoria||"")+' '+esc(f.comentario||"")+'</div>'+botonBajarUna(o.anyo, o.orden, fots, i, { estilo:"padding:4px 10px;font-size:12px;margin-top:4px" })+'</div>').join("")+'</div>' : '<div class="v muted">Sin fotos.</div>');
+}
+
+/* Mi equipo (usa la función admin-usuarios, limitada a tu tienda) */
+async function llamar(cuerpo){
+  const { data, error } = await client.functions.invoke("admin-usuarios", { body: cuerpo });
+  if (error) { let m = error.message; try { m = (await error.context.json()).error || m; } catch(_){} return { error: m }; }
+  return data;
+}
+/* Recibidos: albaranes de los fabricantes que han llegado al almacén (migracion/75_la_tienda_ve_lo_recibido.sql) */
+const ESTADO_ORDEN = { en_proceso:"En proceso", recepcionado_parcial:"Recibida en parte", recepcionado_total:"Recibida completa", agendado:"Montaje agendado", completado:"Montada", incidencia:"Incidencia" };
+function fechaES(iso){ return iso ? String(iso).slice(0,10).split("-").reverse().join("/") : ""; }
+function pintarRecibidos(lista){
+  lista = lista.filter(a => (a.ordenes || []).length);   // solo lo que tiene orden asociada
+  if (!lista.length) return '<span class="muted">Todavía no hay albaranes recibidos en este periodo.</span>';
+  const bloque = a => '<tr><td>' + fechaES(a.fecha_recibido) + '</td><td>' + esc(a.fabricante || "") + '</td><td>' + esc(a.num_albaran || "") + '</td>' +
+    (multi() ? '<td>' + esc(a.tienda || "") + '</td>' : "") +
+    '<td>' + (a.bultos ?? "") + '</td><td>' + (a.peso_kg ?? "") + '</td><td>' +
+    ((a.ordenes || []).length ? a.ordenes.map(o => '<div><a href="orden_tienda.html?anyo=' + o.anyo + '&orden=' + o.orden + '"><b>Orden ' + o.anyo + '/' + o.orden + '</b></a>' + (o.num_pedido ? ' · ' + esc(o.num_pedido) : "") + (o.cliente ? ' · ' + esc(o.cliente) : "") +
+        ' <span class="muted">(' + esc(ESTADO_ORDEN[o.estado] || o.estado || "") + ')</span>' + (o.linea_nueva ? ' <span class="muted">· línea nueva: ' + esc(o.linea_nueva) + '</span>' : "") + '</div>').join("")
+      : '<span style="color:#b91c1c;font-weight:600">Sin orden asociada</span> <span class="muted">· no tenemos el pedido de esta mercancía: indícanoslo</span>') + '</td></tr>';
+  const cab = '<table><tr><th>Recibido</th><th>Fabricante</th><th>Albarán</th>' + (multi() ? '<th>Tienda</th>' : "") + '<th>Bultos</th><th>Peso kg</th><th>Órdenes</th></tr>';
+  const sin = lista.filter(a => !(a.ordenes || []).length), con = lista.filter(a => (a.ordenes || []).length);
+  return (sin.length ? '<h4 style="color:#b91c1c;margin:10px 0 4px">⚠ Mercancía recibida sin orden asociada (' + sin.length + ')</h4>' + cab + sin.map(bloque).join("") + '</table>' : "") +
+    (con.length ? '<h4 style="margin:14px 0 4px">Recibida y asociada a una orden (' + con.length + ')</h4>' + cab + con.map(bloque).join("") + '</table>' : "");
+}
+async function cargarRecibidos(){
+  const cont = document.getElementById("r_tabla"); cont.innerHTML = '<span class="muted">Cargando...</span>';
+  const dias = parseInt(document.getElementById("r_periodo").value, 10) || 90;
+  const desde = new Date(Date.now() - dias * 864e5).toISOString().slice(0,10);
+  const { data, error } = await client.rpc("mis_albaranes_recibidos", { p_desde: desde });
+  if (error) { cont.innerHTML = '<span class="muted">No se pudo cargar: ' + esc(error.message) + '</span>'; return; }
+  recibidosCache = (data || []).filter(a => !tiendaSel || !a.tienda_id || a.tienda_id === tiendaSel);
+  const sel = document.getElementById("r_fab"), ant = sel.value;
+  const fabs = [...new Set(recibidosCache.filter(a => (a.ordenes || []).length).map(a => a.fabricante).filter(Boolean))].sort((x, y) => x.localeCompare(y, "es"));
+  sel.innerHTML = '<option value="">Todos los fabricantes</option>' + fabs.map(f => '<option value="' + esc(f) + '">' + esc(f) + '</option>').join("");
+  if (fabs.includes(ant)) sel.value = ant;
+  repintarRecibidos();
+}
+let recibidosCache = [];
+function repintarRecibidos(){
+  const f = document.getElementById("r_fab").value;
+  document.getElementById("r_tabla").innerHTML = pintarRecibidos(recibidosCache.filter(a => !f || a.fabricante === f));
+}
+
+/* Logo de la tienda (migracion/107_logo_de_la_tienda.sql) */
+let logos = {};
+function pintarLogoCabecera(){
+  const id = tiendaSel || (misTiendas[0] || {}).id, img = document.getElementById("tienda_logo"), l = logos[id];
+  if (l && l.startsWith("data:image/")) { img.src = l; img.style.display = ""; } else img.style.display = "none";
+}
+async function cargarLogos(){
+  const cont = document.getElementById("lg_caja");
+  const { data, error } = await client.from("tiendas_logo").select("tienda_id, logo");
+  if (error) { cont.innerHTML = '<span class="muted">Todavía no está disponible el logo (falta ejecutar el SQL 107).</span>'; return; }
+  logos = {}; (data || []).forEach(x => { logos[x.tienda_id] = x.logo; });
+  pintarLogoCabecera();
+  const mias = misTiendas.filter(t => !tiendaSel || t.id === tiendaSel);
+  cont.innerHTML = mias.map(t => '<div class="barra" style="margin-bottom:6px">' + (multi() ? '<b style="min-width:140px">' + esc(t.nombre) + '</b>' : '') +
+    (logos[t.id] ? '<img src="' + logos[t.id] + '" alt="Logo" style="max-height:60px;max-width:200px;border:1px solid var(--border);border-radius:4px;background:#fff;padding:3px">' : '<span class="muted">Sin logo</span>') +
+    '<input type="file" id="lg_f_' + t.id + '" accept="image/png,image/jpeg,image/webp" onchange="subirLogo(\'' + t.id + '\')">' +
+    (logos[t.id] ? '<button class="secondary" onclick="quitarLogo(\'' + t.id + '\')">Quitar</button>' : '') + '</div>').join("") || '<span class="muted">Sin datos.</span>';
+}
+// reduce la imagen a 400×200 como máximo (conserva proporciones y transparencia) antes de enviarla
+function reducirLogo(file){
+  return new Promise((ok, ko) => {
+    const url = URL.createObjectURL(file), im = new Image();
+    im.onload = () => {
+      const k = Math.min(1, 400 / im.width, 200 / im.height), w = Math.max(1, Math.round(im.width * k)), h = Math.max(1, Math.round(im.height * k));
+      const c = document.createElement("canvas"); c.width = w; c.height = h;
+      const g = c.getContext("2d"); g.drawImage(im, 0, 0, w, h); URL.revokeObjectURL(url);
+      let out = c.toDataURL("image/png");
+      if (out.length > 350000) { g.globalCompositeOperation = "destination-over"; g.fillStyle = "#fff"; g.fillRect(0, 0, w, h); out = c.toDataURL("image/jpeg", 0.85); }
+      out.length > 390000 ? ko(new Error("La imagen es demasiado compleja; prueba con una más sencilla.")) : ok(out);
+    };
+    im.onerror = () => { URL.revokeObjectURL(url); ko(new Error("No se pudo leer la imagen.")); };
+    im.src = url;
+  });
+}
+async function subirLogo(id){
+  const f = document.getElementById("lg_f_" + id).files[0]; if (!f) return;
+  try {
+    const { error } = await client.rpc("guardar_logo_tienda", { p_tienda_id: id, p_logo: await reducirLogo(f) });
+    if (error) throw error;
+    cargarLogos();
+  } catch (e) { alert("No se pudo guardar el logo: " + (e.message || e)); }
+}
+async function quitarLogo(id){
+  if (!confirm("¿Quitar el logo de la tienda?")) return;
+  const { error } = await client.rpc("quitar_logo_tienda", { p_tienda_id: id });
+  if (error) alert("No se pudo quitar: " + error.message); else cargarLogos();
+}
+
+/* Teléfonos de la tienda que ve el montador en «Mi día» (migracion/74_la_tienda_mantiene_sus_telefonos.sql) */
+async function cargarTelefonos(){
+  const cajaT = document.getElementById("tt_caja");
+  const { data: ts, error: e1 } = await client.rpc("mis_telefonos_tienda");
+  if (e1) { cajaT.innerHTML = '<span class="muted">No se pudieron cargar los teléfonos: ' + esc(e1.message) + '</span>'; return; }
+  const mias = (ts || []).filter(t => !tiendaSel || t.tienda_id === tiendaSel);
+  cajaT.innerHTML = mias.map(t => '<div class="barra" style="margin-bottom:6px">' + (multi() ? '<b style="min-width:140px">' + esc(t.tienda) + '</b>' : '') +
+    '<label>Teléfono de la tienda <input id="tt1_' + t.tienda_id + '" value="' + esc(t.telefono) + '" placeholder="96…"></label>' +
+    '<label>Teléfono del local <input id="tt2_' + t.tienda_id + '" value="' + esc(t.telefono2) + '" placeholder="si tiene otro"></label>' +
+    '<button onclick="guardarTelTienda(\'' + t.tienda_id + '\')">Guardar</button></div>').join("") || '<span class="muted">Sin datos.</span>';
+}
+async function guardarTelTienda(id){
+  const { error } = await client.rpc("guardar_telefonos_tienda", { p_tienda_id: id, p_telefono: document.getElementById("tt1_" + id).value, p_telefono2: document.getElementById("tt2_" + id).value });
+  alert(error ? "No se pudo guardar: " + error.message : "Teléfonos de la tienda guardados.");
+}
+/* Vendedores que ven todas las órdenes (migracion/119) */
+async function cargarVerTodo(){
+  const caja = document.getElementById("vt_caja");
+  const { data, error } = await client.rpc("mis_ajustes_tienda");
+  if (error) { caja.innerHTML = '<span class="muted">Todavía no está disponible (falta ejecutar el SQL 119).</span>'; return; }
+  const mias = (data || []).filter(t => !tiendaSel || t.tienda_id === tiendaSel);
+  caja.innerHTML = mias.map(t => '<label style="display:flex;gap:8px;align-items:center;margin-bottom:6px">' +
+    '<input type="checkbox" style="width:auto" ' + (t.vendedores_ven_todo ? 'checked ' : '') + 'onchange="guardarVerTodo(\'' + t.tienda_id + '\', this)"> ' +
+    'Todos los vendedores ven todas las órdenes' + (multi() ? ' de <b>' + esc(t.tienda) + '</b>' : '') + '</label>').join("") || '<span class="muted">Sin datos.</span>';
+}
+async function guardarVerTodo(id, chk){
+  const { error } = await client.rpc("guardar_vendedores_ven_todo", { p_tienda_id: id, p_valor: chk.checked });
+  if (error) { alert("No se pudo guardar: " + error.message); chk.checked = !chk.checked; }
+}
+/* Emails de la tienda (migracion/80_emails_de_la_tienda.sql) */
+async function cargarEmails(){
+  const cajaT = document.getElementById("te_caja");
+  const { data: ts, error: e1 } = await client.rpc("mis_emails_tienda");
+  if (e1) { cajaT.innerHTML = '<span class="muted">No se pudieron cargar los emails: ' + esc(e1.message) + '</span>'; return; }
+  const mias = (ts || []).filter(t => !tiendaSel || t.tienda_id === tiendaSel);
+  cajaT.innerHTML = mias.map(t => '<div style="margin-bottom:10px">' + (multi() ? '<b>' + esc(t.tienda) + '</b>' : '') +
+    '<div class="barra" style="margin-top:4px;flex-wrap:wrap">' +
+    '<label>General <input id="te0_' + t.tienda_id + '" value="' + esc(t.email) + '" placeholder="tienda@…"></label>' +
+    '<label>Facturación <input id="te1_' + t.tienda_id + '" value="' + esc(t.email_facturacion) + '" placeholder="facturas@…"></label>' +
+    '<label>Incidencias <input id="te2_' + t.tienda_id + '" value="' + esc(t.email_incidencias) + '" placeholder="incidencias@…"></label>' +
+    '<label>Administración <input id="te3_' + t.tienda_id + '" value="' + esc(t.email_administracion) + '" placeholder="admin@…"></label>' +
+    '<button onclick="guardarEmailsTienda(\'' + t.tienda_id + '\')">Guardar</button></div></div>').join("") || '<span class="muted">Sin datos.</span>';
+}
+async function guardarEmailsTienda(id){
+  const g = k => document.getElementById("te" + k + "_" + id).value;
+  const { error } = await client.rpc("guardar_emails_tienda", { p_tienda_id: id, p_general: g(0), p_facturacion: g(1), p_incidencias: g(2), p_administracion: g(3) });
+  if (error) alert("No se pudo guardar: " + error.message); else { alert("Emails de la tienda guardados."); cargarEmails(); }
+}
+
+/* Equipo: vendedores (con o sin perfil de acceso) — migracion/84_equipo_de_la_tienda.sql */
+let equipo = [], cuentas = {}, idFicha = null, tiendasFicha = [];
+const nomTienda = id => (misTiendas.find(t => t.id === id) || {}).nombre || "";
+function pintarChips(){ document.getElementById("f_tiendas").innerHTML = misTiendas.map(t => { const on = tiendasFicha.includes(t.id); return '<button type="button" onclick="clicTienda(\'' + t.id + '\')" style="border-radius:20px;padding:7px 14px;border:1px solid ' + (on ? '#1e40af;background:#1e40af;color:#fff' : '#93c5fd;background:#eff6ff;color:#1e3a8a') + ';font-weight:600">' + (on ? "✓ " : "") + esc(t.nombre) + '</button>'; }).join(""); }
+function clicTienda(id){ tiendasFicha = tiendasFicha.includes(id) ? tiendasFicha.filter(x => x !== id) : tiendasFicha.concat(id); pintarChips(); }
+async function cargarEquipo(){
+  cargarTelefonos(); cargarEmails(); cargarLogos(); cargarVerTodo();
+  const [r, c] = await Promise.all([client.rpc("mi_equipo"), llamar({ accion:"listar" })]);
+  if (r.error) { document.getElementById("e_tabla").innerHTML = '<span class="muted">No se pudo cargar el equipo: ' + esc(r.error.message) + '. ¿Está ejecutado el SQL 84?</span>'; return; }
+  equipo = r.data || [];
+  cuentas = {}; ((c && c.usuarios) || []).forEach(u => { cuentas[u.user_id] = u; });
+  pintarEquipo();
+}
+function pintarEquipo(){
+  const ver = document.getElementById("q_ant").checked;
+  const lista = equipo.filter(x => (!tiendaSel || x.tiendas.includes(tiendaSel)) && (ver || x.activo));
+  const ocultos = equipo.filter(x => (!tiendaSel || x.tiendas.includes(tiendaSel)) && !x.activo).length;
+  const fila = x => {
+    const c = x.user_id ? (cuentas[x.user_id] || {}) : null;
+    const acceso = !x.user_id ? '<span class="muted">Sin perfil</span>'
+      : (c.bloqueado ? '<b style="color:#b91c1c">Bloqueado</b>' : '<b style="color:#15803d">Activo</b>') +
+        '<div class="muted">' + esc(c.email || "") + (c.ultimo_acceso ? ' · último acceso ' + new Date(c.ultimo_acceso).toLocaleDateString("es-ES") : ' · nunca ha entrado') + '</div>';
+    const acc = '<button class="secondary" onclick="abrirFicha(\'' + x.id + '\')">Editar</button> ' +
+      (!x.user_id ? '<button onclick="abrirFicha(\'' + x.id + '\', true)">Dar perfil</button>'
+        : '<button class="secondary" onclick="bloqueo(\'' + x.user_id + '\',' + !!c.bloqueado + ')">' + (c.bloqueado ? "Desbloquear" : "Bloquear") + '</button> <button class="secondary" onclick="pass(\'' + x.user_id + '\')">Contraseña</button>');
+    return '<tr class="' + (c && c.bloqueado ? 'bloq' : '') + '"><td><b>' + esc(x.nombre) + '</b></td>' + (multi() ? '<td>' + x.tiendas.map(id => esc(nomTienda(id))).join(' · ') + '</td>' : '') +
+      '<td>' + (x.es_admin_tienda ? '<b style="color:#1e3a8a">Administrador</b>' : 'Vendedor') + '</td><td>' + esc(x.telefono) + '</td><td>' + esc(x.email) + '</td><td>' + acceso + '</td><td style="white-space:nowrap">' + acc + '</td></tr>';
+  };
+  document.getElementById("e_tabla").innerHTML = lista.length
+    ? '<table><tr><th>Nombre</th>' + (multi() ? '<th>Tienda</th>' : '') + '<th>Rol</th><th>Teléfono</th><th>Email de contacto</th><th>Acceso a la web</th><th></th></tr>' + lista.map(fila).join("") + '</table>'
+    : '<span class="muted">No hay personas que mostrar.</span>';
+  if (!ver && ocultos) document.getElementById("e_tabla").insertAdjacentHTML("beforeend", '<div class="muted" style="margin-top:6px">' + ocultos + ' vendedores antiguos ocultos (sin perfil y sin pedidos recientes). Marca «Ver también vendedores antiguos» para verlos.</div>');
+}
+function verPerfil(){ document.getElementById("f_perfil_campos").style.display = document.getElementById("f_crear").checked ? "" : "none"; document.getElementById("f_sinperfil").style.display = document.getElementById("f_crear").checked ? "none" : ""; }
+function abrirFicha(id, conPerfil){
+  idFicha = id;
+  const x = id ? equipo.find(e => e.id === id) : null;
+  document.getElementById("f_titulo").textContent = x ? "Editar: " + x.nombre : "Nueva persona del equipo";
+  document.getElementById("f_nombre").value = x ? x.nombre : "";
+  document.getElementById("f_tel").value = x ? (x.telefono || "") : "";
+  document.getElementById("f_email").value = x ? (x.email || "") : "";
+  tiendasFicha = x ? x.tiendas.slice() : [tiendaSel || misTiendas[0].id];
+  pintarChips();
+  document.getElementById("f_tienda_f").style.display = multi() ? "" : "none";
+  document.getElementById("f_rol").value = x && x.es_admin_tienda ? "1" : "0";
+  const tiene = x && x.user_id;
+  document.getElementById("f_perfil_tiene").style.display = tiene ? "" : "none";
+  document.getElementById("f_perfil_no").style.display = tiene ? "none" : "";
+  if (tiene) document.getElementById("f_perfil_tiene").textContent = "Ya tiene perfil" + ((cuentas[x.user_id] || {}).email ? ": entra con " + cuentas[x.user_id].email : "") + ". El bloqueo y la contraseña se gestionan desde la tabla.";
+  document.getElementById("f_crear").checked = !!conPerfil;
+  document.getElementById("f_login").value = x && conPerfil ? (x.email || "").split(",")[0].trim() : "";
+  document.getElementById("f_pass").value = "";
+  verPerfil();
+  document.getElementById("ficha_fondo").style.display = document.getElementById("ficha").style.display = "block";
+}
+function cerrarFicha(){ document.getElementById("ficha_fondo").style.display = document.getElementById("ficha").style.display = "none"; }
+async function guardarFicha(){
+  const v = k => document.getElementById(k).value.trim();
+  const nombre = v("f_nombre"), tel = v("f_tel"), email = v("f_email"), admin = v("f_rol") === "1";
+  const crear = document.getElementById("f_crear").checked && document.getElementById("f_perfil_no").style.display !== "none";
+  if (!nombre) { alert("Escribe el nombre."); return; }
+  if (!tiendasFicha.length) { alert("Marca al menos una tienda."); return; }
+  const tienda = tiendasFicha[0];
+  if (crear && (!v("f_login") || v("f_pass").length < 10)) { alert("Para dar perfil hace falta el email de acceso y una contraseña de al menos 10 caracteres."); return; }
+  const btn = document.getElementById("f_guardar"); btn.disabled = true;
+  try {
+    let id = idFicha;
+    if (!id) {
+      const r = await client.rpc("crear_vendedor", { p_nombre: nombre, p_telefono: tel, p_email: email, p_tienda_id: tienda });
+      if (r.error) { alert("No se pudo crear: " + r.error.message); return; }
+      id = r.data; idFicha = id;
+    }
+    if (crear) {
+      const r = await llamar({ accion:"crear", tipo:"dependiente", tienda_id: tienda, nombre, email: v("f_login"), password: v("f_pass") });
+      if (r.error) { alert("La ficha está guardada, pero no se pudo crear el perfil: " + r.error + "\nPuedes reintentarlo con «Dar perfil»."); await cargarEquipo(); cerrarFicha(); return; }
+      const e = await client.rpc("dar_perfil", { p_id: id, p_login_email: v("f_login") });
+      if (e.error) { alert("El perfil se creó pero no se pudo enlazar con el vendedor: " + e.error.message); await cargarEquipo(); cerrarFicha(); return; }
+    }
+    const g = await client.rpc("guardar_miembro", { p_id: id, p_nombre: nombre, p_telefono: tel, p_email: email, p_tiendas: tiendasFicha, p_es_admin: admin });
+    if (g.error) { alert("No se pudo guardar: " + g.error.message); await cargarEquipo(); return; }
+    cerrarFicha(); await cargarEquipo();
+  } finally { btn.disabled = false; }
+}
+async function bloqueo(id, b){ if(!b && !confirm("¿Bloquear esta cuenta?")) return; const r = await llamar({accion:b?"desbloquear":"bloquear",user_id:id}); if(r.error) alert(r.error); else cargarEquipo(); }
+async function pass(id){ const p = prompt("Nueva contraseña (mínimo 10 caracteres):"); if(!p) return; const r = await llamar({accion:"password",user_id:id,password:p}); alert(r.error||"Contraseña cambiada."); }
+
+iniciar();
+
+// campanita de avisos (campana.js; migracion/114): incluye los mensajes de chat sin leer
+iniciarCampana(client, "tienda");
+
+</script>
+<div style="position:fixed;left:0;right:0;bottom:0;z-index:2147483647;background:#ea580c;color:#fff;font:700 12px/1.6 sans-serif;text-align:center;pointer-events:none;opacity:.92">BASE DE PRUEBAS · datos inventados · aquí se puede probar sin miedo</div></body>
+</html>

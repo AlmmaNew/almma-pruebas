@@ -1,0 +1,368 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ALMMA - Imprimir facturas</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="sesion.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<script src="albaran_hoja.js"></script>
+<style>
+:root{--text:#1f2430;--muted:#6b7280;--line:#cfd6e4;}
+*{box-sizing:border-box;}
+body{margin:0;background:#e8ebf2;color:var(--text);font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Arial,sans-serif;font-size:13px;}
+#barra{position:sticky;top:0;z-index:5;background:#1f2430;color:#fff;padding:10px 20px;display:flex;gap:12px;align-items:center;}
+#barra button{background:#2563eb;color:#fff;border:none;padding:8px 16px;border-radius:6px;font-size:14px;cursor:pointer;}
+#barra button.sec{background:#fff;color:#1f2430;}
+#barra{flex-wrap:wrap;}
+#barra button:disabled{opacity:.6;cursor:default;}
+@media screen and (max-width:850px){.hoja{zoom:var(--z,1);margin:8px auto;} body.captura .hoja{zoom:1;} #barra{padding:10px 12px;} #estado{font-size:12px;width:100%;}}
+.hoja{width:210mm;min-height:297mm;margin:16px auto;background:#fff;padding:16mm 16mm 14mm;box-shadow:0 2px 14px rgba(0,0,0,.18);display:flex;flex-direction:column;}
+.cab{display:flex;justify-content:space-between;gap:20px;align-items:flex-start;}
+.emisor{line-height:1.5;}
+.emisor strong{font-size:16px;}
+.titulo{text-align:right;}
+.titulo .tipo{font-size:22px;font-weight:800;letter-spacing:.5px;}
+.titulo .num{font-size:16px;font-weight:700;margin-top:2px;}
+.sinmembrete{height:6mm;}
+.cliente{margin-top:16px;border:1px solid var(--line);border-radius:6px;padding:10px 14px;line-height:1.5;}
+.cliente .et{font-size:10px;text-transform:uppercase;color:var(--muted);letter-spacing:.6px;}
+.datos{display:flex;gap:30px;margin-top:12px;color:var(--muted);flex-wrap:wrap;}
+.datos b{color:var(--text);}
+table{width:100%;border-collapse:collapse;margin-top:14px;}
+thead{display:table-header-group;}
+tbody.orden,.cliente,.bajo,.rect,.resumen,tr{break-inside:avoid;page-break-inside:avoid;}
+tr.og td{background:#eef4ff;border-bottom:1px solid #cfdcf5;border-top:2px solid #cfdcf5;padding:6px 8px;}
+tr.cobrado td{background:#f0fdf4;color:#166534;border-bottom:1px solid #cfe8d6;}
+tr.og .sub{color:var(--muted);}
+.resumen{display:flex;gap:26px;margin-top:10px;font-size:14px;flex-wrap:wrap;}
+.resumen b{font-size:15px;}
+th{background:#f1f4fa;text-align:left;padding:7px 8px;border-bottom:2px solid var(--line);font-size:12px;}
+td{padding:6px 8px;border-bottom:1px solid #e6eaf2;vertical-align:top;}
+td.num,th.num{text-align:right;white-space:nowrap;}
+.totales{margin-top:14px;margin-left:auto;width:62mm;}
+.totales div{display:flex;justify-content:space-between;padding:4px 0;}
+.totales .total{border-top:2px solid var(--text);margin-top:4px;padding-top:8px;font-size:16px;font-weight:800;}
+.rect{margin-top:12px;padding:8px 12px;background:#fff5f5;border:1px solid #fecaca;border-radius:6px;}
+.aviso-login{background:#1e3a8a;color:#fff;padding:12px 20px;display:flex;gap:14px;align-items:center;flex-wrap:wrap;font-size:14px;}
+.aviso-login a{background:#fff;color:#1e3a8a;text-decoration:none;font-weight:700;padding:7px 14px;border-radius:6px;}
+.qr{display:flex;gap:10px;align-items:center;margin-top:14px;font-size:11px;color:var(--muted);line-height:1.4;}
+.qr svg{width:24mm;height:24mm;flex:none;border:1px solid var(--line);}
+.titulo .qr{flex-direction:column;align-items:flex-end;text-align:right;gap:4px;margin-top:8px;font-size:9px;max-width:42mm;margin-left:auto;}
+.titulo .qr svg{width:22mm;height:22mm;}
+.bajo{display:flex;justify-content:space-between;align-items:flex-start;gap:16px;margin-top:14px;}
+.bajo .totales{margin:0;flex:none;}
+.bajo .pie{margin:0;padding:0;border:0;flex:1;}
+.pie{margin-top:auto;padding-top:18px;color:var(--muted);line-height:1.5;border-top:1px solid #e6eaf2;font-size:12px;}
+.pie b{color:var(--text);}
+@page{size:A4;margin:0;}
+@media print{
+  body{background:#fff;}
+  #barra,.aviso-login{display:none;}
+  .hoja{margin:0;box-shadow:none;width:auto;min-height:0;height:auto;page-break-after:always;break-after:page;}
+  .hoja:last-child{page-break-after:auto;break-after:auto;}
+}
+body.previa .hoja{position:relative;}
+body.previa{--x:0;}
+body.previa .hoja::after{content:attr(data-marca);position:absolute;top:45%;left:12%;font-size:90px;font-weight:800;color:rgba(220,38,38,.13);transform:rotate(-25deg);pointer-events:none;}
+</style>
+<script src="volver.js" defer></script>
+</head>
+<body>
+<div id="aviso_login" class="aviso-login" style="display:none"><span>¿Quieres ver más cosas, como todas tus facturas y pedidos? Inicia sesión con tu usuario de ALMMA.</span><a href="login.html">Iniciar sesión</a></div>
+<div id="barra"><button id="b_pdf" onclick="descargarPdf()">Descargar PDF</button><button id="b_alb" class="sec" style="display:none" onclick="conAlbaranes()">Descargar PDF con albaranes firmados</button><button class="sec" onclick="/Android|iPhone|iPad|iPod/i.test(navigator.userAgent) ? descargarPdf() : window.print()">Imprimir</button><button class="sec" onclick="if(history.length>1&&!window.opener){history.back()}else{window.close()}">Cerrar</button><span id="estado"></span></div>
+<div id="hojas"></div>
+<script>
+const client = supabase.createClient("https://gdwrbhcklpemxseudchu.supabase.co", "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Imdkd3JiaGNrbHBlbXhzZXVkY2h1Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTYyMzAzNjYsImV4cCI6MjExMTgwNjM2Nn0.p-TuVZbvDFs4WcYtzMXnzBIxidwH5fNpW_K76vjhBJ0");
+const euros = (n) => (n === null || n === undefined || n === "" || isNaN(n)) ? "" : Number(n).toLocaleString("es-ES", { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + " €";
+const esc = (s) => String(s ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/"/g, "&quot;");
+const fechaES = (v) => v ? String(v).slice(8, 10) + "/" + String(v).slice(5, 7) + "/" + String(v).slice(0, 4) : "";
+const TITULOS = { ordinaria: "FACTURA", rectificativa: "FACTURA RECTIFICATIVA", adicional: "FACTURA ADICIONAL", proforma: "PROFORMA" };
+function numeroFactura(c, ss) {
+  if (c.borrador) return "(borrador: sin número)";
+  if (c.previa) return "(sin número: VISTA PREVIA)";
+  return `${c.serie}-${c.anyo}/${c.factura}`;   // la serie manda: 1-2026/118, 5-2026/32 (proforma)
+}
+
+async function iniciar() {
+  const params0 = new URLSearchParams(location.search);
+  if (params0.get("t")) {   // consulta por el código del QR: no hace falta sesión
+    const token = params0.get("t");
+    const { data: d, error } = await client.rpc("factura_publica", { p_token: token });
+    if (error || !d) { document.getElementById("estado").textContent = "Este enlace de factura no es válido."; return; }
+    const ss = { [d.cab.serie]: d.serie || {} };
+    const ordenPorClave = {}; (d.ordenes || []).forEach(o => { ordenPorClave[`${o.anyo}/${o.orden}`] = o; });
+    document.getElementById("hojas").innerHTML = hoja(d.cab, d.lins, ss, d.original ? [d.original] : [], { [d.cab.tienda_id]: d.tienda }, ordenPorClave);
+    document.getElementById("estado").textContent = "Factura " + numeroFactura(d.cab, ss);
+    document.title = "Factura " + numeroFactura(d.cab, ss);
+    const { data: { user: u } } = await client.auth.getUser();
+    if (!u) document.getElementById("aviso_login").style.display = "flex";
+    await rellenarQr(token);
+    return;
+  }
+  const { data: { user } } = await client.auth.getUser();
+  if (!user) { window.location.href = "login.html?volver=" + encodeURIComponent(location.pathname.split("/").pop() + location.search); return; }
+  const params = new URLSearchParams(location.search);
+  if (params.get("previa") === "1") {   // vista previa de facturas aún sin emitir: los datos los deja preparados la pantalla de facturación
+    let p; try { p = JSON.parse(localStorage.getItem("almma_factura_previa")); } catch (e) {}
+    if (!p || !p.cabs || !p.cabs.length) { document.getElementById("estado").textContent = "No hay datos de vista previa: vuelve a pulsar «Ver PDF» en Facturación."; return; }
+    const ss = Object.fromEntries(p.series.map(s => [s.codigo, s]));
+    const tpid = Object.fromEntries(p.cabs.map(c => [c.tienda_id, c.receptor]));
+    document.getElementById("hojas").innerHTML = p.cabs.map(c => hoja(c, p.lins.filter(l => l.serie === c.serie && l.factura === c.factura), ss, [], tpid, {})).join("");
+    document.getElementById("estado").innerHTML = `<strong style="color:#dc2626;">VISTA PREVIA — todavía NO se ha emitido nada.</strong> ${p.cabs.length} hoja(s). Puedes imprimir o guardar como PDF para revisarlas.`;
+    document.title = "Vista previa de facturas";
+    document.body.classList.add("previa");
+    document.querySelectorAll(".hoja").forEach(h => h.setAttribute("data-marca", "VISTA PREVIA"));
+    return;
+  }
+  if (params.get("borrador")) {   // borradores guardados: sin número, con la marca BORRADOR
+    const bids = params.get("borrador").split(",").filter(Boolean);
+    const [{ data: bs, error: eb }, { data: series }] = await Promise.all([
+      client.from("facturas_borrador").select("id, cab, lins").in("id", bids), client.from("series").select("*")]);
+    if (eb || !bs || !bs.length) { document.getElementById("estado").textContent = "No se encuentran esos borradores (¿ya contabilizados o cancelados?)."; return; }
+    const ss = Object.fromEntries((series || []).map(s => [s.codigo, s]));
+    document.getElementById("hojas").innerHTML = bs.map(b => hoja({ ...b.cab, borrador: true }, b.lins, ss, [], { [b.cab.tienda_id]: b.cab.receptor }, {})).join("");
+    document.querySelectorAll(".hoja").forEach(h => h.setAttribute("data-marca", "BORRADOR"));
+    document.getElementById("estado").innerHTML = `<strong style="color:#d97706;">BORRADOR — sin número, no es definitivo.</strong> ${bs.length} hoja(s).`;
+    document.title = "Borrador de factura";
+    document.body.classList.add("previa");
+    if (params.get("auto") === "1" && !/Android|iPhone|iPad|iPod/i.test(navigator.userAgent)) setTimeout(() => window.print(), 600);
+    return;
+  }
+  const ids = (params.get("ids") || "").split(",").filter(Boolean).map(x => x.split("-").map(Number)).filter(a => a.length === 3 && a.every(n => !isNaN(n)));
+  if (!ids.length) { document.getElementById("estado").textContent = "No se ha indicado ninguna factura."; return; }
+  document.getElementById("estado").textContent = "Cargando…";
+  const filtro = ids.map(([a, s, f]) => `and(anyo.eq.${a},serie.eq.${s},factura.eq.${f})`).join(",");
+  const [{ data: cabs, error: e1 }, { data: lins, error: e2 }, { data: series }] = await Promise.all([
+    client.from("cabfacturas").select("*").or(filtro),
+    client.from("linfacturas").select("*").or(filtro).order("linea"),
+    client.from("series").select("*"),
+  ]);
+  if (e1 || e2) { document.getElementById("estado").textContent = "Error: " + (e1 || e2).message; return; }
+  const ss = Object.fromEntries((series || []).map(s => [s.codigo, s]));
+  // facturas originales de las rectificativas / adicionales (para decir "rectifica a …")
+  const origFiltro = (cabs || []).filter(c => c.rectifica_factura).map(c => `and(anyo.eq.${c.rectifica_anyo},serie.eq.${c.rectifica_serie},factura.eq.${c.rectifica_factura})`);
+  const originales = origFiltro.length ? (await client.from("cabfacturas").select("anyo, serie, factura, ffactura, tipo_factura").or(origFiltro.join(","))).data || [] : [];
+  // tiendas de las facturas antiguas (no guardaban los datos del cliente)
+  const sinReceptor = (cabs || []).filter(c => !c.receptor && c.tienda_id).map(c => c.tienda_id);
+  const tiendas = sinReceptor.length ? (await client.from("tiendas").select("id, nombre, nombre_comercial, cif, direccion, cp, localidad, provincia").in("id", [...new Set(sinReceptor)])).data || [] : [];
+  const tiendaPorId = Object.fromEntries(tiendas.map(t => [t.id, t]));
+
+  // datos de cada orden (fecha de montaje, referencia, cliente, lo cobrado): las facturas del programa antiguo no los
+  // guardaban en la línea, así que se leen de la orden; las nuevas los llevan guardados
+  const claves = [...new Set((lins || []).filter(l => l.anyoord).map(l => `${l.anyoord}/${l.numeroord}`))];
+  const ordenPorClave = {};
+  const trozos = [];
+  for (let i = 0; i < claves.length; i += 30) trozos.push(claves.slice(i, i + 30));
+  const resp = await Promise.all(trozos.map(g => client.from("ordenes")
+    .select("anyo, orden, num_pedido, nombre_cli, fecha_montaje, importe_cobrado, tipo_cobro")
+    .or(g.map(c => { const [a, o] = c.split("/"); return `and(anyo.eq.${a},orden.eq.${o})`; }).join(","))));
+  resp.forEach(r => (r.data || []).forEach(o => { ordenPorClave[`${o.anyo}/${o.orden}`] = o; }));
+
+  if (!(cabs || []).length) { document.getElementById("estado").textContent = "No se encuentra esa factura con este usuario (solo puedes ver las de tu tienda)."; return; }
+  const orden = ids.map(([a, s, f]) => (cabs || []).find(c => c.anyo === a && c.serie === s && c.factura === f)).filter(Boolean);
+  document.getElementById("hojas").innerHTML = orden.map(c => hoja(c, (lins || []).filter(l => l.anyo === c.anyo && l.serie === c.serie && l.factura === c.factura), ss, originales, tiendaPorId, ordenPorClave)).join("");
+  document.getElementById("estado").textContent = `${orden.length} factura(s) lista(s) para imprimir. Elige "Guardar como PDF" en el cuadro de impresión si prefieres un fichero.`;
+  document.title = orden.length === 1 ? "Factura " + numeroFactura(orden[0], ss) : `Facturas (${orden.length})`;
+  await rellenarQr();
+  if (params.get("albaranes") === "1") await anyadirAlbaranes(orden, lins || []);
+  else if (claves.length) document.getElementById("b_alb").style.display = "";
+  if (params.get("descargar") === "1") { await descargarPdf(); return; }
+  if (params.get("auto") === "1" && !/Android|iPhone|iPad|iPod/i.test(navigator.userAgent)) setTimeout(() => window.print(), 600);
+}
+
+function conAlbaranes() {
+  const p = new URLSearchParams(location.search); p.set("albaranes", "1"); p.set("descargar", "1"); p.delete("auto");
+  location.href = location.pathname.split("/").pop() + "?" + p.toString();
+}
+
+// Detrás de cada factura se adjuntan los albaranes de entrega (con la firma del cliente) de las órdenes que se facturan en ella.
+async function anyadirAlbaranes(facturas, lins) {
+  const est = document.getElementById("estado");
+  est.textContent = "Preparando los albaranes de entrega…";
+  const hojas = [...document.querySelectorAll("#hojas > .hoja")];
+  let total = 0;
+  for (let i = 0; i < facturas.length; i++) {
+    const c = facturas[i];
+    const claves = [...new Set(lins.filter(l => l.anyo === c.anyo && l.serie === c.serie && l.factura === c.factura && l.anyoord).map(l => `${l.anyoord}/${l.numeroord}`))];
+    let html = "";
+    for (const k of claves) {
+      const [a, n] = k.split("/").map(Number);
+      const [{ data: o }, { data: ls }, { data: en }] = await Promise.all([
+        client.from("ordenes").select("*").eq("anyo", a).eq("orden", n).maybeSingle(),
+        client.from("linorden").select("linea, tipolinea, articulo, descripcion, cantidad, bultos, peso_kg, ubicacion").eq("anyo", a).eq("orden", n).neq("tipolinea", 4).order("linea"),
+        client.from("entregas").select("firmante_nombre, firmado_at, firma_storage_path").eq("anyo", a).eq("orden", n).order("firmado_at", { ascending: false }).limit(1).maybeSingle(),
+      ]);
+      if (!o) continue;
+      const { data: t } = o.tienda_id ? await client.from("tiendas").select("*").eq("id", o.tienda_id).maybeSingle() : { data: null };
+      const { data: lg } = o.tienda_id ? await client.from("tiendas_logo").select("logo").eq("tienda_id", o.tienda_id).maybeSingle() : { data: null };
+      html += hojaAlbaran(o, { ...(t || {}), _logo: lg && lg.logo }, ls || [], en, await firmaEntregaDataUrl(client, en));
+      total++;
+    }
+    // el bloque de albaranes va justo después de la hoja de su factura
+    if (hojas[i] && html) hojas[i].insertAdjacentHTML("afterend", html);
+  }
+  est.textContent = `${facturas.length} factura(s) con ${total} albarán(es) de entrega adjunto(s).`;
+}
+
+// En el móvil (y en la web instalada en la pantalla de inicio) el botón de imprimir del navegador no siempre existe:
+// por eso hay «Descargar PDF», que crea el PDF aquí mismo y lo abre/comparte con las opciones del móvil.
+function ajustarAlMovil() {
+  const ancho = Math.min(window.innerWidth, screen.width || 9999);
+  document.documentElement.style.setProperty("--z", ancho <= 850 ? Math.max(0.3, (ancho - 16) / 794).toFixed(3) : 1);
+}
+ajustarAlMovil(); window.addEventListener("resize", ajustarAlMovil);
+async function descargarPdf() {
+  const hojas = [...document.querySelectorAll(".hoja")];
+  const b = document.getElementById("b_pdf"), est = document.getElementById("estado");
+  if (!hojas.length) { est.textContent = "Todavía no hay nada que descargar."; return; }
+  if (typeof html2canvas === "undefined" || !window.jspdf) { est.textContent = "No se pudo cargar el generador de PDF (¿sin conexión?). Prueba otra vez."; return; }
+  b.disabled = true; document.body.classList.add("captura");
+  try {
+    const pdf = new window.jspdf.jsPDF({ unit: "mm", format: "a4", compress: true });
+    let primera = true;
+    for (let i = 0; i < hojas.length; i++) {
+      est.textContent = "Creando PDF… " + (i + 1) + " de " + hojas.length;
+      await new Promise(r => setTimeout(r, 30));
+      const c = await html2canvas(hojas[i], { scale: 2, backgroundColor: "#ffffff", useCORS: true });
+      const altoPag = Math.floor(c.width * 297 / 210);   // alto de una página A4 en píxeles de esta captura
+      // bloques que no se pueden partir: se cortan por encima de ellos, nunca por medio
+      const k = c.width / hojas[i].getBoundingClientRect().width, r0 = hojas[i].getBoundingClientRect().top;
+      const bloques = [...hojas[i].querySelectorAll("tbody.orden, .cliente, .bajo, .rect, .resumen, .cab")].map(e => {
+        const r = e.getBoundingClientRect(); return { t: (r.top - r0) * k, b: (r.bottom - r0) * k };
+      });
+      let y = 0;
+      while (y < c.height - 2) {
+        let fin = Math.min(y + altoPag, c.height);
+        if (fin < c.height) bloques.forEach(q => { if (q.t > y + 20 && q.t < fin && q.b > fin) fin = q.t; });
+        fin = Math.floor(fin);
+        const trozo = document.createElement("canvas");
+        trozo.width = c.width; trozo.height = fin - y;
+        trozo.getContext("2d").drawImage(c, 0, y, c.width, trozo.height, 0, 0, c.width, trozo.height);
+        if (!primera) pdf.addPage(); primera = false;
+        pdf.addImage(trozo.toDataURL("image/jpeg", 0.92), "JPEG", 0, 0, 210, trozo.height * 210 / c.width);
+        y = fin;
+      }
+    }
+    const nombre = (document.title || "factura").replace(/[^\w\-]+/g, "_") + ".pdf";
+    const blob = pdf.output("blob"), fichero = new File([blob], nombre, { type: "application/pdf" });
+    if (navigator.canShare && navigator.canShare({ files: [fichero] })) {
+      try { await navigator.share({ files: [fichero], title: nombre }); est.textContent = "PDF listo."; return; }
+      catch (e) { if (e && e.name === "AbortError") { est.textContent = ""; return; } }
+    }
+    const url = URL.createObjectURL(blob), a = document.createElement("a");
+    a.href = url; a.download = nombre; document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 60000);
+    est.textContent = "PDF descargado.";
+  } catch (e) { est.textContent = "No se pudo crear el PDF: " + (e.message || e); }
+  finally { b.disabled = false; document.body.classList.remove("captura"); }
+}
+
+const FORMAS_COBRO = { "00": "Pago fca.", BZ: "Bizum", C: "Contado", CH: "Cheque-talón", DA: "Datáfono", E: "Efectivo", FI: "Financiado", IN: "Ingreso banco", J: "Caja", NO: "", TI: "Tienda", T: "Transferencia", N: "" };
+const formaCobroTexto = (v) => { const s = String(v ?? "").trim(); return Object.prototype.hasOwnProperty.call(FORMAS_COBRO, s.toUpperCase()) ? FORMAS_COBRO[s.toUpperCase()] : s; };
+
+// QR de consulta: lleva a esta factura en almma.es SIN iniciar sesión, con un código largo imposible de adivinar
+// (migracion/68_facturas_enlace_publico.sql). Cada hoja deja un hueco y se rellena después, cuando se tiene el código.
+function qrHueco(c) {
+  if (c.previa || c.borrador || c.tipo_factura === "proforma" || c.serie === 5) return "";
+  return `<div class="qr-hueco" data-a="${c.anyo}" data-s="${c.serie}" data-f="${c.factura}"></div>`;
+}
+async function rellenarQr(tokenFijo) {
+  if (typeof qrcode === "undefined") return;
+  for (const h of document.querySelectorAll(".qr-hueco")) {
+    try {
+      let token = tokenFijo;
+      if (!token) { const { data, error } = await client.rpc("token_factura", { p_anyo: +h.dataset.a, p_serie: +h.dataset.s, p_factura: +h.dataset.f }); if (error) continue; token = data; }
+      const q = qrcode(0, "M"); q.addData(`https://almmanew.github.io/almma-pruebas/factura_imprimir.html?t=${token}`); q.make();
+      h.innerHTML = `<div class="qr">${q.createSvgTag({ cellSize: 3, margin: 0, scalable: true })}<div><strong>Consulta esta factura en línea</strong><br>Escanea el código con el móvil; no hace falta iniciar sesión.</div></div>`;
+    } catch (e) {}
+  }
+}
+
+function hoja(c, lineas, ss, originales, tiendaPorId, ordenPorClave) {
+  const s = ss[c.serie] || {};
+  const proforma = c.tipo_factura === "proforma";
+  const emisor = c.emisor || { nombre: s.emisor_nombre, nif: s.emisor_nif, direccion: s.emisor_direccion, cp_localidad: s.emisor_cp_localidad, iban: s.emisor_iban, con_cabecera: s.con_cabecera !== false };
+  // el CIF E98819030 dejó de usarse el 06/06/2026: desde esa fecha toda factura sale con el de Arturo Vera Sierra
+  if (emisor.nif === "E98819030" && String(c.ffactura || "").slice(0, 10) >= "2026-06-06") emisor.nif = "22690383D";
+  const conCabecera = !proforma && emisor.con_cabecera !== false && !!emisor.nombre;
+  const r = c.receptor || tiendaPorId[c.tienda_id] || {};
+  const orig = c.rectifica_factura ? originales.find(o => o.anyo === c.rectifica_anyo && o.serie === c.rectifica_serie && o.factura === c.rectifica_factura) : null;
+  const retPct = x => x.impbruto ? Math.round(Math.abs(x.retencion) / Math.abs(x.impbruto) * 10000) / 100 : 0;
+  const pct = c.iva_pct ?? (c.impbruto ? Math.round(c.impiva / c.impbruto * 10000) / 100 : 0);
+
+  // cada línea completa sus datos con los de la orden si la factura no los guardó
+  const filas = lineas.map(l => {
+    const o = ordenPorClave[`${l.anyoord}/${l.numeroord}`] || {};
+    return { ...l,
+      _ref: l.referencia_pedido || o.num_pedido || "", _cli: l.cliente_final || o.nombre_cli || "",
+      _fecha: l.fecha_montaje || (o.fecha_montaje ? String(o.fecha_montaje).slice(0, 10) : ""),
+      _cobrado: l.cobrado ?? o.importe_cobrado ?? null, _forma: l.forma_cobro ?? o.tipo_cobro ?? "" };
+  });
+  // agrupadas por orden (y ordenadas por fecha de montaje), como en el programa antiguo
+  const grupos = [];
+  filas.forEach(l => {
+    const clave = l.anyoord ? `${l.anyoord}/${l.numeroord}` : "sin-orden";
+    let g = grupos.find(x => x.clave === clave && (!l.anyoord || x.ref === l._ref));   // la misma orden con otra referencia va en su propio bloque
+    if (!g) { g = { clave, fecha: l._fecha, ref: l._ref, cli: l._cli, cobrado: grupos.some(x => l.anyoord && x.clave === clave) ? 0 : l._cobrado, forma: l._forma, orden: l.anyoord ? clave : "", lineas: [] }; grupos.push(g); }
+    g.lineas.push(l);
+  });
+  grupos.sort((a, b) => (a.fecha || "9999").localeCompare(b.fecha || "9999") || a.clave.localeCompare(b.clave, undefined, { numeric: true }));
+
+  const cuerpo = grupos.map(g => {
+    const cobrado = Number(g.cobrado || 0), forma = formaCobroTexto(g.forma);
+    const cab = g.orden ? `<tr class="og"><td colspan="4">
+        ${g.fecha ? `<strong>${fechaES(g.fecha)}</strong> &nbsp;·&nbsp; ` : ""}Orden <strong>${esc(g.orden)}</strong> &nbsp;·&nbsp; ${g.ref ? `Ref. <strong>${esc(g.ref)}</strong> &nbsp;·&nbsp; ` : ""}<span class="sub">Cliente:</span> ${esc(g.cli)}
+      </td></tr>` : "";
+    return `<tbody class="orden">${cab}` + g.lineas.map(l => `<tr>
+      <td class="num" style="width:12mm;">${Number(l.cantidad || 1).toLocaleString("es-ES")}</td><td>${esc(l.descripcion)}</td>
+      <td class="num">${euros(l.importe)}</td>
+      <td class="num"><strong>${euros(l.importecobrar)}</strong></td></tr>`).join("") +
+      (cobrado > 0 ? `<tr class="cobrado"><td></td><td colspan="3"><strong>Cobrado: ${euros(cobrado)}</strong>${forma ? " &nbsp;·&nbsp; " + esc(forma) : ""}</td></tr>` : "") + "</tbody>";
+  }).join("");
+
+  return `<section class="hoja">
+    <div class="cab">
+      ${conCabecera ? `<div class="emisor"><strong>${esc(emisor.nombre)}</strong><br>NIF: ${esc(emisor.nif)}<br>${esc(emisor.direccion)}<br>${esc(emisor.cp_localidad)}</div>` : '<div class="sinmembrete"></div>'}
+      <div class="titulo"><div class="tipo">${TITULOS[c.tipo_factura] || "FACTURA"}</div><div class="num">Nº ${esc(numeroFactura(c, ss))}</div>${qrHueco(c)}</div>
+    </div>
+    <div class="datos"><span>Fecha: <b>${fechaES(c.ffactura)}</b></span></div>
+    <div class="cliente"><div class="et">Cliente</div><strong>${esc(r.nombre)}</strong>${r.nombre_comercial && r.nombre_comercial !== r.nombre ? ` (${esc(r.nombre_comercial)})` : ""}<br>${r.cif ? "NIF/CIF: " + esc(r.cif) + "<br>" : ""}${esc(r.direccion)}${r.direccion ? "<br>" : ""}${[r.cp, r.localidad].filter(Boolean).map(esc).join(" ")}${r.provincia ? " (" + esc(r.provincia) + ")" : ""}</div>
+    <div class="resumen"><span>Base imponible <b>${euros(c.impbruto)}</b></span>${proforma ? "" : `<span>IVA ${pct} % <b>${euros(c.impiva)}</b></span>${c.retencion ? `<span>Retención ${retPct(c)} % <b>−${euros(c.retencion)}</b></span>` : ""}<span>Total <b>${euros(c.impneto)}</b></span>`}</div>
+    ${c.rectifica_factura ? `<div class="rect"><strong>${c.tipo_factura === "rectificativa" ? "Rectifica" : "Amplía"} la factura ${esc(numeroFactura({ anyo: c.rectifica_anyo, serie: c.rectifica_serie, factura: c.rectifica_factura, tipo_factura: "ordinaria" }, ss))}${orig ? " de fecha " + fechaES(orig.ffactura) : ""}.</strong>${c.motivo ? "<br>Motivo: " + esc(c.motivo) : ""}</div>` : ""}
+    <table><thead><tr><th class="num">Cant.</th><th>Concepto</th><th class="num">Base</th><th class="num">Importe</th></tr></thead>${cuerpo}</table>
+    <div class="bajo">
+      ${proforma ? "<div></div>" : `<div class="pie">${c.forma_pago ? `Forma de pago: <b>${esc(c.forma_pago)}</b><br>` : ""}${emisor.iban ? `Pago por transferencia a: <b>${esc(emisor.iban)}</b> (${esc(emisor.nombre)})<br>` : ""}${c.notas ? esc(c.notas) : ""}</div>`}
+      <div class="totales">
+        <div><span>Base imponible</span><span>${euros(c.impbruto)}</span></div>
+        ${proforma ? "" : `<div><span>IVA ${pct} %</span><span>${euros(c.impiva)}</span></div>${c.retencion ? `<div><span>Retención ${retPct(c)} % (sobre la base)</span><span>−${euros(c.retencion)}</span></div>` : ""}<div class="total"><span>TOTAL</span><span>${euros(c.impneto)}</span></div>`}
+      </div>
+    </div>
+  </section>`;
+}
+// Impresión a doble cara: cada factura (con sus albaranes detrás) debe ocupar un número PAR de páginas,
+// así la siguiente factura (otro cliente) empieza siempre en una hoja nueva y no en el reverso de la anterior.
+// Justo antes de imprimir se cuentan las páginas de cada grupo y, si salen impares, se añade una página en blanco.
+function _paginasA4(h) { return Math.max(1, Math.ceil((h.offsetHeight - 2) / (297 * 96 / 25.4))); }
+window.addEventListener("beforeprint", () => {
+  document.querySelectorAll(".relleno-par").forEach(e => e.remove());
+  const hojas = [...document.querySelectorAll("#hojas > .hoja")];
+  let pags = 0;
+  hojas.forEach((h, i) => {
+    pags += _paginasA4(h);
+    const sig = hojas[i + 1];
+    const finDeGrupo = !sig || !sig.classList.contains("alb");   // tras la factura vienen sus albaranes (.alb); luego, otra factura
+    if (finDeGrupo) {
+      if (pags % 2 === 1 && sig) h.insertAdjacentHTML("afterend", '<div class="relleno-par" style="height:1px;page-break-after:always;break-after:page;"></div>');
+      pags = 0;
+    }
+  });
+});
+window.addEventListener("afterprint", () => document.querySelectorAll(".relleno-par").forEach(e => e.remove()));
+iniciar();
+</script>
+<div style="position:fixed;left:0;right:0;bottom:0;z-index:2147483647;background:#ea580c;color:#fff;font:700 12px/1.6 sans-serif;text-align:center;pointer-events:none;opacity:.92">BASE DE PRUEBAS · datos inventados · aquí se puede probar sin miedo</div></body>
+</html>

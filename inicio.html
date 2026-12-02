@@ -1,0 +1,168 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ALMMA - Inicio</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="sesion.js"></script>
+<script src="busqueda.js"></script>
+<script src="capacidad.js"></script>
+<script src="alertas_direccion.js"></script>
+<style>
+:root{--primary:#2563eb;--bg:#f5f6fa;--card:#fff;--border:#e2e4eb;--text:#1f2430;--muted:#6b7280;}
+*{box-sizing:border-box;}
+body{margin:0;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Arial,sans-serif;background:var(--bg);color:var(--text);}
+header{display:flex;align-items:center;gap:12px;padding:14px 24px;background:var(--card);border-bottom:1px solid var(--border);}
+header .logo{font-size:22px;font-weight:800;color:var(--primary);} header .quien{color:var(--muted);font-size:14px;flex:1;}
+header button{background:#fff;border:1px solid var(--border);border-radius:8px;padding:8px 14px;cursor:pointer;font-size:14px;}
+main{max-width:900px;margin:0 auto;padding:28px 20px;}
+h1{font-size:20px;margin:0 0 18px;}
+#botones{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:16px;}
+a.boton{display:block;background:var(--card);border:1px solid #bfdbfe;border-left:5px solid var(--primary);border-radius:12px;padding:18px;text-decoration:none;color:var(--text);box-shadow:0 6px 14px -10px rgba(30,41,59,.3);}
+a.boton:hover{background:#eff6ff;}
+/* buzón de instrucciones: fabricante → modelos */
+#buzon{display:none;margin-top:30px;background:var(--card);border:1px solid #99f6e4;border-radius:12px;padding:18px;}
+#buzon .cab{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-bottom:12px;} #buzon h2{font-size:18px;margin:0;flex:1 1 220px;color:#115e59;}
+#buzon .cab a{background:#0f766e;color:#fff;text-decoration:none;border-radius:8px;padding:9px 14px;font-size:14px;font-weight:700;}
+#buzon .cab a.sec{background:#fff;color:#0f766e;border:1px solid #99f6e4;}
+#buzon input{width:100%;padding:11px 12px;border:1px solid var(--border);border-radius:8px;font-size:16px;margin-bottom:10px;}
+#buzon details{border-top:1px solid var(--border);} #buzon summary{cursor:pointer;padding:11px 4px;font-weight:700;font-size:15px;}
+#buzon summary span{float:right;color:var(--muted);font-weight:500;font-size:13px;}
+#buzon details a{display:block;padding:9px 8px 9px 22px;color:#1e3a8a;text-decoration:none;font-size:14px;border-radius:6px;} #buzon details a:hover{background:#f0fdfa;}
+#buzon .nada{color:var(--muted);font-size:14px;padding:8px 0;}
+a.boton .ico{font-size:28px;} a.boton b{display:block;font-size:16px;margin:6px 0 2px;color:#1e3a8a;} a.boton span{font-size:13px;color:var(--muted);}
+</style>
+<link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="apple-touch-icon.png"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="ALMMA"><script src="pwa.js" defer></script>
+</head>
+<body>
+<header><div class="logo">ALMMA</div><div class="quien" id="quien"></div><button onclick="logout()">Salir</button></header>
+<main><div id="alertas_dir"></div><h1>¿Qué quieres hacer?</h1><div id="botones"></div>
+<section id="buzon"><div class="cab"><h2>📘 Buzón de instrucciones</h2><a href="instrucciones.html?nuevo=1">⬆ Subir instrucciones</a><a class="sec" href="instrucciones.html">Ver todas</a></div>
+<input type="search" id="bz_q" placeholder="Buscar fabricante o modelo…" autocomplete="off"><div id="bz_lista"></div></section></main>
+<script>
+const client = supabase.createClient(
+  "https://gdwrbhcklpemxseudchu.supabase.co",
+  "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Imdkd3JiaGNrbHBlbXhzZXVkY2h1Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTYyMzAzNjYsImV4cCI6MjExMTgwNjM2Nn0.p-TuVZbvDFs4WcYtzMXnzBIxidwH5fNpW_K76vjhBJ0"
+);
+const B = (ico, t, d, href) => ({ ico, t, d, href });
+
+async function init() {
+  const { data: { user } } = await client.auth.getUser();
+  if (!user) { location.href = "login.html"; return; }
+
+  let botones = [];
+  let esStaff = false;
+  const { data: st } = await client.from("staff").select("nombre, es_admin, es_montador, solo_deca, solo_montajes").eq("user_id", user.id).maybeSingle();
+  if (st) {
+    esStaff = true;
+    // cuentas restringidas: van directas a lo suyo
+    if (st.solo_montajes) { location.href = "mi-dia.html"; return; }
+    if (st.solo_deca) { location.href = "deca.html"; return; }
+    document.getElementById("quien").textContent = st.nombre || "";
+    botones = [
+      B("📋", "Órdenes", "Alta, consulta y edición de pedidos", "pedidos.html"),
+      B("📦", "Consulta almacén", "Para consultar el almacén y dar entrada a mano (sin albarán)", "recepcion.html"),
+      B("📄", "Entrada por albarán", "Leer albaranes con IA y registrar la entrada", "entrada_albaranes.html"),
+      B("↩️", "Devoluciones", "Almacén de cambios y control de su stock", "devoluciones.html"),
+      B("✅", "Punteo", "Repaso de lo que falta por llegar", "punteo.html"),
+      B("🗺️", "Rutas", "Montajes de la semana y montadores", "rutas.html"),
+      B("📍", "Planificar montajes", "Agendar por zonas, avisar y confirmar con el cliente", "planificar.html"),
+      B("🧹", "Revisar órdenes antiguas", "Órdenes sin cerrar de hace meses o años, con pistas de qué pasó", "revisar_ordenes.html"),
+      B("🏖", "Ausencias y vacaciones", "Días libres, ausencias y bajas del personal", "ausencias.html"),
+      B("📷", "Galería de fotos", "Fotos de los montajes, por orden y cliente", "galeria.html"),
+      B("⭐", "Valoraciones", "Pedir al cliente su opinión del montaje y ver los resultados", "valoraciones.html"),
+      B("📘", "Buzón de instrucciones", "Instrucciones de montaje por fabricante y modelo", "instrucciones.html"),
+      B("🧾", "Facturación", "Pendientes, borradores y emitidas", "facturas.html"),
+      B("🛠️", "DeCA", "Pantalla de DeCA", "deca.html"),
+      B("⚙️", "Sistema", "Tiendas, fabricantes, artículos…", "sistema.html"),
+    ];
+    if (st.es_montador) botones.push(B("📱", "Mi día", "Mis montajes de hoy", "mi-dia.html"));
+    if (st.es_admin) botones.push(B("🔐", "Administración", "Cuentas y permisos", "admin.html"));
+    // Contabilidad: solo con permiso «acceso_finanzas» (Arturo y José). Consulta aparte: si el SQL 90 aún no está, no pasa nada.
+    try {
+      const { data: fz } = await client.from("staff").select("acceso_finanzas").eq("user_id", user.id).maybeSingle();
+      if (fz && fz.acceso_finanzas) {
+        alertasDireccion(client, document.getElementById("alertas_dir"));   // avisos de dirección (alertas_direccion.js), solo con acceso a finanzas
+        botones.push(B("📊", "Panel de dirección", "Facturación, montajes, cobros e incidencias de un vistazo", "direccion.html"));
+        botones.push(B("📈", "Análisis de negocio", "Previsión de demanda, rentabilidad por tienda y almacenaje", "negocio.html"));
+        botones.push(B("📒", "Contabilidad", "Ingresos, gastos, cobros, IVA y libro mayor", "contabilidad.html"));
+      }
+    } catch (e) { /* sin permiso o columna aún no creada */ }
+  } else {
+    const { data: dep } = await client.from("dependientes").select("es_admin_tienda, nombre").eq("user_id", user.id).maybeSingle();
+    if (!dep) { await client.auth.signOut(); location.href = "login.html"; return; }
+    document.getElementById("quien").textContent = dep.nombre || "";
+    if (dep.es_admin_tienda) {
+      botones = [
+        B("➕", "Nuevo pedido", "Crear un pedido", "tienda.html#nuevo"),
+        B("📋", "Órdenes", "Todos los pedidos de la tienda", "tienda.html#ordenes"),
+        B("🧾", "Facturas", "Facturas emitidas a la tienda", "tienda.html#facturas"),
+        B("🚚", "Montajes", "Próximos montajes y realizados", "tienda.html#montajes"),
+        B("📷", "Galería de fotos", "Fotos de los montajes de la tienda", "galeria.html"),
+        B("📘", "Buzón de instrucciones", "Subir y consultar, por fabricante y modelo", "instrucciones.html"),
+        B("📦", "Recibidos", "Mercancía llegada al almacén", "tienda.html#recibidos"),
+        B("👥", "Mi equipo", "Teléfonos, emails y dependientes", "tienda.html#equipo"),
+      ];
+    } else {
+      botones = [
+        B("➕", "Nuevo pedido", "Crear un pedido", "mis-pedidos.html"),
+        B("📋", "Mis pedidos", "Pedidos de mi tienda", "mis-pedidos.html"),
+        B("🚚", "Montajes", "Próximos montajes y realizados", "montajes_tienda.html"),
+        B("📷", "Galería de fotos", "Fotos de los montajes de la tienda", "galeria.html"),
+        B("📘", "Buzón de instrucciones", "Subir y consultar, por fabricante y modelo", "instrucciones.html"),
+      ];
+    }
+  }
+  botones.push(B("❓", "Ayuda / Help", "Guías de uso paso a paso", esStaff ? "ayuda.html" : "ayuda_tienda.html"));
+  botones.push(B("👤", "Mi perfil", "Mi nombre, teléfono, contraseña y email", "perfil.html"));
+  document.getElementById("botones").innerHTML = botones.map(b =>
+    '<a class="boton" href="' + b.href + '"><div class="ico">' + b.ico + '</div><b>' + b.t + '</b><span>' + b.d + '</span></a>').join("");
+  cargarBuzon();
+  if (st && st.es_admin) avisoAusencias(user.id);
+}
+/* Superusuarios: cambios en ausencias y vacaciones hechos por otros y sin ver (SQL 149). Sin el SQL, no sale nada. */
+async function avisoAusencias(yo) {
+  try {
+    const { data: v } = await client.from("ausencias_vistos").select("visto_hasta").eq("user_id", yo).maybeSingle();
+    let q = client.from("ausencias_cambios").select("id", { count: "exact", head: true }).neq("hecho_por", yo);
+    if (v) q = q.gt("hecho_at", v.visto_hasta);
+    const { count, error } = await q;
+    if (error || !count) return;
+    const a = document.querySelector('a.boton[href="ausencias.html"]'); if (!a) return;
+    a.style.borderLeftColor = "#dc2626"; a.style.background = "#fff7f7";
+    a.querySelector("span").innerHTML = '<b style="display:inline;color:#b91c1c;font-size:13px;margin:0">🔔 ' + count + (count === 1 ? " cambio nuevo" : " cambios nuevos") + '</b> · Días libres, ausencias y bajas';
+  } catch (e) { /* sin el SQL 149 */ }
+}
+/* Buzón de instrucciones: listado de fabricantes con sus modelos. La oficina los ve todos; cada tienda, solo los que ha subido ella (RLS del SQL 144) */
+const escB = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;", "'":"&#39;" }[c]));
+async function cargarBuzon() {
+  const { data, error } = await client.from("instrucciones_montaje").select("id, titulo, fabricante, archivos:instrucciones_archivos(id)").order("created_at", { ascending: false }).limit(1000);
+  if (error) return;
+  const grupos = new Map();
+  (data || []).forEach(i => {
+    const kf = normBusqDato(i.fabricante || "").trim(), km = normBusqDato(i.titulo).trim();
+    if (!grupos.has(kf)) grupos.set(kf, { nombre: i.fabricante || "🗃 Varios (sin fabricante)", modelos: new Map() });
+    const g = grupos.get(kf); if (!g.modelos.has(km)) g.modelos.set(km, { id: i.id, nombre: i.titulo, n: 0 });
+    g.modelos.get(km).n += Math.max(1, (i.archivos || []).length);
+  });
+  const orden = (a, b) => a.nombre.localeCompare(b.nombre, "es", { numeric: true });
+  const lista = [...grupos.entries()].sort((a, b) => (a[0] === "") - (b[0] === "") || orden(a[1], b[1])).map(x => ({ ...x[1], clave: x[0], modelos: [...x[1].modelos.values()].sort(orden) }));
+  const pintar = () => {
+    const toks = normBusq(document.getElementById("bz_q").value).split(" ").filter(Boolean);
+    const html = lista.map(g => {
+      const ms = g.modelos.filter(m => toks.every(t => (g.clave + " " + normBusqDato(m.nombre)).includes(t)));
+      return ms.length ? '<details' + (toks.length ? " open" : "") + '><summary>' + escB(g.nombre) + '<span>' + ms.length + (ms.length === 1 ? " modelo" : " modelos") + '</span></summary>' +
+        ms.map(m => '<a href="instrucciones.html?id=' + m.id + '">' + escB(m.nombre) + ' <small style="color:#6b7280">(' + m.n + (m.n === 1 ? " archivo" : " archivos") + ')</small></a>').join("") + '</details>' : "";
+    }).join("");
+    document.getElementById("bz_lista").innerHTML = html || '<div class="nada">' + (lista.length ? "No hay ninguno que coincida." : "Todavía está vacío. Sube las primeras instrucciones.") + '</div>';
+  };
+  document.getElementById("bz_q").style.display = lista.length > 5 ? "" : "none";
+  document.getElementById("bz_q").addEventListener("input", pintar);
+  pintar(); document.getElementById("buzon").style.display = "block";
+}
+async function logout() { await client.auth.signOut(); location.href = "login.html"; }
+init();
+</script>
+<div style="position:fixed;left:0;right:0;bottom:0;z-index:2147483647;background:#ea580c;color:#fff;font:700 12px/1.6 sans-serif;text-align:center;pointer-events:none;opacity:.92">BASE DE PRUEBAS · datos inventados · aquí se puede probar sin miedo</div></body>
+</html>

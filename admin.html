@@ -1,0 +1,702 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ALMMA - Administración</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="sesion.js"></script>
+<script src="calendario.js"></script>
+<script src="festivos.js"></script>
+<script src="tiendas_activas.js"></script>
+<script src="busqueda.js"></script>
+<script src="condiciones.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/pdf-lib@1.17.1/dist/pdf-lib.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+<script src="imprimir_movil.js"></script>
+<style>
+:root{--primary:#2563eb;--bg:#f5f6fa;--card:#fff;--border:#e2e4eb;--text:#1f2430;--muted:#6b7280;}
+*{box-sizing:border-box;}
+body{margin:0;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Arial,sans-serif;background:var(--bg);color:var(--text);}
+button{background:var(--primary);color:#fff;border:none;padding:8px 16px;border-radius:6px;cursor:pointer;font-size:14px;}
+button.secondary{background:#dbeafe;color:#1e3a8a;border:1px solid #93c5fd;font-weight:600;}
+input,select{padding:8px 10px;border:1px solid var(--border);border-radius:6px;font-size:14px;font-family:inherit;}
+#toolbar{display:flex;gap:8px;padding:10px 16px;background:var(--card);border-bottom:1px solid var(--border);flex-wrap:wrap;align-items:center;}
+#toolbar .spacer{flex:1;} #toolbar b{color:#1e3a8a;font-size:15px;margin-right:8px;}
+.tabs{display:flex;gap:2px;padding:12px 24px 0;border-bottom:1px solid var(--border);background:var(--card);flex-wrap:wrap;}
+.tab{background:none;color:var(--muted);padding:10px 16px;font-weight:600;border-radius:0;border-bottom:2px solid transparent;}
+.tab.activa{color:var(--primary);border-bottom-color:var(--primary);}
+.panel{display:none;padding:20px 24px;} .panel.activa{display:block;}
+.tarjetas{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:14px;}
+.tarjeta{background:var(--card);border:1px solid #bfdbfe;border-left:5px solid #2563eb;border-radius:8px;padding:14px 16px;cursor:pointer;}
+.tarjeta .n{font-size:30px;font-weight:700;color:#1e3a8a;} .tarjeta .t{font-size:13px;color:var(--muted);}
+.tarjeta.aviso{border-left-color:#d97706;background:#fffbeb;} .tarjeta.ok{border-left-color:#16a34a;}
+.barra{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:14px;}
+table{width:100%;border-collapse:collapse;background:var(--card);border:1px solid #bfdbfe;border-radius:8px;overflow:hidden;font-size:13px;}
+th{background:#dbeafe;color:#1e3a8a;text-align:left;padding:9px 8px;} td{padding:8px;border-top:1px solid #dbeafe;vertical-align:top;}
+tr.sin td:first-child{border-left:5px solid #d97706;} tr.con td:first-child{border-left:5px solid #16a34a;}
+tr.dia th{background:#eff6ff;font-size:12px;}
+.chip{display:inline-block;background:#dbeafe;color:#1e3a8a;border-radius:12px;padding:2px 4px 2px 10px;margin:0 4px 4px 0;font-size:12px;}
+.chip button{background:none;color:#1e3a8a;padding:0 6px;font-size:14px;}
+.muted{color:var(--muted);font-size:13px;}
+tr.eq td{background:#eff6ff;border-top:2px solid #93c5fd;}
+#overlay{display:none;position:fixed;inset:0;background:rgba(0,0,0,.2);z-index:30;}
+#detalle{display:none;position:fixed;top:0;right:0;bottom:0;width:min(780px,100vw);background:var(--card);border-left:1px solid var(--border);box-shadow:-10px 0 30px -20px rgba(0,0,0,.3);z-index:31;padding:20px;overflow-y:auto;}
+.tarjeta{transition:box-shadow .1s;} .tarjeta:hover{box-shadow:0 4px 12px -6px rgba(30,64,175,.6);}
+.caja{background:var(--card);border:1px dashed #93c5fd;border-radius:8px;padding:16px;max-width:760px;line-height:1.5;}
+</style>
+<link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="apple-touch-icon.png"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="ALMMA"><script src="pwa.js" defer></script>
+<link rel="stylesheet" href="estilo_oficina.css">
+<script src="volver.js" defer></script>
+</head>
+<body>
+<div id="overlay" onclick="cerrarDetalle();cerrarEditor()"></div>
+<div id="detalle"><div class="barra"><b id="det_titulo" style="font-size:16px"></b><span style="flex:1"></span><button class="secondary" onclick="cerrarDetalle()">Cerrar</button></div><div id="det_cuerpo"></div></div>
+<div id="editor" style="display:none;position:fixed;top:0;right:0;bottom:0;width:min(460px,100vw);background:var(--card);border-left:1px solid var(--border);box-shadow:-10px 0 30px -20px rgba(0,0,0,.3);z-index:41;padding:20px;overflow-y:auto">
+  <div class="barra"><b id="ed_titulo" style="font-size:16px"></b><span style="flex:1"></span><button class="secondary" onclick="cerrarEditor()">Cerrar</button></div>
+  <div id="ed_cuerpo"></div></div>
+<div id="toolbar">
+  <button class="secondary" onclick="location.href='inicio.html'">🏠 Inicio</button>
+  <button class="secondary" onclick="location.href='pedidos.html'">Ordenes</button>
+  <button class="secondary" onclick="location.href='recepcion.html'">Consulta almacén</button>
+  <button class="secondary" onclick="window.location.href='entrada_albaranes.html'">Entrada por albarán</button>
+  <button class="secondary" id="btn_modo_mont" style="display:none" onclick="location.href='mi-dia.html'">📱 Modo montador</button>
+  <button class="secondary" onclick="location.href='deca.html'">DeCA</button>
+  <button class="secondary" onclick="location.href='facturas.html'">Facturación</button>
+  <button class="secondary" id="btn_admin" style="display:none" onclick="location.href='admin.html'">Administración</button>
+  <div class="spacer"></div>
+  <span id="quien" class="muted"></span>
+  <button class="secondary" onclick="logout()">Salir</button>
+</div>
+<div class="tabs">
+  <button class="tab activa" data-t="resumen">Resumen</button>
+  <button class="tab" data-t="usuarios">Usuarios y accesos</button>
+  <button class="tab" data-t="control">Control del sistema</button>
+  <button class="tab" data-t="tarifas">Tarifas</button>
+  <button class="tab" data-t="camiones">Camiones</button>
+  <button class="tab" data-t="festivos">Festivos</button>
+  <button class="tab" data-t="miDia">Mi día (montadores)</button>
+  <button class="tab" data-t="condiciones">Condiciones</button>
+</div>
+
+<div class="panel activa" id="p_resumen">
+  <p class="muted">Pulsa una cifra para ver las órdenes. Se cuentan los pedidos de los últimos 4 años.</p>
+  <div class="tarjetas" id="tarjetas"><span class="muted">Cargando...</span></div>
+  <h3>Facturación por tienda</h3>
+  <div class="barra">
+    <select id="ft_modo" onchange="cambiaModoFact()">
+      <option value="trimestre">Por trimestre</option><option value="mes">Por mes</option>
+      <option value="anyo">Año completo</option><option value="rango">Rango de fechas</option></select>
+    <select id="ft_anyo" onchange="cargarFactTiendas()"></select>
+    <select id="ft_sub" onchange="cargarFactTiendas()"></select>
+    <span id="ft_rango_inputs" style="display:none"><input type="date" id="ft_d" onchange="cargarFactTiendas()"> – <input type="date" id="ft_h" onchange="cargarFactTiendas()"></span>
+    <span class="muted">Facturas emitidas, sin proformas. «Todos» saca una columna por periodo.</span></div>
+  <div id="ft_tabla"></div>
+</div>
+
+<div class="panel" id="p_usuarios">
+  <div id="u_aviso" class="caja" style="display:none"></div>
+  <div class="barra"><button onclick="abrirNuevo()">+ Nueva cuenta</button><span class="muted">Bloquear es temporal (se puede desbloquear). «Quitar acceso» es para quien ya no trabaja: no borra a la persona ni sus pedidos.</span></div>
+  <div id="u_nuevo" class="caja" style="display:none;margin-bottom:14px">
+    <div class="barra">
+      <select id="n_tipo" onchange="cambiaTipo()">
+        <option value="oficina">Oficina / almacén</option><option value="montador">Montador</option>
+        <option value="dependiente">Dependiente de tienda</option><option value="admin_tienda">Administrador de tienda</option><option value="admin">Administrador</option></select>
+      <span id="n_tienda_caja" style="display:none;position:relative">
+        <input id="n_tienda_buscar" placeholder="Escribe para buscar la tienda..." oninput="filtrarTiendas()" onfocus="filtrarTiendas()" autocomplete="off" style="width:280px">
+        <input type="hidden" id="n_tienda">
+        <div id="n_tienda_res" style="display:none;position:absolute;top:100%;left:0;z-index:10;background:#fff;border:1px solid #93c5fd;border-radius:6px;max-height:280px;overflow:auto;width:360px;box-shadow:0 8px 20px -8px rgba(0,0,0,.4)"></div></span>
+      <select id="n_vinculo" style="display:none"></select>
+      <input id="n_nombre" placeholder="Nombre">
+      <input id="n_email" type="email" placeholder="Email">
+      <input id="n_pass" type="text" placeholder="Contraseña (mín. 10)">
+      <button onclick="crearCuenta()">Crear</button>
+    </div>
+    <span class="muted">Apunta la contraseña y entrégasela a la persona; luego podrá pedir cambiarla.</span>
+  </div>
+  <div class="barra" id="u_filtros">
+    <input id="uf_buscar" placeholder="Buscar por nombre o email..." oninput="pintarUsuarios()" style="width:260px">
+    <select id="uf_tienda" onchange="pintarUsuarios()"><option value="">Todas las tiendas</option></select>
+    <select id="uf_tipo" onchange="pintarUsuarios()"><option value="">Todos los tipos</option></select>
+    <select id="uf_estado" onchange="pintarUsuarios()"><option value="">Activos y bloqueados (sin bajas)</option><option value="a">Solo activos</option><option value="b">Solo bloqueados</option><option value="x">Dados de baja</option></select>
+    <span class="muted" id="uf_cuenta"></span>
+  </div>
+  <div id="u_tabla"><span class="muted">Cargando...</span></div>
+</div>
+
+<div class="panel" id="p_control">
+  <h3 style="margin-top:0">Avisos de datos <span class="muted">(últimos 4 años)</span></h3>
+  <div class="tarjetas" id="c_avisos"><span class="muted">Cargando...</span></div>
+  <h3>Accesos</h3>
+  <div id="c_accesos"><span class="muted">Cargando...</span></div>
+  <h3>Copias de seguridad</h3>
+  <div class="caja"><b>Sin copia automática todavía.</b> La base de datos de ALMMA no se copia sola: hay que montar la copia diaria
+  (necesita un repositorio privado). Mientras tanto, la copia del servidor antiguo en tu Mac es la única de los datos históricos.</div>
+</div>
+
+<div class="panel" id="p_tarifas">
+  <p class="muted" style="margin-top:0">Cada tarifa es un PDF. Una misma tarifa puede aplicar a muchas tiendas; cada tienda tiene una sola. En la orden, el botón «Ver tarifa» (al crear una línea de importes) abre la de su tienda.</p>
+  <p style="margin-top:0"><button onclick="location.href='tarifas.html'">💶 Precios y artículos de las tarifas</button> <span class="muted">Los artículos de cada tarifa con su importe y %, qué tarifa usa cada tienda, la fecha desde la que se usan y qué artículos consume cada tienda.</span></p>
+  <div class="caja" style="margin-bottom:14px">
+    <div class="barra" style="margin-bottom:0">
+      <input id="tf_nombre" placeholder="Nombre de la tarifa (p. ej. Tarifa 1)" style="width:260px">
+      <input id="tf_archivo" type="file" accept="application/pdf">
+      <button onclick="subirTarifa()">Subir tarifa</button>
+    </div>
+  </div>
+  <div id="tf_tabla"><span class="muted">Cargando...</span></div>
+  <div id="tf_editor" class="caja" style="display:none;margin-top:14px"></div>
+</div>
+
+<div class="panel" id="p_condiciones">
+  <p class="muted" style="margin-top:0">El administrador de cada tienda acepta las condiciones de uso, la política de privacidad y el acuerdo de tratamiento de datos la primera vez que entra
+  (y otra vez si cambia el texto). Aquí ves quién ha aceptado la versión actual y quién falta. El texto está en <a href="condiciones.html" target="_blank">condiciones.html</a>.</p>
+  <div id="co_tabla"><span class="muted">Cargando...</span></div>
+</div>
+
+<div class="panel" id="p_miDia">
+  <p class="muted" style="margin-top:0">Cuándo ve cada montador sus montajes en «Mi día». Por defecto: <b>el mismo día a las 07:30</b>. Si marcas «Ve el día antes», los ve el día laborable anterior (el viernes para el lunes) a la hora que elijas. Los montajes de días pasados siempre los ven.</p>
+  <div id="md_tabla"><span class="muted">Cargando...</span></div>
+</div>
+
+<div class="panel" id="p_camiones">
+  <p class="muted" style="margin-top:0">Los camiones de la empresa. En «Listado de rutas» se elige cuál lleva cada equipo cada día, y su matrícula sale en la hoja de ruta (DeCA).</p>
+  <div class="caja" style="margin-bottom:14px">
+    <div class="barra" style="margin-bottom:0">
+      <input id="cm_matricula" placeholder="Matrícula (p. ej. 1234 ABC)" style="width:200px">
+      <input id="cm_nombre" placeholder="Nombre / descripción (opcional)" style="width:260px">
+      <button onclick="anadirCamion()">Añadir camión</button>
+    </div>
+  </div>
+  <div id="cm_tabla"><span class="muted">Cargando...</span></div>
+</div>
+
+<div class="panel" id="p_festivos">
+  <p class="muted" style="margin-top:0">Festivos (nacionales, autonómicos y <b>locales</b>) y <b>puentes</b>: no cuentan para el plazo de la <b>🚚 Entrega 24h–48h</b>, salen en rojo en el calendario de las fechas y Planificar no propone montajes ese día (los sábados y domingos ya no cuentan nunca). También se pueden añadir desde <b>🏖 Ausencias y vacaciones</b>.</p>
+  <div class="caja" id="fs_editor"></div>
+</div>
+</div>
+
+<script>
+const client =supabase.createClient("https://gdwrbhcklpemxseudchu.supabase.co","eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Imdkd3JiaGNrbHBlbXhzZXVkY2h1Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTYyMzAzNjYsImV4cCI6MjExMTgwNjM2Nn0.p-TuVZbvDFs4WcYtzMXnzBIxidwH5fNpW_K76vjhBJ0");
+let miMontador = null, montadores = [], semanaIni = lunes(new Date()), ordenesSemana = [];
+
+function lunes(d){ d = new Date(d.getFullYear(), d.getMonth(), d.getDate()); const w = (d.getDay()+6)%7; d.setDate(d.getDate()-w); return d; }
+function iso(d){ return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0"); }
+function esc(t){ return String(t ?? "").replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c])); }
+async function logout(){ await client.auth.signOut(); location.href = "login.html"; }
+
+document.querySelectorAll(".tab").forEach(b => b.onclick = () => {
+  document.querySelectorAll(".tab").forEach(x => x.classList.toggle("activa", x === b));
+  document.querySelectorAll(".panel").forEach(p => p.classList.toggle("activa", p.id === "p_" + b.dataset.t));
+});
+
+async function iniciar(){
+  const { data:{ user } } = await client.auth.getUser();
+  if (!user) { location.href = "login.html"; return; }
+  const { data: st } = await client.from("staff").select("nombre, solo_deca, solo_montajes, es_admin, es_montador").eq("user_id", user.id).maybeSingle();
+  if (!st || st.solo_deca || st.solo_montajes) { location.href = "login.html"; return; }
+  document.getElementById("quien").textContent = st.nombre || user.email;
+  if (st.es_admin) document.getElementById("btn_admin").style.display = "";
+  if (st.es_montador) document.getElementById("btn_modo_mont").style.display = "";
+  const r = await client.from("montadores").select("id, nombre, activo, especial, staff_user_id").eq("activo", true).order("especial").order("nombre");
+  montadores = r.data || [];
+  miMontador = (montadores.find(m => m.staff_user_id === user.id) || {}).id || null;
+  cargarResumen(); cargarUsuarios(); cargarControl(); cargarTarifas(); cargarCamiones(); cargarFestivos(); cargarMiDia(); cargarCondiciones();
+}
+
+/* ---------- Cuándo ve cada montador sus montajes (SQL 115) ---------- */
+async function cargarMiDia(){
+  const el = document.getElementById("md_tabla");
+  const r = await client.from("montadores").select("id, nombre, ve_dia_antes, hora_ver").eq("activo", true).eq("especial", false).order("nombre");
+  if (r.error) { el.innerHTML = '<span class="muted">Falta ejecutar el SQL 115 en Supabase.</span>'; return; }
+  el.innerHTML = '<table><tr><th>Montador</th><th>¿Ve el día antes?</th><th>Hora a la que lo ve</th><th></th></tr>' + r.data.map(m =>
+    '<tr><td>'+esc(m.nombre)+'</td><td><label><input type="checkbox" id="md_a_'+m.id+'"'+(m.ve_dia_antes?' checked':'')+'> Sí, el día laborable anterior</label></td>'+
+    '<td><input type="time" id="md_h_'+m.id+'" value="'+String(m.hora_ver || "07:30").slice(0,5)+'"></td>'+
+    '<td><button onclick="guardarMiDia(\''+m.id+'\')">Guardar</button> <span class="muted" id="md_ok_'+m.id+'"></span></td></tr>').join("") + '</table>';
+}
+async function guardarMiDia(id){
+  const hora = document.getElementById("md_h_"+id).value || "07:30";
+  const r = await client.from("montadores").update({ ve_dia_antes: document.getElementById("md_a_"+id).checked, hora_ver: hora }).eq("id", id);
+  document.getElementById("md_ok_"+id).textContent = r.error ? "Error: "+r.error.message : "✔ guardado";
+}
+
+/* ---------- Condiciones aceptadas por los administradores de tienda (SQL 76 y 105) ---------- */
+async function cargarCondiciones(){
+  const el = document.getElementById("co_tabla");
+  const [a, d] = await Promise.all([
+    client.from("aceptaciones_condiciones").select("user_id, tienda_nombre, persona_nombre, email, version, aceptado_en").order("aceptado_en", { ascending:false }),
+    client.from("dependientes").select("user_id, nombre, es_admin_tienda, tiendas(nombre)").eq("es_admin_tienda", true).not("user_id", "is", null)]);
+  if (a.error) { el.innerHTML = '<span class="muted">Falta ejecutar el SQL 76 en Supabase.</span>'; return; }
+  const ver = (typeof VERSION_CONDICIONES !== "undefined") ? VERSION_CONDICIONES : null;
+  const vigentes = new Set(a.data.filter(x => x.version === ver).map(x => x.user_id));
+  const faltan = (d.data || []).filter(x => !vigentes.has(x.user_id));
+  const f = t => t ? new Date(t).toLocaleString("es-ES", { dateStyle:"short", timeStyle:"short" }) : "";
+  el.innerHTML = '<p>Versión vigente: <b>' + esc(ver) + '</b></p>'
+    + '<h3>Pendientes de aceptar (' + faltan.length + ')</h3>'
+    + (faltan.length ? '<table><tr><th>Tienda</th><th>Administrador</th></tr>' + faltan.map(x => '<tr><td>'+esc(x.tiendas && x.tiendas.nombre)+'</td><td>'+esc(x.nombre)+'</td></tr>').join("") + '</table>' : '<span class="muted">Todos los administradores han aceptado la versión vigente.</span>')
+    + '<h3>Aceptaciones registradas (' + a.data.length + ')</h3>'
+    + (a.data.length ? '<table><tr><th>Fecha</th><th>Tienda</th><th>Persona</th><th>Email</th><th>Versión</th></tr>' + a.data.map(x => '<tr><td>'+f(x.aceptado_en)+'</td><td>'+esc(x.tienda_nombre)+'</td><td>'+esc(x.persona_nombre)+'</td><td>'+esc(x.email)+'</td><td>'+esc(x.version)+(x.version===ver?'':' <span class="muted">(anterior)</span>')+'</td></tr>').join("") + '</table>' : '<span class="muted">Todavía no ha aceptado nadie.</span>');
+}
+
+/* ---------- Camiones (matrícula de cada vehículo) ---------- */
+async function cargarCamiones(){
+  const el = document.getElementById("cm_tabla");
+  const { data, error } = await client.from("camiones").select("id, matricula, nombre, activo").order("matricula");
+  if (error) { el.innerHTML = '<span class="muted">Falta ejecutar el SQL 96 en Supabase.</span>'; return; }
+  if (!data.length) { el.innerHTML = '<span class="muted">Todavía no hay camiones. Añade el primero arriba.</span>'; return; }
+  el.innerHTML = '<table><tr><th>Matrícula</th><th>Nombre</th><th>Activo</th><th></th></tr>' + data.map(c =>
+    '<tr><td><input value="'+esc(c.matricula)+'" onchange="guardarCamion(\''+c.id+'\',{matricula:this.value.trim()})"></td>'
+    + '<td><input value="'+esc(c.nombre||"")+'" onchange="guardarCamion(\''+c.id+'\',{nombre:this.value.trim()||null})"></td>'
+    + '<td><input type="checkbox" '+(c.activo?"checked":"")+' onchange="guardarCamion(\''+c.id+'\',{activo:this.checked})"></td>'
+    + '<td><button class="secondary" onclick="borrarCamion(\''+c.id+'\')">Borrar</button></td></tr>').join("") + '</table>';
+}
+async function anadirCamion(){
+  const matricula = document.getElementById("cm_matricula").value.trim().toUpperCase();
+  if (!matricula) { alert("Escribe la matrícula."); return; }
+  const r = await client.from("camiones").insert({ matricula, nombre: document.getElementById("cm_nombre").value.trim() || null });
+  if (r.error) { alert(r.error.message); return; }
+  document.getElementById("cm_matricula").value = ""; document.getElementById("cm_nombre").value = "";
+  cargarCamiones();
+}
+async function guardarCamion(id, campos){ const r = await client.from("camiones").update(campos).eq("id", id); if (r.error) alert(r.error.message); }
+async function borrarCamion(id){
+  if (!confirm("¿Borrar este camión? Las rutas que lo tenían elegido se quedan sin camión. (Si solo está fuera de servicio, mejor desmarca «Activo».)")) return;
+  const r = await client.from("camiones").delete().eq("id", id); if (r.error) alert(r.error.message); else cargarCamiones();
+}
+
+/* ---------- Festivos y puentes (SQL 136 + 150): el editor está en festivos.js (lo usa también ausencias.html) ---------- */
+function cargarFestivos(){ montarFestivos(document.getElementById("fs_editor")); }
+
+/* ---------- Tarifas (PDF de consulta, asignadas a tiendas) ---------- */
+let tfLista = [], tfAsign = [], tfTiendas = null, tfAbierta = null;
+async function cargarTarifas(){
+  const [a, b] = await Promise.all([
+    client.from("tarifas").select("id, nombre, archivo, creado_at").order("nombre"),
+    client.from("tarifas_tiendas").select("tienda_id, tarifa_id")]);
+  const el = document.getElementById("tf_tabla");
+  if (a.error) { el.innerHTML = '<span class="muted">Falta ejecutar el SQL 88 en Supabase.</span>'; return; }
+  tfLista = a.data || []; tfAsign = b.data || [];
+  if (!tfTiendas) { const { data } = await client.from("tiendas").select("id, nombre").order("nombre"); tfTiendas = data || []; tiendasActAdmin = await idsTiendasActivas(client); }
+  if (!tfLista.length) { el.innerHTML = '<span class="muted">Todavía no hay tarifas. Sube la primera arriba.</span>'; return; }
+  el.innerHTML = '<table><tr><th>Tarifa</th><th>Tiendas</th><th></th></tr>' + tfLista.map(t =>
+    '<tr><td><b>'+esc(t.nombre)+'</b></td><td>'+listaTiendasTarifa(t.id)+'</td><td>'
+    + '<button class="secondary" onclick="verTarifaAdmin(\''+t.id+'\')">Ver PDF</button> '
+    + '<button class="secondary" onclick="editarTarifa(\''+t.id+'\')">Tiendas</button> '
+    + '<button class="secondary" onclick="reemplazarTarifa(\''+t.id+'\')">Cambiar PDF</button> '
+    + '<button class="secondary" onclick="borrarTarifa(\''+t.id+'\')">Borrar</button></td></tr>').join("") + '</table>';
+}
+function listaTiendasTarifa(id){
+  const ids = tfAsign.filter(x => x.tarifa_id === id).map(x => x.tienda_id);
+  if (!ids.length) return '<span class="muted">0</span>';
+  const nombres = ids.map(i => (tfTiendas || []).find(s => s.id === i)?.nombre).filter(Boolean).sort((p, q) => p.localeCompare(q, "es"));
+  return '<details><summary style="cursor:pointer"><b>'+ids.length+'</b> tiendas</summary><div style="margin-top:4px;max-height:220px;overflow:auto">'
+    + nombres.map(n => '<div>'+esc(n)+'</div>').join("") + '</div></details>';
+}
+async function subirArchivoTarifa(file){
+  const ruta = Date.now() + "_" + file.name.replace(/[^\w.\-]+/g, "_");
+  const r = await client.storage.from("tarifas").upload(ruta, file, { contentType: "application/pdf" });
+  if (r.error) { alert("No se pudo subir: " + r.error.message); return null; }
+  return ruta;
+}
+async function subirTarifa(){
+  const nombre = document.getElementById("tf_nombre").value.trim(), f = document.getElementById("tf_archivo").files[0];
+  if (!nombre || !f) { alert("Pon un nombre y elige el PDF."); return; }
+  const ruta = await subirArchivoTarifa(f); if (!ruta) return;
+  const r = await client.from("tarifas").insert({ nombre, archivo: ruta });
+  if (r.error) { alert(r.error.message); return; }
+  document.getElementById("tf_nombre").value = ""; document.getElementById("tf_archivo").value = "";
+  cargarTarifas();
+}
+async function verTarifaAdmin(id){
+  const t = tfLista.find(x => x.id === id);
+  if (!t.archivo) { alert("Esta tarifa todavía no tiene PDF. Se sube con «Cambiar PDF». Sus precios están en «💶 Precios y artículos de las tarifas»."); return; }
+  const r = await client.storage.from("tarifas").createSignedUrl(t.archivo, 300);
+  if (r.error) { alert(r.error.message); return; }
+  abrirNueva(r.data.signedUrl);
+}
+function reemplazarTarifa(id){
+  const i = document.createElement("input"); i.type = "file"; i.accept = "application/pdf";
+  i.onchange = async () => {
+    const t = tfLista.find(x => x.id === id), ruta = await subirArchivoTarifa(i.files[0]); if (!ruta) return;
+    const r = await client.from("tarifas").update({ archivo: ruta }).eq("id", id);
+    if (r.error) { alert(r.error.message); return; }
+    if (t.archivo) await client.storage.from("tarifas").remove([t.archivo]); cargarTarifas();
+  };
+  i.click();
+}
+async function borrarTarifa(id){
+  const t = tfLista.find(x => x.id === id), n = tfAsign.filter(x => x.tarifa_id === id).length;
+  if (!confirm('¿Borrar la tarifa «'+t.nombre+'»?' + (n ? ' Sus '+n+' tiendas se quedarán sin tarifa.' : '') + '\n\nSi tiene precios de artículos (Precios y artículos de las tarifas), también se borran y sus tiendas pasan a la tarifa por defecto.')) return;
+  const r = await client.from("tarifas").delete().eq("id", id);
+  if (r.error) { alert(r.error.message); return; }
+  if (t.archivo) await client.storage.from("tarifas").remove([t.archivo]);
+  document.getElementById("tf_editor").style.display = "none"; cargarTarifas();
+}
+async function editarTarifa(id){
+  tfAbierta = id;
+  if (!tfTiendas) { const { data } = await client.from("tiendas").select("id, nombre").order("nombre"); tfTiendas = data || []; tiendasActAdmin = await idsTiendasActivas(client); }
+  pintarEditorTarifa();
+}
+function pintarEditorTarifa(){
+  const t = tfLista.find(x => x.id === tfAbierta), ed = document.getElementById("tf_editor");
+  const mias = tfAsign.filter(x => x.tarifa_id === tfAbierta).map(x => tfTiendas.find(s => s.id === x.tienda_id)).filter(Boolean);
+  ed.style.display = "block";
+  ed.innerHTML = '<h3 style="margin-top:0">Tiendas de «'+esc(t.nombre)+'» ('+mias.length+')</h3>'
+    + '<div id="tf_chips" style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:12px">' + (mias.map(s =>
+        '<span style="background:#dbeafe;border:1px solid #93c5fd;border-radius:999px;padding:3px 10px;font-size:13px">'+esc(s.nombre)
+        +' <a href="#" onclick="quitarTiendaTarifa(\''+s.id+'\');return false" style="color:#dc2626;text-decoration:none;font-weight:700">×</a></span>').join("") || '<span class="muted">Ninguna todavía.</span>') + '</div>'
+    + '<input id="tf_buscar" placeholder="Escribe para buscar una tienda y añadirla..." oninput="buscarTiendaTarifa()" onfocus="buscarTiendaTarifa()" style="width:340px" autocomplete="off">'
+    + '<div id="tf_res" style="max-width:480px;max-height:260px;overflow:auto;background:#fff;border:1px solid #93c5fd;border-radius:6px;margin-top:4px;display:none"></div>'
+    + '<div style="margin-top:12px"><button class="secondary" onclick="document.getElementById(\'tf_editor\').style.display=\'none\'">Cerrar</button></div>';
+}
+function buscarTiendaTarifa(){
+  const q = norm(document.getElementById("tf_buscar").value).split(" ").filter(Boolean), res = document.getElementById("tf_res");
+  const l = preferirActivas(tfTiendas.filter(s => q.every(p => norm(s.nombre).includes(p))));
+  res.style.display = "block";
+  res.innerHTML = l.map(s => {
+    const a = tfAsign.find(x => x.tienda_id === s.id), otra = a && a.tarifa_id !== tfAbierta ? tfLista.find(x => x.id === a.tarifa_id) : null;
+    return '<div class="opt" data-id="'+s.id+'" style="padding:8px 10px;cursor:pointer;border-bottom:1px solid #eaf2ff">'+esc(s.nombre)
+      + (a && !otra ? ' <span class="muted">· ya está aquí</span>' : '') + (otra ? ' <span class="muted">· tiene «'+esc(otra.nombre)+'» (se pasará a esta)</span>' : '') + '</div>';
+  }).join("") || '<div class="muted" style="padding:8px 10px">Ninguna tienda coincide.</div>';
+  res.querySelectorAll(".opt").forEach(d => d.onclick = () => ponerTiendaTarifa(d.dataset.id));
+}
+async function ponerTiendaTarifa(tid){
+  const r = await client.from("tarifas_tiendas").upsert({ tienda_id: tid, tarifa_id: tfAbierta }, { onConflict: "tienda_id" });
+  if (r.error) { alert(r.error.message); return; }
+  const a = tfAsign.find(x => x.tienda_id === tid); if (a) a.tarifa_id = tfAbierta; else tfAsign.push({ tienda_id: tid, tarifa_id: tfAbierta });
+  pintarEditorTarifa(); document.getElementById("tf_buscar").focus(); cargarTarifasContador();
+}
+async function quitarTiendaTarifa(tid){
+  const r = await client.from("tarifas_tiendas").delete().eq("tienda_id", tid);
+  if (r.error) { alert(r.error.message); return; }
+  tfAsign = tfAsign.filter(x => x.tienda_id !== tid); pintarEditorTarifa(); cargarTarifasContador();
+}
+function cargarTarifasContador(){ cargarTarifas(); }
+
+/* ---------- Detalle al pulsar una cifra ---------- */
+const ANYOS = () => new Date().getFullYear() - 3;
+let defsR = [], defsC = [];
+function consulta(d, lista){
+  const head = !lista;
+  if (d.tipo === "mon") return d.f(client.from("montadores").select("id, nombre", { count:"exact", head }));
+  if (d.tipo === "lin") {
+    let q = client.from("linorden").select(lista ? "anyo, orden, linea, descripcion, articulo" : "anyo", { count:"exact", head }).gte("anyo", ANYOS());
+    q = d.f(q); return lista ? q.order("anyo",{ascending:false}).order("orden",{ascending:false}).limit(300) : q;
+  }
+  let q = client.from("ordenes").select(lista ? "anyo, orden, nombre_cli, num_pedido, estado, fecha_prev_montaje, tiendas(nombre)" : "anyo", { count:"exact", head }).gte("anyo", ANYOS());
+  q = d.f(q); return lista ? q.order("anyo",{ascending:false}).order("orden",{ascending:false}).limit(300) : q;
+}
+function pintarTarjetas(id, defs, grupo){
+  Promise.all(defs.map(d => consulta(d, false))).then(res => {
+    document.getElementById(id).innerHTML = defs.map((d,i) => {
+      const n = res[i].error ? "?" : res[i].count, clase = n === 0 ? "ok" : (n === "?" ? "" : d.clase);
+      return '<div class="tarjeta '+clase+'" onclick="verDetalle(\''+grupo+'\','+i+')"><div class="n">'+n+'</div><div class="t">'+d.t+'</div></div>';
+    }).join("");
+  });
+}
+async function verDetalle(grupo, i){
+  const d = (grupo === "r" ? defsR : defsC)[i], dr = document.getElementById("detalle");
+  dr.style.display = "block"; document.getElementById("overlay").style.display = "block";
+  document.getElementById("det_titulo").textContent = d.t;
+  const cuerpo = document.getElementById("det_cuerpo"); cuerpo.innerHTML = '<span class="muted">Cargando...</span>';
+  const { data, count, error } = await consulta(d, true);
+  if (error) { cuerpo.innerHTML = '<span class="muted">Error: '+esc(error.message)+'</span>'; return; }
+  const enlace = o => '<a href="pedidos.html?anyo='+o.anyo+'&orden='+o.orden+'" target="_blank">'+o.anyo+'/'+o.orden+'</a>';
+  let h = "";
+  if (d.tipo === "mon") h = '<table><tr><th>Montador</th></tr>'+data.map(m => '<tr><td>'+esc(m.nombre)+'</td></tr>').join("")+'</table>';
+  else if (d.tipo === "lin") h = '<table><tr><th>Orden</th><th>Línea</th><th>Artículo</th><th>Descripción</th></tr>'+data.map(o => '<tr><td>'+enlace(o)+'</td><td>'+o.linea+'</td><td>'+esc(o.articulo)+'</td><td>'+esc(o.descripcion)+'</td></tr>').join("")+'</table>';
+  else h = '<table><tr><th>Orden</th><th>Cliente</th><th>Tienda</th><th>Referencia</th><th>Estado</th><th>Montaje previsto</th></tr>'+data.map(o => '<tr><td>'+enlace(o)+'</td><td>'+esc(o.nombre_cli)+'</td><td>'+esc(o.tiendas?.nombre)+'</td><td>'+esc(o.num_pedido)+'</td><td>'+esc((o.estado||"").replace(/_/g," "))+'</td><td>'+(o.fecha_prev_montaje?new Date(o.fecha_prev_montaje).toLocaleDateString("es-ES"):"")+'</td></tr>').join("")+'</table>';
+  cuerpo.innerHTML = '<div class="muted" style="margin-bottom:8px">'+count+' en total'+(count > data.length ? ' (se muestran los '+data.length+' más recientes)' : '')+'</div>' + (data.length ? h : '<span class="muted">Nada que mostrar.</span>');
+}
+function cerrarDetalle(){ document.getElementById("detalle").style.display = "none"; document.getElementById("overlay").style.display = "none"; }
+
+/* ---------- Resumen ---------- */
+function cargarResumen(){
+  const hoy = iso(new Date()), ini = iso(semanaIni), fin = iso(new Date(+semanaIni + 7*864e5));
+  defsR = [
+    { t:"En proceso (esperando mercancía)", f:q => q.eq("estado","en_proceso"), clase:"" },
+    { t:"Recepción parcial", f:q => q.eq("estado","recepcionado_parcial"), clase:"" },
+    { t:"Listos para montar", f:q => q.eq("estado","recepcionado_total"), clase:"" },
+    { t:"Agendados", f:q => q.eq("estado","agendado"), clase:"" },
+    { t:"Con incidencia abierta", f:q => q.eq("estado","incidencia"), clase:"aviso" },
+    { t:"Montajes esta semana", f:q => q.gte("fecha_prev_montaje", ini).lt("fecha_prev_montaje", fin), clase:"" },
+    { t:"Montajes pasados sin completar", f:q => q.lt("fecha_prev_montaje", hoy).in("estado",["agendado","recepcionado_total","recepcionado_parcial"]), clase:"aviso" },
+    { t:"Completados sin facturar", f:q => q.eq("estado","completado").eq("tipo_orden",1).or("facturada.is.null,facturada.neq.S"), clase:"" }
+  ];
+  pintarTarjetas("tarjetas", defsR, "r");
+  iniciarFact();
+}
+
+/* ---------- Facturación por tienda ---------- */
+const MESES = ["Enero","Febrero","Marzo","Abril","Mayo","Junio","Julio","Agosto","Septiembre","Octubre","Noviembre","Diciembre"];
+function iniciarFact(){
+  const y = new Date().getFullYear(), sel = document.getElementById("ft_anyo");
+  for (let a = y; a >= 2004; a--) sel.innerHTML += '<option value="'+a+'">'+a+'</option>';
+  cambiaModoFact();
+}
+function cambiaModoFact(){
+  const modo = document.getElementById("ft_modo").value, sub = document.getElementById("ft_sub"), hoy = new Date();
+  document.getElementById("ft_anyo").style.display = modo === "rango" ? "none" : "";
+  document.getElementById("ft_rango_inputs").style.display = modo === "rango" ? "" : "none";
+  sub.style.display = (modo === "trimestre" || modo === "mes") ? "" : "none";
+  if (modo === "trimestre") { sub.innerHTML = '<option value="todos">Todos los trimestres</option>' + [1,2,3,4].map(q => '<option value="'+q+'">'+q+'º trimestre</option>').join(""); sub.value = String(Math.floor(hoy.getMonth()/3)+1); }
+  if (modo === "mes") { sub.innerHTML = '<option value="todos">Todos los meses</option>' + MESES.map((m,i) => '<option value="'+(i+1)+'">'+m+'</option>').join(""); sub.value = String(hoy.getMonth()+1); }
+  if (modo === "rango" && !document.getElementById("ft_d").value) { document.getElementById("ft_d").value = iso(new Date(hoy.getFullYear(), 0, 1)); document.getElementById("ft_h").value = iso(hoy); }
+  cargarFactTiendas();
+}
+function periodosFact(){
+  const modo = document.getElementById("ft_modo").value, y = +document.getElementById("ft_anyo").value, sub = document.getElementById("ft_sub").value, P = [];
+  if (modo === "rango") return [{ et:"Rango", d:new Date(document.getElementById("ft_d").value+"T12:00"), h:new Date(document.getElementById("ft_h").value+"T12:00") }];
+  if (modo === "anyo") return [{ et:String(y), d:new Date(y,0,1), h:new Date(y,11,31) }];
+  if (modo === "trimestre") for (let q = 1; q <= 4; q++) { if (sub === "todos" || +sub === q) P.push({ et:q+"T "+y, d:new Date(y,(q-1)*3,1), h:new Date(y,q*3,0) }); }
+  if (modo === "mes") for (let m = 1; m <= 12; m++) { if (sub === "todos" || +sub === m) P.push({ et:MESES[m-1].slice(0,3)+" "+y, d:new Date(y,m-1,1), h:new Date(y,m,0) }); }
+  return P;
+}
+async function cargarFactTiendas(){
+  const P = periodosFact(), cont = document.getElementById("ft_tabla");
+  if (!P.length || isNaN(+P[0].d) || isNaN(+P[P.length-1].h)) { cont.innerHTML = '<span class="muted">Elige las fechas.</span>'; return; }
+  const desde = iso(P[0].d), hasta = iso(P[P.length-1].h);
+  cont.innerHTML = '<span class="muted">Cargando...</span>';
+  const filas = [];
+  for (let ini = 0; ; ini += 1000) {
+    const { data, error } = await client.from("cabfacturas").select("tienda_id, ffactura, impbruto, impiva, impneto, tiendas!tienda_id(nombre)")
+      .neq("serie", 5).gte("ffactura", desde).lt("ffactura", iso(new Date(+P[P.length-1].h + 864e5))).order("anyo").order("serie").order("factura").range(ini, ini + 999);
+    if (error) { cont.innerHTML = '<span class="muted">Error: '+esc(error.message)+'</span>'; return; }
+    filas.push(...data); if (data.length < 1000) break;
+  }
+  const por = {}, vacio = () => ({ n:0, base:0, iva:0, total:0 });
+  for (const f of filas) {
+    const fd = String(f.ffactura).slice(0,10), i = P.findIndex(p => fd >= iso(p.d) && fd <= iso(p.h)); if (i < 0) continue;
+    const k = f.tienda_id || "sin", r = por[k] ||= { nombre: f.tiendas?.nombre || "(sin tienda enlazada)", per: P.map(vacio), t: vacio() };
+    for (const x of [r.per[i], r.t]) { x.n++; x.base += +f.impbruto || 0; x.iva += +f.impiva || 0; x.total += +f.impneto || 0; }
+  }
+  const lista = Object.values(por).sort((a,b) => b.t.total - a.t.total), eur = n => n.toLocaleString("es-ES",{style:"currency",currency:"EUR"});
+  if (!lista.length) { cont.innerHTML = '<span class="muted">No hay facturas en ese periodo (las proformas de la serie 5 no cuentan).</span>'; return; }
+  const TT = P.map(() => 0); let G = vacio();
+  lista.forEach(r => { r.per.forEach((x,i) => TT[i] += x.total); G.n += r.t.n; G.base += r.t.base; G.iva += r.t.iva; G.total += r.t.total; });
+  if (P.length === 1) {
+    cont.innerHTML = '<table><tr><th>Tienda</th><th>Facturas</th><th>Base</th><th>IVA</th><th>Total</th></tr>'+
+      lista.map(r => '<tr><td>'+esc(r.nombre)+'</td><td>'+r.t.n+'</td><td>'+eur(r.t.base)+'</td><td>'+eur(r.t.iva)+'</td><td>'+eur(r.t.total)+'</td></tr>').join("")+
+      '<tr style="font-weight:700;background:#eff6ff"><td>TOTAL ('+lista.length+' tiendas)</td><td>'+G.n+'</td><td>'+eur(G.base)+'</td><td>'+eur(G.iva)+'</td><td>'+eur(G.total)+'</td></tr></table>';
+  } else {
+    cont.innerHTML = '<div class="muted" style="margin-bottom:6px">Importes con IVA incluido, por tienda y periodo.</div><table><tr><th>Tienda</th>'+P.map(p => '<th>'+p.et+'</th>').join("")+'<th>Total</th></tr>'+
+      lista.map(r => '<tr><td>'+esc(r.nombre)+'</td>'+r.per.map(x => '<td>'+(x.n ? eur(x.total) : '<span class="muted">—</span>')+'</td>').join("")+'<td><b>'+eur(r.t.total)+'</b></td></tr>').join("")+
+      '<tr style="font-weight:700;background:#eff6ff"><td>TOTAL ('+lista.length+' tiendas)</td>'+TT.map(t => '<td>'+eur(t)+'</td>').join("")+'<td>'+eur(G.total)+'</td></tr></table>';
+  }
+}
+
+/* ---------- Usuarios y accesos ---------- */
+async function llamar(cuerpo){
+  const { data, error } = await client.functions.invoke("admin-usuarios", { body: cuerpo });
+  if (error) { let m = error.message; try { m = (await error.context.json()).error || m; } catch(_){} return { error: m }; }
+  return data;
+}
+async function cargarUsuarios(){
+  const r = await llamar({ accion:"listar" }), aviso = document.getElementById("u_aviso");
+  if (r.error) {
+    aviso.style.display = "block";
+    aviso.innerHTML = "<b>No se pudo cargar:</b> " + esc(r.error) + "<br>Si es la primera vez, falta ejecutar el SQL 54 y crear la función <code>admin-usuarios</code> en Supabase.";
+    document.getElementById("u_tabla").innerHTML = ""; return;
+  }
+  aviso.style.display = "none";
+  window._usuarios = r.usuarios; pintarAccesos();
+  // «de baja» (SQL 106): se lee de las tablas de personas; si el SQL aún no está, nadie está de baja
+  const [bd, bs] = await Promise.all([client.from("dependientes").select("user_id, baja_at, baja_email").not("baja_at", "is", null),
+                                       client.from("staff").select("user_id, baja_at, baja_email").not("baja_at", "is", null)]);
+  const bajas = {}; [...(bd.data || []), ...(bs.data || [])].forEach(b => { bajas[b.user_id] = b; });
+  r.usuarios.forEach(x => { x.baja = bajas[x.user_id] || null; });
+  window._lista = r.usuarios.sort((a,b) => (a.tipo+a.nombre).localeCompare(b.tipo+b.nombre));
+  // rellena los desplegables de filtro (conserva lo que estuviera elegido)
+  const rellena = (id, valores, vacio) => { const el = document.getElementById(id), v = el.value; el.innerHTML = '<option value="">'+vacio+'</option>' + [...new Set(valores)].filter(Boolean).sort((a,b) => a.localeCompare(b)).map(x => '<option>'+esc(x)+'</option>').join(""); el.value = v; };
+  rellena("uf_tienda", window._lista.flatMap(x => [x.tienda, ...(x.tiendas_extra||[]).map(t => t.nombre)]), "Todas las tiendas");
+  rellena("uf_tipo", window._lista.map(x => x.tipo), "Todos los tipos");
+  pintarUsuarios();
+}
+function pintarUsuarios(){
+  const q = normBusq(document.getElementById("uf_buscar").value), t = document.getElementById("uf_tienda").value,
+        tp = document.getElementById("uf_tipo").value, es = document.getElementById("uf_estado").value;
+  const f = (window._lista || []).filter(x =>
+    (!q || normBusqDato((x.nombre||"") + " " + (x.email||"") + " " + (x.montador||"")).includes(q)) &&
+    (!t || x.tienda === t || (x.tiendas_extra||[]).some(e => e.nombre === t)) &&
+    (!tp || x.tipo === tp) &&
+    (es === "x" ? !!x.baja : (!x.baja && (!es || (es === "b") === !!x.bloqueado))));
+  document.getElementById("uf_cuenta").textContent = f.length + " de " + (window._lista || []).length;
+  let h = "<table><tr><th>Nombre</th><th>Email</th><th>Tipo</th><th>Tienda</th><th>Último acceso</th><th>Estado</th><th></th></tr>";
+  for (const x of f) h += '<tr class="'+(x.bloqueado?'sin':'con')+'"><td>'+esc(x.nombre)+(x.montador?' <span class="muted">('+esc(x.montador)+')</span>':'')+'</td><td>'+esc(x.email)+'</td><td>'+esc(x.tipo)+'</td><td>'+esc(x.tienda || '')+((x.tiendas_extra||[]).length ? ' <span class="muted">+ '+x.tiendas_extra.map(t => esc(t.nombre)).join(', ')+'</span>' : '')+'</td><td>'+(x.ultimo_acceso?new Date(x.ultimo_acceso).toLocaleString("es-ES"):'<span class="muted">Nunca</span>')+'</td><td>'+(x.baja?'Dado de baja':(x.bloqueado?'Bloqueado':'Activo'))+'</td><td>'+(x.baja
+      ? '<button class="secondary" onclick="devolverAcceso(\''+x.user_id+'\')">Devolver acceso</button>'
+      : '<button class="secondary" onclick="editarUsuario(\''+x.user_id+'\')">Editar</button> <button class="secondary" onclick="cambiarBloqueo(\''+x.user_id+'\','+x.bloqueado+')">'+(x.bloqueado?'Desbloquear':'Bloquear')+'</button> <button class="secondary" onclick="cambiarPass(\''+x.user_id+'\')">Contraseña</button> <button class="secondary" style="color:#b91c1c" onclick="quitarAcceso(\''+x.user_id+'\')">Quitar acceso</button>')+'</td></tr>';
+  document.getElementById("u_tabla").innerHTML = h + "</table>";
+}
+async function cambiarBloqueo(id, bloqueado){
+  if (!bloqueado && !confirm("¿Bloquear esta cuenta? No podrá entrar hasta que la desbloquees.")) return;
+  const r = await llamar({ accion: bloqueado ? "desbloquear" : "bloquear", user_id:id });
+  if (r.error) alert(r.error); else cargarUsuarios();
+}
+async function quitarAcceso(id){
+  const x = (window._lista || []).find(u => u.user_id === id); if (!x) return;
+  if (!confirm("¿Quitar el acceso a " + (x.nombre || x.email) + "?\n\n• Ya no podrá entrar a la web y su email queda libre.\n• Dejará de salir como activo en la tienda.\n• NO se borra a la persona ni sus pedidos: siguen con su nombre.\n\nSe puede deshacer con «Devolver acceso».")) return;
+  const r = await client.rpc("quitar_acceso", { p_user_id: id });
+  if (r.error) alert(r.error.message + (/function|schema cache/i.test(r.error.message) ? "\n\nFalta ejecutar el SQL 106 en Supabase." : "")); else cargarUsuarios();
+}
+async function devolverAcceso(id){
+  const x = (window._lista || []).find(u => u.user_id === id); if (!x) return;
+  const email = prompt("Email con el que volverá a entrar:", (x.baja && x.baja.baja_email) || ""); if (email === null) return;
+  const r = await client.rpc("devolver_acceso", { p_user_id: id, p_email: email });
+  if (r.error) alert(r.error.message); else cargarUsuarios();
+}
+async function cambiarPass(id){
+  const p = prompt("Nueva contraseña (mínimo 10 caracteres):"); if (!p) return;
+  const r = await llamar({ accion:"password", user_id:id, password:p });
+  alert(r.error || "Contraseña cambiada.");
+}
+async function abrirNuevo(){ document.getElementById("u_nuevo").style.display = "block"; cambiaTipo(); }
+let tiendasCache = null;
+// Buscadores de tienda: solo tiendas activas (tiendas_activas.js); si ninguna activa coincide, se enseñan todas las que coinciden
+let tiendasActAdmin = null;
+function preferirActivas(l){ const a = soloTiendasActivas(l, tiendasActAdmin); return a.length ? a : l; }
+const norm = t => String(t||"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase();
+async function cambiaTipo(){
+  const t = document.getElementById("n_tipo").value, sel = document.getElementById("n_vinculo"), esTienda = (t === "dependiente" || t === "admin_tienda");
+  document.getElementById("n_tienda_caja").style.display = esTienda ? "" : "none";
+  sel.style.display = (t === "montador" || esTienda) ? "" : "none";
+  if (t === "montador") {
+    const { data } = await client.from("montadores").select("id, nombre").eq("activo", true).eq("especial", false).is("staff_user_id", null).order("nombre");
+    sel.innerHTML = '<option value="">¿Qué montador?</option>' + (data||[]).map(m => '<option value="'+m.id+'" data-n="'+esc(m.nombre)+'">'+esc(m.nombre)+'</option>').join("");
+  } else if (esTienda) {
+    document.getElementById("n_tienda_res").style.display = "none"; cargaDependientes();
+  }
+}
+async function filtrarTiendas(){
+  if (!tiendasCache) { const { data } = await client.from("tiendas").select("id, nombre").order("nombre"); tiendasCache = data || []; tiendasActAdmin = await idsTiendasActivas(client); }
+  const inp = document.getElementById("n_tienda_buscar"), res = document.getElementById("n_tienda_res");
+  document.getElementById("n_tienda").value = ""; inp.style.borderColor = "";
+  const q = norm(inp.value).split(" ").filter(Boolean);
+  const l = preferirActivas(tiendasCache.filter(x => q.every(p => norm(x.nombre).includes(p))));
+  res.innerHTML = l.slice(0, 40).map(x => '<div class="opt" data-id="'+x.id+'" style="padding:8px 10px;cursor:pointer;border-bottom:1px solid #eaf2ff">'+esc(x.nombre)+'</div>').join("")
+    + (l.length > 40 ? '<div class="muted" style="padding:6px 10px">Hay '+l.length+' coincidencias; escribe más para afinar.</div>' : "")
+    + (!l.length ? '<div class="muted" style="padding:8px 10px">Ninguna tienda coincide.</div>' : "");
+  res.style.display = "block";
+  res.querySelectorAll(".opt").forEach(d => d.onmousedown = () => elegirTienda(d.dataset.id, d.textContent));
+  cargaDependientes();
+}
+function elegirTienda(id, nombre){
+  document.getElementById("n_tienda").value = id;
+  const inp = document.getElementById("n_tienda_buscar"); inp.value = nombre; inp.style.borderColor = "#16a34a";
+  document.getElementById("n_tienda_res").style.display = "none";
+  cargaDependientes();
+}
+document.addEventListener("click", e => { if (!e.target.closest("#n_tienda_caja")) { const r = document.getElementById("n_tienda_res"); if (r) r.style.display = "none"; } });
+async function cargaDependientes(){
+  const tid = document.getElementById("n_tienda").value, sel = document.getElementById("n_vinculo");
+  if (!tid) { sel.innerHTML = '<option value="">Primero elige la tienda</option>'; return; }
+  const { data } = await client.from("dependientes").select("id, nombre").eq("tienda_id", tid).is("user_id", null).order("nombre");
+  sel.innerHTML = '<option value="">+ Dependiente nuevo (usa el nombre de al lado)</option>' + (data||[]).map(m => '<option value="'+m.id+'" data-n="'+esc(m.nombre)+'">'+esc(m.nombre)+'</option>').join("");
+}
+async function crearCuenta(){
+  const t = document.getElementById("n_tipo").value, v = document.getElementById("n_vinculo");
+  let nombre = document.getElementById("n_nombre").value.trim();
+  if (!nombre && v.selectedOptions[0]) nombre = v.selectedOptions[0].dataset.n || "";
+  const esTienda = (t === "dependiente" || t === "admin_tienda"), tienda = document.getElementById("n_tienda").value;
+  if (esTienda && !tienda) { alert("Primero elige la tienda a la que das acceso."); return; }
+  const r = await llamar({ accion:"crear", tipo:t, tienda_id: esTienda ? tienda : undefined, nombre, email:document.getElementById("n_email").value, password:document.getElementById("n_pass").value,
+    montador_id: t==="montador" ? v.value : undefined, dependiente_id: esTienda ? (v.value || undefined) : undefined });
+  if (r.error) { alert(r.error); return; }
+  ["n_nombre","n_email","n_pass"].forEach(i => document.getElementById(i).value = "");
+  document.getElementById("u_nuevo").style.display = "none"; cargarUsuarios();
+}
+
+/* ---------- Editar permisos de una cuenta ---------- */
+function cerrarEditor(){ document.getElementById("editor").style.display = "none"; document.getElementById("overlay").style.display = "none"; }
+async function editarUsuario(id){
+  const x = (window._lista || []).find(u => u.user_id === id); if (!x) return;
+  document.getElementById("editor").style.display = "block"; document.getElementById("overlay").style.display = "block";
+  document.getElementById("ed_titulo").textContent = "Editar: " + (x.nombre || x.email);
+  const cb = (i, t, v, ayuda) => '<label style="display:block;margin:10px 0"><input type="checkbox" id="'+i+'" '+(v?'checked':'')+'> <b>'+t+'</b>'+(ayuda?'<br><span class="muted">'+ayuda+'</span>':'')+'</label>';
+  let f = '<div class="muted">'+esc(x.email)+' · '+esc(x.tipo)+'</div><label class="muted">Nombre</label><br><input id="ed_nombre" value="'+esc(x.nombre)+'" style="width:100%;margin-bottom:6px">';
+  if (x.es_staff) {
+    const { data: mons } = await client.from("montadores").select("id, nombre").eq("activo", true).eq("especial", false).order("nombre");
+    f += cb("ed_admin","Superusuario",x.es_admin,"Entra en este panel y puede crear cuentas y cambiar permisos. Ve todo.")+
+         cb("ed_montador","Es montador",x.es_montador,"Aparece como montador y se le pueden asignar montajes.")+
+         '<div style="margin-left:22px"><select id="ed_montador_id"><option value="">— ¿Qué montador? —</option>'+(mons||[]).map(m => '<option value="'+m.id+'" '+(m.id===x.montador_id?'selected':'')+'>'+esc(m.nombre)+'</option>').join("")+'</select></div>'+
+         cb("ed_solo_mont","Solo ve sus montajes",x.solo_montajes,"Restringido: no ve órdenes, tiendas ni facturas, solo lo suyo.")+
+         cb("ed_solo_deca","Solo DeCA",x.solo_deca,"Restringido: solo la pantalla de DeCA.")+
+         '<div class="muted">Sin ninguna marca = personal de oficina/almacén con acceso normal.</div>';
+  }
+  if (x.es_dependiente) {
+    f += cb("ed_admin_tienda","Administrador de tienda",x.es_admin_tienda,"Ve todas las órdenes y facturas de su tienda y gestiona a sus dependientes. Sin marcar, solo ve sus propios pedidos.")+
+      '<div style="margin:10px 0"><span class="muted">Tienda actual: <b>'+esc(x.tienda||"—")+'</b></span><br>'+
+      '<span style="position:relative;display:inline-block"><input id="ed_tienda_buscar" placeholder="Cambiar de tienda: escribe para buscar..." oninput="filtrarTiendasEd()" onfocus="filtrarTiendasEd()" autocomplete="off" style="width:330px"><input type="hidden" id="ed_tienda">'+
+      '<div id="ed_tienda_res" style="display:none;position:absolute;top:100%;left:0;z-index:50;background:#fff;border:1px solid #93c5fd;border-radius:6px;max-height:240px;overflow:auto;width:360px"></div></span></div>'+
+      '<div style="margin:10px 0"><b>Tiendas adicionales</b> <span class="muted">(solo cuenta si es administrador de tienda)</span><div id="ed_extras" style="margin:6px 0"></div>'+
+      '<span style="position:relative;display:inline-block"><input id="ed_extra_buscar" placeholder="Añadir otra tienda: escribe para buscar..." oninput="filtrarExtra()" onfocus="filtrarExtra()" autocomplete="off" style="width:330px">'+
+      '<div id="ed_extra_res" style="display:none;position:absolute;top:100%;left:0;z-index:50;background:#fff;border:1px solid #93c5fd;border-radius:6px;max-height:240px;overflow:auto;width:360px"></div></span></div>';
+  }
+  edExtras = (x.tiendas_extra || []).map(t => ({ id:t.id, nombre:t.nombre }));
+  f += '<button style="margin-top:10px" onclick="guardarEdicion(\''+id+'\')">Guardar cambios</button>';
+  document.getElementById("ed_cuerpo").innerHTML = f;
+  pintarExtras();
+}
+let edExtras = [];
+function pintarExtras(){
+  const c = document.getElementById("ed_extras"); if (!c) return;
+  c.innerHTML = edExtras.length ? edExtras.map((t,i) => '<span class="chip">'+esc(t.nombre)+'<button title="Quitar" onclick="edExtras.splice('+i+',1);pintarExtras()">×</button></span>').join("") : '<span class="muted">Ninguna.</span>';
+}
+async function filtrarExtra(){
+  if (!tiendasCache) { const { data } = await client.from("tiendas").select("id, nombre").order("nombre"); tiendasCache = data || []; tiendasActAdmin = await idsTiendasActivas(client); }
+  const inp = document.getElementById("ed_extra_buscar"), res = document.getElementById("ed_extra_res");
+  const q = norm(inp.value).split(" ").filter(Boolean), l = preferirActivas(tiendasCache.filter(x => q.every(p => norm(x.nombre).includes(p)) && !edExtras.some(e => e.id === x.id)));
+  res.innerHTML = l.slice(0,40).map(x => '<div class="opt" data-id="'+x.id+'" style="padding:8px 10px;cursor:pointer;border-bottom:1px solid #eaf2ff">'+esc(x.nombre)+'</div>').join("") + (!l.length ? '<div class="muted" style="padding:8px">Ninguna coincide.</div>' : "");
+  res.style.display = "block";
+  res.querySelectorAll(".opt").forEach(d => d.onmousedown = () => { edExtras.push({ id:d.dataset.id, nombre:d.textContent }); inp.value = ""; res.style.display = "none"; pintarExtras(); });
+}
+async function filtrarTiendasEd(){
+  if (!tiendasCache) { const { data } = await client.from("tiendas").select("id, nombre").order("nombre"); tiendasCache = data || []; tiendasActAdmin = await idsTiendasActivas(client); }
+  const inp = document.getElementById("ed_tienda_buscar"), res = document.getElementById("ed_tienda_res");
+  document.getElementById("ed_tienda").value = ""; inp.style.borderColor = "";
+  const q = norm(inp.value).split(" ").filter(Boolean), l = preferirActivas(tiendasCache.filter(x => q.every(p => norm(x.nombre).includes(p))));
+  res.innerHTML = l.slice(0,40).map(x => '<div class="opt" data-id="'+x.id+'" style="padding:8px 10px;cursor:pointer;border-bottom:1px solid #eaf2ff">'+esc(x.nombre)+'</div>').join("") + (!l.length ? '<div class="muted" style="padding:8px">Ninguna coincide.</div>' : "");
+  res.style.display = "block";
+  res.querySelectorAll(".opt").forEach(d => d.onmousedown = () => { document.getElementById("ed_tienda").value = d.dataset.id; inp.value = d.textContent; inp.style.borderColor = "#16a34a"; res.style.display = "none"; });
+}
+async function guardarEdicion(id){
+  const x = (window._lista || []).find(u => u.user_id === id), g = i => document.getElementById(i), cuerpo = { accion:"editar", user_id:id, nombre:g("ed_nombre").value };
+  if (x.es_staff) {
+    cuerpo.es_admin = g("ed_admin").checked; cuerpo.es_montador = g("ed_montador").checked; cuerpo.solo_montajes = g("ed_solo_mont").checked; cuerpo.solo_deca = g("ed_solo_deca").checked;
+    if (cuerpo.es_montador && !g("ed_montador_id").value && !x.montador_id) { alert("Elige a qué montador corresponde."); return; }
+    cuerpo.montador_id = cuerpo.es_montador ? (g("ed_montador_id").value || x.montador_id) : null;
+    if (cuerpo.es_admin !== x.es_admin && !confirm(cuerpo.es_admin ? "¿Dar acceso de SUPERUSUARIO a esta cuenta?" : "¿Quitar el acceso de superusuario?")) return;
+  }
+  if (x.es_dependiente) { cuerpo.es_admin_tienda = g("ed_admin_tienda").checked; if (g("ed_tienda").value) cuerpo.tienda_id = g("ed_tienda").value; cuerpo.tiendas_extra = edExtras.map(t => t.id); }
+  const r = await llamar(cuerpo);
+  if (r.error) { alert(r.error); return; }
+  cerrarEditor(); cargarUsuarios();
+}
+
+/* ---------- Control del sistema ---------- */
+function cargarControl(){
+  const hoy = iso(new Date());
+  defsC = [
+    { t:"Órdenes sin tienda asignada", f:q => q.is("tienda_id", null), clase:"aviso" },
+    { t:"Órdenes sin nombre de cliente", f:q => q.or("nombre_cli.is.null,nombre_cli.eq."), clase:"aviso" },
+    { t:"Completadas sin fecha de montaje", f:q => q.eq("estado","completado").is("fecha_montaje", null), clase:"aviso" },
+    { t:"Montajes pasados sin completar", f:q => q.lt("fecha_prev_montaje", hoy).in("estado",["agendado","recepcionado_total","recepcionado_parcial"]), clase:"aviso" },
+    { t:"Líneas sin fabricante", tipo:"lin", f:q => q.is("proveedor", null), clase:"aviso" },
+    { t:"Órdenes con incidencia abierta", f:q => q.eq("estado","incidencia"), clase:"" },
+    { t:"Montadores activos sin cuenta", tipo:"mon", f:q => q.eq("activo", true).eq("especial", false).is("staff_user_id", null), clase:"" }
+  ];
+  pintarTarjetas("c_avisos", defsC, "c");
+}
+function pintarAccesos(){
+  const u = window._usuarios || [], lim = Date.now() - 30*864e5;
+  const inact = u.filter(x => !x.bloqueado && (!x.ultimo_acceso || new Date(x.ultimo_acceso).getTime() < lim));
+  const rec = u.filter(x => x.ultimo_acceso).sort((a,b) => b.ultimo_acceso.localeCompare(a.ultimo_acceso)).slice(0,10);
+  const li = (x,t) => '<li>'+esc(x.nombre || x.email)+' <span class="muted">· '+esc(x.tipo)+(t?' · '+t:'')+'</span></li>';
+  document.getElementById("c_accesos").innerHTML =
+    '<div class="caja" style="margin-bottom:12px"><b>Últimos accesos</b><ul>'+rec.map(x => li(x, new Date(x.ultimo_acceso).toLocaleString("es-ES"))).join("")+'</ul></div>'+
+    '<div class="caja"><b>Cuentas activas sin entrar en 30 días ('+inact.length+')</b><ul>'+inact.map(x => li(x, x.ultimo_acceso ? "último: "+new Date(x.ultimo_acceso).toLocaleDateString("es-ES") : "nunca")).join("")+'</ul></div>';
+}
+iniciar();
+</script>
+<div style="position:fixed;left:0;right:0;bottom:0;z-index:2147483647;background:#ea580c;color:#fff;font:700 12px/1.6 sans-serif;text-align:center;pointer-events:none;opacity:.92">BASE DE PRUEBAS · datos inventados · aquí se puede probar sin miedo</div></body>
+</html>

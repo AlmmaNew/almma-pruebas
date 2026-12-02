@@ -1,0 +1,343 @@
+<!doctype html><html lang="es"><head><meta charset="utf-8"><title>ALMMA - Guía para almacén y oficina</title><meta name="viewport" content="width=device-width,initial-scale=1"><style>
+body{font-family:-apple-system,Segoe UI,Arial,sans-serif;max-width:780px;margin:30px auto;padding:0 20px;color:#1f2937;line-height:1.55}
+h1{color:#1e3a8a;border-bottom:3px solid #1e3a8a;padding-bottom:8px}
+h2{color:#1e3a8a;margin-top:32px;border-bottom:1px solid #d1d5db;padding-bottom:4px}
+h3{margin-bottom:4px}
+.aviso{background:#fef9c3;border-left:4px solid #ca8a04;padding:8px 12px;margin:12px 0}
+.ok{background:#ecfdf5;border-left:4px solid #059669;padding:8px 12px;margin:12px 0}
+table{border-collapse:collapse;width:100%;margin:10px 0}td,th{border:1px solid #d1d5db;padding:6px 10px;text-align:left;vertical-align:top}th{background:#f3f4f6}
+code{background:#f3f4f6;padding:1px 5px;border-radius:4px}
+@media print{.noprint{display:none}body{margin:0}h2{page-break-after:avoid}}
+</style><script src="volver.js" defer></script>
+</head><body>
+<p class="noprint"><a href="inicio.html">&larr; Volver al inicio</a> · <a href="#" onclick="window.print();return false">🖨 Imprimir / guardar PDF</a></p>
+<h1>ALMMA — Guía para almacén y oficina (staff)</h1>
+<p>Esta guía explica el trabajo diario: <b>recibir mercancía, seguir los pedidos, preparar rutas y resolver incidencias</b>. Se entra en <b>almma.es</b> con tu email y contraseña. La pantalla de inicio <b>«¿Qué quieres hacer?»</b> tiene un botón por cada tarea.</p>
+
+<div class="ok">En todas las pantallas (menos el Inicio) está, arriba en la barra de botones, <b>← Volver</b>: te lleva a la pantalla en la que estabas antes (como la flecha de atrás del navegador). Si no hay pantalla anterior (por ejemplo, si la abriste en una pestaña nueva), te lleva al Inicio. <b>🏠 Inicio</b> sigue estando al lado.</div>
+
+<h2>El ciclo de un pedido</h2>
+<ol>
+<li>La <b>tienda</b> crea el pedido.</li>
+<li>El <b>almacén</b> recibe la mercancía y la registra → el pedido pasa solo a «recepcionado parcial» o «total».</li>
+<li>La <b>oficina</b> planifica el montaje en <b>📍 Planificar montajes</b>, avisa al cliente y, cuando confirma → «agendado».</li>
+<li>El <b>montador</b> monta, sube fotos y recoge la firma del cliente → «completado» y queda pendiente de facturar.</li>
+</ol>
+
+<h2>1. Entrada de mercancía por albarán (lo principal del almacén)</h2>
+<p>Botón <b>📄 Entrada por albarán</b>. Sirve para registrar lo que llega leyendo el albarán del fabricante con IA.</p>
+<ol>
+<li>Pulsa <b>⬆ Subir fotos o PDF de albaranes</b> y sube las fotos (una por albarán, bien enfocada y entera).</li>
+<li>Aparecen en <b>«Albaranes por confirmar»</b>. Abre uno: ALMMA propone a qué <b>orden</b> corresponde cada línea.</li>
+<li>Revisa lo propuesto (cliente, nº de pedido, fabricante, cantidades, bultos, ubicación). Con <b>👁 Ver orden</b> compruebas la orden.
+ <ul>
+ <li><b>Usar esta</b> / <b>Añadir también</b>: elige la orden correcta.</li>
+ <li><b>Buscar a mano</b>: si no la encuentra. <b>Crear orden nueva</b> si no existe (pide tienda, cliente, nº pedido, tipo de orden).</li>
+ <li><b>Añadir como línea nueva</b>: si el albarán trae algo que no estaba en el pedido.</li>
+ <li><b>Unir seleccionadas</b>: cuando dos líneas son lo mismo.</li>
+ <li><b>🧩 Juntar en una línea</b>: cuando el albarán trae el pedido desglosado (módulo cajones, módulo puertas, vitrina…) y en la orden lo quieres en una sola línea.
+ Marca esas líneas del albarán (con <b>Marcar todas</b> van todas de golpe), escribe el nombre (por ejemplo «Composición comedor») y la cantidad, y pulsa <b>🧩 Juntar en una línea</b>.
+ Sirve para la orden nueva y para una orden que ya existía; la línea se crea al pulsar <b>✔ Todo correcto: registrar entrada</b>. Las líneas de la orden nueva que se quedan «sin casar» no se crean.</li>
+ </ul></li>
+<li>Si un albarán trae mercancía de <b>varios clientes</b>, usa «Este albarán es de varios clientes: repartir las líneas» y asigna cada línea a su cliente.</li>
+<li>Cuando todo esté bien, pulsa <b>✔ Todo correcto: registrar entrada</b>. La orden sube de estado automáticamente.</li>
+</ol>
+<div class="aviso"><b>Importante:</b> la IA ayuda pero se equivoca a veces. Mira siempre el cliente y las cantidades antes de registrar. Si dudas, pulsa <b>Dejar para después</b>.</div>
+<ul>
+<li><b>Descartar lectura</b>: lo borra de la lista de pendientes. Se puede recuperar en <b>🗑 Ver descartados → Recuperar</b>.</li>
+<li><b>↩ Deshacer</b>: vuelve atrás el último paso.</li>
+</ul>
+
+<h2>2. Entrada a mano y consultas de almacén</h2>
+<p>Botón <b>📦 Consulta almacén</b> (pantalla «Recepción»). Tiene tres pestañas:</p>
+<table>
+<tr><th>Pestaña</th><th>Para qué</th></tr>
+<tr><td>Últimas entradas registradas</td><td>Ver lo último que se ha dado de entrada.</td></tr>
+<tr><td>Albaranes del día</td><td>Los albaranes subidos hoy, quién los subió y quién los procesó. «Ver albarán» abre el original.</td></tr>
+<tr><td>Albaranes por tienda</td><td>Albaranes confirmados filtrables por tienda y fechas. Marca los que quieras y pulsa <b>⬇ Descargar seleccionados (PDF)</b> o <b>✉ Preparar correo</b> para enviárselos a la tienda.</td></tr>
+</table>
+<h3>Dar entrada sin albarán</h3>
+<ol>
+<li>Escribe la <b>referencia de pedido</b> y pulsa <b>Buscar</b> (si no existe, <b>Crear como orden nueva</b>).</li>
+<li>En «Entrada para la orden…» marca lo recibido: <b>cantidad recibida</b>, o <b>Marcar recibida</b> en cada línea.</li>
+<li>Para algo extra, <b>+ Añadir línea</b> (almacén, fecha de entrada, fabricante, descripción, cantidad, ubicación, bultos, albarán).</li>
+<li><b>Guardar cambios</b>.</li>
+</ol>
+<div class="ok">El buscador mira solo los <b>últimos 4 años</b>. Si no encuentras algo antiguo, marca <b>«Incluir años anteriores»</b>.</div>
+<div class="aviso"><b>Listas de tiendas más cortas.</b> En todas las pantallas de la oficina (Órdenes, Planificar, Recepción, Incidencias, Devoluciones, Facturas, Sistema y Administración), los desplegables y buscadores de tienda solo enseñan las <b>tiendas activas</b> (unas 30): las que han mandado <b>alguna orden en los últimos 3 meses</b> o se han dado de alta hace menos de 2 meses. Salen por orden alfabético. Las órdenes de las tiendas antiguas no se pierden: salen con «Todas las tiendas» o buscando por nº, cliente…
+Si alguna vez necesitas una tienda antigua: en <b>Nueva orden</b> marca <b>«Incluir tiendas antiguas»</b>; en <b>Sistema → Tiendas</b>, <b>«Ver antiguas»</b>; en Administración, si escribes su nombre y no hay ninguna activa que coincida, salen las antiguas. La tienda que ya tiene una orden o un vendedor sigue saliendo aunque sea antigua. En el buscador de <b>Órdenes</b>, el desplegable «Tienda» tiene las activas arriba y, debajo, todas las demás con las que hemos trabajado alguna vez (ver la sección 3).</div>
+
+<h2>3. Órdenes (oficina)</h2>
+<p>Botón <b>📋 Órdenes</b>. Es la pantalla más completa.</p>
+<p><b>Buscar órdenes:</b> rellena uno o varios recuadros de arriba y pulsa <b>Buscar</b>: año, orden, cliente, teléfono, <b>dirección</b>, <b>población</b>, referencia de pedido, tienda, estado, importe o fechas de montaje previsto. En <b>Dirección</b> escribe el nombre de la calle (o el principio de sus palabras) y, si quieres, el número: «colon 12» encuentra «C/ Colón, 12», pero no Barcelona ni Marcelino. Da igual escribir «calle», «c/» o «avda.», y las tildes y mayúsculas no importan. <b>Población</b> funciona igual. En <b>Tienda</b> salen arriba las que trabajan ahora con nosotros («Trabajando ahora») y debajo <b>todas las que han trabajado con nosotros alguna vez</b> («Han trabajado con nosotros antes»); al elegir una de estas se marca sola «Incluir años anteriores», para que salgan también sus órdenes viejas. En la lista de resultados se ven la dirección y la población de cada orden.</p>
+<p>Al pulsar una orden se abre su ficha:</p>
+<ul>
+<li><b>Arriba, el resumen</b>: nº de orden, <b>estado</b> (con su color en la raya de arriba), si está facturada o pendiente de facturar, el <b>nombre del cliente</b> en grande, la dirección (al pulsarla se abre en Google Maps), los teléfonos (se pueden pulsar para llamar desde el móvil), la tienda y la referencia.</li>
+<li>Debajo, <b>cuatro pasos</b> con una barra que se va llenando: <b>Pedido</b> (fecha de alta), <b>Mercancía</b> (prevista, parte recibida o recibida), <b>Cita</b> (fecha, hora y equipo; si hay una cita de Planificar montajes que el cliente aún no ha confirmado, sale a medias en naranja con «Propuesta, sin avisar» o «📲 Avisado, sin confirmar») y <b>Montaje</b> (montada y cuándo). De un vistazo se ve en qué punto está.</li>
+</ul>
+<p>Los datos están repartidos en pestañas:</p>
+<table>
+<tr><th>Pestaña</th><th>Qué contiene</th></tr>
+<tr><td>👤 Cliente</td><td>Nombre, dirección (con los km desde la tienda), localidad, provincia, DNI y teléfonos.</td></tr>
+<tr><td>🏬 Pedido</td><td>Tienda, dependiente, referencia, tipo de orden, situación, fechas de recepción, bultos y peso. El recuadro <b>🚚 Entrega 24h–48h</b> (ver más abajo). Abajo del todo, el botón <b>🗑 Eliminar esta orden</b> (aparte, para no pulsarlo sin querer; pide escribir el número de orden para confirmar).</td></tr>
+<tr><td>⚡ Urgente</td><td>Para marcar el pedido como <b>urgente</b> y apuntar el motivo (ver más abajo). Si lo está, la pestaña sale en naranja y arriba, junto al estado, pone <b>⚡ URGENTE</b>.</td></tr>
+<tr><td>📦 Líneas</td><td>Artículos del pedido, cantidades, importes. <b>📄 Completar con pedido de la tienda</b>: sube el PDF o la foto del pedido y sale una ventana que compara: <b>datos del cliente</b> (✓ coincide; «Falta en la orden» se rellena; <b>⚠ No coincide</b> → eliges si se queda el de la orden o el del documento) y <b>mercancía</b> con casillas (<b>Nueva</b> marcada, <b>Ya está en la orden</b> sin marcar; «Ninguna (dejarlo así)» no añade nada). <b>💾 Guardar en la orden</b> aplica lo elegido y guarda el documento. Si la orden estaba <b>Recepcionada</b> y se añade mercancía, pasa a <b>Recepción parcial</b>.</td></tr>
+<tr><td>🔧 Montaje</td><td>Montaje previsto y realizado, equipo de montadores, <b>servicios adicionales del montador</b> (agujeros, cortes, recogidas…), <b>instrucciones de montaje</b>, <b>fotos y vídeos</b> (se pueden subir desde aquí) y firma. La <b>fecha y hora del montaje realizado</b> están <b>bloqueadas</b>: se ponen solas con la firma del cliente. Si se ha montado <b>sin firma</b> (por ejemplo, Menut), pulsa <b>🔒 Poner fecha a mano</b>, confirma y graba; no admite fechas futuras. Cuando la orden ya está completada con su fecha, no se puede cambiar. La <b>fecha prevista</b> se pone como siempre. <b>⏱ Tiempo total de la orden</b>: si el conjunto no tarda lo mismo que la suma de sus artículos (colchón con canapé, mesa con sillas…), elige aquí el tiempo de toda la orden; se guarda al elegirlo y manda en Planificar montajes. «Suma de los artículos» lo quita.</td></tr>
+<tr><td>💶 Importes</td><td>Importe total, entrega a cuenta, pendiente, forma de cobro, facturación, y textos de factura y albarán.</td></tr>
+<tr><td>📝 Observaciones</td><td>Notas internas.</td></tr>
+<tr><td>📎 Documentos</td><td>PDF o fotos del pedido y lo que se quiera adjuntar.</td></tr>
+<tr><td>⚠️ Incidencias</td><td>Problemas abiertos y su evolución.</td></tr>
+<tr><td>📞 Llamadas</td><td>Registro de llamadas, WhatsApp y emails con el cliente.</td></tr>
+<tr><td>💬 Chat tienda / 🔔 Avisos tienda</td><td>Mensajes con la tienda y avisos de «se puede agendar» / «orden completa».</td></tr>
+<tr><td>🕘 Historial</td><td>Todas las órdenes relacionadas (de la que viene y en las que continúa, de la más antigua a la más nueva), cada una con sus observaciones e incidencias, todo junto en la misma pestaña. Pulsa el número de otra orden para abrirla.</td></tr>
+</table>
+<div class="ok">En <b>Cliente</b>, <b>Pedido</b>, <b>Montaje</b> e <b>Importes</b> sale abajo el botón <b>💾 Grabar cambios</b>: graba lo de las cuatro pestañas de una vez, así que puedes tocar varias y grabar al final.<br>
+La ficha sale al momento de pulsar la orden. Las líneas, fotos, documentos e historial tardan un instante más (pone «Cargando…»), y el botón <b>💾 Grabar cambios</b> se activa cuando ya ha cargado todo.</div>
+<ul>
+<li><b>Nueva orden desde un PDF</b>: si el cliente ya tiene una orden abierta (sin montar) en esa tienda, al pulsar crear sale un aviso con sus órdenes. <b>Crear una orden nueva (otra compra)</b> sigue como siempre; <b>Completar la orden …</b> no crea nada nuevo y abre la misma ventana de comparar que «Completar con pedido de la tienda» (datos campo a campo y mercancía con casillas). Las tiendas tienen el mismo aviso al subir su pedido; a ellas no les deja tocar lo que ya está <b>recibido en el almacén</b>.</li>
+<li><b>⚠ La tienda ha cambiado una orden que ya estaba agendada</b>: recuadro <b>rojo</b> arriba de todo (y dentro de la ficha de esa orden) cuando una tienda cambia datos o añade mercancía a una orden agendada. Dice qué cambió (antes → ahora), quién, cuándo y la cita que tenía. Revisa la cita y pulsa <b>✔ Marcar visto</b>; abrir la orden <b>no</b> lo quita.</li>
+<li>Arriba, un desplegable <b>«Órdenes con servicios adicionales»</b> avisa de lo que el montador ha hecho de más (agujeros, cortes…). Desaparece al abrir la orden o pulsar <b>«Marcar visto»</b>. No genera factura solo.</li>
+<li>El <b>chat</b> con la tienda aparece en la orden; un 💬 rojo indica mensajes sin leer.</li>
+<li>Arriba, otro desplegable azul, <b>«🚚 Entregas 24h–48h en marcha»</b>, enseña las que están esperando respuesta de la tienda y las confirmadas que aún no se han montado, con las horas que quedan (en rojo, las que se han pasado de plazo).</li>
+</ul>
+<h3>⬆ Subir fotos y vídeos a una orden</h3>
+<p>En la ficha, pestaña <b>🔧 Montaje</b>, recuadro «Fotos, vídeos y firma del montaje». Funciona igual en el ordenador y en el móvil:</p>
+<ol>
+<li>Elige qué es (<b>Otra</b>, <b>Entrega</b> o <b>Incidencia</b>) y, si quieres, escribe un comentario.</li>
+<li>Pulsa <b>⬆ Subir fotos o vídeos</b> y elige los archivos: del ordenador, o de la <b>fototeca</b> o la cámara del móvil. Puedes elegir varios a la vez.</li>
+<li>Espera a que ponga <b>✔ Subido</b>. Los vídeos enseñan el porcentaje; si se corta internet unos segundos, siguen por donde iban. No cierres la página mientras sube.</li>
+</ol>
+<ul>
+<li>Los vídeos duran <b>20 segundos como mucho</b>. Si dura más, pregunta si quieres <b>Subir los primeros 20 s</b> o <b>No subirlo</b> (si lo importante está más adelante, recórtalo antes en el móvil o el ordenador y vuelve a elegirlo).</li>
+<li>Antes de subir sale <b>🎥 Preparando vídeo…</b>: lo hace más pequeño (calidad HD) para que suba antes y ocupe menos, unos 6 MB. Puede tardar lo que dura el vídeo o algo más; no cierres la pantalla. <b>Cancelar</b> lo deja sin subir.</li>
+<li>Lo que subas lo ven también <b>la tienda de la orden</b> y los <b>montadores</b> que van a ella, y sale en la <b>Galería de fotos</b>.</li>
+<li>Si te equivocas, pulsa <b>borrar</b> al lado (solo en lo que has subido tú).</li>
+</ul>
+<h3>⚡ Pedido urgente</h3>
+<p>Para dar prioridad a un pedido. <b>No es lo mismo que la 🚚 Entrega 24h–48h</b>: urgente no lleva precio ni plazo y no cambia la situación ni las fechas de la orden. Solo lo ve la oficina.</p>
+<ul>
+<li>En la ficha, pestaña <b>⚡ Urgente</b>: escribe el motivo (opcional) y pulsa <b>⚡ Marcar como urgente</b>. Se puede marcar <b>aunque todavía falte mercancía</b>. Después se puede cambiar el motivo (<b>💾 Guardar motivo</b>) o quitar la marca (<b>Quitar ⚡ urgente</b>). Queda apuntado quién la marcó y cuándo.</li>
+<li>Es la misma marca que el botón <b>⚡ Urgente</b> de Planificar montajes: da igual ponerla o quitarla en un sitio o en otro.</li>
+<li>Sale resaltado con <b>⚡ URGENTE</b> en <b>Planificar montajes</b> (arriba de la lista, en la tabla de los equipos, en «Avisar y confirmar», en el calendario y en los mapas) y en <b>🗺️ Rutas</b> (también en el listado impreso). Sigue resaltado aunque ya tenga cita; cuando se monta, deja de resaltarse.</li>
+</ul>
+<h3>🚚 Entrega 24h–48h (servicio con precio especial)</h3>
+<p>Es un servicio nuevo que se ofrecerá a las tiendas en 2027. <b>De momento solo lo ve la oficina</b>: las tiendas no ven el recuadro ni la línea en su pantalla. Sirve sobre todo para mercancía de exposición, que ya está en nuestro almacén o que llega en breve. Está en la ficha de la orden, pestaña <b>🏬 Pedido</b>, y va en tres pasos:</p>
+<ol>
+<li><b>🚚 Proponer entrega 24h–48h</b>: pones el precio especial de este pedido, que puede ser un <b>importe fijo</b> (€) o un <b>porcentaje sobre un importe</b> (sale ya puesto el valor del servicio de la orden, se puede cambiar). Abajo sale lo que se cobrará a la tienda. Opcional: de dónde sale la mercancía y unas notas. Pulsa <b>💾 Guardar propuesta</b> y díselo a la tienda.</li>
+<li>Cuando la tienda <b>acepta el precio</b>: escribe quién de la tienda lo acepta, por dónde (llamada, WhatsApp, email, en persona) y pulsa <b>✅ La tienda acepta el precio</b>. Si no lo acepta, <b>✗ No lo acepta</b>. Con <b>✎ Cambiar precio</b> se corrige la propuesta.</li>
+<li><b>🚚 Confirmar el servicio a la tienda</b>: en ese momento <b>empieza el plazo</b>. Hay que entregar entre las 24 h y las 48 h siguientes, <b>contando solo días laborables</b>: no cuentan sábados, domingos ni festivos (por ejemplo, confirmada el viernes a las 10:00 → entre el lunes a las 10:00 y el martes a las 10:00). Los festivos y puentes se ponen en <b>🏖 Ausencias y vacaciones</b> o en <b>🔐 Administración → Festivos</b>. Se añade sola a la orden la línea de importes <b>«SERVICIO ENTREGA 24-48H»</b> con el precio. Se factura con el resto y <b>en la factura sale dentro de esa orden, junto al concepto del montaje</b>, con su importe.</li>
+</ol>
+<p><b>Si solo una parte del pedido se entrega ya</b> (por ejemplo, lo que está en el almacén, y el resto va a tardar): pulsa <b>✂ Separar líneas a una orden nueva 24h–48h</b>. Marca las líneas que se entregan ya (salen marcadas las recibidas), pon el precio y pulsa <b>✂ Separar y crear la orden nueva</b>. Esas líneas <b>se mueven</b> (con su recepción, ubicación y albarán) a una orden nueva del mismo cliente, que nace con la propuesta de entrega 24h–48h; las demás se quedan en la orden original. La orden nueva se abre sola y sigue los mismos pasos 2 y 3. Las dos quedan enlazadas en <b>🕘 Historial</b> («Viene de» / «Continúa en»). La orden nueva lleva su línea «Montaje» vacía: <b>reparte tú el importe del montaje</b> entre las dos.</p>
+<p>El recuadro enseña las horas laborables que quedan, y en rojo si se ha pasado el plazo. Cuando la orden tiene fecha de montaje, sale <b>✔ Cumplida</b>. En <b>Planificar montajes</b>, las órdenes confirmadas salen arriba en su propio recuadro azul <b>🚚 Entregas 24h–48h</b>, con su plazo. Cada paso queda apuntado en <b>📞 Llamadas</b>. <b>Anular</b> lo cancela en cualquier momento y, si ya estaba confirmado, quita la línea (si aún no está facturada).</p>
+<h3>Colores de la lista de órdenes</h3>
+<p>Cada fila sale con el <b>color de su estado</b> (fondo y raya a la izquierda). Son los mismos colores en <b>Órdenes</b>, en la lista del <b>montador</b>, en la de las tiendas y en la etiqueta de estado de la <b>Galería de fotos</b>. Debajo de la lista hay una leyenda.</p>
+<table>
+<tr><th>Color</th><th>Estado</th></tr>
+<tr><td style="background:#fff;border-left:5px solid #94a3b8">Blanco (raya gris)</td><td>En proceso: aún no ha llegado nada.</td></tr>
+<tr><td style="background:#fef9c3;border-left:5px solid #eab308">Amarillo</td><td>Recepción parcial: ha llegado una parte.</td></tr>
+<tr><td style="background:#ffedd5;border-left:5px solid #f97316">Naranja</td><td>Recepcionada: todo en el almacén, pendiente de montar.</td></tr>
+<tr><td style="background:#dbeafe;border-left:5px solid #2563eb">Azul</td><td>Agendada: tiene fecha de montaje.</td></tr>
+<tr><td style="background:#bbf7d0;border-left:5px solid #15803d">Verde</td><td>Completada: montada y firmada.</td></tr>
+<tr><td style="background:#bbf7d0;border-left:5px solid #dc2626">⚠ Verde con raya roja</td><td>Montada con incidencias: se puede facturar, pero hay algo pendiente. Las órdenes antiguas en «Terminado con incidencia» se ven igual.</td></tr>
+<tr><td style="background:#fee2e2;border-left:5px solid #dc2626">Rojo</td><td>Incidencia: hay un problema y la orden todavía no está montada.</td></tr>
+</table>
+
+<h2>4. Punteo — qué falta por llegar</h2>
+<p>Botón <b>✅ Punteo</b>. Una fila por línea de pedido, con fabricante, tienda, fechas y tick de recibido. Filtra por <b>año</b> y por texto (mercancía, fabricante, tienda, referencia). Al pulsar una fila se abre la orden. Úsalo para reclamar a los fabricantes lo pendiente.</p>
+
+<h2>5. Rutas y montajes</h2>
+<p>Botón <b>🗺️ Rutas</b>: vista por semana (flechas «Semana anterior / siguiente», «Hoy», «Ayer») con los montajes por día y equipo: hora, orden, cliente, localidad, estado, montadores, importe y cobrado.</p>
+<ul>
+<li><b>Elegir camión</b> de cada equipo y día.</li>
+<li><b>Imprimir hoja (PDF con QR)</b>: la hoja de ruta con matrícula, peso total y un espacio de observaciones bajo cada orden. Las órdenes salen <b>al revés de la hora de entrega</b> (la última entrega arriba), para cargar el camión en ese orden y que lo primero que se entregue quede a mano en la puerta. El QR abre el PDF durante <b>30 días</b> desde que se genera; después deja de funcionar (las hojas llevan datos de clientes y no deben quedar abiertas para siempre). Si hace falta más tarde, se vuelve a generar o se abre desde la pantalla DeCA.</li>
+<li><b>🖨 Imprimir listado (PDF)</b>: listado completo del periodo, con importes y cobros.</li>
+<li>Las órdenes <b>ya montadas</b> salen en <b>verde</b> con la etiqueta <b>✔ Montada</b> (con <b>⚠</b> y raya roja si tuvieron incidencia) y debajo <b>Facturada</b> con el número de factura, o <b>Sin facturar</b>. A esas ya no se les puede añadir ni quitar montadores desde aquí (si hiciera falta, desde Órdenes).</li>
+<li>Casilla <b>Ocultar las ya montadas</b>: deja solo lo que falta por montar (también en el listado impreso). La pantalla recuerda si la dejaste marcada. Ojo: los totales de cobros del día solo suman lo que se ve.</li>
+<li>Los <b>pedidos urgentes</b> sin montar salen con la fila en <b>amarillo</b>, la etiqueta <b>⚡ URGENTE</b> y su motivo; en el listado en PDF, con la línea resaltada y la palabra URGENTE.</li>
+<li><b>Solo sin montador</b> enseña las órdenes por montar que todavía no tienen montador.</li>
+</ul>
+<p>El <b>montador</b> ve su trabajo en <b>📱 Mi día</b>: sus montajes, fotos, firma del cliente y servicios adicionales. Desde el botón <b>📷 Fotos</b> de arriba abre la galería con las fotos de sus montajes.</p>
+<p>En cada montaje de <b>Mi día</b>, bloque <b>📷 Fotos y vídeos</b>:</p>
+<ul>
+<li><b>📷 Cámara</b>: hacer una foto. <b>🎥 Grabar vídeo (máx. 20 s)</b>: grabar un vídeo en el momento. Si te pasas, se puede quedar con los primeros 20 segundos.</li>
+<li><b>🖼 Fototeca (fotos y vídeos)</b>: elegir fotos <b>o vídeos</b> que ya están en el móvil, varios a la vez. Los vídeos, de <b>20 segundos como mucho</b>: si dura más, pregunta si quieres <b>Subir los primeros 20 s</b> o <b>No subirlo</b>. Al avisar de un problema (<b>⚠ Problema</b>) también se pueden añadir vídeos desde la fototeca.</li>
+<li>Arriba a la derecha sale el porcentaje mientras se envía («Enviando 45%»). Sin cobertura, queda guardado en el móvil y se envía solo después. Los servicios, cobros y avisos se envían antes que las fotos y la firma, y una foto o un vídeo que no consigue salir ya no deja esperando lo demás. Si algo no sale tras varios intentos, en la lista de pendientes aparece en rojo para enseñárselo a la oficina (las fotos y los vídeos se pueden quitar de la lista). Los vídeos se hacen más pequeños en el propio móvil antes de enviarlos (<b>🎥 Preparando vídeo…</b>): no cierres la pantalla hasta que acabe.</li>
+<li>Si un vídeo no se puede enviar (por ejemplo, porque pesa demasiado), pulsa ese botón de arriba y <b>🗑 Quitar de la lista</b>.</li>
+</ul>
+
+<h2>6. Planificar montajes (agendar, avisar y confirmar)</h2>
+<p>Botón <b>📍 Planificar montajes</b>. Solo lo ven la oficina y los administradores. Sirve para decidir qué día y qué equipo monta cada orden, avisar al cliente por WhatsApp y dejarla agendada cuando el cliente dice que sí.</p>
+<div class="ok"><b>Antes de empezar (una sola vez):</b> en <b>👥 Equipos</b> crea los equipos de montadores (p. ej. «CESAR / FRANCISCO»), y en <b>⚙ Ajustes</b> escribe la <b>dirección de la nave</b>, la hora de salida y la jornada (8 h). La primera vez la pantalla tarda un poco en <b>situar las poblaciones en el mapa</b>; después ya lo recuerda.</div>
+<h3>Izquierda: órdenes sin agendar</h3>
+<ul>
+<li>Salen las órdenes con <b>toda la mercancía recibida</b> («Recepcionada») que aún no tienen montaje, <b>agrupadas por zona</b> (comarca) y población. Las zonas salen <b>plegadas</b>: pincha en una para ver sus órdenes (y otra vez para plegarla), o usa <b>▾ Abrir todas</b> / <b>▸ Plegar todas</b>. Al escribir en el buscador se abren solas. Por defecto, las recibidas en los <b>últimos 6 meses</b> (el desplegable «Recibidas» amplía a más tiempo). Las que no tienen población salen al final en <b>📭 Sin población</b>: complétala en Órdenes.</li>
+<li><b>Valencia capital va partida en 5 zonas</b>: <b>Valencia · Centro</b> (hasta 2 km de la plaza del Ayuntamiento: Ciutat Vella, Eixample, Ruzafa, Extramurs…), <b>Valencia · Norte</b> (Benicalap, Torrefiel, Orriols, Benimaclet…), <b>Valencia · Este</b> (la parte del mar: Algirós, Malvarrosa, Cabanyal, Grau, Ayora, Nazaret…), <b>Valencia · Sur</b> (Quatre Carreres, Malilla, La Torre, Pinedo…) y <b>Valencia · Oeste</b> (Campanar, Olivereta, Patraix…). Si la orden lleva código postal, la zona sale de él; si no, la pantalla busca <b>solo el nombre de la calle</b> (sin número ni datos del cliente) y lo recuerda. Si la calle está mal escrita y no se encuentra, sale en <b>Valencia · sin situar</b>: corrige la dirección en la orden.</li>
+<li><b>🗺 Mapa de zonas</b> (botón junto a los filtros): arriba, <b>¿En qué zona está?</b>: escribe un <b>código postal</b> (46022), una <b>calle</b> («Calle Sueca 4»; el número no hace falta) o una <b>población</b> (Alboraya) y pulsa <b>🔎 Buscar</b>: dice la zona y la marca en el mapa. Para otra población con calle, escribe «Calle Mayor, Paterna». Debajo, un mapa con cada zona en un color, el área que rodea sus poblaciones y, al lado, la lista de zonas con las poblaciones que engloba y cuántas órdenes hay. En Valencia se ven el círculo del Centro y las líneas que separan Norte, Este, Sur y Oeste. Pulsa una zona de la lista para ir a ella. <b>Pasando el ratón por un punto</b> salen sus órdenes (número y tienda); <b>pinchándolo</b> se abre un globo con cada orden, las <b>fotos y el pedido que ha adjuntado la tienda</b> (pincha una para verla en grande; si no ha adjuntado nada, salen las <b>líneas del pedido</b>) y <b>📷 Ver la calle</b>, que abre Google Street View en otra pestaña. Usa los mismos filtros que la lista; la casilla «Incluir también las ya agendadas» añade las que ya tienen fecha. Los puntos con borde naranja y <b>⚡</b> tienen algún pedido urgente.</li>
+<li><b>🧭 Lista de ruta</b> (en el Mapa de zonas): para montar una ruta eligiendo las órdenes en el mapa.
+  <ul>
+  <li>Pincha un punto y marca <b>☐ 🧭 Añadir a la lista de ruta</b> en cada orden (o <b>☑ Marcar las …</b> si el punto tiene varias). Las marcadas salen a la derecha, numeradas, y en el mapa se dibuja el recorrido desde la nave. También se pueden añadir desde la lista «Sin agendar»: marca sus casillas y pulsa <b>🧭 A la lista de ruta</b>.</li>
+  <li>Cambia el orden con <b>▲ ▼</b>, quita una con <b>✕</b> o pulsa <b>↕ Ordenar por cercanía</b>. Cada orden lleva la hora a la que se llegaría.</li>
+  <li>Elige abajo el <b>equipo</b> y el <b>día</b>: dice si ese día ya tiene montajes (las nuevas van detrás), los km, las horas y si hay sobrecarga.</li>
+  <li><b>📅 Proponer la ruta</b> las propone todas de una vez, igual que si lo hicieras una a una: quedan como «Propuesta» y luego se avisa a los clientes en «Avisar y confirmar». Si alguna ya tiene cita, no se toca. <b>🖨 Imprimir</b> saca la lista en papel y <b>Vaciar</b> las desmarca.</li>
+  <li>La lista se guarda en ese ordenador aunque cierres la pantalla (en el botón del mapa pone <b>🧭</b> y cuántas hay), pero no la ven los demás hasta que se propone.</li>
+  </ul></li>
+<li>También salen las <b>órdenes de incidencia</b> que ya se pueden hacer, con la etiqueta roja <b>⚠ Incidencia</b>: las que no tienen fecha ni están montadas y tienen toda su mercancía (en casa del cliente o en el almacén). Al pasar una orden a incidencia se elige si es un <b>🔧 servicio a realizar</b> (las líneas llegan ya <b>recibidas</b> y sale aquí enseguida) o <b>📦 mercancía pendiente de recibir</b> (sale aquí cuando se reciba en almacén). Si después hace falta pedir una pieza nueva, añádela como línea: la orden dejará de salir hasta que se reciba. Al confirmar la cita, la orden recibe fecha, hora y montadores, pero sigue en «Incidencia» (en rojo en la tabla de días).</li>
+<li>Las órdenes de <b>Menut</b> <b>no salen</b> en esta pantalla (ni en la lista ni en la tabla de días): Menut monta y planifica sus montajes por su cuenta. Siguen viéndose como siempre en Órdenes y en Rutas.</li>
+<li>El desplegable <b>Tienda</b> enseña las <b>tiendas activas</b> (con órdenes en los últimos 3 meses; ver el aviso de la sección 2) y, además, <b>cualquier tienda que tenga órdenes en la lista</b> con los filtros de ahora. Si el nombre comercial de la tienda es distinto de su nombre, salen los dos (p. ej. «prasdv · prueba 1000»).</li>
+<li>Bajo cada zona, <b>🚚 Van por esta zona</b>: qué equipos y días de las 2 próximas semanas ya tienen montajes allí y cuántas horas les quedan libres.</li>
+<li><b>📎 Pedido y planos (N)</b>, debajo del cliente: abre lo que la tienda ha adjuntado a la orden (el PDF del pedido, los planos o dibujos de montaje, fotos), con una miniatura de cada uno; pulsa uno para verlo en grande. Si pone «La tienda no ha adjuntado nada», no hay documentos. En las órdenes ya agendadas de la derecha es el botón <b>📎</b>.</li>
+<li>Cada orden muestra los <b>km desde la tienda</b> («≈» mientras se calcula la distancia por carretera). <b>Tempur y Dimaflex no llevan kilometraje.</b></li>
+<li><b>⏱ Tiempo de montaje</b>: se pone por <b>artículo</b> (tiempo por unidad). Se guarda por <b>artículo + fabricante</b>, así que la próxima orden con el mismo artículo del mismo fabricante lo trae puesto solo (<b>⚡ automático</b>). Además se aprende de los montajes reales con la hora de la firma del cliente en la PDA (<b>📏 medido</b>): cuando un artículo tiene 3 montajes medidos, manda la media real (salvo que lo cambies a mano).<br><b>Tiempo total de esta orden</b> (abajo en la misma ventana): un conjunto no tarda lo mismo que sus piezas por separado (colchón con canapé, mesa con sillas…). Si eliges aquí un total, <b>manda ese</b> en toda la planificación (horas del día, día completo, lista de ruta) y la orden sale con <b>✋ total a mano</b>. Solo vale para esa orden: el tiempo de cada artículo no cambia. «Usar la suma de los artículos» lo quita. También sirve para órdenes sin artículos (por ejemplo, incidencias). Se puede poner igual desde la ficha de la orden, pestaña Montaje.</li>
+<li><b>🚚 Días posibles</b>: días en los que un equipo <b>ya tiene algo agendado</b> cerca. Verde = va a su zona y cabe; verde claro = pasa cerca; rojo = va por la zona pero no cabe (<b>Usar igual</b>). Pulsa <b>Usar</b> para proponer ese día con la hora aproximada.</li>
+<li>Si prefieres otra cosa: <b>✍ Fecha a mano</b> (fecha, hora y equipo) y pulsa <b>📅</b>.</li>
+<li><b>Órdenes que no se van a montar nunca</b> (muchas antiguas del programa viejo): pulsa <b>🚫 Sacar</b> debajo del número de la orden, o marca varias con su casilla <b>☐</b> (o <b>☑ Marcar todas</b>) y pulsa <b>🚫 Sacar de la lista</b>. Te pide un motivo (opcional). Para encontrar las viejas, elige en «Recibidas» <b>solo antiguas</b>. <b>La orden no cambia</b> (ni estado ni fechas): solo deja de salir aquí.</li>
+<li><b>⚡ Urgentes</b>: para dar prioridad a una orden, márcala en la pestaña <b>⚡ Urgente</b> de su ficha o, aquí, pulsa <b>⚡ Urgente</b> debajo de su número (o marca varias con su casilla y pulsa <b>⚡ Pasar a urgentes</b>). Pide un motivo (opcional) y la orden sale <b>arriba del todo</b>, en el recuadro naranja <b>⚡ Urgentes</b>, antes de las zonas, con la fecha, el motivo y su zona. Arriba sale también la tarjeta «⚡ urgentes sin agendar». La orden NO cambia; <b>Quitar ⚡</b> la devuelve a su zona. Cuando se le da cita deja de salir ahí, como cualquier otra, pero sigue resaltada con <b>⚡ URGENTE</b> en la tabla de la derecha. Las urgentes salen siempre, aunque la mercancía llegara hace más de 6 meses; si falta mercancía, salen cuando se reciba toda.</li>
+<li><b>🚚 Entregas 24h–48h</b>: las ya confirmadas a la tienda salen en su propio recuadro azul, debajo de las urgentes, con la hora límite y las horas que quedan. Si una orden es las dos cosas, sale en Urgentes con su plazo.</li>
+<li>Para verlas o arrepentirte: casilla <b>Ver las sacadas de la lista</b> y <b>↩ Devolver</b> (una) o <b>↩ Devolver a la lista</b> (las marcadas).</li>
+</ul>
+<h3>Derecha: agendadas</h3>
+<table>
+<tr><th>Vista</th><th>Qué enseña</th></tr>
+<tr><td>📋 Tabla</td><td>La semana por <b>día → equipo → zona</b>, con la hora y el estado de cada orden, las horas ocupadas sobre la jornada y lo que queda libre. Pulsando un equipo se ve la ruta del día en un esquema. Con el botón <b>🗺 Mapa</b> (debajo del equipo, o <b>🗺 Ver en el mapa</b> en la ruta) se abre el <b>recorrido del día en un mapa de verdad</b>: sale de la nave, pasa por cada montaje en orden (números con el color de su estado) y vuelve, por carretera, con los km y el tiempo conduciendo. Pulsando un número se ve la hora, el cliente y «Abrir la orden». Cada punto es la <b>población</b> del cliente, no la calle exacta. Para salir del mapa (y de cualquier ventana de esta pantalla), botón <b>✕ Cerrar</b> arriba a la derecha, que se queda siempre a la vista, o la tecla <b>Esc</b>. Cada orden tiene <b>✎</b> (cambiar fecha, hora o equipo) y <b>🗑</b> (quitar). Las que ya se han montado salen con los <b>mismos colores que en Órdenes</b>: verde «✔ Montada», verde con raya roja «⚠ Montada con incidencia», y en rojo las que están en <b>incidencia</b>; las montadas ya no se pueden mover ni quitar.</td></tr>
+<tr><td>📲 Avisar y confirmar</td><td>Las citas que el cliente aún no ha confirmado: «sin avisar» y «esperando respuesta».</td></tr>
+<tr><td>🗓 Calendario</td><td>El mes entero con una barrita por equipo y día (verde = hueco, amarillo = casi lleno, rojo = se pasa). Pulsa un día para verlo en la tabla.</td></tr>
+</table>
+<ul>
+<li>Un equipo con el día lleno sale en <b>amarillo «✔ Día completo»</b>; si pasa de la jornada, en <b>rojo «⚠ Sobrecarga»</b>. Si propones algo que hace pasar de la jornada, la pantalla <b>avisa de la sobrecarga</b> pero te deja hacerlo.</li>
+<li><b>Vacaciones y festivos:</b> si alguien del equipo está de vacaciones, ausente o de baja ese día (lo apuntado en <b>🏖 Ausencias y vacaciones</b>), en la tabla sale en rojo bajo el equipo (<b>🏖 Luis de vacaciones</b>) y en el calendario con 🏖 delante del equipo. Los festivos y puentes salen con <b>🎉</b> en el día.
+Al <b>proponer</b> una cita, <b>proponer la ruta</b> o <b>✅ Confirmar</b> en un día así, la pantalla <b>avisa</b> y pregunta si seguir. Las sugerencias de día de cada orden no proponen nunca esos días a ese equipo.</li>
+</ul>
+<h3>Los tres pasos de una cita</h3>
+<ol>
+<li><b>Propuesta</b> (gris): tiene día, hora y equipo, pero el cliente aún no sabe nada. La orden sigue «Recepcionada».</li>
+<li><b>📲 Avisar</b>: sale el mensaje de WhatsApp ya escrito (empieza con «ALMMA almacén y montaje» y debajo el nombre de la tienda; los artículos en corto: si son más de 3, solo los 2 primeros y «y otros artículos», sin decir cuántos (un pedido puede venir desglosado en muchas líneas), fecha, <b>franja de llegada de 2 horas</b>, dirección y consejos). La franja sale de la hora de la cita (cita a las 10:00 → «Llegamos de 10 a 12 h»); para cambiarla, pulsa uno de los botones de <b>🕘 Franja de llegada</b> (de 8–10 a 17–19, una cada hora, también 13–15 y 14–16) o escribe otra hora de comienzo: solo cambia esa línea del mensaje. <b>🟢 Abrir WhatsApp</b> lo abre con el número del cliente; envíalo y pulsa <b>Marcar como avisado</b> (amarillo). Queda anotado en la pestaña <b>Llamadas</b> de la orden. La orden <b>sigue «Recepcionada»</b> y todavía no tiene fecha prevista: en su ficha, el paso <b>Cita</b> sale en naranja con «📲 Avisado, sin confirmar», el día, la hora y el equipo.</li>
+<li><b>El cliente responde con un enlace</b>: el mensaje lleva «👉 Confirme su cita aquí» con un enlace personal (almma.es/cita.html…). El cliente lo abre en el móvil, sin contraseña, y ve el día, la franja, la población, lo que se le monta y el <b>logo de la tienda</b> si la tienda lo ha subido (no ve la dirección ni el teléfono). El WhatsApp en sí solo lleva texto: el logo se ve al abrir el enlace. Tiene tres botones: <b>✅ Sí, me va bien</b> → la cita queda <b>confirmada sola</b> y la orden pasa a «Agendada», igual que si pulsaras ✅ Confirmar; <b>📆 No me va bien</b> → marca qué días y horas prefiere y puede escribir algo (la cita NO se anula: decides tú); <b>💬 Quiero avisar de algo</b> → un aviso libre (sin ascensor, que llamen antes…). Todo queda en <b>Llamadas</b> de la orden. Si cambias la cita, el enlace viejo le dice «Esta cita ha cambiado» y hay que mandarle el nuevo.</li>
+<li><b>🔔 Respuestas nuevas</b>: lo que contestan los clientes sale arriba en <b>📲 Avisar y confirmar</b> (y en la tarjeta morada «respuestas nuevas de clientes»), con la respuesta en verde (sí), rojo (no, con lo que prefiere) o morado (aviso). La pantalla lo mira sola cada 3 minutos. Cuando lo hayas revisado, pulsa <b>👁 Visto</b>.</li>
+<li><b>Avisar a varios clientes seguidos</b>: en «Sin avisar» marca la casilla de cada cita (o <b>☑ Marcar todas</b>; si filtras por equipo arriba, marca solo las de ese equipo) y pulsa <b>📲 Avisar las marcadas</b>. Se abre la primera con «1 de 5» arriba: <b>🟢 Abrir WhatsApp y pasar a la siguiente</b> abre WhatsApp con su mensaje, la marca como avisada y aquí sale ya la siguiente. En WhatsApp solo hay que pulsar Enviar y volver a la pestaña de ALMMA. También: <b>Saltar esta ▸</b> y <b>Parar</b>. WhatsApp no deja mandar varios mensajes de golpe desde la web: se envían de uno en uno, pero sin buscar nada.</li>
+<li>Si el cliente contesta por WhatsApp o por teléfono (sin usar el enlace): <b>✅ Confirmar</b> → la orden pasa a <b>«Agendada»</b> con esa fecha, la <b>franja de llegada</b> que se le dijo (p. ej. «16:00-18:00», no solo la hora de inicio) y los montadores del equipo (sale en Rutas y en Mi día; en el PDF de Rutas sale corta, «16-18»). Igual cuando el cliente pulsa «Sí» en el enlace. Si no le va bien: <b>✖ No le va bien</b> → vuelve a «Sin agendar».</li>
+<li>Para quitar una cita de <b>📲 Avisar y confirmar</b> sin más (te has equivocado de día, la orden aún no se puede montar…): <b>↩ Devolver a Sin agendar</b>, tanto en las «sin avisar» como en las «esperando respuesta». La orden vuelve a la lista de la izquierda.</li>
+</ol>
+<div class="aviso">Si cambias la fecha, la hora o el equipo de una cita, vuelve a <b>Propuesta</b> y hay que avisar otra vez al cliente. Si la cita ya estaba confirmada, la orden mantiene la fecha anterior hasta que el cliente confirme la nueva. Las tiendas solo ven la cita cuando está <b>confirmada</b>.</div>
+
+<h2>7. Galería de fotos</h2>
+<p>Botón <b>📷 Galería de fotos</b>. Todas las fotos y vídeos que suben los montadores, <b>agrupados por orden</b> (la más reciente arriba). Cada orden muestra el <b>número</b>, el <b>cliente</b>, la localidad, la tienda, la referencia de pedido, la fecha de montaje, los montadores y el estado.</p>
+<ul>
+<li><b>Buscar</b>: por nº de orden, cliente, referencia de pedido, localidad, tienda o montador (no hace falta poner tildes).</li>
+<li><b>Filtros</b>: tipo de foto (<b>Entrega</b>, <b>Incidencia</b>, <b>Otras</b>), año y <b>fechas de la foto</b> («Fotos del … al …», o los botones <b>Hoy</b>, <b>7 días</b> y <b>Este mes</b>; la <b>✕</b> quita las fechas).</li>
+<li>Pulsa una foto para verla <b>en grande</b>: pasa a la siguiente con las flechas (o deslizando el dedo en el móvil); al acabar una orden sigue con la siguiente. <b>⬇ Descargar</b> guarda la foto y <b>Abrir orden</b> va a su ficha.</li>
+<li><b>⬇ Descargar todas</b> (a la derecha de cada orden; oficina y tiendas): baja de una vez las fotos y vídeos de ese montaje. En el ordenador, en un archivo ZIP con el nº de orden; en el móvil se puede elegir <b>📲 Guardar en el móvil / enviar</b> (a Fotos, WhatsApp, correo…) o <b>⬇ Descargar en un ZIP</b>. Si hay un filtro puesto, solo baja las que se ven. También está en la ficha de la orden, pestaña <b>🔧 Montaje</b>: <b>⬇ Descargar todas</b> o <b>descargar</b> en cada una.</li>
+<li>Si además eres montador, la casilla <b>«Solo mis montajes»</b> deja solo las tuyas.</li>
+</ul>
+<table>
+<tr><th>Quién entra</th><th>Qué fotos ve</th></tr>
+<tr><td>Oficina y administradores</td><td>Todas.</td></tr>
+<tr><td>Montadores</td><td>Solo las de las órdenes en las que van ellos (botón <b>📷 Fotos</b> en Mi día).</td></tr>
+<tr><td>Tiendas</td><td>Solo las de sus propias órdenes (las mismas que ven en su lista de pedidos). No ven qué montadores fueron.</td></tr>
+</table>
+<div class="ok">La galería solo sirve para <b>ver</b> las fotos y los vídeos. Se suben desde cada montaje en <b>Mi día</b> o desde la ficha de la orden (pestaña <b>🔧 Montaje</b>, apartado 3). Necesita conexión a internet.</div>
+
+<h2>8. Buzón de instrucciones de montaje</h2>
+<p>Botón <b>📘 Buzón de instrucciones</b> (en Inicio; los montadores, <b>📘 Instrucciones de montaje</b> en <b>Mi día</b>). Es un cajón con los manuales, fotos y vídeos que ayudan a montar cada mueble, de cualquier fabricante. <b>Las puede subir cualquiera</b>: oficina, almacén, montadores y tiendas.</p>
+<p>En <b>Inicio</b>, debajo de los botones, sale el <b>listado de fabricantes</b>: pulsa uno para ver sus <b>modelos</b> y, al pulsar un modelo, se abren sus instrucciones. La pantalla del buzón está ordenada igual: fabricante → modelo → instrucciones. Las que no tienen fabricante están al final, en <b>🗃 Varios</b>.</p>
+<p><b>Para subir:</b></p>
+<ol>
+<li>Pulsa <b>⬆ Subir instrucciones</b> y pon el <b>fabricante</b>, mejor eligiéndolo de la lista: así las instrucciones salen solas en las órdenes que lleven artículos de ese fabricante. También puedes escribir uno nuevo o dejarlo vacío.</li>
+<li>Escribe el <b>mueble o modelo</b>. Si ya existe, elígelo de la lista para que queden juntas.</li>
+<li>Pulsa <b>📎 Elegir archivos</b>: PDF, fotos o vídeos, del ordenador o del móvil, varios a la vez. Los vídeos, de 5 minutos como mucho (si duran más, se puede quedar con los primeros 5); se hacen más pequeños solos y un vídeo largo tarda un rato en prepararse. En el ordenador también puedes arrastrarlos al recuadro. O pon un <b>enlace</b>, por ejemplo a un vídeo del fabricante.</li>
+<li>Si quieres, añade <b>notas</b> (trucos, herramientas) y el <b>nº de orden</b> (<code>2026/3206</code>) si son solo para esa orden. Pulsa <b>💾 Guardar</b>.</li>
+<li>Para salir sin guardar: <b>← Volver</b> (arriba), <b>Cancelar</b> (abajo) o la flecha de atrás del móvil. Mientras sube, el botón es <b>✕ Cancelar la subida</b>.</li>
+</ol>
+<ul>
+<li><b>Para consultar:</b> busca por mueble, fabricante o nº de orden, o elige el fabricante. Los PDF se abren en otra pestaña; las fotos y los vídeos, en grande. <b>Solo las mías</b> deja las que has subido tú.</li>
+<li><b>En Mi día</b>, la tarjeta de cada montaje avisa con <b>📘 Hay instrucciones</b>: «de esta orden» o «generales de» y el nombre del fabricante. Dentro, el bloque <b>📘 Instrucciones de montaje</b> las enseña separadas (<b>De esta orden</b> y <b>✔ Hay instrucciones generales del fabricante</b>) o dice que no hay. Son <b>generales</b> las que se suben sin nº de orden; se reconocen por el fabricante de cada artículo o porque su nombre aparece en la descripción. Están los botones <b>🔎 Buscar otras</b> y <b>⬆ Subir instrucciones</b>. Para abrirlas hace falta cobertura.</li>
+<li><b>En la ficha de la orden</b> (pestaña <b>🔧 Montaje</b>) salen las mismas, y <b>⬆ Subir instrucciones para esta orden</b>.</li>
+<li><b>✎ Cambiar / añadir archivos</b> y <b>🗑 Borrar</b>: quien las subió y la oficina.</li>
+<li>La oficina y los montadores ven todas, con quién las subió. Cada tienda ve <b>solo los fabricantes y las instrucciones que ha subido su tienda</b>. <b>No pongas datos de clientes</b>.</li>
+</ul>
+
+<h2>9. Devoluciones (almacén de cambios)</h2>
+<p>Botón <b>↩️ Devoluciones</b>. Controla la mercancía devuelta y lo que se cambia.</p>
+<ul>
+<li><b>📦 Stock de cambios</b>: qué hay ahora (entró, salió, <b>STOCK</b>, ubicación). «Dar salida» entrega una pieza.</li>
+<li><b>📋 Movimientos</b>: historial; filtra por tienda, fabricante, orden, cliente, fechas, entradas o salidas.</li>
+<li><b>➕ Entrada de devolución</b> y <b>➖ Salida manual</b>: rellena fecha, albarán, pedido del fabricante, orden de origen, líneas, bultos y peso.</li>
+</ul>
+
+<h2>10. Incidencias</h2>
+<p>Pantalla <b>Gestión de Incidencias</b>. Filtra por orden, cliente, tienda, fechas y estado (abiertas, en proceso, resueltas). Cada una se pasa a <b>«en proceso»</b> y luego a <b>«resuelta»</b>.</p>
+<div class="aviso">Al <b>resolver</b> una incidencia, la orden <b>no vuelve</b> sola a su estado anterior (por ejemplo «recepcionado total»). Hay que cambiarlo a mano en la orden.</div>
+<div class="ok">Al pulsar <b>Traspasar a Incidencias</b> en una orden, la ventana pregunta <b>¿Qué hay que hacer en esta incidencia?</b> (obligatorio): <b>🔧 Un servicio a realizar</b> → la mercancía ya está (en casa del cliente o en el almacén), las líneas copiadas llegan <b>recibidas</b> (si la orden original ya estaba montada, con la ubicación «En casa del cliente») y la incidencia sale sola en <b>📍 Planificar montajes</b> para darle día; <b>📦 Mercancía pendiente de recibir</b> → hay que esperar piezas del fabricante, las líneas llegan <b>sin recibir</b> y saldrá en Planificar cuando se reciban en Entradas Almacén.</div>
+
+<h2>11. Albarán de salida / entrega</h2>
+<p>Es el documento que acompaña la entrega: artículos, cantidades, bultos, peso, ubicación y fecha/hora de montaje previstos, con el logo de la tienda. Botón <b>Imprimir / Guardar PDF</b>.</p>
+
+<h2>12. Corregir una factura ya emitida</h2>
+<p>En <b>🧾 Facturación → EMITIDAS</b> (y en «Anteriores»), cada factura tiene estos botones:</p>
+<table>
+<tr><th>Botón</th><th>Para qué</th></tr>
+<tr><td><b>Corregir importes</b></td><td>Cambia el importe de las líneas que ya tiene.</td></tr>
+<tr><td><b>➕ Añadir líneas</b></td><td>Mete en la factura algo que faltaba. Se suma al total.</td></tr>
+<tr><td><b>Rectificativa</b></td><td>Hace una factura nueva en negativo, enlazada con esta.</td></tr>
+<tr><td><b>Adicional</b></td><td>Hace una factura nueva con importes de más, enlazada con esta.</td></tr>
+</table>
+<p>Para <b>añadir líneas</b>:</p>
+<ol>
+<li>Pulsa <b>➕ Añadir líneas</b>, escribe el <b>nº de orden</b> (y el año, si no es el de la factura). Sale el cliente para comprobar que es la buena. Tiene que ser una orden de la <b>misma tienda</b> que la factura.</li>
+<li>Si la orden tiene importes <b>pendientes de facturar</b>, salen para elegir: el que elijas queda facturado y <b>desaparece de Pendientes</b> (así no se cobra dos veces). Para cobrar algo que no está en la orden, elige <b>Un servicio nuevo</b>: se añade también a esa orden, en la pestaña <b>Líneas</b>, como <b>línea de importe</b> (tipo 4) ya facturada. Si la orden no tiene nada pendiente, se añade siempre como servicio nuevo.</li>
+<li>Comprueba la <b>Ref. del pedido</b>: sale sola la de la orden y se puede cambiar. Es la que se imprime en la factura; la de la orden no cambia.</li>
+<li>Escribe el <b>importe a cobrar</b> (sin IVA) y, si quieres, el concepto. Pulsa <b>Añadir a la lista</b>. Puedes repetir con más órdenes.</li>
+<li>Mira el total nuevo y pulsa <b>Guardar en la factura</b>. Se recalculan base, IVA, retención y total, cambia también el apunte de Contabilidad y queda anotado en las notas de la factura. Las líneas que la orden ya tenía no cambian de importe.</li>
+</ol>
+<p>Avisa si la orden ya está en otra factura, si no está montada, si tiene líneas en un borrador o si la factura es de un trimestre anterior. No sale en las proformas ni en las rectificativas. Si ya habías enviado la factura a la tienda, <b>envíale la nueva</b>.</p>
+
+<h2>13. Tarifas y artículos de las líneas de importes</h2>
+<p>A partir de la <b>fecha de inicio</b> que pongan Arturo o José, las líneas de importes (tipo 4) se hacen con los <b>artículos de las tarifas</b>: «Colchón 135-150», «Almacén y montaje (% sobre el PVP)», «Kilometraje», «Retirada de sofá»… Son los mismos para todas las tiendas, cada tienda con los precios de <b>su</b> tarifa. Antes de esa fecha todo sigue como siempre. Cuenta la fecha del montaje de la orden (si aún no tiene, la prevista; si tampoco, el día de hoy).</p>
+<ol>
+<li>En la ficha de la orden, pestaña <b>Líneas</b>, pulsa <b>+ Nueva línea</b> y elige el tipo <b>4 - Servicio / Ajuste</b>. Sale la lista de artículos de la tarifa de esa tienda, por secciones. Escribe para buscar (por ejemplo «km» o «colchón»).</li>
+<li>Al elegir uno se ponen solos el <b>importe</b> y el <b>%</b>, y se calcula el <b>importe a cobrar</b> (importe × % × cantidad). Cambia la <b>cantidad</b> si hace falta (los km, las horas, las sillas…).</li>
+<li>En los de <b>% sobre el PVP</b> (almacén y montaje, cabezales) escribe en <b>Importe</b> el PVP del mueble. En los que la tarifa dice «a pactar» o «a consultar», escribe el importe acordado.</li>
+<li>Si algo no está en la tarifa, elige <b>Otros conceptos (fuera de tarifa)</b> y escribe en <b>Descripción</b> qué es.</li>
+</ol>
+<p>🔒 El importe y el % de la tarifa salen <b>en gris</b>: <b>solo Arturo y José pueden cambiarlos</b>, en la línea o en la tarifa. Si otra persona intenta grabar un precio distinto, sale un aviso y no se guarda. Para un mínimo («Servicio mínimo de montaje», «Media hora más»…) usa su propio artículo.</p>
+<p>El botón <b>📄 Ver tarifa</b> enseña al lado la lista de precios de la tarifa de esa tienda.</p>
+<p><b>💶 Tarifas y artículos</b> (menú Sistema de Órdenes, o 🔐 Administración → Tarifas) tiene cuatro pestañas. Todo el personal de oficina las ve; <b>solo Arturo y José pueden cambiar</b>:</p>
+<table>
+<tr><th>Pestaña</th><th>Para qué</th></tr>
+<tr><td><b>Precios de cada tarifa</b></td><td>Los artículos de cada tarifa con su importe y %. Arturo y José los cambian escribiendo en la casilla (se guarda al salir de ella; las líneas ya hechas no cambian). También: <b>➕ Artículo nuevo</b>, <b>➕ Añadir a esta tarifa</b> uno que ya existe, <b>✕</b> quitarlo, <b>✎</b> cambiarle el nombre, <b>📋 Nueva tarifa copiando esta</b> y <b>✎ Nombre</b>.</td></tr>
+<tr><td><b>Tarifa de cada tienda</b></td><td>Qué tarifa usa cada tienda. Si no tiene ninguna, usa la tarifa por defecto.</td></tr>
+<tr><td><b>📊 Qué artículos se consumen</b></td><td>Entre dos fechas: los artículos de todas las tiendas juntas (líneas, cantidad, lo facturado y el % del total) y la lista de tiendas. Pulsa una tienda, o elígela arriba, para ver solo sus artículos.</td></tr>
+<tr><td><b>Fecha de inicio</b></td><td>Desde qué día se usan las tarifas nuevas y cuál es la tarifa por defecto.</td></tr>
+</table>
+
+<h2>14. Ausencias y vacaciones · festivos en el calendario</h2>
+<p>En <b>Inicio → 🏖 Ausencias y vacaciones</b> se apuntan los días que no viene cada persona: los <b>montadores</b> y la gente de la <b>oficina y el almacén</b>. Cualquiera de la oficina puede apuntarlos, cambiarlos o borrarlos.</p>
+<ol>
+<li>Arriba, elige la <b>Persona</b>, el <b>Tipo</b> (🏖 Vacaciones, 🚫 Ausencia o 🩺 Baja médica), <b>Desde</b> y <b>Hasta</b> (los dos días incluidos) y, si quieres, el <b>Motivo</b> (médico, asuntos propios…). Pulsa <b>Guardar</b>.
+Debajo te dice cuántos días son y cuántos <b>laborables</b> (sin sábados, domingos ni festivos), y te avisa si esa persona ya tenía algo apuntado en esas fechas.</li>
+<li>En el <b>cuadro del mes</b> sale cada persona con sus días coloreados (azul vacaciones, naranja ausencia, morado baja; festivos en rojo). Pulsa un día vacío para apuntar desde ese día, o uno coloreado para cambiarlo. Con <b>‹ ›</b> cambias de mes.</li>
+<li>En el <b>📋 Listado</b> están las de hoy en adelante, con <b>✎ Cambiar</b> y <b>🗑 Borrar</b>. La casilla <b>Ver también las ya pasadas</b> enseña las antiguas.</li>
+</ol>
+<p><b>Aviso a los administradores:</b> cada vez que alguien apunta, cambia o borra una ausencia queda anotado (quién, cuándo, cómo estaba y cómo queda). Los superusuarios lo ven en rojo en el botón de Inicio (<b>🔔 X cambios nuevos</b>) y arriba de la pantalla, hasta que pulsan <b>✔ Visto</b>. <b>Ver todos los cambios</b> enseña los últimos aunque ya estén vistos.</p>
+<p><b>Calendario de las fechas:</b> en toda la web, al pinchar una casilla de fecha sale el calendario de ALMMA: los <b>festivos en rojo</b>, sábados y domingos en gris y, en la oficina, un <b>puntito</b> de color los días que falta alguien. Debajo salen los festivos y las ausencias de ese mes. Con <b>Hoy</b>, <b>Borrar</b> y <b>Cerrar</b>. En el ordenador también se puede seguir escribiendo la fecha a mano.</p>
+<p><b>🎉 Festivos locales y puentes:</b> en esta misma pantalla (y en <b>🔐 Administración → Festivos</b>) cualquiera de la oficina puede añadir un día que no se trabaja: elige el <b>Día</b>, el <b>Tipo</b> (Nacional, Autonómico, <b>Local</b> o <b>Puente</b>) y el <b>Nombre</b>, y pulsa <b>➕ Añadir</b>. Para un puente de varios días pon también <b>Hasta</b>: se apuntan todos los días entre semana (los sábados y domingos no hace falta). En la lista se puede cambiar el tipo o el nombre, o <b>🗑 Quitar</b>.
+Un festivo o puente vale para toda la empresa: sale en rojo en el calendario, Planificar no lo propone para montar y no cuenta para el plazo de la entrega 24h–48h. Las vacaciones de UNA persona se apuntan arriba, como ausencia.</p>
+
+<h2>15. Otras pantallas</h2>
+<table>
+<tr><th>Botón</th><th>Para qué</th></tr>
+<tr><td>🧹 Revisar órdenes antiguas</td><td>Órdenes abiertas sin montar de hace meses o años, en categorías con pistas de qué pasó (anulada, sustituida por otra orden, montada con otra orden del mismo cliente, sin pista). Se abre cada orden con su enlace y se cierra o anula en Órdenes como siempre.</td></tr>
+<tr><td>🧾 Facturación</td><td>Pendientes, borradores y emitidas. Normalmente solo oficina/dirección.</td></tr>
+<tr><td>🛠️ DeCA</td><td>Pantalla específica de DeCA (hoja de ruta de sus montajes).</td></tr>
+<tr><td>⚙️ Sistema</td><td>Catálogos: tiendas, fabricantes, dependientes, montadores, artículos.</td></tr>
+<tr><td>🔐 Administración</td><td>Solo administradores: cuentas, permisos y quitar acceso. En la pestaña <b>Festivos</b>, los festivos (también locales) y puentes: no cuentan para el plazo de la entrega 24h–48h, salen en rojo en el calendario de todas las fechas y Planificar no los propone.</td></tr>
+</table>
+
+<h2>Reglas de oro</h2>
+<ul>
+<li>Una orden se identifica por <b>año + número</b> (ej. <code>2026/118</code>).</li>
+<li>Registra la entrada <b>el mismo día</b>: de eso depende que tienda y oficina vean el estado correcto.</li>
+<li>Una factura ya emitida <b>no se borra</b>: se corrige como explica el apartado 12.</li>
+<li>Si no estás seguro, <b>no confirmes</b>: «Dejar para después» no rompe nada.</li>
+<li>Si de repente sale <b>Iniciar sesión</b> con «Se ha cerrado la sesión», es que se ha cerrado tu sesión (por ejemplo, saliste en otra pestaña): vuelve a entrar y seguirás en la misma pantalla. Lo que estuvieras escribiendo sin grabar hay que repetirlo.</li>
+</ul>
+<div style="position:fixed;left:0;right:0;bottom:0;z-index:2147483647;background:#ea580c;color:#fff;font:700 12px/1.6 sans-serif;text-align:center;pointer-events:none;opacity:.92">BASE DE PRUEBAS · datos inventados · aquí se puede probar sin miedo</div></body></html>

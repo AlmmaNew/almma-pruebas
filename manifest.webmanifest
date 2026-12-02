@@ -1,0 +1,16 @@
+{
+  "name": "ALMMA PRUEBAS",
+  "short_name": "PRUEBAS",
+  "description": "Pedidos, almacén y montaje",
+  "start_url": "login.html",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#2c1721",
+  "theme_color": "#1e40af",
+  "lang": "es",
+  "icons": [
+    { "src": "icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" }
+  ]
+}

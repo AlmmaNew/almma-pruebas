@@ -1,0 +1,340 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ALMMA - Punteo de Ordenes</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="sesion.js"></script>
+<script src="busqueda.js"></script>
+<link href="https://cdn.jsdelivr.net/npm/tabulator-tables@5.6.1/dist/css/tabulator.min.css" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/tabulator-tables@5.6.1/dist/js/tabulator.min.js"></script>
+<style>
+:root{--primary:#2563eb;--bg:#f5f6fa;--card:#fff;--border:#e2e4eb;--text:#1f2430;--muted:#6b7280;}
+*{box-sizing:border-box;}
+body{margin:0;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Arial,sans-serif;background:var(--bg);color:var(--text);}
+button{background:var(--primary);color:#fff;border:none;padding:8px 16px;border-radius:6px;cursor:pointer;font-size:14px;}
+button:hover{opacity:.9;}
+button.secondary{background:#fff;color:var(--text);border:1px solid var(--border);}
+input,select{padding:8px 10px;border:1px solid var(--border);border-radius:6px;font-size:14px;font-family:inherit;}
+
+#menubar{background:#1f2430;color:#e5e7eb;display:flex;align-items:center;padding:0 12px;font-size:13px;position:relative;z-index:20;}
+#menubar .brand{font-weight:700;color:#fff;padding:10px 16px 10px 0;font-size:15px;}
+.menu-item{position:relative;}
+.menu-item > span{display:block;padding:10px 14px;cursor:pointer;}
+.menu-item:hover > span, .menu-item.abierto > span{background:#374151;}
+.menu-drop{display:none;position:absolute;top:100%;left:0;background:#fff;color:var(--text);min-width:220px;box-shadow:0 10px 30px -10px rgba(0,0,0,.4);border-radius:0 0 8px 8px;overflow:hidden;}
+.menu-item.abierto .menu-drop{display:block;}
+.menu-drop a{display:block;padding:10px 16px;color:var(--text);text-decoration:none;font-size:13px;border-bottom:1px solid var(--border);}
+.menu-drop a:hover{background:var(--bg);}
+#toolbar{display:flex;gap:8px;padding:10px 16px;background:var(--card);border-bottom:1px solid var(--border);flex-wrap:wrap;align-items:center;}
+#toolbar .spacer{flex:1;}
+
+.barra{display:flex;gap:10px;align-items:flex-end;flex-wrap:wrap;padding:16px 24px;}
+.campo-mini label{display:block;font-size:11px;color:var(--muted);margin-bottom:4px;font-weight:600;}
+.campo-mini input, .campo-mini select{width:100%;}
+#buscador{flex:1;min-width:240px;}
+.tabla-scroll{margin:0 24px 24px;overflow-x:auto;}
+.aviso-carga{padding:0 24px;color:var(--muted);font-size:13px;}
+#toolbar button:not([onclick="logout()"]){background:#dbeafe;color:#1e3a8a;border:1px solid #93c5fd;font-weight:600;}
+#toolbar button:not([onclick="logout()"]):hover{background:#bfdbfe;opacity:1;}
+#toolbar button.activo,#toolbar button.activo:hover{background:#1e40af;color:#fff;border:1px solid #1e3a8a;box-shadow:0 2px 6px rgba(30,64,175,.4);}
+#menubar .menu-item > span{background:#dbeafe;color:#1e3a8a;font-weight:600;margin:5px 3px;padding:6px 14px;border-radius:6px;border:1px solid #93c5fd;}
+#menubar .menu-item:hover > span,#menubar .menu-item.abierto > span{background:#bfdbfe;}
+#menubar .menu-item.activo-menu > span{background:#1e40af;color:#fff;border-color:#1e3a8a;box-shadow:0 2px 6px rgba(30,64,175,.4);}
+.menu-drop a{background:#eff6ff;color:#1e3a8a;}
+.menu-drop a:hover{background:#dbeafe;}
+.menu-drop a.activo-link{background:#1e40af;color:#fff;font-weight:600;}
+/* --- listados con el formato de las líneas de la orden: cabecera azul, filas alternas y banda de color a la izquierda --- */
+.tabulator{border:1px solid #bfdbfe;border-radius:8px;}
+.tabulator .tabulator-header{background:#dbeafe;border-bottom:2px solid #93c5fd;color:#1e3a8a;}
+.tabulator .tabulator-header .tabulator-col{background:#dbeafe;border-right:1px solid #bfdbfe;}
+.tabulator .tabulator-header .tabulator-col .tabulator-col-content{padding:9px 8px;}
+.tabulator .tabulator-header .tabulator-col .tabulator-col-title{font-weight:700;}
+.tabulator .tabulator-row{border-bottom:1px solid #dbeafe;}
+.tabulator .tabulator-row.tabulator-row-even{background:#f5f9ff;}
+.tabulator .tabulator-row:hover{background:#e0efff;}
+.tabulator .tabulator-row .tabulator-cell{padding:9px 8px;border-right:1px solid #eaf2ff;}
+.tabulator .tabulator-row .tabulator-cell:first-child{border-left:5px solid #94a3b8;}
+.tabulator .tabulator-row.est-en_proceso .tabulator-cell:first-child{border-left-color:#94a3b8;}
+.tabulator .tabulator-row.est-recepcionado_parcial .tabulator-cell:first-child{border-left-color:#eab308;}
+.tabulator .tabulator-row.est-recepcionado_total .tabulator-cell:first-child{border-left-color:#f97316;}
+.tabulator .tabulator-row.est-agendado .tabulator-cell:first-child{border-left-color:#2563eb;}
+.tabulator .tabulator-row.est-completado .tabulator-cell:first-child{border-left-color:#16a34a;}
+.tabulator .tabulator-row.est-incidencia .tabulator-cell:first-child{border-left-color:#dc2626;}
+.tabulator .tabulator-row.rec-si .tabulator-cell:first-child,.tabulator .tabulator-row.ent-exacta .tabulator-cell:first-child{border-left-color:#16a34a;}
+.tabulator .tabulator-row.rec-no .tabulator-cell:first-child{border-left-color:#d97706;background:#fffbeb;}
+.tabulator .tabulator-row.ent-deducida .tabulator-cell:first-child{border-left-color:#94a3b8;}
+.leyenda-listado{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:11px;color:#6b7280;padding:6px 24px 8px;}
+.leyenda-listado span{border-left:5px solid var(--c,#94a3b8);padding-left:6px;}
+.mini-list .item{border-left:5px solid #2563eb;background:#f9fbff;border-color:#bfdbfe;border-left-color:#2563eb;}
+.item-pendiente{border-left:5px solid #d97706 !important;background:#fffbeb !important;}
+.linea-recibida{border-left:5px solid #16a34a !important;background:#f6fef9 !important;}
+</style>
+<link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="apple-touch-icon.png"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="ALMMA"><script src="pwa.js" defer></script>
+<link rel="stylesheet" href="estilo_oficina.css">
+<script src="volver.js" defer></script>
+</head>
+<body>
+
+<div id="menubar">
+  <div class="brand">ALMMA</div>
+  <div class="menu-item" data-menu="sistema">
+    <span>Sistema</span>
+    <div class="menu-drop">
+      <a href="sistema.html?cat=tiendas">Tiendas</a>
+      <a href="sistema.html?cat=fabricantes">Fabricantes</a>
+      <a href="sistema.html?cat=dependientes">Dependientes</a>
+      <a href="sistema.html?cat=montadores">Montadores</a>
+      <a href="sistema.html?cat=articulos">Artículos</a>
+    </div>
+  </div>
+  <div class="menu-item" data-menu="ordenes">
+    <span>Ordenes de Trabajo</span>
+    <div class="menu-drop">
+      <a href="pedidos.html">Introducción/Consulta</a>
+      <a href="punteo.html">Punteo de Ordenes</a>
+      <a href="rutas.html">Listado de Rutas</a>
+      <a href="#" onclick="proximamente('Realizar Montajes');return false;">Realizar Montajes</a>
+      <a href="incidencias.html">Gestión de Incidencias</a>
+      <a href="devoluciones.html">Gestión de Devoluciones</a>
+      <a href="#" onclick="proximamente('Contacto Cliente');return false;">Contacto Cliente</a>
+    </div>
+  </div>
+  <div class="menu-item" data-menu="facturacion">
+    <span>Facturación</span>
+    <div class="menu-drop">
+      <a href="facturas.html?tab=pendiente">Pendientes de facturar</a>
+      <a href="facturas.html?tab=web">Facturas emitidas</a>
+    </div>
+  </div>
+</div>
+
+<div id="toolbar">
+  <button class="secondary" onclick="window.location.href='inicio.html'">🏠 Inicio</button>
+  <button class="secondary" onclick="window.location.href='pedidos.html'">Ordenes</button>
+  <button class="secondary" onclick="window.location.href='recepcion.html'">Consulta almacén</button>
+  <button class="secondary" onclick="window.location.href='entrada_albaranes.html'">Entrada por albarán</button>
+  <button class="secondary" id="btn_modo_mont" style="display:none" onclick="window.location.href='mi-dia.html'">📱 Modo montador</button>
+  <button class="secondary" onclick="window.location.href='deca.html'">DeCA</button>
+  <button class="secondary" onclick="window.location.href='facturas.html'">Facturación</button>
+  <button class="secondary" id="btn_admin" style="display:none" onclick="window.location.href='admin.html'">Administración</button>
+  <div class="spacer"></div>
+  <button class="secondary" onclick="logout()">Salir</button>
+</div>
+
+<div class="barra">
+  <div class="campo-mini" style="max-width:110px;">
+    <label>Año desde</label>
+    <input id="anyo_desde" type="number">
+  </div>
+  <div class="campo-mini" style="max-width:110px;">
+    <label>Año hasta</label>
+    <input id="anyo_hasta" type="number">
+  </div>
+  <div class="campo-mini" id="buscador">
+    <label>Buscar (mercancía, fabricante, tienda, dependiente, referencia de pedido)</label>
+    <input id="texto_busqueda" type="text" placeholder="Escribe para filtrar...">
+  </div>
+  <div class="campo-mini" style="max-width:140px;">
+    <label>Orden</label>
+    <select id="orden_sort">
+      <option value="desc">Descendente</option>
+      <option value="asc">Ascendente</option>
+    </select>
+  </div>
+  <button onclick="cargarPunteo()">Actualizar</button>
+</div>
+
+<div class="aviso-carga" id="aviso_carga"></div>
+<div class="leyenda-listado" id="leyenda_recibido"></div>
+<div class="tabla-scroll"><div id="tabla_punteo"></div></div>
+
+<script>
+const client = supabase.createClient(
+  "https://gdwrbhcklpemxseudchu.supabase.co",
+  "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Imdkd3JiaGNrbHBlbXhzZXVkY2h1Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTYyMzAzNjYsImV4cCI6MjExMTgwNjM2Nn0.p-TuVZbvDFs4WcYtzMXnzBIxidwH5fNpW_K76vjhBJ0"
+);
+
+let tabla = null;
+let datosCompletos = [];
+
+document.querySelectorAll(".menu-item").forEach(item => {
+  item.querySelector("span").addEventListener("click", (e) => {
+    e.stopPropagation();
+    const yaAbierto = item.classList.contains("abierto");
+    document.querySelectorAll(".menu-item").forEach(i => i.classList.remove("abierto"));
+    if (!yaAbierto) item.classList.add("abierto");
+  });
+});
+document.addEventListener("click", () => document.querySelectorAll(".menu-item").forEach(i => i.classList.remove("abierto")));
+
+function proximamente(nombre) {
+  alert(`"${nombre}" todavía no está construido en la app nueva — próximamente.`);
+}
+
+async function comprobarSesion() {
+  const { data: { user } } = await client.auth.getUser();
+  if (!user) { window.location.href = "login.html"; return; }
+  const { data: staffRow } = await client.from("staff").select("user_id, es_montador, solo_deca, solo_montajes").eq("user_id", user.id).maybeSingle();
+  if (!staffRow) { await client.auth.signOut(); window.location.href = "login.html"; return; }
+  if (staffRow.solo_deca) { window.location.href = "deca.html"; return; }
+  if (staffRow.solo_montajes) { window.location.href = "montador.html"; return; }
+
+  const anyoActual = new Date().getFullYear();
+  document.getElementById("anyo_desde").value = anyoActual;
+  document.getElementById("anyo_hasta").value = anyoActual;
+  cargarPunteo();
+}
+
+async function logout() {
+  await client.auth.signOut();
+  window.location.href = "login.html";
+}
+
+async function cargarPunteo() {
+  const anyoDesde = parseInt(document.getElementById("anyo_desde").value, 10);
+  const anyoHasta = parseInt(document.getElementById("anyo_hasta").value, 10);
+  const avisoBox = document.getElementById("aviso_carga");
+  avisoBox.textContent = "Cargando...";
+
+  // dos consultas simples (1 nivel de embed cada una) en vez de un embed anidado de 2
+  // niveles: PostgREST genera un plan muy lento para embeds anidados profundos y
+  // llegaba al statement timeout. Se cruzan en JS por anyo+orden.
+  // El servidor entrega como mucho 1000 filas por petición, aunque se pida más. Antes se
+  // pedía todo de golpe ordenado solo por nº de orden (que se repite cada año), así que con
+  // dos años el corte de 1000 dejaba fuera casi todo el segundo. Ahora se ordena por año y
+  // orden y se pide de 1000 en 1000 hasta traerlo todo.
+  const asc = document.getElementById("orden_sort").value === "asc";
+  async function traerTodo(tabla_, columnas) {
+    let todo = [], desde = 0;
+    while (true) {
+      const { data, error } = await client.from(tabla_).select(columnas)
+        .gte("anyo", anyoDesde).lte("anyo", anyoHasta)
+        .order("anyo", { ascending: asc }).order("orden", { ascending: asc })
+        .range(desde, desde + 999);
+      if (error) return { data: null, error };
+      todo = todo.concat(data);
+      if (data.length < 1000 || todo.length >= 20000) return { data: todo, error: null };
+      desde += 1000;
+    }
+  }
+  const [{ data: lineas, error: errLineas }, { data: ordenesData, error: errOrdenes }] = await Promise.all([
+    traerTodo("linorden", "anyo, orden, linea, descripcion, frecepcion, observacion, recibido_at, fabricantes ( nombre )"),
+    traerTodo("ordenes", "anyo, orden, num_pedido, fecha_prev_montaje, fecha_montaje, tiendas ( nombre ), dependientes ( nombre )"),
+  ]);
+
+  if (errLineas || errOrdenes) {
+    avisoBox.textContent = "Error al cargar: " + (errLineas || errOrdenes).message;
+    console.error(errLineas || errOrdenes);
+    return;
+  }
+
+  const ordenesPorClave = {};
+  (ordenesData || []).forEach(o => { ordenesPorClave[`${o.anyo}-${o.orden}`] = o; });
+
+  datosCompletos = (lineas || []).map(r => {
+    const o = ordenesPorClave[`${r.anyo}-${r.orden}`] || {};
+    return {
+      orden: r.orden,
+      anyo: r.anyo,
+      fecha: r.frecepcion,
+      fabricante: r.fabricantes?.nombre || "",
+      mercancia: r.descripcion || "",
+      tienda: o.tiendas?.nombre || "",
+      dependiente: o.dependientes?.nombre || "",
+      pedido: o.num_pedido || "",
+      f_prevista: o.fecha_prev_montaje || null,
+      f_montaje: o.fecha_montaje || null,
+      obs: r.observacion || "",
+      recibido: !!r.recibido_at,
+    };
+  });
+
+  avisoBox.textContent = `${datosCompletos.length} líneas cargadas.` +
+    (datosCompletos.length >= 20000 ? " Hay más de 20.000 — acota el rango de años." : "");
+  aplicarFiltroTexto();
+}
+
+function aplicarFiltroTexto() {
+  const texto = normBusq(document.getElementById("texto_busqueda").value);
+  const filtrados = texto
+    ? datosCompletos.filter(r =>
+        normBusqDato(r.mercancia).includes(texto) ||
+        normBusqDato(r.fabricante).includes(texto) ||
+        normBusqDato(r.tienda).includes(texto) ||
+        normBusqDato(r.dependiente).includes(texto) ||
+        normBusqDato(r.pedido).includes(texto)
+      )
+    : datosCompletos;
+
+  const columnas = [
+    { title: "Orden", field: "orden", width: 90, headerFilter: "input" },
+    { title: "Año", field: "anyo", width: 70, headerFilter: "input" },
+    { title: "Fecha", field: "fecha", headerFilter: "input", formatter: c => c.getValue() ? new Date(c.getValue()).toLocaleDateString("es-ES") : "" },
+    { title: "Fabricante", field: "fabricante", headerFilter: "input" },
+    { title: "Mercancía", field: "mercancia", headerFilter: "input" },
+    { title: "Tienda", field: "tienda", headerFilter: "input" },
+    { title: "Dependiente", field: "dependiente", headerFilter: "input" },
+    { title: "Referencia de pedido", field: "pedido", headerFilter: "input" },
+    { title: "F.Prevista", field: "f_prevista", headerFilter: "input", formatter: c => c.getValue() ? new Date(c.getValue()).toLocaleDateString("es-ES") : "" },
+    { title: "F.Montaje", field: "f_montaje", headerFilter: "input", formatter: c => c.getValue() ? new Date(c.getValue()).toLocaleDateString("es-ES") : "" },
+    { title: "Recibido", field: "recibido", width: 100, headerFilter: "tickCross", headerFilterParams: { tristate: true }, formatter: "tickCross" },
+    { title: "Obs", field: "obs", headerFilter: "input" },
+  ];
+
+  if (!tabla) {
+    tabla = new Tabulator("#tabla_punteo", {
+      data: filtrados, columns: columnas, layout: "fitColumns", height: "calc(100vh - 215px)", rowFormatter: (row) => { row.getElement().classList.add(row.getData().recibido ? "rec-si" : "rec-no"); },
+    });
+    // no usamos la opcion rowClick de Tabulator: bloquea el callback si detecta
+    // cualquier seleccion de texto activa en la pagina (falso positivo frecuente
+    // en Safari/trackpad de Mac), dejando el click sin efecto. Escuchamos el click
+    // directamente sobre el contenedor para evitar ese bloqueo.
+    document.getElementById("tabla_punteo").addEventListener("click", (e) => {
+      const rowEl = e.target.closest(".tabulator-row");
+      if (!rowEl) return;
+      const row = tabla.getRows().find(r => r.getElement() === rowEl);
+      if (row) { const d = row.getData(); window.location.href = `pedidos.html?anyo=${d.anyo}&orden=${d.orden}`; }
+    });
+  } else {
+    tabla.setData(filtrados);
+  }
+}
+
+document.getElementById("texto_busqueda").addEventListener("input", aplicarFiltroTexto);
+
+comprobarSesion();
+// leyendas de color de los listados
+(function () {
+  const estados = [["en_proceso", "En proceso", "#94a3b8"], ["recepcionado_parcial", "Recepción parcial", "#eab308"], ["recepcionado_total", "Recepcionado", "#f97316"],                    ["agendado", "Agendado", "#2563eb"], ["completado", "Completado", "#16a34a"], ["incidencia", "Incidencia", "#dc2626"], ["terminado_incidencia", "Terminado con incidencia", "#dc2626"]];
+  const pon = (id, items) => { const el = document.getElementById(id); if (el) el.innerHTML = items.map(([c, t]) => `<span style="--c:${c}">${t}</span>`).join(""); };
+  pon("leyenda_estados", estados.map(([k, t, c]) => [c, t]));
+  pon("leyenda_recibido", [["#16a34a", "Recibido"], ["#d97706", "Pendiente de recibir"]]);
+  pon("leyenda_entradas", [["#16a34a", "Enlazada con su orden (exacta)"], ["#94a3b8", "Deducida por la referencia de pedido (entrada antigua)"]]);
+})();
+// marca en azul en qué pantalla y en qué menú estás
+(function () {
+  const pagina = location.pathname.split("/").pop() || "index.html";
+  const destino = { "punteo.html": "pedidos.html", "facturacion.html": "facturas.html" }[pagina] || pagina;
+  document.querySelectorAll("#toolbar button[onclick]").forEach(b => {
+    if ((b.getAttribute("onclick") || "").includes("'" + destino + "'")) b.classList.add("activo");
+  });
+  const menu = { "pedidos.html": "ordenes", "punteo.html": "ordenes", "sistema.html": "sistema", "facturacion.html": "facturacion", "facturas.html": "facturacion" }[pagina];
+  if (menu) { const m = document.querySelector('.menu-item[data-menu="' + menu + '"]'); if (m) m.classList.add("activo-menu"); }
+  // y, dentro de los menús desplegables, la opción de la pantalla actual
+  const cat = new URLSearchParams(location.search).get("cat") || "";
+  document.querySelectorAll(".menu-drop a[href]").forEach(a => {
+    const [ruta, consulta] = a.getAttribute("href").split("?");
+    if (ruta === pagina && (!consulta || (new URLSearchParams(consulta).get("cat") || "") === cat)) a.classList.add("activo-link");
+  });
+})();
+</script>
+<script>
+/* Botón Administración: solo lo ven los administradores (staff.es_admin; ver migracion/54) */
+(async()=>{try{const{data:{user}}=await client.auth.getUser();if(!user)return;
+const{data}=await client.from("staff").select("es_admin, es_montador").eq("user_id",user.id).maybeSingle();
+if(data&&data.es_admin)document.getElementById("btn_admin").style.display="";if(data&&data.es_montador){const bm=document.getElementById("btn_modo_mont");if(bm)bm.style.display="";}}catch(e){}})();
+</script>
+<div style="position:fixed;left:0;right:0;bottom:0;z-index:2147483647;background:#ea580c;color:#fff;font:700 12px/1.6 sans-serif;text-align:center;pointer-events:none;opacity:.92">BASE DE PRUEBAS · datos inventados · aquí se puede probar sin miedo</div></body>
+</html>

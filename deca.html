@@ -1,0 +1,439 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ALMMA - DeCA</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="sesion.js"></script>
+<script src="calendario.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/pdf-lib@1.17.1/dist/pdf-lib.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.min.js"></script>
+<link href="https://cdn.jsdelivr.net/npm/tabulator-tables@5.6.1/dist/css/tabulator.min.css" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/tabulator-tables@5.6.1/dist/js/tabulator.min.js"></script>
+<style>
+:root{--primary:#2563eb;--bg:#f5f6fa;--card:#fff;--border:#e2e4eb;--text:#1f2430;--muted:#6b7280;}
+*{box-sizing:border-box;}
+body{margin:0;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Arial,sans-serif;background:var(--bg);color:var(--text);}
+#menubar{background:#1f2430;color:#e5e7eb;display:flex;align-items:center;padding:0 12px;font-size:13px;position:relative;z-index:20;}
+#menubar .brand{font-weight:700;color:#fff;padding:10px 16px 10px 0;font-size:15px;}
+.menu-item{position:relative;}
+.menu-item > span{display:block;padding:10px 14px;cursor:pointer;}
+.menu-item:hover > span, .menu-item.abierto > span{background:#374151;}
+.menu-drop{display:none;position:absolute;top:100%;left:0;background:#fff;color:var(--text);min-width:220px;box-shadow:0 10px 30px -10px rgba(0,0,0,.4);border-radius:0 0 8px 8px;overflow:hidden;}
+.menu-item.abierto .menu-drop{display:block;}
+.menu-drop a{display:block;padding:10px 16px;color:var(--text);text-decoration:none;font-size:13px;border-bottom:1px solid var(--border);}
+.menu-drop a:hover{background:var(--bg);}
+#toolbar{display:flex;gap:8px;padding:10px 16px;background:var(--card);border-bottom:1px solid var(--border);flex-wrap:wrap;align-items:center;}
+#toolbar .spacer{flex:1;}
+button{background:var(--primary);color:#fff;border:none;padding:8px 16px;border-radius:6px;cursor:pointer;font-size:14px;}
+button:hover{opacity:.9;}
+button.secondary{background:#fff;color:var(--text);border:1px solid var(--border);}
+button:disabled{opacity:.5;cursor:default;}
+input,select,textarea{padding:8px 10px;border:1px solid var(--border);border-radius:6px;font-size:14px;font-family:inherit;}
+.card{background:var(--card);border:1px solid var(--border);border-radius:10px;margin:24px;padding:20px;}
+.form-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:14px;}
+.campo label{display:block;font-size:12px;color:var(--muted);margin-bottom:4px;font-weight:600;}
+.campo input{width:100%;}
+.aviso-ok{display:none;background:#f0fdf4;color:#15803d;border:1px solid #bbf7d0;border-radius:8px;padding:10px 12px;font-size:13px;margin-top:16px;}
+.error{display:none;background:#fef2f2;color:#dc2626;border:1px solid #fecaca;border-radius:8px;padding:10px 12px;font-size:13px;margin-top:16px;}
+.btn-mini{padding:4px 8px;font-size:12px;border-radius:5px;}
+.tabla-scroll{margin:0 24px 24px;overflow-x:auto;}
+.meta{color:var(--muted);font-size:13px;}
+#toolbar button:not([onclick="logout()"]){background:#dbeafe;color:#1e3a8a;border:1px solid #93c5fd;font-weight:600;}
+#toolbar button:not([onclick="logout()"]):hover{background:#bfdbfe;opacity:1;}
+#toolbar button.activo,#toolbar button.activo:hover{background:#1e40af;color:#fff;border:1px solid #1e3a8a;box-shadow:0 2px 6px rgba(30,64,175,.4);}
+#menubar .menu-item > span{background:#dbeafe;color:#1e3a8a;font-weight:600;margin:5px 3px;padding:6px 14px;border-radius:6px;border:1px solid #93c5fd;}
+#menubar .menu-item:hover > span,#menubar .menu-item.abierto > span{background:#bfdbfe;}
+#menubar .menu-item.activo-menu > span{background:#1e40af;color:#fff;border-color:#1e3a8a;box-shadow:0 2px 6px rgba(30,64,175,.4);}
+.menu-drop a{background:#eff6ff;color:#1e3a8a;}
+.menu-drop a:hover{background:#dbeafe;}
+.menu-drop a.activo-link{background:#1e40af;color:#fff;font-weight:600;}
+</style>
+<link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="apple-touch-icon.png"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="ALMMA"><script src="pwa.js" defer></script>
+<link rel="stylesheet" href="estilo_oficina.css">
+<script src="volver.js" defer></script>
+</head>
+<body>
+
+<div id="menubar">
+  <div class="brand">ALMMA</div>
+  <div class="menu-item" id="menu_sistema" data-menu="sistema">
+    <span>Sistema</span>
+    <div class="menu-drop">
+      <a href="sistema.html?cat=tiendas">Tiendas</a>
+      <a href="sistema.html?cat=fabricantes">Fabricantes</a>
+      <a href="sistema.html?cat=dependientes">Dependientes</a>
+      <a href="sistema.html?cat=montadores">Montadores</a>
+      <a href="sistema.html?cat=articulos">Artículos</a>
+    </div>
+  </div>
+  <div class="menu-item" id="menu_ordenes" data-menu="ordenes">
+    <span>Ordenes de Trabajo</span>
+    <div class="menu-drop">
+      <a href="pedidos.html">Introducción/Consulta</a>
+      <a href="punteo.html">Punteo de Ordenes</a>
+      <a href="rutas.html">Listado de Rutas</a>
+      <a href="#" onclick="proximamente('Realizar Montajes');return false;">Realizar Montajes</a>
+      <a href="incidencias.html">Gestión de Incidencias</a>
+      <a href="devoluciones.html">Gestión de Devoluciones</a>
+      <a href="#" onclick="proximamente('Contacto Cliente');return false;">Contacto Cliente</a>
+    </div>
+  </div>
+  <div class="menu-item" data-menu="facturacion">
+    <span>Facturación</span>
+    <div class="menu-drop">
+      <a href="facturas.html?tab=pendiente">Pendientes de facturar</a>
+      <a href="facturas.html?tab=web">Facturas emitidas</a>
+    </div>
+  </div>
+</div>
+
+<div id="toolbar">
+  <button class="secondary" onclick="window.location.href='inicio.html'">🏠 Inicio</button>
+  <button id="btn_nav_ordenes" class="secondary" onclick="window.location.href='pedidos.html'">Ordenes</button>
+  <button id="btn_nav_recepcion" class="secondary" onclick="window.location.href='recepcion.html'">Consulta almacén</button>
+  <button id="btn_nav_montador" class="secondary" style="display:none" onclick="window.location.href='mi-dia.html'">📱 Modo montador</button>
+  <button class="secondary" onclick="window.location.href='deca.html'">DeCA</button>
+  <button class="secondary" onclick="window.location.href='facturas.html'">Facturación</button>
+  <button class="secondary" id="btn_admin" style="display:none" onclick="window.location.href='admin.html'">Administración</button>
+  <div class="spacer"></div>
+  <button class="secondary" onclick="logout()">Salir</button>
+</div>
+
+<div class="card">
+  <h3 style="margin-top:0;">Generar DeCA (documento de transporte con QR)</h3>
+  <p class="meta">Sube el PDF de rutas que ya generas. La normativa exige un documento por cada operación de transporte (cada vehículo/transportista), así que si el PDF trae varias rutas, cada una debe llevar su propio QR — detectamos automáticamente dónde empieza cada ruta por el nombre que cambia arriba a la izquierda de cada página.</p>
+  <p id="error" class="error"></p>
+  <p id="aviso" class="aviso-ok"></p>
+
+  <div class="form-grid" style="max-width:600px;">
+    <div class="campo">
+      <label for="deca_fecha">Día al que corresponde el reparto</label>
+      <input id="deca_fecha" type="date">
+    </div>
+    <div class="campo">
+      <label for="deca_archivo">PDF de rutas</label>
+      <input id="deca_archivo" type="file" accept="application/pdf">
+    </div>
+  </div>
+
+  <div id="grupos_detectados" style="margin-top:16px;"></div>
+
+  <button id="btn_generar" style="margin-top:16px;display:none;" onclick="generarDeca()">Generar QR y PDF (uno por ruta)</button>
+</div>
+
+<div class="tabla-scroll">
+  <h4 style="margin:0 24px 8px;">Documentos generados</h4>
+  <div id="tabla_deca"></div>
+</div>
+
+<script>
+const DIAS_QR_DECA = 30;   // días que vale el QR de cada hoja (el almacén de DeCA es privado desde el 28-11-2026)
+const client = supabase.createClient(
+  "https://gdwrbhcklpemxseudchu.supabase.co",
+  "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Imdkd3JiaGNrbHBlbXhzZXVkY2h1Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTYyMzAzNjYsImV4cCI6MjExMTgwNjM2Nn0.p-TuVZbvDFs4WcYtzMXnzBIxidwH5fNpW_K76vjhBJ0"
+);
+
+pdfjsLib.GlobalWorkerOptions.workerSrc = "https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.worker.min.js";
+
+let tabla = null;
+let staffUserId = null;
+let nombresCache = {};
+let gruposDetectados = [];
+
+document.querySelectorAll(".menu-item").forEach(item => {
+  item.querySelector("span").addEventListener("click", (e) => {
+    e.stopPropagation();
+    const yaAbierto = item.classList.contains("abierto");
+    document.querySelectorAll(".menu-item").forEach(i => i.classList.remove("abierto"));
+    if (!yaAbierto) item.classList.add("abierto");
+  });
+});
+document.addEventListener("click", () => document.querySelectorAll(".menu-item").forEach(i => i.classList.remove("abierto")));
+
+function proximamente(nombre) {
+  alert(`"${nombre}" todavía no está construido en la app nueva — próximamente.`);
+}
+
+async function comprobarSesion() {
+  const { data: { user } } = await client.auth.getUser();
+  if (!user) { window.location.href = "login.html"; return; }
+  const { data: staffRow } = await client.from("staff").select("user_id, solo_deca").eq("user_id", user.id).maybeSingle();
+  if (!staffRow) { await client.auth.signOut(); window.location.href = "login.html"; return; }
+  staffUserId = staffRow.user_id;
+  window.soloDeca = !!staffRow.solo_deca;
+  if (staffRow.solo_deca) {
+    ["btn_nav_ordenes", "btn_nav_recepcion", "btn_nav_montador", "menu_sistema", "menu_ordenes"].forEach(id => {
+      const el = document.getElementById(id);
+      if (el) el.style.display = "none";
+    });
+  }
+  document.getElementById("deca_fecha").value = new Date().toISOString().slice(0, 10);
+  cargarHistorial();
+}
+
+async function logout() {
+  await client.auth.signOut();
+  window.location.href = "login.html";
+}
+
+// La cabecera de cada pagina tiene forma "NOMBRE1/NOMBRE2 muebles almma ALBARANES
+// DIARIOS": el texto antes de "muebles almma" identifica al transportista/vehiculo
+// de esa ruta. pdf.js no garantiza que los items vengan en orden de lectura visual
+// (no se puede unir todo el texto de la pagina y esperar que quede en orden), y
+// ademas junta palabras contiguas en un mismo item ("muebles almma" llega como
+// un unico string, no como dos) -- probado con pdf.js real contra un PDF de
+// ejemplo. Por eso se busca por SUBCADENA "almma" (unica en la pagina, a
+// diferencia de "muebles" que tambien aparece en el cuerpo como parte de
+// nombres de fabricantes, ej. "Muebles Morte, S.L.") y se cogen los items de su
+// misma linea (con margen amplio: los items de una misma fila visual pueden
+// venir con la Y ligeramente distinta) y a su izquierda, descartando los que
+// contengan "muebles": eso es el nombre, sin arrastrar "ALBARANES DIARIOS".
+function extraerEtiquetaRuta(items) {
+  const ancla = items.find(it => it.str.toLowerCase().includes("almma"));
+  if (!ancla) return null;
+  const yAncla = ancla.transform[5];
+  const xAncla = ancla.transform[4];
+  const nombre = items
+    .filter(it => Math.abs(it.transform[5] - yAncla) < 8 && it.transform[4] < xAncla && !it.str.toLowerCase().includes("muebles"))
+    .sort((a, b) => a.transform[4] - b.transform[4])
+    .map(it => it.str.trim())
+    .filter(Boolean)
+    .join(" ")
+    .trim();
+  return nombre || null;
+}
+
+// La libreria qrcodejs no tiene una funcion "dame directamente una imagen":
+// dibuja el QR dentro de un elemento del documento (crea un <canvas> ahi
+// dentro). Se crea un contenedor oculto, se deja dibujar, se lee el canvas
+// como imagen y se quita el contenedor.
+function generarQrDataUrl(texto, tamano) {
+  const contenedor = document.createElement("div");
+  contenedor.style.display = "none";
+  document.body.appendChild(contenedor);
+  new QRCode(contenedor, { text: texto, width: tamano, height: tamano, correctLevel: QRCode.CorrectLevel.M });
+  const canvas = contenedor.querySelector("canvas");
+  const dataUrl = canvas.toDataURL("image/png");
+  document.body.removeChild(contenedor);
+  return dataUrl;
+}
+
+document.getElementById("deca_archivo").addEventListener("change", analizarArchivo);
+
+async function analizarArchivo() {
+  const errorBox = document.getElementById("error");
+  const avisoBox = document.getElementById("aviso");
+  const contGrupos = document.getElementById("grupos_detectados");
+  const btnGenerar = document.getElementById("btn_generar");
+  errorBox.style.display = "none";
+  avisoBox.style.display = "none";
+  contGrupos.innerHTML = "";
+  btnGenerar.style.display = "none";
+  gruposDetectados = [];
+
+  const archivo = document.getElementById("deca_archivo").files[0];
+  if (!archivo) return;
+  if (archivo.type !== "application/pdf") { errorBox.textContent = "El archivo debe ser un PDF."; errorBox.style.display = "block"; return; }
+
+  contGrupos.innerHTML = '<p class="meta">Analizando el PDF...</p>';
+
+  try {
+    const bytes = await archivo.arrayBuffer();
+    const doc = await pdfjsLib.getDocument({ data: bytes.slice(0) }).promise;
+
+    let etiquetaAnterior = null;
+    for (let i = 1; i <= doc.numPages; i++) {
+      const pagina = await doc.getPage(i);
+      const contenido = await pagina.getTextContent();
+      const etiqueta = extraerEtiquetaRuta(contenido.items) || `Página ${i}`;
+      if (etiquetaAnterior === etiqueta && gruposDetectados.length) {
+        gruposDetectados[gruposDetectados.length - 1].paginas.push(i - 1);
+      } else {
+        gruposDetectados.push({ etiqueta, paginas: [i - 1], nombre: etiqueta });
+      }
+      etiquetaAnterior = etiqueta;
+    }
+
+    contGrupos.innerHTML = `<p class="meta">${gruposDetectados.length === 1 ? "Se ha detectado 1 ruta" : `Se han detectado ${gruposDetectados.length} rutas`} — revisa los nombres antes de generar:</p>` +
+      gruposDetectados.map((g, i) => `
+        <div class="form-grid" style="margin-bottom:8px;">
+          <div class="campo">
+            <label>${g.paginas.length > 1 ? `Páginas ${g.paginas[0] + 1}-${g.paginas[g.paginas.length - 1] + 1}` : `Página ${g.paginas[0] + 1}`}</label>
+            <input value="${g.nombre.replace(/"/g, "&quot;")}" oninput="gruposDetectados[${i}].nombre = this.value">
+          </div>
+        </div>`).join("");
+
+    btnGenerar.style.display = "inline-block";
+  } catch (err) {
+    errorBox.textContent = "No se pudo analizar el PDF: " + (err.message || err);
+    errorBox.style.display = "block";
+    contGrupos.innerHTML = "";
+  }
+}
+
+async function generarDeca() {
+  const errorBox = document.getElementById("error");
+  const avisoBox = document.getElementById("aviso");
+  const btn = document.getElementById("btn_generar");
+  errorBox.style.display = "none";
+  avisoBox.style.display = "none";
+
+  const archivo = document.getElementById("deca_archivo").files[0];
+  if (!archivo || !gruposDetectados.length) { errorBox.textContent = "Elige y analiza un PDF primero."; errorBox.style.display = "block"; return; }
+
+  btn.disabled = true;
+  btn.textContent = "Generando...";
+  const enlaces = [];
+  try {
+    const bytesOriginales = await archivo.arrayBuffer();
+
+    for (const grupo of gruposDetectados) {
+      const srcDoc = await PDFLib.PDFDocument.load(bytesOriginales);
+      const nuevoDoc = await PDFLib.PDFDocument.create();
+      const copiadas = await nuevoDoc.copyPages(srcDoc, grupo.paginas);
+      copiadas.forEach(p => nuevoDoc.addPage(p));
+
+      const rutaArchivo = `${Date.now()}-${crypto.randomUUID().slice(0, 8)}-${grupo.nombre.replace(/[^a-zA-Z0-9._-]/g, "_")}.pdf`;
+      // Almacén privado (desde el 28-11-2026): el QR lleva un enlace firmado que caduca a los DIAS_QR_DECA días.
+      // Para firmarlo el archivo tiene que existir: se sube un PDF vacío y luego se sustituye.
+      const { error: err0 } = await client.storage.from("deca-documentos")
+        .upload(rutaArchivo, new Blob(["%PDF-1.4\n%%EOF"], { type: "application/pdf" }), { contentType: "application/pdf" });
+      if (err0) throw err0;
+      const { data: firmado, error: errFirma } = await client.storage.from("deca-documentos").createSignedUrl(rutaArchivo, DIAS_QR_DECA * 86400);
+      if (errFirma) { await client.storage.from("deca-documentos").remove([rutaArchivo]); throw errFirma; }
+      const urlPublica = firmado.signedUrl;
+
+      const qrDataUrl = generarQrDataUrl(urlPublica, 300);
+      const qrBytes = await fetch(qrDataUrl).then(r => r.arrayBuffer());
+      const qrImagen = await nuevoDoc.embedPng(qrBytes);
+      const primeraPagina = nuevoDoc.getPages()[0];
+      const { width, height } = primeraPagina.getSize();
+      const tamQr = 110;
+      primeraPagina.drawImage(qrImagen, { x: width - tamQr - 20, y: height - tamQr - 20, width: tamQr, height: tamQr });
+      const bytesFinales = await nuevoDoc.save();
+
+      const { error: errSubida } = await client.storage.from("deca-documentos")
+        .upload(rutaArchivo, new Blob([bytesFinales], { type: "application/pdf" }), { contentType: "application/pdf", upsert: true });
+      if (errSubida) { await client.storage.from("deca-documentos").remove([rutaArchivo]); throw errSubida; }
+
+      const { error: errFila } = await client.from("deca_documentos").insert({
+        nombre: grupo.nombre, pdf_path: rutaArchivo, subido_por: staffUserId,
+        fecha_documento: document.getElementById("deca_fecha").value || null,
+      });
+      if (errFila) throw errFila;
+
+      enlaces.push({ nombre: grupo.nombre, url: urlPublica });
+    }
+
+    avisoBox.innerHTML = "Listo. " + enlaces.map(e => `<a href="${e.url}" target="_blank">${e.nombre}</a>`).join(" · ");
+    avisoBox.style.display = "block";
+    document.getElementById("deca_archivo").value = "";
+    document.getElementById("grupos_detectados").innerHTML = "";
+    gruposDetectados = [];
+    btn.style.display = "none";
+    await cargarHistorial();
+  } catch (err) {
+    errorBox.textContent = "No se pudo generar: " + (err.message || err);
+    errorBox.style.display = "block";
+  } finally {
+    btn.disabled = false;
+    btn.textContent = "Generar QR y PDF (uno por ruta)";
+  }
+}
+
+async function eliminarDocumentoDeca(fila) {
+  if (!confirm(`¿Eliminar "${fila.nombre}"? El PDF y su QR dejarán de estar disponibles (el enlace ya no funcionará si alguien lo tenía guardado).`)) return;
+
+  const { error: errStorage } = await client.storage.from("deca-documentos").remove([fila.pdf_path]);
+  if (errStorage) { alert("No se pudo eliminar el archivo: " + errStorage.message); return; }
+
+  const { error: errFila } = await client.from("deca_documentos").delete().eq("id", fila.id);
+  if (errFila) { alert("No se pudo eliminar el registro: " + errFila.message); return; }
+
+  await cargarHistorial();
+}
+
+async function nombrePorUserId(id) {
+  if (!id) return null;
+  if (nombresCache[id]) return nombresCache[id];
+  const { data } = await client.from("staff").select("nombre").eq("user_id", id).maybeSingle();
+  nombresCache[id] = data?.nombre || null;
+  return nombresCache[id];
+}
+
+async function cargarHistorial() {
+  const { data, error } = await client.from("deca_documentos")
+    .select("id, nombre, pdf_path, subido_por, created_at, fecha_documento")
+    .order("created_at", { ascending: false })
+    .limit(200);
+  if (error) { console.error(error); return; }
+
+  // almacén privado: enlaces firmados de 1 hora para abrir desde esta lista (de una vez, para no ir uno a uno)
+  const filas = data || [];
+  const firmas = {};
+  if (filas.length) {
+    const { data: sg } = await client.storage.from("deca-documentos").createSignedUrls(filas.map(f => f.pdf_path), 3600);
+    (sg || []).forEach(s => { if (s.signedUrl) firmas[s.path] = s.signedUrl; });
+  }
+  for (const fila of filas) {
+    fila.subido_por_nombre = await nombrePorUserId(fila.subido_por);
+    fila.url = firmas[fila.pdf_path] || null;
+  }
+
+  const columnas = [
+    { title: "Día del reparto", field: "fecha_documento", formatter: (c) => c.getValue() ? new Date(c.getValue() + "T00:00:00").toLocaleDateString("es-ES") : "" },
+    { title: "Subido el", field: "created_at", formatter: (c) => c.getValue() ? new Date(c.getValue()).toLocaleString("es-ES") : "" },
+    { title: "Nombre", field: "nombre" },
+    { title: "Subido por", field: "subido_por_nombre" },
+    { title: "", width: 100, formatter: () => '<button class="secondary btn-mini" data-eliminar="1">Eliminar</button>' },
+  ];
+
+  if (!tabla) {
+    tabla = new Tabulator("#tabla_deca", { data, columns: columnas, layout: "fitColumns", height: "400px" });
+    // no usamos la opcion rowClick de Tabulator: bloquea el callback si detecta
+    // cualquier seleccion de texto activa en la pagina (falso positivo frecuente
+    // en Safari/trackpad de Mac), dejando el click sin efecto. Escuchamos el click
+    // directamente sobre el contenedor para evitar ese bloqueo.
+    document.getElementById("tabla_deca").addEventListener("click", (e) => {
+      const rowEl = e.target.closest(".tabulator-row");
+      if (!rowEl) return;
+      const row = tabla.getRows().find(r => r.getElement() === rowEl);
+      if (!row) return;
+      if (e.target.closest("[data-eliminar]")) { eliminarDocumentoDeca(row.getData()); return; }
+      if (!row.getData().url) { alert("No se ha podido preparar el enlace de este PDF. Recarga la página."); return; }
+      window.open(row.getData().url, "_blank");
+    });
+  } else {
+    tabla.setData(data);
+  }
+}
+
+comprobarSesion();
+// marca en azul en qué pantalla y en qué menú estás
+(function () {
+  const pagina = location.pathname.split("/").pop() || "index.html";
+  const destino = { "punteo.html": "pedidos.html", "facturacion.html": "facturas.html" }[pagina] || pagina;
+  document.querySelectorAll("#toolbar button[onclick]").forEach(b => {
+    if ((b.getAttribute("onclick") || "").includes("'" + destino + "'")) b.classList.add("activo");
+  });
+  const menu = { "pedidos.html": "ordenes", "punteo.html": "ordenes", "sistema.html": "sistema", "facturacion.html": "facturacion", "facturas.html": "facturacion" }[pagina];
+  if (menu) { const m = document.querySelector('.menu-item[data-menu="' + menu + '"]'); if (m) m.classList.add("activo-menu"); }
+  // y, dentro de los menús desplegables, la opción de la pantalla actual
+  const cat = new URLSearchParams(location.search).get("cat") || "";
+  document.querySelectorAll(".menu-drop a[href]").forEach(a => {
+    const [ruta, consulta] = a.getAttribute("href").split("?");
+    if (ruta === pagina && (!consulta || (new URLSearchParams(consulta).get("cat") || "") === cat)) a.classList.add("activo-link");
+  });
+})();
+</script>
+<script>
+/* Botón Administración: solo lo ven los administradores (staff.es_admin; ver migracion/54) */
+(async()=>{try{const{data:{user}}=await client.auth.getUser();if(!user)return;
+const{data}=await client.from("staff").select("es_admin, es_montador").eq("user_id",user.id).maybeSingle();
+if(data&&data.es_admin)document.getElementById("btn_admin").style.display="";if(data&&data.es_montador&&!(window.soloDeca))document.getElementById("btn_nav_montador").style.display="";}catch(e){}})();
+</script>
+<div style="position:fixed;left:0;right:0;bottom:0;z-index:2147483647;background:#ea580c;color:#fff;font:700 12px/1.6 sans-serif;text-align:center;pointer-events:none;opacity:.92">BASE DE PRUEBAS · datos inventados · aquí se puede probar sin miedo</div></body>
+</html>

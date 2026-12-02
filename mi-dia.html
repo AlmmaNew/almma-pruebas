@@ -1,0 +1,996 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#1e40af">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="ALMMA">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<title>ALMMA - Mi día</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
+<script src="sesion.js"></script>
+<script src="calendario.js"></script>
+<script src="subir_archivos.js"></script>
+<script src="reducir_video.js"></script>
+<script src="instrucciones_orden.js"></script>
+<style>
+/* ALMMA · "Mi día": pantalla de los montadores, pensada para el móvil.
+   Letra grande, botones grandes y una sola cosa por botón. Funciona sin cobertura:
+   los montajes del día se guardan en el móvil al abrir con datos, y las fotos, firmas e
+   incidencias hechas sin cobertura se guardan también y se envían solas al volver la señal. */
+:root{--azul:#1e40af;--azul2:#dbeafe;--verde:#15803d;--naranja:#d97706;--rojo:#b91c1c;--bg:#f1f5f9;--txt:#0f172a;--gris:#64748b;}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent;}
+html{font-size:18px;}
+body{margin:0;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Arial,sans-serif;background:var(--bg);color:var(--txt);padding-bottom:env(safe-area-inset-bottom);}
+header{position:sticky;top:0;z-index:20;background:var(--azul);color:#fff;padding:12px 16px;padding-top:calc(12px + env(safe-area-inset-top));display:flex;flex-wrap:wrap;align-items:center;gap:10px;}
+header .marca{font-weight:800;font-size:1.15rem;letter-spacing:.5px;}
+header .quien{font-size:.8rem;opacity:.85;flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+#estado{border:none;border-radius:20px;padding:7px 12px;font-size:.78rem;font-weight:700;background:#fff;color:var(--azul);}
+#estado.ok{background:#dcfce7;color:var(--verde);} #estado.pend{background:#fef3c7;color:#92400e;} #estado.sin{background:#e2e8f0;color:#334155;} #estado.mal{background:#fee2e2;color:var(--rojo);}
+.dias{display:flex;gap:8px;padding:12px 16px 4px;}
+.dias button{flex:1;border:2px solid var(--azul);background:#fff;color:var(--azul);border-radius:14px;padding:14px 6px;font-size:1.05rem;font-weight:800;}
+.dias button.on{background:var(--azul);color:#fff;}
+.dias small{display:block;font-weight:600;font-size:.72rem;opacity:.85;}
+#lista{padding:8px 16px 90px;}
+.vacio{text-align:center;color:var(--gris);padding:48px 16px;font-size:1.05rem;}
+.tarjeta{background:#fff;border-radius:18px;padding:16px;margin:12px 0;box-shadow:0 2px 8px rgba(15,23,42,.08);border-left:8px solid var(--azul);}
+.tarjeta.hecho{border-left-color:var(--verde);background:#f0fdf4;}
+.tarjeta.incid{border-left-color:var(--naranja);background:#fffbeb;}
+.fila1{display:flex;align-items:center;justify-content:space-between;gap:8px;}
+.hora{font-size:1.5rem;font-weight:800;color:var(--azul);}
+.chip{font-size:.78rem;font-weight:800;border-radius:20px;padding:5px 12px;background:var(--azul2);color:var(--azul);}
+.chip.v{background:#bbf7d0;color:var(--verde);} .chip.n{background:#fde68a;color:#92400e;}
+.cliente{font-size:1.3rem;font-weight:800;margin:8px 0 2px;}
+.dir{font-size:1rem;color:#334155;}
+.eq{font-size:.82rem;color:var(--gris);margin-top:6px;}
+.arts{margin:10px 0 0;padding:10px 12px;background:#f8fafc;border-radius:12px;font-size:.92rem;line-height:1.4;}
+.obs{margin-top:8px;padding:10px 12px;background:#fef9c3;border-radius:12px;font-size:.92rem;}
+.botones{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:12px;}
+.btn{border:none;border-radius:14px;min-height:58px;font-size:1.02rem;font-weight:800;padding:10px;display:flex;align-items:center;justify-content:center;gap:8px;text-decoration:none;text-align:center;line-height:1.15;}
+.btn.az{background:var(--azul2);color:var(--azul);} .btn.na{background:#fef3c7;color:#92400e;}
+.btn.gr{background:var(--verde);color:#fff;grid-column:1/-1;min-height:68px;font-size:1.2rem;}
+.btn span{text-align:center;}
+.btn.rj{background:var(--rojo);color:#fff;} .btn.pl{background:#e2e8f0;color:#334155;}
+.btn:disabled{opacity:.5;}
+.pie{position:fixed;left:0;right:0;bottom:0;background:#fff;border-top:1px solid #e2e8f0;padding:8px 16px;padding-bottom:calc(8px + env(safe-area-inset-bottom));font-size:.76rem;color:var(--gris);text-align:center;z-index:15;}
+/* pantallas completas: firma, incidencia, pendientes */
+.pantalla{display:none;position:fixed;inset:0;z-index:50;background:var(--bg);overflow-y:auto;padding:16px;padding-top:calc(16px + env(safe-area-inset-top));}
+.pantalla h2{margin:4px 0 12px;font-size:1.3rem;}
+.pantalla label{display:block;font-weight:700;margin:14px 0 6px;font-size:.95rem;}
+.pantalla input[type=text],.pantalla textarea{width:100%;font-size:1.05rem;padding:14px;border:2px solid #cbd5e1;border-radius:12px;font-family:inherit;}
+#lienzo{width:100%;height:240px;background:#fff;border:2px solid #94a3b8;border-radius:14px;touch-action:none;display:block;}
+.opciones .btn{width:100%;margin-bottom:10px;justify-content:flex-start;padding-left:18px;background:#fff;color:var(--txt);border:2px solid #cbd5e1;font-weight:700;}
+.opciones .btn.sel{border-color:var(--naranja);background:#fffbeb;}
+#toast{position:fixed;left:16px;right:16px;bottom:calc(64px + env(safe-area-inset-bottom));background:#0f172a;color:#fff;padding:16px;border-radius:14px;font-weight:700;z-index:80;display:none;text-align:center;}
+#toast .btn.az{background:#dbeafe;color:#1e40af;} #toast .btn.pl{background:#334155;color:#fff;}
+#aviso_instalar{margin:12px 16px 0;background:#e0f2fe;border-radius:14px;padding:14px;font-size:.9rem;display:none;}
+#aviso_instalar button{margin-top:8px;border:none;background:var(--azul);color:#fff;border-radius:10px;padding:10px 16px;font-weight:700;font-size:.9rem;}
+#mensaje{padding:40px 24px;text-align:center;font-size:1.1rem;display:none;}
+/* inicio con tarjetas: toda la tarjeta es un botón que abre el detalle */
+.tarjeta.tocable{cursor:pointer;} .tarjeta.tocable:active{transform:scale(.99);}
+.tarjeta.conincid{border-left-color:#991b1b;background:#fef2f2;}
+.nord{font-size:.85rem;font-weight:800;color:var(--gris);}
+.ver{margin-top:10px;font-size:.9rem;font-weight:800;color:var(--azul);text-align:right;}
+.filtro{display:none;gap:8px;padding:4px 16px 0;} .filtro button{flex:1;border:2px solid #475569;background:#fff;color:#334155;border-radius:12px;padding:10px 6px;font-size:.9rem;font-weight:800;}
+.filtro button.on{background:#334155;color:#fff;}
+.grupo{margin:18px 2px 0;font-size:.85rem;font-weight:800;color:#334155;text-transform:uppercase;letter-spacing:.4px;}
+/* detalle del montaje */
+#p_detalle{z-index:40;padding:0;}
+.det_top{position:sticky;top:0;z-index:5;background:var(--azul);color:#fff;padding:10px 16px;padding-top:calc(10px + env(safe-area-inset-top));display:flex;align-items:center;gap:12px;}
+.det_top button{border:none;border-radius:10px;padding:10px 14px;font-weight:800;font-size:1rem;background:#fff;color:var(--azul);}
+.det_top b{font-size:1.05rem;}
+#det_cuerpo{padding:12px 16px 40px;}
+.sec{background:#fff;border-radius:16px;padding:14px;margin:12px 0;box-shadow:0 2px 8px rgba(15,23,42,.06);}
+.sec h3{margin:0 0 8px;font-size:1rem;}
+.tira{display:flex;gap:10px;overflow-x:auto;scroll-snap-type:x mandatory;padding-bottom:6px;-webkit-overflow-scrolling:touch;}
+.mini{flex:none;width:130px;scroll-snap-align:start;}
+.mini .im{width:130px;height:130px;border-radius:12px;background:#e2e8f0;display:flex;align-items:center;justify-content:center;overflow:hidden;font-size:.8rem;color:var(--gris);text-align:center;border:1px solid #cbd5e1;}
+.mini .im img{width:100%;height:100%;object-fit:cover;}
+.mini .pie_m{font-size:.75rem;color:#334155;margin-top:4px;line-height:1.2;word-break:break-word;}
+.mini .pend_m{font-size:.7rem;color:#92400e;font-weight:800;}
+.dato{display:flex;gap:8px;margin:4px 0;font-size:.95rem;} .dato b{min-width:84px;color:var(--gris);font-weight:700;}
+/* visor de fotos: pasa de una a otra con el dedo o con las flechas */
+#p_visor{z-index:90;background:#000;padding:0;}
+#v_img{position:absolute;inset:0 0 90px 0;display:flex;align-items:center;justify-content:center;}
+#v_img img{max-width:100%;max-height:100%;object-fit:contain;}
+.v_btn{position:absolute;top:50%;transform:translateY(-50%);border:none;background:rgba(255,255,255,.25);color:#fff;font-size:2rem;border-radius:50%;width:52px;height:52px;z-index:2;}
+#v_cerrar{position:absolute;top:calc(10px + env(safe-area-inset-top));right:12px;border:none;background:rgba(255,255,255,.3);color:#fff;font-size:1.1rem;font-weight:800;border-radius:12px;padding:10px 16px;z-index:3;}
+#v_pie{position:absolute;left:0;right:0;bottom:0;height:90px;color:#fff;padding:10px 16px calc(10px + env(safe-area-inset-bottom));text-align:center;font-size:.95rem;overflow:auto;}
+#p_foto img,#p_foto video{width:100%;max-height:300px;object-fit:contain;border-radius:12px;background:#e2e8f0;}
+.fila_instr{padding:8px 16px 0;} .fila_instr button{width:100%;border:2px solid #0f766e;background:#f0fdfa;color:#0f766e;border-radius:12px;padding:11px 6px;font-size:.95rem;font-weight:800;}
+.instr{display:block;width:100%;text-align:left;border:1px solid #99f6e4;background:#f0fdfa;color:#0f172a;border-radius:12px;padding:12px;margin-bottom:8px;font-size:.95rem;font-weight:700;text-decoration:none;}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0;} .chips button{border:2px solid #cbd5e1;background:#fff;border-radius:20px;padding:8px 14px;font-size:.9rem;font-weight:700;}
+</style>
+<script src="volver.js" defer></script>
+</head>
+<body>
+<header>
+  <span class="marca">ALMMA</span><span class="quien" id="quien"></span>
+  <button id="btn_oficina" style="display:none;border:none;border-radius:10px;padding:8px 12px;font-weight:700;background:#334155;color:#fff" onclick="location.href='pedidos.html'">🏢 Oficina</button>
+  <button style="border:none;border-radius:10px;padding:8px 12px;font-weight:700;background:#334155;color:#fff" onclick="location.href='galeria.html'" title="Galería de fotos">📷 Fotos</button>
+  <button style="border:none;border-radius:10px;padding:8px 12px;font-weight:700;background:#334155;color:#fff" onclick="location.href='perfil.html'">👤 Perfil</button>
+  <button id="estado" class="sin" onclick="abrirPendientes()">…</button>
+</header>
+<div id="aviso_instalar"></div>
+<div class="dias">
+  <button id="d0" onclick="verDia(0)">AYER<small id="n0"></small></button>
+  <button id="d1" class="on" onclick="verDia(1)">HOY<small id="n1"></small></button>
+  <button id="d2" onclick="verDia(2)"><span id="t2">MAÑANA</span><small id="n2"></small></button>
+  <button id="d3" onclick="verDia(3)" style="display:none">📅 FECHA<small id="n3"></small></button>
+</div>
+<div class="filtro" id="filtro_fecha" style="display:none;align-items:center">
+  <span style="font-weight:800;font-size:.9rem">Ver el día:</span>
+  <input type="date" id="fecha_libre" onchange="elegirFecha(this.value)" style="flex:1;font-size:1.05rem;padding:8px;border:2px solid #475569;border-radius:12px">
+</div>
+<div class="filtro" id="filtro">
+  <button id="f_mios" class="on" onclick="verEquipos(false)">Solo los míos</button>
+  <button id="f_todos" onclick="verEquipos(true)">Todos los equipos</button>
+</div>
+<div class="fila_instr"><button onclick="location.href='instrucciones.html'">📘 Instrucciones de montaje</button></div>
+<div id="mensaje"></div>
+<div id="lista"></div>
+<div class="pie" id="pie">…</div>
+<div id="toast"></div>
+<input type="file" id="cam" accept="image/*" capture="environment" style="display:none">
+<input type="file" id="galeria" accept="image/*,video/*" multiple style="display:none">
+<input type="file" id="vid" accept="video/*" capture="environment" style="display:none">
+<input type="file" id="cam_inc" accept="image/*" capture="environment" style="display:none">
+<input type="file" id="gal_inc" accept="image/*,video/*" multiple style="display:none">
+
+<div class="pantalla" id="p_detalle">
+  <div class="det_top"><button onclick="cerrarDetalle()">← Volver</button><b id="det_titulo"></b></div>
+  <div id="det_cuerpo"></div>
+</div>
+
+<div class="pantalla" id="p_visor">
+  <button id="v_cerrar" onclick="cerrarVisor()">✕ Cerrar</button>
+  <button class="v_btn" style="left:8px" onclick="visorMover(-1)">‹</button>
+  <div id="v_img"></div>
+  <button class="v_btn" style="right:8px" onclick="visorMover(1)">›</button>
+  <div id="v_pie"></div>
+</div>
+
+<div class="pantalla" id="p_foto">
+  <h2 id="pf_tit">Foto</h2>
+  <img id="pf_img" alt="">
+  <video id="pf_vid" controls playsinline muted preload="metadata" style="display:none"></video>
+  <label for="pf_desc">¿Qué se ve? (opcional)</label>
+  <input type="text" id="pf_desc" autocomplete="off" placeholder="Ej.: mueble de comedor">
+  <div class="chips" id="pf_chips"></div>
+  <div style="color:var(--gris);font-size:.85rem" id="pf_resto"></div>
+  <div class="botones" style="margin-top:18px">
+    <button class="btn pl" onclick="descartarFoto()">Descartar</button>
+    <button class="btn gr" style="grid-column:auto" onclick="guardarFotoPend()" id="pf_guardar">✔ GUARDAR FOTO</button>
+  </div>
+</div>
+
+<div class="pantalla" id="p_firma">
+  <h2>Firma del cliente</h2>
+  <div id="f_cliente" style="color:var(--gris);margin-bottom:6px"></div>
+  <label for="f_nombre">Nombre de quien firma</label>
+  <input type="text" id="f_nombre" autocomplete="off">
+  <label>Firma (con el dedo)</label>
+  <canvas id="lienzo"></canvas>
+  <button class="btn pl" style="margin-top:10px;width:100%" onclick="borrarLienzo()">Borrar y empezar de nuevo</button>
+  <label for="f_obs">Algo que anotar (opcional)</label>
+  <textarea id="f_obs" rows="2"></textarea>
+  <div class="botones" style="margin-top:18px">
+    <button class="btn pl" onclick="cerrarPantalla('p_firma')">Atrás</button>
+    <button class="btn gr" style="grid-column:auto" onclick="guardarFirma()">✔ GUARDAR Y TERMINAR</button>
+  </div>
+</div>
+
+<div class="pantalla" id="p_cobro">
+  <h2>Registrar cobro</h2>
+  <div id="c_cliente" style="color:var(--gris);margin-bottom:10px"></div>
+  <div class="dato"><b>Pendiente de pago</b><span id="c_pendiente"></span></div>
+  <label for="c_importe">Importe cobrado (€) — puedes cambiarlo</label>
+  <input id="c_importe" type="number" inputmode="decimal" step="0.01" min="0" style="width:100%;font-size:1.4rem;padding:14px;border:2px solid #cbd5e1;border-radius:12px">
+  <div class="botones" style="margin-top:18px">
+    <button class="btn az" onclick="guardarCobro('efectivo')">💶 EFECTIVO</button>
+    <button class="btn az" onclick="guardarCobro('datafono')">💳 DATÁFONO</button>
+  </div>
+  <div class="botones" style="margin-top:10px"><button class="btn pl" onclick="cerrarPantalla('p_cobro')">Atrás</button></div>
+</div>
+
+<div class="pantalla" id="p_serv">
+  <h2>Servicios adicionales</h2>
+  <div id="s_cliente" style="color:var(--gris);margin-bottom:10px"></div>
+  <p style="color:var(--gris);margin:0 0 8px">Pon la cantidad en los que hayas hecho. Los que dejes vacíos no se apuntan.</p>
+  <div id="s_lista"></div>
+  <input id="s_otros_txt" placeholder="Otros: escribe qué has hecho" style="width:100%;font-size:1.05rem;padding:12px;border:2px solid #cbd5e1;border-radius:12px;margin-top:6px">
+  <h2 style="margin-top:22px">♻ Recogidas</h2>
+  <p style="color:var(--gris);margin:0 0 8px">Lo que te has llevado de casa del cliente. Puedes poner varias cosas (ej.: 2 sofás y 1 colchón).</p>
+  <div id="r_lista"></div>
+  <input id="r_otros_txt" placeholder="Otros: escribe qué has recogido" style="width:100%;font-size:1.05rem;padding:12px;border:2px solid #cbd5e1;border-radius:12px;margin-top:6px">
+  <div class="botones" style="margin-top:18px">
+    <button class="btn pl" onclick="cerrarPantalla('p_serv')">Atrás</button>
+    <button class="btn gr" onclick="guardarServicio()">✔ GUARDAR</button>
+  </div>
+  <p style="color:var(--gris);font-size:.88rem">Queda apuntado en la orden y la oficina recibe el aviso.</p>
+</div>
+
+<div class="pantalla" id="p_incid">
+  <h2>¿Qué ha pasado?</h2>
+  <div id="i_cliente" style="color:var(--gris);margin-bottom:10px"></div>
+  <div class="opciones" id="i_opciones"></div>
+  <label for="i_texto">Cuéntalo con tus palabras (opcional)</label>
+  <textarea id="i_texto" rows="3"></textarea>
+  <label>Fotos o vídeos del problema (opcional)</label>
+  <div class="botones" style="margin-top:0">
+    <button class="btn az" onclick="document.getElementById('cam_inc').value='';document.getElementById('cam_inc').click()">📷 Cámara</button>
+    <button class="btn az" onclick="document.getElementById('gal_inc').value='';document.getElementById('gal_inc').click()">🖼 Fototeca</button>
+  </div>
+  <div class="tira" id="i_fotos" style="margin-top:10px"></div>
+  <div class="botones" style="margin-top:18px">
+    <button class="btn pl" onclick="cerrarPantalla('p_incid')">Atrás</button>
+    <button class="btn rj" onclick="guardarIncidencia()">ENVIAR AVISO</button>
+  </div>
+  <p style="color:var(--gris);font-size:.88rem">El aviso llega a la oficina con las fotos que añadas.</p>
+</div>
+
+<div class="pantalla" id="p_pend">
+  <h2>Envíos pendientes</h2>
+  <div id="pend_cuerpo"></div>
+  <div class="botones" style="margin-top:18px">
+    <button class="btn pl" onclick="cerrarPantalla('p_pend')">Cerrar</button>
+    <button class="btn az" onclick="enviarCola(true)">Enviar ahora</button>
+  </div>
+</div>
+
+<script>
+const URL_SB = "https://gdwrbhcklpemxseudchu.supabase.co";
+const KEY_SB = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Imdkd3JiaGNrbHBlbXhzZXVkY2h1Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTYyMzAzNjYsImV4cCI6MjExMTgwNjM2Nn0.p-TuVZbvDFs4WcYtzMXnzBIxidwH5fNpW_K76vjhBJ0";
+const client = supabase.createClient(URL_SB, KEY_SB, { auth: { persistSession: true, autoRefreshToken: true } });
+
+const esc = t => String(t ?? "").replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const ISO = d => d.getFullYear() + "-" + String(d.getMonth()+1).padStart(2,"0") + "-" + String(d.getDate()).padStart(2,"0");
+const diaN = n => { const d = new Date(); d.setDate(d.getDate() + n); return ISO(d); };
+// «Mañana» 
+// (hay sábados que se trabajan): si mañana es sábado o domingo, «Mañana» enseña también los días hasta el lunes
+const diaSig = () => { const g = n => { const d = new Date(); d.setDate(d.getDate() + n); return d.getDay(); }; let n = 1; if (g(1) === 6 || g(1) === 0) while (g(n) !== 1) n++; return n; };   // último día que cubre «Mañana»
+const diasSig = () => { const l = []; for (let i = 1; i <= diaSig(); i++) l.push(diaN(i)); return l; };
+const NOMBRE_DIA = f => ["DOM","LUN","MAR","MIÉ","JUE","VIE","SÁB"][new Date(f + "T12:00:00").getDay()];
+/* Cuándo ve cada montador sus montajes (lo decide la oficina en Administración → Mi día; SQL 115).
+   Por defecto: el mismo día, a las 07:30. Si «día antes» está activo, los ve el día laborable anterior a esa hora. */
+let cfgVer = { antes:false, hora:"07:30" };
+function diaDeAviso(dia){ if (!cfgVer.antes) return dia; const d = new Date(dia + "T12:00:00"); do { d.setDate(d.getDate() - 1); } while (d.getDay() === 0 || d.getDay() === 6); return ISO(d); }
+function visibleAhora(o){
+  if (esAdmin) return true;
+  const ya = diaDeAviso(o.dia), hoy = diaN(0), n = new Date(), hhmm = String(n.getHours()).padStart(2,"0") + ":" + String(n.getMinutes()).padStart(2,"0");
+  return hoy > ya || (hoy === ya && hhmm >= cfgVer.hora);
+}
+let fechaLibre = null;   // solo administradores: cualquier otro día
+
+/* ---------- Almacén en el móvil (IndexedDB): datos del día y cola de envíos ---------- */
+const idb = new Promise((ok, ko) => {
+  const r = indexedDB.open("almma-mi-dia", 1);
+  r.onupgradeneeded = () => { r.result.createObjectStore("cola", { keyPath: "id", autoIncrement: true }); r.result.createObjectStore("kv"); };
+  r.onsuccess = () => ok(r.result); r.onerror = () => ko(r.error);
+});
+const req2p = r => new Promise((ok, ko) => { r.onsuccess = () => ok(r.result); r.onerror = () => ko(r.error); });
+async function st(nombre, modo){ return (await idb).transaction(nombre, modo).objectStore(nombre); }
+const kvGet = async k => req2p((await st("kv","readonly")).get(k));
+const kvSet = async (k, v) => req2p((await st("kv","readwrite")).put(v, k));
+const colaAll = async () => req2p((await st("cola","readonly")).getAll());
+// En iPhone, un vídeo o foto elegido de la galería se guarda en el almacén como un simple «enlace» a un archivo temporal
+// que iOS borra al rato: luego se lee vacío (0 bytes) y Supabase responde «No content provided». Por eso se guarda una
+// COPIA REAL de los datos, y si el archivo ya llega vacío se avisa en el momento, cuando aún se puede volver a elegir.
+async function copiaReal(b){
+  if (!b) throw new Error("Falta el archivo. Vuelve a hacer la foto o a elegir el vídeo.");
+  const buf = await b.arrayBuffer();
+  if (!buf.byteLength) throw new Error("El archivo está vacío. Vuelve a hacer la foto o a elegir el vídeo.");
+  return new Blob([buf], { type: b.type || "" });
+}
+const colaAdd = async it => {
+  try {
+    if (it.blob) it.blob = await copiaReal(it.blob);
+    for (const f of (it.fotos || [])) f.blob = await copiaReal(f.blob);
+  } catch (e) { toast("⚠ " + (e.message || e), 8000); throw e; }
+  return req2p((await st("cola","readwrite")).add(it));
+};
+const vacio = b => !b || !b.size;
+const colaPut = async it => req2p((await st("cola","readwrite")).put(it));
+const colaDel = async id => req2p((await st("cola","readwrite")).delete(id));
+
+let uid = null, nombreMontador = "", paquete = null, cola = [], diaVista = 1, sincronizando = false;
+let esAdmin = false, verTodos = false, detalleK = null;
+const urls = {};   // enlaces temporales de fotos y documentos (solo con cobertura)
+
+/* ---------- Avisos ---------- */
+let tToast;
+function toast(t, ms = 3500){ const e = document.getElementById("toast"); e.textContent = t; e.style.display = "block"; clearTimeout(tToast); tToast = setTimeout(() => e.style.display = "none", ms); }
+function toastOtraFoto(texto, k){
+  const e = document.getElementById("toast"); clearTimeout(tToast);
+  e.innerHTML = '<div>' + texto + '</div><button class="btn az" style="width:100%;margin-top:12px" onclick="document.getElementById(\'toast\').style.display=\'none\';hacerFoto(\'' + k + '\')">📷 OTRA FOTO</button>' +
+    '<button class="btn pl" style="width:100%;margin-top:8px;min-height:44px" onclick="document.getElementById(\'toast\').style.display=\'none\'">Ya está</button>';
+  e.style.display = "block"; tToast = setTimeout(() => e.style.display = "none", 15000);
+}
+function cerrarPantalla(id){ document.getElementById(id).style.display = "none"; }
+function mensaje(t){ const m = document.getElementById("mensaje"); m.innerHTML = t; m.style.display = "block"; document.getElementById("lista").innerHTML = ""; }
+
+/* ---------- Arranque: la sesión se queda abierta (meses) ---------- */
+async function iniciar(){
+  try { if (navigator.storage && navigator.storage.persist) navigator.storage.persist(); } catch(_){}
+  if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
+  const { data, error } = await client.auth.getSession();
+  if (data && data.session) { uid = data.session.user.id; await kvSet("uid", uid); }
+  else {
+    uid = await kvGet("uid");
+    // sin sesión y con cobertura: hay que entrar; sin cobertura: se sigue con lo guardado
+    if (!uid && navigator.onLine) { location.href = "login.html"; return; }
+    if (error && navigator.onLine && !/fetch|network|timeout/i.test(String(error.message))) { location.href = "login.html"; return; }
+  }
+  if (!uid) { mensaje("📵 Sin cobertura y sin haber entrado nunca en este móvil.<br>Conéctate una vez para entrar."); return; }
+  try { const { data: st } = await client.from("staff").select("solo_montajes, solo_deca").eq("user_id", uid).maybeSingle();
+    if (st && !st.solo_montajes && !st.solo_deca) { esAdmin = true; document.getElementById("btn_oficina").style.display = ""; document.getElementById("filtro").style.display = "flex"; document.getElementById("filtro_fecha").style.display = "flex"; document.getElementById("d3").style.display = ""; await kvSet("esAdmin", true); } } catch(_){}
+  if (!esAdmin && await kvGet("esAdmin")) { esAdmin = true; document.getElementById("btn_oficina").style.display = ""; document.getElementById("filtro").style.display = "flex"; document.getElementById("filtro_fecha").style.display = "flex"; document.getElementById("d3").style.display = ""; }
+  verTodos = esAdmin && !!(await kvGet("verTodos"));
+  marcarFiltro();
+  nombreMontador = (await kvGet("nombre")) || "";
+  document.getElementById("quien").textContent = nombreMontador;
+  paquete = await kvGet("paquete");
+  cfgVer = (await kvGet("cfgVer")) || cfgVer;
+  cola = await colaAll();
+  pintar(); estadoBarra();
+  avisoInstalar();
+  if (navigator.onLine) { await cargarPaquete(); await enviarCola(false); }
+}
+
+/* ---------- Descargar los montajes del día (se guardan en el móvil) ---------- */
+async function cargarPaquete(){
+  try {
+    const { data: yo, error: e0 } = await client.from("montadores").select("id, nombre").eq("staff_user_id", uid).maybeSingle();
+    if (e0) throw e0;
+    if (!yo && !esAdmin) { mensaje("Tu usuario todavía no está enlazado con tu nombre de montador.<br>Avisa a la oficina."); return; }
+    if (yo && !esAdmin) { try { const r = await client.from("montadores").select("ve_dia_antes, hora_ver").eq("id", yo.id).maybeSingle();
+      if (!r.error && r.data) { cfgVer = { antes: !!r.data.ve_dia_antes, hora: String(r.data.hora_ver || "07:30").slice(0,5) }; await kvSet("cfgVer", cfgVer); } } catch (_) {} }
+    if (yo) { nombreMontador = yo.nombre; await kvSet("nombre", yo.nombre); document.getElementById("quien").textContent = yo.nombre; }
+    else { document.getElementById("quien").textContent = "Oficina"; if (!verTodos) verEquipos(true); }
+    // los montadores solo reciben lo suyo (lo decide la seguridad de la base de datos); el administrador recibe todos los equipos
+    const sel = "anyo, orden, importe_pendiente, nombre_cli, domicilio_cli, localidad_cli, telefono_cli, telefono2_cli, num_pedido, estado, con_incidencia, fecha_prev_montaje, horamont, obs_albaran, equipo:ordenes_montadores(montador_id, montadores(nombre)), entregas(id, firmante_nombre, firmado_at, firma_storage_path), incidencias(id, tipo, descripcion, created_at), fotos:fotos_orden(id, storage_path, categoria, comentario, created_at)";
+    const rangos = [[diaN(-1), diaN(diaSig() + 1)]];   // ayer … último día de «Mañana»
+    if (esAdmin && fechaLibre && (fechaLibre < rangos[0][0] || fechaLibre >= rangos[0][1])) { const f2 = new Date(fechaLibre + "T12:00:00"); f2.setDate(f2.getDate() + 1); rangos.push([fechaLibre, ISO(f2)]); }
+    let data = [], error = null;
+    for (const [d1, d2] of rangos) {
+      const r = await client.from("ordenes").select(sel).gte("fecha_prev_montaje", d1).lt("fecha_prev_montaje", d2).order("fecha_prev_montaje");
+      if (r.error) { error = r.error; break; }
+      data = data.concat(r.data || []);
+    }
+    if (error) throw error;
+    const lineas = {}, docs = {}, tiendas = {}, servicios = {};
+    // instrucciones de montaje: aquí solo la lista (para decir cuáles sirven para cada orden); se abren en instrucciones.html
+    let instr = [];
+    try { const { data: ins } = await client.from("instrucciones_montaje").select("id, titulo, fabricante, fabricante_codigo, anyo, orden").order("created_at", { ascending: false }).limit(1000); instr = ins || []; } catch(_){}
+    const porAnyo = {}; (data || []).forEach(o => (porAnyo[o.anyo] ||= []).push(o.orden));
+    for (const [a, lst] of Object.entries(porAnyo)) {
+      const { data: ls, error: el } = await client.from("linorden").select("anyo, orden, linea, tipolinea, descripcion, cantidad, proveedor").eq("anyo", +a).in("orden", lst).neq("tipolinea", 4).order("linea");
+      if (el) throw el;
+      (ls || []).forEach(l => (lineas[l.anyo + "/" + l.orden] ||= []).push(l));
+      try {   // quién vendió el pedido (dependiente) y de qué tienda: lo da una función de la base de datos (el montador no lee esas tablas)
+        const { data: ts } = await client.rpc("vendedores_de_mis_montajes", { p_anyo: +a, p_ordenes: lst });
+        (ts || []).forEach(t => { tiendas[a + "/" + t.orden] = { dependiente: t.dependiente || "", tienda: t.tienda || "", tv: t.tel_dependiente || "", tt: t.tel_tienda || "", tl: t.tel_local || "" }; });
+      } catch(_){}
+      try {   // servicios adicionales ya apuntados
+        const { data: sv } = await client.from("servicios_orden").select("id, anyo, orden, concepto, cantidad, descripcion, creado_en").eq("anyo", +a).in("orden", lst).order("creado_en");
+        (sv || []).forEach(x => (servicios[x.anyo + "/" + x.orden] ||= []).push(x));
+      } catch(_){}
+      try {   // documentos que la oficina ha marcado como visibles para el montador
+        const { data: ds } = await client.from("documentos_orden").select("anyo, orden, storage_path, nombre").eq("anyo", +a).in("orden", lst).eq("visible_montador", true).order("created_at");
+        (ds || []).forEach(d => (docs[d.anyo + "/" + d.orden] ||= []).push(d));
+      } catch(_){}
+    }
+    const ordenes = (data || []).map(o => ({
+      anyo:o.anyo, orden:o.orden, pendiente:Math.max(Number(o.importe_pendiente) || 0, 0), nombre_cli:o.nombre_cli, domicilio_cli:o.domicilio_cli, localidad_cli:o.localidad_cli,
+      telefono_cli:o.telefono_cli, telefono2_cli:o.telefono2_cli, num_pedido:o.num_pedido, estado:o.estado, con_incidencia:!!o.con_incidencia,
+      dia:String(o.fecha_prev_montaje).slice(0,10), horamont:o.horamont, obs:o.obs_albaran, vendedor:(tiendas[o.anyo + "/" + o.orden] || {}).dependiente || "", tienda:(tiendas[o.anyo + "/" + o.orden] || {}).tienda || "", tel_vendedor:(tiendas[o.anyo + "/" + o.orden] || {}).tv || "", tel_tienda:(tiendas[o.anyo + "/" + o.orden] || {}).tt || "", tel_local:(tiendas[o.anyo + "/" + o.orden] || {}).tl || "",
+      equipo:(o.equipo || []).map(e => e.montadores?.nombre).filter(Boolean),
+      mio:!!yo && (o.equipo || []).some(e => e.montador_id === yo.id),
+      hecho:(o.entregas || []).length > 0,
+      incidencias:(o.incidencias || []).sort((a,b) => String(a.created_at).localeCompare(String(b.created_at))),
+      firmas:(o.entregas || []).filter(e => e.firma_storage_path).sort((a,b) => String(a.firmado_at).localeCompare(String(b.firmado_at))).map(e => ({ ruta:e.firma_storage_path, nombre:e.firmante_nombre, cuando:e.firmado_at })),
+      fotos:(o.fotos || []).sort((a,b) => String(a.created_at).localeCompare(String(b.created_at))),
+      docs:docs[o.anyo + "/" + o.orden] || [], servicios:servicios[o.anyo + "/" + o.orden] || [], lineas:lineas[o.anyo + "/" + o.orden] || [],
+      instr:instruccionesPara(o, lineas[o.anyo + "/" + o.orden], instr)   // { deOrden, generales, fabricantes }
+    }));
+    paquete = { cargado:new Date().toISOString(), ordenes };
+    await kvSet("paquete", paquete);
+    pintar(); estadoBarra();
+  } catch (e) {
+    if (!/fetch|network|timeout|load failed/i.test(String(e?.message || e))) toast("No se pudieron cargar los montajes: " + (e.message || e), 6000);
+  }
+}
+function marcarFiltro(){ document.getElementById("f_mios").classList.toggle("on", !verTodos); document.getElementById("f_todos").classList.toggle("on", verTodos); }
+async function verEquipos(todos){ verTodos = todos; marcarFiltro(); try { await kvSet("verTodos", todos); } catch(_){} pintar(); }
+
+/* ---------- Enlaces temporales a fotos y documentos (necesitan cobertura) ---------- */
+async function pedirUrls(rutas){
+  const falta = [...new Set(rutas)].filter(r => r && !urls[r]);
+  if (!falta.length || !navigator.onLine) return;
+  try {
+    const { data } = await client.storage.from("ordenes-adjuntos").createSignedUrls(falta, 3600);
+    (data || []).forEach(d => { if (d.signedUrl) urls[d.path] = d.signedUrl; });
+  } catch(_){}
+}
+const esImagen = r => /\.(jpe?g|png|webp|heic|gif)$/i.test(r || "");
+const esVideo = r => /\.(mp4|mov|webm|m4v|3gp)$/i.test(r || "");
+
+/* ---------- Inicio: una tarjeta por montaje ---------- */
+function verDia(n){ diaVista = n; [0,1,2,3].forEach(i => document.getElementById("d" + i).classList.toggle("on", n === i)); if (n === 3 && !fechaLibre) { const e = document.getElementById("fecha_libre"); fechaLibre = e.value || diaN(0); e.value = fechaLibre; cargarPaquete(); } pintar(); }
+function elegirFecha(v){ if (!v) return; fechaLibre = v; verDia(3); cargarPaquete(); }
+function enCola(o, tipo){ return cola.filter(c => c.tipo === tipo && c.anyo === o.anyo && c.orden === o.orden); }
+const buscar = k => paquete.ordenes.find(o => o.anyo + "/" + o.orden === k);
+function situacion(o){
+  const hecho = o.hecho || o.estado === "completado" || enCola(o, "firma").length > 0;
+  const incid = o.estado === "incidencia" || o.con_incidencia || enCola(o, "incidencia").length > 0;
+  return { hecho, incid };
+}
+function chipEstado(o){
+  const { hecho, incid } = situacion(o);
+  if (hecho && incid) return '<span class="chip n" style="background:#fecaca;color:#991b1b">✔ TERMINADO · ⚠ CON INCIDENCIA</span>';
+  if (hecho) return '<span class="chip v">✔ TERMINADO</span>';
+  if (incid) return '<span class="chip n">⚠ INCIDENCIA</span>';
+  return '<span class="chip">Pendiente</span>';
+}
+function pintar(){
+  document.getElementById("mensaje").style.display = "none";
+  const lista = document.getElementById("lista");
+  if (!paquete) { lista.innerHTML = '<div class="vacio">Cargando tus montajes…</div>'; return; }
+  const sig = diasSig(), dias = [[diaN(-1)], [diaN(0)], sig, fechaLibre ? [fechaLibre] : []];
+  document.getElementById("t2").textContent = sig.length === 1 ? "MAÑANA" : sig.map(NOMBRE_DIA).join(" + ");
+  const todas = paquete.ordenes.filter(o => verTodos || o.mio || !esAdmin);
+  const visibles = todas.filter(visibleAhora);
+  const sinManana = !esAdmin && !cfgVer.antes;   // sin «ver el día antes», la pestaña de mañana no sale
+  document.getElementById("d2").style.display = sinManana ? "none" : "";
+  if (sinManana && diaVista === 2) { verDia(1); return; }
+  const ocultos = todas.filter(o => !visibleAhora(o) && dias[diaVista].includes(o.dia)).length;
+  [0, 1, 2, 3].forEach(i => { const n = visibles.filter(o => dias[i].includes(o.dia)).length; document.getElementById("n" + i).textContent = (i === 3 && !dias[i].length) ? "" : n + (n === 1 ? " montaje" : " montajes"); });
+  const hoy = visibles.filter(o => dias[diaVista].includes(o.dia)).sort((a,b) => {
+    const ea = verTodos ? a.equipo.join(" + ") : "", eb = verTodos ? b.equipo.join(" + ") : "";
+    return a.dia.localeCompare(b.dia) || ea.localeCompare(eb) || (a.horamont || "99").localeCompare(b.horamont || "99");
+  });
+  document.getElementById("pie").textContent = "Montajes cargados " + new Date(paquete.cargado).toLocaleString("es-ES", { weekday:"short", hour:"2-digit", minute:"2-digit" }) + (navigator.onLine ? "" : " · sin cobertura: se usa lo guardado");
+  if (!hoy.length && ocultos) lista.innerHTML = "";   // lo que aún no les toca ver: se deja vacío, sin mensaje
+  else if (!hoy.length) lista.innerHTML = '<div class="vacio">' + (() => { const q = ["ayer", "hoy", diasSig().length === 1 ? "mañana" : "esos días", "ese día"][diaVista], T = q.charAt(0).toUpperCase() + q.slice(1); return verTodos || diaVista === 3 ? T + " no hay montajes" : T + " no tienes montajes" + (diaVista === 1 ? " 🎉" : ""); })() + '</div>';
+  else {
+    let grupo = null, diaPrev = null;
+    lista.innerHTML = hoy.map(o => {
+      const { hecho, incid } = situacion(o);
+      const dir = [o.domicilio_cli, o.localidad_cli].filter(Boolean).join(", ");
+      const k = o.anyo + "/" + o.orden, eq = o.equipo.join(" + ") || "Sin equipo";
+      let cab = ""; const multi = dias[diaVista].length > 1;
+      if (multi && o.dia !== diaPrev) { diaPrev = o.dia; grupo = null; cab += '<div class="grupo" style="font-size:1rem;color:#0f172a;border-bottom:2px solid #334155">📅 ' + NOMBRE_DIA(o.dia) + " " + o.dia.split("-").reverse().slice(0, 2).join("/") + '</div>'; }
+      if (verTodos && eq !== grupo) { grupo = eq; cab += '<div class="grupo">👷 ' + esc(eq) + '</div>'; }
+      const clase = hecho && incid ? "conincid" : hecho ? "hecho" : incid ? "incid" : "";
+      return cab + '<div class="tarjeta tocable ' + clase + '" onclick="abrirDetalle(\'' + k + '\')">' +
+        '<div class="fila1"><span class="hora">' + esc((o.horamont && o.horamont !== "M") ? o.horamont : "Sin hora") + '</span>' + chipEstado(o) + '</div>' +
+        '<div class="nord">Orden ' + o.anyo + '/' + o.orden + (o.num_pedido ? ' · Pedido ' + esc(o.num_pedido) : '') + '</div>' +
+        '<div class="cliente">' + esc(o.nombre_cli) + '</div><div class="dir">' + esc(dir) + '</div>' +
+        ((o.vendedor || o.tienda) ? '<div class="eq">🧑‍💼 Vendedor: <b>' + esc([o.vendedor, o.tienda].filter(Boolean).join(" · ")) + '</b></div>' : "") +
+        (pendienteReal(o) ? '<div class="eq" style="color:var(--rojo)">💶 Pendiente de pago: <b>' + euros(pendienteReal(o)) + '</b></div>' : "") +
+        (o.equipo.length > 1 && !verTodos ? '<div class="eq">Equipo: ' + esc(o.equipo.join(" + ")) + '</div>' : "") +
+        avisoInstr(o) +
+        '<div class="ver">Ver detalle ›</div></div>';
+    }).join("");
+  }
+  if (detalleK) pintarDetalle();
+}
+
+/* ---------- Detalle de un montaje ---------- */
+async function abrirDetalle(k){
+  detalleK = k; document.getElementById("p_detalle").style.display = "block"; document.getElementById("p_detalle").scrollTop = 0;
+  pintarDetalle();
+  const o = buscar(k); if (!o) return;
+  await pedirUrls([...o.docs.map(d => d.storage_path), ...o.fotos.map(f => f.storage_path), ...(o.firmas || []).map(f => f.ruta)]);
+  if (detalleK === k) pintarDetalle();
+}
+function cerrarDetalle(){ detalleK = null; cerrarPantalla("p_detalle"); }
+function tiraFotos(lista, cola_){
+  // lista: [{ruta, texto}] ya enviadas; cola_: fotos esperando cobertura
+  const mini = lista.map((f, i) => {
+    const u = urls[f.ruta];
+    const cont = esVideo(f.ruta) ? '🎥<br>Vídeo' : !esImagen(f.ruta) ? '📄<br>PDF' : u ? '<img src="' + u + '" alt="">' : (navigator.onLine ? "…" : "Sin cobertura");
+    return '<div class="mini" onclick="abrirVisor(\'' + f.grupo + '\',' + i + ')"><div class="im">' + cont + '</div>' + (f.texto ? '<div class="pie_m">' + esc(f.texto) + '</div>' : "") + '</div>';
+  }).join("");
+  const pend = cola_.map(c => '<div class="mini"><div class="im">⏳<br>por enviar</div>' + (c.comentario ? '<div class="pie_m">' + esc(c.comentario) + '</div>' : "") + '</div>').join("");
+  return '<div class="tira">' + mini + pend + '</div>';
+}
+function bloqueFirma(o){
+  const f = (o.firmas || [])[(o.firmas || []).length - 1], pend = enCola(o, "firma").length;
+  const img = f ? (urls[f.ruta] ? '<img src="' + urls[f.ruta] + '" alt="Firma" style="width:100%;max-height:200px;object-fit:contain;background:#fff;border:1px solid #cbd5e1;border-radius:12px">' : '<div style="color:var(--gris)">' + (navigator.onLine ? "Cargando firma…" : "Firma sin cobertura") + '</div>') : "";
+  return '<div class="sec"><h3>✍ Firma del cliente</h3>' + (f ? '<div class="dato"><b>Firmó</b><span>' + esc(f.nombre) + (f.cuando ? " · " + new Date(f.cuando).toLocaleString("es-ES", { day:"2-digit", month:"2-digit", hour:"2-digit", minute:"2-digit" }) : "") + '</span></div>' + img : "") +
+    (pend ? '<div style="color:#92400e;font-weight:700;margin-top:6px">⏳ ' + pend + (pend === 1 ? " firma" : " firmas") + ' por enviar</div>' : "") + '</div>';
+}
+const soloTel = x => String(x || "").replace(/[^\d+]/g, "");
+// quién vendió el pedido y cómo llamarle (vendedor / tienda / local); no sale nada si no hay datos
+/* ---------- Cobros en casa del cliente (efectivo o datáfono) ---------- */
+const euros = n => (Math.round(n * 100) / 100).toFixed(2).replace(".", ",") + " €";
+const pendienteReal = o => Math.max(Math.round((o.pendiente - enCola(o, "cobro").reduce((a, c) => a + c.importe, 0)) * 100) / 100, 0);
+function bloqueCobro(o){
+  const pen = pendienteReal(o), colas = enCola(o, "cobro");
+  if (!pen && !colas.length) return "";
+  return '<div class="sec"><h3>💶 Pendiente de pago</h3>' +
+    '<div class="cliente" style="color:' + (pen ? "var(--rojo)" : "var(--verde)") + '">' + (pen ? euros(pen) : "Todo cobrado") + '</div>' +
+    colas.map(c => '<div class="dato"><b>' + (c.forma === "efectivo" ? "Efectivo" : "Datáfono") + '</b><span>' + euros(c.importe) + ' · pendiente de enviar</span></div>').join("") +
+    (pen ? '<div class="botones"><button class="btn gr" onclick="abrirCobro(\'' + o.anyo + '/' + o.orden + '\')">💶 REGISTRAR COBRO</button></div>' : "") + '</div>';
+}
+const SERVICIOS = ["Agujeros", "Elementos", "Cierres", "Cortes", "Tacos"];
+const RECOGIDAS = ["Colchón", "Sofá", "Canapé", "Somier"];
+const textoServ = x => x.concepto === "Recogida" ? "Recogida: " + (x.descripcion || "Otros") + " × " + (x.cantidad || 1)
+  : x.concepto === "Otros" || !x.concepto ? (x.descripcion || "Otros") + (x.cantidad ? " × " + x.cantidad : "") : x.concepto + " × " + x.cantidad;
+function bloqueServicios(o){
+  const ya = o.servicios || [], colas = enCola(o, "servicio").flatMap(c => c.items.map(x => ({ x, cid:c.id })));
+  const k = o.anyo + "/" + o.orden;
+  return '<div class="sec"><h3>🔧 Servicios y recogidas</h3>' +
+    (ya.length || colas.length ? ya.map(x => '<div class="dato" style="align-items:center"><b>' + esc(textoServ(x)) + '</b><span>' +
+        '<button class="btn pl" style="min-height:36px;padding:0 12px;font-size:.85rem" onclick="editarServicio(\'' + k + '\',\'' + x.id + '\')">✏ Cambiar</button> ' +
+        '<button class="btn pl" style="min-height:36px;padding:0 12px;font-size:.85rem;color:var(--rojo)" onclick="quitarServicio(\'' + k + '\',\'' + x.id + '\')">🗑</button></span></div>').join("") +
+      colas.map(c => '<div class="dato" style="align-items:center"><b>' + esc(textoServ(c.x)) + '</b><span>⏳ por enviar <button class="btn pl" style="min-height:36px;padding:0 12px;font-size:.85rem;color:var(--rojo)" onclick="quitarServicioCola(' + c.cid + ',\'' + c.x.id + '\')">🗑</button></span></div>').join("")
+      : '<div style="color:var(--gris);margin-bottom:8px">Nada apuntado.</div>') +
+    '<div class="botones"><button class="btn az" onclick="abrirServicio(\'' + k + '\')">➕ APUNTAR SERVICIO / RECOGIDA</button></div></div>';
+}
+async function guardarPaquete(){ try { await kvSet("paquete", paquete); } catch(_){} }
+async function editarServicio(k, id){
+  const o = buscar(k), x = o.servicios.find(v => v.id === id); if (!x) return;
+  if (!navigator.onLine) { toast("Para cambiarlo necesitas cobertura"); return; }
+  const v = prompt("Cantidad de «" + textoServ({ ...x, cantidad:"" }).replace(/ ×\s*$/, "") + "»:", x.cantidad || 1); if (v === null) return;
+  const c = parseInt(v, 10); if (!(c > 0)) { toast("Pon una cantidad de 1 o más (para quitarlo usa la papelera)"); return; }
+  const { error } = await client.rpc("editar_servicio_montador", { p_id:id, p_cantidad:c });
+  if (error) { toast("No se ha podido cambiar: " + error.message, 6000); return; }
+  x.cantidad = c; await guardarPaquete(); pintarDetalle(); toast("✔ Cambiado");
+}
+async function quitarServicio(k, id){
+  const o = buscar(k), x = o.servicios.find(v => v.id === id); if (!x) return;
+  if (!navigator.onLine) { toast("Para quitarlo necesitas cobertura"); return; }
+  if (!confirm("¿Quitar «" + textoServ(x) + "»?")) return;
+  const { error } = await client.rpc("borrar_servicio_montador", { p_id:id });
+  if (error) { toast("No se ha podido quitar: " + error.message, 6000); return; }
+  o.servicios = o.servicios.filter(v => v.id !== id); await guardarPaquete(); pintarDetalle(); toast("✔ Quitado");
+}
+async function quitarServicioCola(cid, id){
+  const it = cola.find(c => c.id === cid); if (!it) return;
+  it.items = it.items.filter(v => v.id !== id);
+  if (it.items.length) await colaPut(it); else await colaDel(cid);
+  cola = await colaAll(); pintar(); pintarDetalle(); estadoBarra();
+}
+let ordenServ = null;
+function abrirServicio(k){
+  ordenServ = buscar(k);
+  document.getElementById("s_cliente").textContent = ordenServ.nombre_cli + " · orden " + ordenServ.anyo + "/" + ordenServ.orden;
+  document.getElementById("s_lista").innerHTML = SERVICIOS.map((n, i) => '<div class="dato" style="align-items:center"><b>' + n + '</b><input id="s_c' + i + '" type="number" inputmode="numeric" min="0" placeholder="Cant." style="width:90px;font-size:1.2rem;padding:10px;border:2px solid #cbd5e1;border-radius:12px"></div>').join("") +
+    '<div class="dato" style="align-items:center"><b>Otros</b><input id="s_cotros" type="number" inputmode="numeric" min="0" placeholder="Cant." style="width:90px;font-size:1.2rem;padding:10px;border:2px solid #cbd5e1;border-radius:12px"></div>';
+  document.getElementById("r_lista").innerHTML = RECOGIDAS.map((n, i) => '<div class="dato" style="align-items:center"><b>' + n + '</b><input id="r_c' + i + '" type="number" inputmode="numeric" min="0" placeholder="Cant." style="width:90px;font-size:1.2rem;padding:10px;border:2px solid #cbd5e1;border-radius:12px"></div>').join("") +
+    '<div class="dato" style="align-items:center"><b>Otros</b><input id="r_cotros" type="number" inputmode="numeric" min="0" placeholder="Cant." style="width:90px;font-size:1.2rem;padding:10px;border:2px solid #cbd5e1;border-radius:12px"></div>';
+  document.getElementById("r_otros_txt").value = "";
+  document.getElementById("s_otros_txt").value = "";
+  document.getElementById("p_serv").style.display = "block";
+}
+async function guardarServicio(){
+  const o = ordenServ, items = [];
+  SERVICIOS.forEach((n, i) => { const c = parseInt(document.getElementById("s_c" + i).value, 10); if (c > 0) items.push({ id:crypto.randomUUID(), concepto:n, cantidad:c, descripcion:null }); });
+  const co = parseInt(document.getElementById("s_cotros").value, 10) || 0, txt = document.getElementById("s_otros_txt").value.trim();
+  if (co > 0 || txt) {
+    if (!txt) { toast("En «Otros» escribe qué has hecho"); return; }
+    items.push({ id:crypto.randomUUID(), concepto:"Otros", cantidad:co > 0 ? co : 1, descripcion:txt });
+  }
+  RECOGIDAS.forEach((n, i) => { const c = parseInt(document.getElementById("r_c" + i).value, 10); if (c > 0) items.push({ id:crypto.randomUUID(), concepto:"Recogida", cantidad:c, descripcion:n }); });
+  const ro = parseInt(document.getElementById("r_cotros").value, 10) || 0, rtxt = document.getElementById("r_otros_txt").value.trim();
+  if (ro > 0 || rtxt) {
+    if (!rtxt) { toast("En «Otros» de recogidas escribe qué has recogido"); return; }
+    items.push({ id:crypto.randomUUID(), concepto:"Recogida", cantidad:ro > 0 ? ro : 1, descripcion:rtxt });
+  }
+  if (!items.length) { toast("Pon la cantidad en algún servicio o recogida"); return; }
+  await colaAdd({ tipo:"servicio", anyo:o.anyo, orden:o.orden, items, ts:Date.now() });
+  cola = await colaAll(); cerrarPantalla("p_serv"); pintar(); pintarDetalle(); estadoBarra();
+  toast(navigator.onLine ? "✔ Servicios apuntados" : "✔ Guardado. Se enviará cuando haya cobertura", 5000);
+  enviarCola(false);
+}
+let ordenCobro = null;
+function abrirCobro(k){
+  ordenCobro = buscar(k);
+  document.getElementById("c_cliente").textContent = ordenCobro.nombre_cli + " · orden " + ordenCobro.anyo + "/" + ordenCobro.orden;
+  document.getElementById("c_pendiente").textContent = euros(pendienteReal(ordenCobro));
+  document.getElementById("c_importe").value = pendienteReal(ordenCobro).toFixed(2);
+  document.getElementById("p_cobro").style.display = "block";
+}
+async function guardarCobro(forma){
+  const o = ordenCobro, importe = Math.round(parseFloat(String(document.getElementById("c_importe").value).replace(",", ".")) * 100) / 100;
+  if (!(importe > 0)) { toast("Pon el importe que has cobrado"); return; }
+  if (importe > pendienteReal(o) + 0.004 && !confirm("Has puesto " + euros(importe) + ", más de lo que queda pendiente (" + euros(pendienteReal(o)) + "). ¿Es correcto?")) return;
+  if (!confirm("Cobrado " + euros(importe) + " en " + (forma === "efectivo" ? "EFECTIVO" : "DATÁFONO") + ". ¿Confirmar?")) return;
+  await colaAdd({ tipo:"cobro", anyo:o.anyo, orden:o.orden, importe, forma, cobro_id:crypto.randomUUID(), ts:Date.now() });
+  cola = await colaAll(); cerrarPantalla("p_cobro"); pintar(); pintarDetalle(); estadoBarra();
+  toast(navigator.onLine ? "✔ Cobro registrado" : "✔ Cobro guardado. Se enviará cuando haya cobertura", 5000);
+  enviarCola(false);
+}
+function bloqueVendedor(o){
+  const tv = soloTel(o.tel_vendedor), tt = soloTel(o.tel_tienda), tl = soloTel(o.tel_local);
+  if (!o.vendedor && !o.tienda && !tv && !tt && !tl) return "";
+  const nombre = o.vendedor ? o.vendedor.split(" ")[0] : "";
+  return '<div class="sec"><h3>🧑‍💼 Quién lo vendió</h3>' +
+    (o.vendedor ? '<div class="dato"><b>Vendedor</b><span>' + esc(o.vendedor) + '</span></div>' : "") +
+    (o.tienda ? '<div class="dato"><b>Tienda</b><span>' + esc(o.tienda) + '</span></div>' : "") +
+    ((tv || tt || tl) ? '<div class="botones">' +
+      (tv ? '<a class="btn az" href="tel:' + tv + '">📞 Llamar al vendedor' + (nombre ? " (" + esc(nombre) + ")" : "") + '</a>' : "") +
+      (tt ? '<a class="btn az" href="tel:' + tt + '">📞 Llamar a la tienda</a>' : "") +
+      (tl && tl !== tt ? '<a class="btn az" href="tel:' + tl + '">📞 Llamar al local</a>' : "") +
+    '</div>' : "") + '</div>';
+}
+// Los avisos de problema que ya se han enviado (y los que esperan cobertura): para poder releer qué se puso
+function bloqueIncidencias(o){
+  const env = o.incidencias || [], pend = enCola(o, "incidencia");
+  if (!env.length && !pend.length) return "";
+  const caja = (m, t, cuando, extra) => '<div style="border:1px solid #fecaca;background:#fef2f2;border-radius:12px;padding:10px 12px;margin-bottom:8px"><b>' + esc(m || "Problema") + '</b>' +
+    (t ? '<div style="margin-top:4px;white-space:pre-wrap">' + esc(t) + '</div>' : "") +
+    '<div style="color:var(--gris);font-size:.85rem;margin-top:4px">' + esc(cuando) + (extra || "") + '</div></div>';
+  return '<div class="sec"><h3>⚠ Problemas avisados (' + (env.length + pend.length) + ')</h3>' +
+    env.map(i => caja(i.tipo, i.descripcion, i.created_at ? new Date(i.created_at).toLocaleString("es-ES", { day:"2-digit", month:"2-digit", hour:"2-digit", minute:"2-digit" }) : "", " · enviado a la oficina")).join("") +
+    pend.map(c => caja(c.motivo, c.texto, new Date(c.ts).toLocaleString("es-ES", { day:"2-digit", month:"2-digit", hour:"2-digit", minute:"2-digit" }), " · ⏳ por enviar (sin cobertura)")).join("") + '</div>';
+}
+// Instrucciones: las de esta orden y las generales de los fabricantes de sus artículos (el paquete guardado por la versión anterior traía una lista suelta)
+const instrDe = o => o.instr && o.instr.deOrden ? o.instr : { deOrden:[], generales:[], fabricantes:[] };
+function avisoInstr(o){   // línea en la tarjeta de la lista
+  const x = instrDe(o), t = [];
+  if (x.deOrden.length) t.push("de esta orden");
+  if (x.generales.length) t.push("generales de " + (x.fabricantes.slice(0, 3).join(", ") || "su fabricante") + (x.fabricantes.length > 3 ? "…" : ""));
+  return t.length ? '<div class="eq" style="color:#0f766e">📘 Hay instrucciones: <b>' + esc(t.join(" y ")) + '</b></div>' : "";
+}
+function bloqueInstrucciones(o){
+  const x = instrDe(o), n = x.deOrden.length + x.generales.length, q = "anyo=" + o.anyo + "&orden=" + o.orden;
+  const fila = i => '<a class="instr" href="instrucciones.html?id=' + i.id + '">' + esc(i.titulo) + (i.fabricante ? '<br><small style="color:var(--gris)">' + esc(i.fabricante) + '</small>' : "") + '</a>';
+  const tit = t => '<div style="font-weight:800;font-size:.9rem;margin:6px 0">' + t + '</div>';
+  const gen = x.generales.slice(0, 6);
+  return '<div class="sec"><h3>📘 Instrucciones de montaje' + (n ? " (" + n + ")" : "") + '</h3>' +
+    (x.deOrden.length ? tit("De esta orden") + x.deOrden.map(fila).join("") : "") +
+    (gen.length ? tit("✔ Hay instrucciones generales del fabricante: " + esc(x.fabricantes.join(", ") || "—")) + gen.map(fila).join("") : "") +
+    (!x.generales.length ? '<div style="color:var(--gris);margin-bottom:8px">' + (x.deOrden.length ? "No hay instrucciones generales del fabricante." : "No hay instrucciones de esta orden ni generales del fabricante.") + '</div>' : "") +
+    '<div class="botones"><button class="btn az" onclick="location.href=\'instrucciones.html' + (x.generales.length > 6 ? "?" + q : "") + '\'">🔎 ' + (x.generales.length > 6 ? "Ver las " + n : "Buscar otras") + '</button>' +
+    '<button class="btn az" onclick="location.href=\'instrucciones.html?nuevo=1&' + q + '\'">⬆ Subir instrucciones</button></div></div>';
+}
+function pintarDetalle(){
+  const o = detalleK && buscar(detalleK); if (!o) return;
+  const { hecho, incid } = situacion(o);
+  const dir = [o.domicilio_cli, o.localidad_cli].filter(Boolean).join(", ");
+  const tel = (o.telefono_cli || "").replace(/[^\d+]/g, ""), tel2 = (o.telefono2_cli || "").replace(/[^\d+]/g, "");
+  const mapa = "https://www.google.com/maps/search/?api=1&query=" + encodeURIComponent(dir);
+  const arts = o.lineas.map(l => (l.cantidad ?? 1) + " × " + esc(l.descripcion)).join("<br>");
+  document.getElementById("det_titulo").textContent = "Orden " + o.anyo + "/" + o.orden;
+  const docs = o.docs.map(d => ({ ruta:d.storage_path, texto:d.nombre, grupo:"docs" }));
+  const fotos = o.fotos.map(f => ({ ruta:f.storage_path, texto:f.comentario, grupo:"fotos" }));
+  const fotosCola = enCola(o, "foto");
+  const k = detalleK;
+  document.getElementById("det_cuerpo").innerHTML =
+    '<div class="sec"><div class="fila1"><span class="hora">' + esc((o.horamont && o.horamont !== "M") ? o.horamont : "Sin hora") + '</span>' + chipEstado(o) + '</div>' +
+      '<div class="cliente">' + esc(o.nombre_cli) + '</div>' +
+      '<div class="dato"><b>Orden</b><span>' + o.anyo + '/' + o.orden + '</span></div>' +
+      (o.num_pedido ? '<div class="dato"><b>Pedido</b><span>' + esc(o.num_pedido) + '</span></div>' : "") +
+      '<div class="dato"><b>Día</b><span>' + esc(o.dia.split("-").reverse().join("/")) + '</span></div>' +
+      '<div class="dato"><b>Dirección</b><span>' + esc(dir) + '</span></div>' +
+      (o.telefono_cli ? '<div class="dato"><b>Teléfono</b><span>' + esc(o.telefono_cli) + '</span></div>' : "") +
+      (o.telefono2_cli ? '<div class="dato"><b>Teléfono 2</b><span>' + esc(o.telefono2_cli) + '</span></div>' : "") +
+      (o.equipo.length ? '<div class="dato"><b>Equipo</b><span>' + esc(o.equipo.join(" + ")) + '</span></div>' : "") +
+      '<div class="botones">' +
+        (tel ? '<a class="btn az" href="tel:' + tel + '">📞 Llamar</a>' : '<span class="btn pl">Sin teléfono</span>') +
+        '<a class="btn az" href="' + mapa + '" target="_blank" rel="noopener">🧭 Cómo llegar</a>' +
+        (tel2 ? '<a class="btn az" href="tel:' + tel2 + '" style="grid-column:1/-1">📞 Llamar al 2.º teléfono</a>' : "") +
+      '</div></div>' +
+    bloqueVendedor(o) +
+    bloqueCobro(o) +
+    bloqueServicios(o) +
+    bloqueIncidencias(o) +
+    '<div class="sec"><h3>Qué hay que montar</h3>' + (arts ? '<div class="arts" style="margin:0">' + arts + '</div>' : '<div style="color:var(--gris)">Sin artículos.</div>') +
+      (o.obs ? '<div class="obs">📝 ' + esc(o.obs) + '</div>' : "") + '</div>' +
+    bloqueInstrucciones(o) +
+    (docs.length ? '<div class="sec"><h3>📄 Documentos de la oficina (' + docs.length + ')</h3>' + tiraFotos(docs, []) + '</div>' : "") +
+    '<div class="sec"><h3>📷 Fotos y vídeos (' + (fotos.length + fotosCola.length) + ')</h3>' +
+      (fotos.length || fotosCola.length ? tiraFotos(fotos, fotosCola) : '<div style="color:var(--gris);margin-bottom:8px">Todavía no hay fotos ni vídeos.</div>') +
+      '<div class="botones"><button class="btn az" onclick="hacerFoto(\'' + k + '\',true)">📷 Cámara</button>' +
+      '<button class="btn az" onclick="hacerFoto(\'' + k + '\',false)">🖼 Fototeca (fotos y vídeos)</button>' +
+      '<button class="btn az" onclick="hacerVideo(\'' + k + '\')">🎥 Grabar vídeo (máx. 20 s)</button></div></div>' +
+    (hecho ? bloqueFirma(o) : "") +
+    '<div class="botones">' +
+      '<button class="btn na" onclick="abrirIncidencia(\'' + k + '\')">⚠ Problema</button>' +
+      (hecho ? '<button class="btn az" onclick="abrirFirma(\'' + k + '\')">✍ Repetir la firma</button>'
+             : '<button class="btn gr" onclick="abrirFirma(\'' + k + '\')"><span>✔ TERMINADO<br><small style="font-weight:600">(firma del cliente)</small></span></button>') +
+    '</div>';
+}
+
+/* ---------- Visor: pasar de una foto a otra con el dedo ---------- */
+let visor = { lista:[], i:0 };
+function abrirVisor(grupo, i){
+  const o = buscar(detalleK); if (!o) return;
+  visor.lista = grupo === "docs" ? o.docs.map(d => ({ ruta:d.storage_path, texto:d.nombre })) : o.fotos.map(f => ({ ruta:f.storage_path, texto:f.comentario }));
+  visor.i = i;
+  const it = visor.lista[i];
+  if (it && !esImagen(it.ruta)) { if (urls[it.ruta]) window.open(urls[it.ruta], "_blank"); else toast("Sin cobertura: no se puede abrir el documento"); return; }
+  document.getElementById("p_visor").style.display = "block"; pintarVisor();
+}
+function pintarVisor(){
+  const it = visor.lista[visor.i]; if (!it) return;
+  const u = urls[it.ruta];
+  document.getElementById("v_img").innerHTML = u ? '<img src="' + u + '" alt="">' : '<span style="color:#fff">Sin cobertura</span>';
+  document.getElementById("v_pie").innerHTML = (visor.i + 1) + " / " + visor.lista.length + (it.texto ? "<br>" + esc(it.texto) : "");
+}
+function visorMover(d){
+  // salta los PDF: solo se pasan imágenes
+  let j = visor.i;
+  do { j += d; } while (visor.lista[j] && !esImagen(visor.lista[j].ruta));
+  if (visor.lista[j]) { visor.i = j; pintarVisor(); }
+}
+function cerrarVisor(){ cerrarPantalla("p_visor"); }
+(function(){
+  let x0 = null; const v = document.getElementById("p_visor");
+  v.addEventListener("touchstart", e => { x0 = e.touches[0].clientX; }, { passive:true });
+  v.addEventListener("touchend", e => { if (x0 === null) return; const dx = e.changedTouches[0].clientX - x0; x0 = null; if (Math.abs(dx) > 50) visorMover(dx < 0 ? 1 : -1); });
+})();
+
+/* ---------- Estado arriba (enviado / pendiente / sin cobertura) ---------- */
+function estadoBarra(){
+  const b = document.getElementById("estado"), n = cola.length, malos = cola.filter(c => c.error).length;
+  if (malos) { b.className = "mal"; b.textContent = "⚠ " + malos + " con problema"; }
+  else if (!navigator.onLine) { b.className = n ? "pend" : "sin"; b.textContent = n ? "📵 " + n + " por enviar" : "📵 Sin cobertura"; }
+  else if (sincronizando) { b.className = "pend"; b.textContent = avance > 0 && avance < 100 ? "Enviando " + avance + "%" : "Enviando…"; }
+  else if (n) { b.className = "pend"; b.textContent = "⏳ " + n + " por enviar"; }
+  else { b.className = "ok"; b.textContent = "✔ Todo enviado"; }
+}
+
+/* ---------- Foto (comprimida para gastar pocos datos): cámara o fototeca, con descripción ---------- */
+let ordenFoto = null, fotosPend = [];
+const DESC_RAPIDAS = ["Mueble montado", "Antes de montar", "Pieza dañada", "Albarán", "Colchón"];
+function hacerFoto(k, camara){ ordenFoto = buscar(k); const e = document.getElementById(camara ? "cam" : "galeria"); e.value = ""; e.click(); }
+async function comprimir(file){
+  try {
+    const bmp = await createImageBitmap(file), max = 1600, esc_ = Math.min(1, max / Math.max(bmp.width, bmp.height));
+    const c = document.createElement("canvas"); c.width = Math.round(bmp.width * esc_); c.height = Math.round(bmp.height * esc_);
+    c.getContext("2d").drawImage(bmp, 0, 0, c.width, c.height);
+    return await new Promise(r => c.toBlob(r, "image/jpeg", 0.8)) || file;
+  } catch (_) { return file; }
+}
+const rutaFoto = o => o.anyo + "/" + o.orden + "/fotos/" + Date.now() + "-" + Math.random().toString(36).slice(2, 8) + ".jpg";
+async function alElegirFotos(e){
+  const fs = [...e.target.files]; if (!fs.length || !ordenFoto) return;
+  const o = ordenFoto;
+  for (const f of fs) {
+    if (!esVideoArchivo(f)) { fotosPend.push({ blob:await comprimir(f), o }); continue; }
+    const v = await videoListo(f); if (!v) continue;   // 20 segundos como mucho y reducido
+    fotosPend.push({ blob:v, o, video:true });
+  }
+  if (fotosPend.length && document.getElementById("p_foto").style.display !== "block") mostrarFotoPend();
+}
+["cam","galeria"].forEach(id => document.getElementById(id).addEventListener("change", alElegirFotos));
+function mostrarFotoPend(){
+  const f = fotosPend[0];
+  if (!f) { cerrarPantalla("p_foto"); return; }
+  if (f.url) URL.revokeObjectURL(f.url); f.url = URL.createObjectURL(f.blob);
+  const im = document.getElementById("pf_img"), vi = document.getElementById("pf_vid");
+  im.style.display = f.video ? "none" : ""; vi.style.display = f.video ? "" : "none";
+  if (f.video) { im.removeAttribute("src"); vi.src = f.url; } else { vi.removeAttribute("src"); vi.load(); im.src = f.url; }
+  document.getElementById("pf_tit").textContent = f.video ? "Vídeo (" + Math.max(1, Math.round(f.blob.size / 1048576)) + " MB)" : "Foto";
+  document.getElementById("pf_guardar").textContent = f.video ? "✔ GUARDAR VÍDEO" : "✔ GUARDAR FOTO";
+  document.getElementById("pf_desc").value = "";
+  document.getElementById("pf_resto").textContent = fotosPend.length > 1 ? "Quedan " + (fotosPend.length - 1) + " más por describir" : "";
+  document.getElementById("pf_chips").innerHTML = DESC_RAPIDAS.map(t => '<button onclick="document.getElementById(\'pf_desc\').value=this.textContent">' + esc(t) + '</button>').join("");
+  document.getElementById("p_foto").style.display = "block";
+}
+/* ---------- Vídeo: como mucho 20 segundos ---------- */
+// Recorta a 20 s y reduce el vídeo en el propio móvil (reducir_video.js); null = cancelado o no se puede usar
+async function videoListo(f){
+  try { return await prepararVideo(f, { maxSeg: MAX_SEG_VIDEO_ORDEN }); }
+  catch (e) { toast(e.message || "No se ha podido preparar el vídeo.", 8000); return null; }
+}
+function hacerVideo(k){ ordenFoto = buscar(k); const e = document.getElementById("vid"); e.value = ""; e.click(); }
+document.getElementById("vid").addEventListener("change", async e => {
+  const orig = e.target.files[0]; if (!orig || !ordenFoto) return;
+  const o = ordenFoto, f = await videoListo(orig); if (!f) return;
+  const ext = extArchivo(f);
+  await colaAdd({ tipo:"foto", anyo:o.anyo, orden:o.orden, blob:f, contentType:tipoArchivo(f) || "video/mp4", path:o.anyo + "/" + o.orden + "/fotos/" + Date.now() + "-" + Math.random().toString(36).slice(2, 8) + "." + ext,
+    comentario:"Vídeo", categoria:(o.estado === "incidencia" || enCola(o, "incidencia").length) ? "incidencia" : "entrega_ok", ts:Date.now() });
+  cola = await colaAll(); pintar(); estadoBarra();
+  toast(navigator.onLine ? "✔ Vídeo guardado, enviando…" : "✔ Vídeo guardado en el móvil. Se enviará cuando haya cobertura");
+  enviarCola(false);
+});
+async function guardarFotoPend(){
+  const f = fotosPend.shift(); if (!f) return;
+  const o = f.o, comentario = document.getElementById("pf_desc").value.trim() || (f.video ? "Vídeo" : null);
+  document.getElementById("pf_vid").pause();
+  await colaAdd({ tipo:"foto", anyo:o.anyo, orden:o.orden, blob:f.blob, contentType:f.video ? tipoArchivo(f.blob) : undefined, path:f.video ? rutaFoto(o).replace(/jpg$/, extArchivo(f.blob)) : rutaFoto(o), comentario, categoria:(o.estado === "incidencia" || enCola(o, "incidencia").length) ? "incidencia" : "entrega_ok", ts:Date.now() });
+  cola = await colaAll(); pintar(); estadoBarra();
+  if (fotosPend.length) mostrarFotoPend();
+  else { cerrarPantalla("p_foto"); const q = f.video ? "✔ Vídeo guardado" : "✔ Foto guardada"; toast(navigator.onLine ? q + (f.video ? ", enviando…" : "") : q + " en el móvil. Se enviará cuando haya cobertura"); }
+  enviarCola(false);
+}
+function descartarFoto(){ document.getElementById("pf_vid").pause(); fotosPend.shift(); mostrarFotoPend(); }
+
+/* ---------- Firma / terminar ---------- */
+let ordenFirma = null, dibujando = false, pintado = false, ult = null;
+const lienzo = document.getElementById("lienzo"), ctx = lienzo.getContext("2d");
+function prepararLienzo(){
+  const r = lienzo.getBoundingClientRect(), d = window.devicePixelRatio || 1;
+  lienzo.width = Math.round(r.width * d); lienzo.height = Math.round(r.height * d);
+  ctx.setTransform(d, 0, 0, d, 0, 0); ctx.lineWidth = 3; ctx.lineCap = "round"; ctx.strokeStyle = "#0f172a"; pintado = false;
+}
+function borrarLienzo(){ ctx.clearRect(0, 0, lienzo.width, lienzo.height); pintado = false; }
+function pt(e){ const r = lienzo.getBoundingClientRect(), p = e.touches ? e.touches[0] : e; return { x:p.clientX - r.left, y:p.clientY - r.top }; }
+function ini(e){ e.preventDefault(); dibujando = true; ult = pt(e); }
+function tra(e){ if (!dibujando) return; e.preventDefault(); const p = pt(e); ctx.beginPath(); ctx.moveTo(ult.x, ult.y); ctx.lineTo(p.x, p.y); ctx.stroke(); ult = p; pintado = true; }
+function fin(){ dibujando = false; }
+["touchstart","mousedown"].forEach(ev => lienzo.addEventListener(ev, ini, { passive:false }));
+["touchmove","mousemove"].forEach(ev => lienzo.addEventListener(ev, tra, { passive:false }));
+["touchend","mouseup","mouseleave"].forEach(ev => lienzo.addEventListener(ev, fin));
+function abrirFirma(k){
+  ordenFirma = buscar(k);
+  document.getElementById("f_cliente").textContent = ordenFirma.nombre_cli + " · " + ordenFirma.domicilio_cli;
+  document.getElementById("f_nombre").value = ordenFirma.nombre_cli || ""; document.getElementById("f_obs").value = "";
+  document.getElementById("p_firma").style.display = "block"; prepararLienzo();
+}
+async function guardarFirma(){
+  const nombre = document.getElementById("f_nombre").value.trim();
+  if (!nombre) { toast("Escribe el nombre de quien firma"); return; }
+  if (!pintado) { toast("Falta la firma del cliente"); return; }
+  const blob = await new Promise(r => lienzo.toBlob(r, "image/png")), o = ordenFirma;
+  await colaAdd({ tipo:"firma", anyo:o.anyo, orden:o.orden, blob, path:o.anyo + "/" + o.orden + "/firma/" + Date.now() + ".png", nombre, obs:document.getElementById("f_obs").value.trim() || null, ts:Date.now() });
+  cola = await colaAll(); cerrarPantalla("p_firma"); pintar(); estadoBarra();
+  toast(navigator.onLine ? "✔ ¡Montaje terminado!" : "✔ Terminado. Guardado en el móvil, se enviará cuando haya cobertura", 5000);
+  enviarCola(false);
+}
+
+/* ---------- Problema / incidencia (con fotos) ---------- */
+const MOTIVOS = ["El cliente no está en casa", "Faltan piezas o bultos", "Hay una pieza rota o dañada", "No se puede montar (no cabe, falta algo…)", "El cliente rechaza el mueble", "Otro problema"];
+let ordenInc = null, motivoSel = null, incFotos = [];
+function abrirIncidencia(k){
+  ordenInc = buscar(k); motivoSel = null; incFotos = []; document.getElementById("i_texto").value = "";
+  document.getElementById("i_cliente").textContent = ordenInc.nombre_cli + " · " + ordenInc.domicilio_cli;
+  document.getElementById("i_opciones").innerHTML = MOTIVOS.map((m, i) => '<button class="btn" id="m' + i + '" onclick="elegirMotivo(' + i + ')">' + esc(m) + '</button>').join("");
+  pintarFotosInc(); document.getElementById("p_incid").style.display = "block";
+}
+function elegirMotivo(i){ motivoSel = MOTIVOS[i]; MOTIVOS.forEach((_, j) => document.getElementById("m" + j).classList.toggle("sel", j === i)); }
+function pintarFotosInc(){
+  document.getElementById("i_fotos").innerHTML = incFotos.map((f, i) => '<div class="mini"><div class="im">' + (f.video ? "🎥<br>Vídeo" : '<img src="' + f.url + '" alt="">') + '</div><button class="btn pl" style="min-height:36px;width:100%;margin-top:4px;font-size:.8rem" onclick="quitarFotoInc(' + i + ')">Quitar</button></div>').join("");
+}
+function quitarFotoInc(i){ incFotos.splice(i, 1); pintarFotosInc(); }
+async function alElegirFotosInc(e){
+  for (const f of [...e.target.files]) {
+    const video = esVideoArchivo(f);
+    const blob = video ? await videoListo(f) : await comprimir(f);
+    if (!blob) continue;
+    incFotos.push({ blob, video, url:URL.createObjectURL(blob) });
+  }
+  pintarFotosInc();
+}
+["cam_inc","gal_inc"].forEach(id => document.getElementById(id).addEventListener("change", alElegirFotosInc));
+async function guardarIncidencia(){
+  if (!motivoSel) { toast("Elige qué ha pasado"); return; }
+  const o = ordenInc;
+  const fotos = incFotos.map(f => f.video ? { blob:f.blob, contentType:tipoArchivo(f.blob), path:rutaFoto(o).replace(/jpg$/, extArchivo(f.blob)) } : { blob:f.blob, path:rutaFoto(o) });
+  await colaAdd({ tipo:"incidencia", anyo:o.anyo, orden:o.orden, motivo:motivoSel, texto:document.getElementById("i_texto").value.trim() || null, fotos, ts:Date.now() });
+  cola = await colaAll(); cerrarPantalla("p_incid"); pintar(); estadoBarra();
+  toast(navigator.onLine ? "✔ Aviso enviado a la oficina" : "✔ Aviso guardado. Se enviará cuando haya cobertura", 5000);
+  enviarCola(false);
+}
+
+/* ---------- Enviar lo pendiente (sin perder nada si falla la cobertura) ---------- */
+// «demasiadas peticiones» (429) también se trata como falta de señal: se para y se reintenta solo, sin marcar la foto como fallida
+const esRed = e => !navigator.onLine || /fetch|network|timeout|load failed|abort|too many|rate limit|429|502|503|504/i.test(String(e?.message || e) + String(e?.statusCode || "") + String(e?.status || "")) || e?.status === 0;
+let avance = 0;   // % del archivo que se está subiendo (solo se nota en los vídeos)
+function verAvance(p){ avance = p; if (sincronizando) estadoBarra(); }
+async function enviarUno(it){
+  avance = 0;
+  if (it.tipo === "foto" || it.tipo === "firma") {
+    if (!it.subido) {
+      if (vacio(it.blob)) throw new Error("El archivo se ha perdido en el móvil y llega vacío. Quítalo de la lista y vuelve a subirlo desde la galería.");
+      await subirArchivo(client, "ordenes-adjuntos", it.path, it.blob, it.contentType || (it.tipo === "foto" ? "image/jpeg" : "image/png"), verAvance);
+      it.subido = true; await colaPut(it);
+    }
+    if (it.tipo === "foto") {
+      const { error } = await client.from("fotos_orden").insert({ anyo:it.anyo, orden:it.orden, storage_path:it.path, categoria:it.categoria, comentario:it.comentario || null, subida_por:uid });
+      if (error) throw error;
+    } else {
+      // firmado_at = momento real de la firma (si se envía más tarde por falta de cobertura, no vale la hora del envío):
+      // con esa hora se miden los tiempos reales de montaje en Planificar montajes
+      const fila = { anyo:it.anyo, orden:it.orden, firmante_nombre:it.nombre, firma_storage_path:it.path, observaciones:it.obs, montador_id:uid };
+      if (it.ts) fila.firmado_at = new Date(it.ts).toISOString();
+      const { error } = await client.from("entregas").insert(fila);
+      if (error) throw error;
+    }
+  } else if (it.tipo === "cobro") {   // la base de datos apunta el cobro y descuenta el pendiente; si se repite no cobra dos veces
+    const { error } = await client.rpc("registrar_cobro_montador", { p_id:it.cobro_id, p_anyo:it.anyo, p_orden:it.orden, p_importe:it.importe, p_forma:it.forma });
+    if (error) throw error;
+  } else if (it.tipo === "servicio") {
+    for (const x of it.items.slice()) {   // cada servicio lleva su propio id: si se repite por mala cobertura no se duplica
+      const { error } = await client.rpc("registrar_servicio_montador", { p_id:x.id, p_anyo:it.anyo, p_orden:it.orden, p_concepto:x.concepto, p_cantidad:x.cantidad, p_texto:x.descripcion });
+      if (error) throw error;
+      const o = paquete && paquete.ordenes.find(v => v.anyo === it.anyo && v.orden === it.orden);   // se ve al momento, sin esperar a recargar
+      if (o && !(o.servicios || []).some(v => v.id === x.id)) { (o.servicios ||= []).push({ id:x.id, concepto:x.concepto, cantidad:x.cantidad, descripcion:x.descripcion, creado_en:new Date().toISOString() }); }
+    }
+    await guardarPaquete();
+  } else if (it.tipo === "incidencia") {
+    if (!it.incidencia_id) {   // la base de datos registra el aviso y decide el estado de la orden (Incidencia / Completado con incidencias)
+      const { data, error } = await client.rpc("registrar_incidencia_montador", { p_anyo:it.anyo, p_orden:it.orden, p_tipo:it.motivo, p_descripcion:it.texto });
+      if (error) throw error;
+      it.incidencia_id = data; await colaPut(it);
+    }
+    for (const f of (it.fotos || [])) {
+      if (f.hecha) continue;
+      if (vacio(f.blob)) throw new Error("Una foto o vídeo del aviso se ha perdido en el móvil y llega vacío. Avisa a la oficina y vuelve a subirlo desde la galería.");
+      await subirArchivo(client, "ordenes-adjuntos", f.path, f.blob, f.contentType || "image/jpeg", verAvance);
+      const { error: e2 } = await client.from("fotos_orden").insert({ anyo:it.anyo, orden:it.orden, storage_path:f.path, categoria:"incidencia", incidencia_id:it.incidencia_id, subida_por:uid });
+      if (e2) throw e2;
+      f.hecha = true; await colaPut(it);
+    }
+  }
+}
+async function enviarCola(manual){
+  if (sincronizando) return;
+  cola = await colaAll();
+  if (!cola.length) { if (manual) toast("No hay nada pendiente"); return; }
+  if (!navigator.onLine) { if (manual) toast("Sin cobertura: se enviará solo cuando vuelva"); estadoBarra(); return; }
+  const { data } = await client.auth.getSession();
+  if (!data || !data.session) { estadoBarra(); if (manual) toast("No hay sesión: conéctate con cobertura y vuelve a intentarlo"); return; }
+  sincronizando = true; estadoBarra();
+  let hubo = false;
+  // primero lo que no lleva archivo (servicios, cobros, avisos): así una foto o un vídeo que se atasca no deja esperando lo demás
+  const pesado = it => it.tipo === "foto" || it.tipo === "firma";
+  for (const it of cola.sort((a,b) => pesado(a) - pesado(b) || a.ts - b.ts)) {
+    if (it.error && !manual) continue;   // fallo definitivo: no se repite cada 30 s, solo si se pulsa «Enviar ahora»
+    try { await enviarUno(it); await colaDel(it.id); hubo = true; if (it.tipo === "foto") await new Promise(r => setTimeout(r, 400)); }
+    catch (e) {
+      if (esRed(e) && !navigator.onLine) break;   // sin señal: se para y se reintenta luego, sin perder nada
+      it.intentos = (it.intentos || 0) + 1;
+      if (esRed(e)) {
+        // fallo «de red» CON cobertura (p. ej. una foto o vídeo que el móvil ya no puede leer): se reintenta luego,
+        // pero NO se para la cola, para que no deje atascado lo que va detrás (servicios, cobros, avisos...)
+        it.fallo = String(e.message || e); await colaPut(it);
+        if (/too many|rate limit|429/i.test(String(e?.message || e) + String(e?.statusCode || "") + String(e?.status || ""))) break;   // la base de datos pide calma: se para
+        continue;
+      }
+      it.error = String(e.message || e); await colaPut(it);
+    }
+  }
+  sincronizando = false; cola = await colaAll(); estadoBarra(); pintar();
+  if (hubo && !cola.length) { toast("✔ Todo enviado a la oficina"); cargarPaquete(); }
+}
+function abrirPendientes(){
+  const c = document.getElementById("pend_cuerpo"), nom = { foto:"Foto", firma:"Firma de terminado", incidencia:"Aviso de problema", cobro:"Cobro", servicio:"Servicio adicional" };
+  c.innerHTML = cola.length ? cola.map(it => '<div class="tarjeta" style="border-left-color:' + (it.error ? "var(--rojo)" : "var(--naranja)") + '"><b>' + nom[it.tipo] + '</b> · orden ' + it.anyo + '/' + it.orden +
+      (it.error ? '<br><span style="color:var(--rojo);font-size:.85rem">No se ha podido enviar: ' + esc(it.error) + '<br>Enséñaselo a la oficina.</span>' + (it.tipo === "foto" ? '<br><button class="btn pl" style="margin-top:8px;min-height:42px;font-size:.9rem" onclick="quitarDeCola(' + it.id + ')">🗑 Quitar de la lista</button>' : "")
+        : it.fallo && it.intentos >= 3 ? '<br><span style="color:var(--rojo);font-size:.85rem">No sale después de ' + it.intentos + ' intentos: ' + esc(it.fallo) + '<br>Enséñaselo a la oficina.</span>' + (it.tipo === "foto" ? '<br><button class="btn pl" style="margin-top:8px;min-height:42px;font-size:.9rem" onclick="quitarDeCola(' + it.id + ')">🗑 Quitar de la lista</button>' : "")
+        : '<br><span style="color:var(--gris);font-size:.85rem">Esperando cobertura</span>') + '</div>').join("")
+    : '<div class="vacio">✔ No hay nada pendiente. Todo está enviado.</div>';
+  document.getElementById("p_pend").style.display = "block";
+}
+// Una foto o un vídeo que no se puede enviar (p. ej. pesa demasiado) se puede quitar; lo demás (firma, cobro, avisos) no
+async function quitarDeCola(id){
+  if (!confirm("¿Quitar esta foto o vídeo?\n\nNo se enviará a la oficina.")) return;
+  await colaDel(id); cola = await colaAll(); abrirPendientes(); estadoBarra(); pintar();
+}
+window.addEventListener("online", () => { estadoBarra(); enviarCola(false); cargarPaquete(); });
+window.addEventListener("offline", () => { estadoBarra(); pintar(); });
+document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible" && navigator.onLine) { enviarCola(false); cargarPaquete(); } });
+setInterval(() => { if (navigator.onLine && cola.length) enviarCola(false); }, 30000);
+let firmaVisibles = "";   // cada minuto, si a esta hora aparecen montajes nuevos (la hora de «ver mis montajes»), se repinta la lista
+setInterval(() => { if (!paquete || esAdmin) return; const f = paquete.ordenes.filter(visibleAhora).length + "|" + diaN(0); if (firmaVisibles && f !== firmaVisibles) pintar(); firmaVisibles = f; }, 60000);
+
+/* ---------- Ayuda para poner el icono en la pantalla de inicio ---------- */
+let eventoInstalar = null;
+window.addEventListener("beforeinstallprompt", e => { e.preventDefault(); eventoInstalar = e; avisoInstalar(); });
+function avisoInstalar(){
+  try {
+    const instalada = window.matchMedia("(display-mode: standalone)").matches || navigator.standalone;
+    if (instalada || localStorage.getItem("ocultar_instalar")) return;
+    const ios = /iphone|ipad|ipod/i.test(navigator.userAgent), a = document.getElementById("aviso_instalar");
+    a.style.display = "block";
+    a.innerHTML = ios ? '📲 <b>Pon ALMMA en tu pantalla de inicio:</b> pulsa el botón de compartir (el cuadrado con la flecha) y luego «Añadir a pantalla de inicio».'
+      : '📲 <b>Pon ALMMA en tu pantalla de inicio</b> para abrirla con un toque.' + (eventoInstalar ? '<br><button onclick="instalar()">Poner el icono</button>' : ' Menú ⋮ del navegador → «Instalar aplicación» o «Añadir a pantalla de inicio».');
+    a.innerHTML += '<br><button style="background:#64748b" onclick="ocultarInstalar()">Ya lo tengo / no me lo enseñes más</button>';
+  } catch(_){}
+}
+async function instalar(){ if (eventoInstalar) { eventoInstalar.prompt(); await eventoInstalar.userChoice; eventoInstalar = null; ocultarInstalar(); } }
+function ocultarInstalar(){ try { localStorage.setItem("ocultar_instalar", "1"); } catch(_){} document.getElementById("aviso_instalar").style.display = "none"; }
+
+iniciar();
+</script>
+<div style="position:fixed;left:0;right:0;bottom:0;z-index:2147483647;background:#ea580c;color:#fff;font:700 12px/1.6 sans-serif;text-align:center;pointer-events:none;opacity:.92">BASE DE PRUEBAS · datos inventados · aquí se puede probar sin miedo</div></body>
+</html>
