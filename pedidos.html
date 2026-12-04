@@ -3093,13 +3093,19 @@ async function cargarHistorial(o) {
 
   // TODAS las órdenes relacionadas (toda la cadena de traspasos a incidencia, hacia atrás y hacia delante)
   const clave = (a, n) => a + "/" + n, vistas = new Set([clave(o.anyo, o.orden)]), relacionadas = [];
-  const cols = "anyo, orden, nombre_cli, estado, anyo_ant, orden_ant";
+  const cols = "anyo, orden, nombre_cli, estado, anyo_ant, orden_ant, tienda_id, tiendas ( nombre )";
+  // El programa antiguo rellenaba la «orden anterior» de cualquier manera (a veces la que se tenía abierta): ~2.900 enlaces
+  // apuntan a una orden de OTRA tienda. Esas se apartan (plegadas al final) y no se sigue la cadena a través de ellas.
+  const otras = [];
+  const deOtraTienda = r => !!o.tienda_id && !!r.tienda_id && r.tienda_id !== o.tienda_id;
   // hacia atrás: de quién viene (y de quién viene esa, etc.)
   let cur = { anyo: o.anyo, orden: o.orden, anyo_ant: o.anyo_ant, orden_ant: o.orden_ant };
   for (let i = 0; i < 30 && cur.anyo_ant && cur.orden_ant && !vistas.has(clave(cur.anyo_ant, cur.orden_ant)); i++) {
     const { data: previa } = await client.from("ordenes").select(cols).eq("anyo", cur.anyo_ant).eq("orden", cur.orden_ant).maybeSingle();
     if (!previa) break;
-    vistas.add(clave(previa.anyo, previa.orden)); relacionadas.unshift({ ...previa, rel: "ant" }); cur = previa;
+    vistas.add(clave(previa.anyo, previa.orden));
+    if (deOtraTienda(previa)) { otras.push({ ...previa, rel: "ant" }); break; }
+    relacionadas.unshift({ ...previa, rel: "ant" }); cur = previa;
   }
   // hacia delante: todas las que continúan desde esta o desde cualquiera de las anteriores (ramas incluidas)
   let nivel = [...relacionadas.map(r => r), { anyo: o.anyo, orden: o.orden }];
@@ -3107,7 +3113,12 @@ async function cargarHistorial(o) {
     const sig = [];
     for (const n of nivel) {
       const { data: hijas } = await client.from("ordenes").select(cols).eq("anyo_ant", n.anyo).eq("orden_ant", n.orden).order("anyo").order("orden");
-      (hijas || []).forEach(h => { if (!vistas.has(clave(h.anyo, h.orden))) { vistas.add(clave(h.anyo, h.orden)); relacionadas.push({ ...h, rel: "sig" }); sig.push(h); } });
+      (hijas || []).forEach(h => {
+        if (vistas.has(clave(h.anyo, h.orden))) return;
+        vistas.add(clave(h.anyo, h.orden));
+        if (deOtraTienda(h)) { otras.push({ ...h, rel: "sig" }); return; }
+        relacionadas.push({ ...h, rel: "sig" }); sig.push(h);
+      });
     }
     nivel = sig;
   }
@@ -3137,6 +3148,13 @@ async function cargarHistorial(o) {
     if (varias && !ob && !li.length) partes.push(`<div class="item meta"${sangria}>Sin observaciones ni incidencias.</div>`);
   });
 
+  if (otras.length) {
+    otras.sort((a, b) => a.anyo - b.anyo || a.orden - b.orden);
+    partes.push(`<details class="item" style="margin-top:10px;background:#fffbeb;border:1px solid #fcd34d;"><summary style="cursor:pointer;">⚠ ${otras.length} ${otras.length === 1 ? "orden" : "órdenes"} de <b>otra tienda</b> enlazada${otras.length === 1 ? "" : "s"} por el programa antiguo (probablemente por error) · ver</summary>` +
+      `<div class="meta" style="margin:6px 0;">El programa antiguo apuntaba a veces como «orden anterior» una orden que no tenía nada que ver. No se mezclan con las de arriba.</div>` +
+      otras.map(r => `<div style="margin:4px 0 0 18px;">${r.rel === "ant" ? "⬅ Dice venir de" : "➡ Dice continuar en"} <a href="#" onclick="irAOrden(${r.anyo},${r.orden});return false;"><strong>${r.anyo}/${r.orden}</strong></a> — ${escMont(r.tiendas ? r.tiendas.nombre : "")} · ${escMont(r.nombre_cli || "")} (${escMont(r.estado || "")})</div>`).join("") +
+      `</details>`);
+  }
   cont.innerHTML = partes.join("") || '<div class="meta">Sin historial.</div>';
 }
 
