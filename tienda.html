@@ -220,9 +220,11 @@ async function cargarConMensaje() {
   conMensaje = new Set((data || []).map(r => r.anyo + "/" + r.orden));
 }
 const globo = (a, o) => conMensaje.has(a + "/" + o) ? ' <span title="Mensaje sin leer en el chat" style="background:#dc2626;color:#fff;border-radius:10px;padding:0 6px;font-size:11px">💬</span>' : "";
+// Icono rojo de incidencia junto al nº de orden (orden en incidencia, o completada con incidencia)
+const iconoIncid = d => !d.cierre_motivo && (d.con_incidencia || d.estado === "incidencia" || d.estado === "terminado_incidencia") ? ' <span title="Tiene incidencia" style="background:#dc2626;color:#fff;border-radius:10px;padding:0 6px;font-size:11px">⚠</span>' : "";
 
 async function cargarOrdenes(){
-  let q = client.from("ordenes").select("anyo, orden, nombre_cli, num_pedido, estado, cierre_motivo, fecha_creacion, dependiente_id, tiendas(nombre)")
+  let q = client.from("ordenes").select("anyo, orden, nombre_cli, num_pedido, estado, con_incidencia, cierre_motivo, fecha_creacion, dependiente_id, tiendas(nombre)")
     .order("anyo",{ascending:false}).order("orden",{ascending:false}).limit(1000);
   if (tiendaSel) q = q.eq("tienda_id", tiendaSel);
   const [od, oh] = fechas("o");
@@ -247,7 +249,7 @@ function pintarOrdenes(){
   const b = normBusq(document.getElementById("o_buscar").value);
   const f = ordenes.filter(o => (!vsel || o.dependiente_id === vsel) && (!b || normBusqDato([o.nombre_cli,o.num_pedido,o.anyo+"/"+o.orden].join(" ")).includes(b))).slice(0,500);
   document.getElementById("o_tabla").innerHTML = '<table><tr><th>Orden</th>'+(multi()?'<th>Tienda</th>':'')+'<th>Cliente</th><th>Referencia</th><th>Vendedor</th><th>Estado</th><th>Creada</th></tr>'+
-    f.map(o => '<tr><td><a href="orden_tienda.html?anyo='+o.anyo+'&orden='+o.orden+'">'+o.anyo+'/'+o.orden+'</a>'+globo(o.anyo,o.orden)+'</td>'+(multi()?'<td>'+esc(o.tiendas?.nombre)+'</td>':'')+'<td>'+esc(o.nombre_cli)+'</td><td>'+esc(o.num_pedido)+'</td><td>'+esc(vendedores[o.dependiente_id] || "")+'</td><td>'+(o.cierre_motivo?'<span style="color:#4b5563">🚫 cerrada por anulación</span>':esc((o.estado||"").replace(/_/g," ")))+'</td><td>'+(o.fecha_creacion?new Date(o.fecha_creacion).toLocaleDateString("es-ES"):"")+'</td></tr>').join("")+'</table>'+
+    f.map(o => '<tr><td><a href="orden_tienda.html?anyo='+o.anyo+'&orden='+o.orden+'">'+o.anyo+'/'+o.orden+'</a>'+iconoIncid(o)+globo(o.anyo,o.orden)+'</td>'+(multi()?'<td>'+esc(o.tiendas?.nombre)+'</td>':'')+'<td>'+esc(o.nombre_cli)+'</td><td>'+esc(o.num_pedido)+'</td><td>'+esc(vendedores[o.dependiente_id] || "")+'</td><td>'+(o.cierre_motivo?'<span style="color:#4b5563">🚫 cerrada por anulación</span>':esc((o.estado||"").replace(/_/g," ")))+'</td><td>'+(o.fecha_creacion?new Date(o.fecha_creacion).toLocaleDateString("es-ES"):"")+'</td></tr>').join("")+'</table>'+
     '<div class="muted" style="margin-top:6px">'+f.length+' órdenes'+(ordenes.length>500?' (se muestran las 500 primeras; afina con el buscador)':'')+'</div>';
 }
 

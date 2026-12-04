@@ -581,7 +581,6 @@ input.bloq-tarifa{background:#e5e7eb;color:#374151;cursor:not-allowed;}
         <div class="campo" style="grid-column:1/-1;"><label>Texto Factura</label><input id="ch_textofactura"></div>
         <div class="campo" style="grid-column:1/-1;"><label>Texto Albarán</label><input id="ch_obs_albaran"></div>
       </div>
-      <button class="secondary" onclick="consultarFacturas()">Consulta facturas emitidas</button>
     </div>
   </div>
 
@@ -843,8 +842,11 @@ function pintarResumenOrden(o) {
   if (o.cierre_motivo) badges.push('<span class="ph-badge" style="background:#f3f4f6;color:#374151;border:1px solid #d1d5db" title="Cerrada sin montar el ' + (o.cierre_at ? new Date(o.cierre_at).toLocaleDateString("es-ES") : "") + '. Si se reabre (cambiando el estado), la marca se quita sola.">' +
     ({ anulada: "Anulada", sustituida: "Sustituida por otra orden", antigua: "Antigua sin noticias", montada_otra: "Montada con otra orden", otro: "Cerrada" }[o.cierre_motivo] || "Cerrada") + " · ver observaciones</span>");
   if (o.con_incidencia && estado !== "incidencia" && !conIncid) badges.push('<span class="ph-badge" style="background:#fee2e2;color:#b91c1c">⚠ Con incidencia</span>');
-  if (o.facturada === "S") badges.push('<span class="ph-badge" style="background:#dcfce7;color:#166534">✔ Facturada</span>');
-  else if (o.pendiente_facturar) badges.push('<span class="ph-badge" style="background:#fef3c7;color:#92400e">Pendiente de facturar</span>');
+  const enFacturas = facturasPed.length && pedidoActivo && pedidoActivo.anyo === o.anyo && pedidoActivo.orden === o.orden
+    ? " · " + facturasPed.map(enlaceFactura).join(", ") : "";
+  if (o.facturada === "S") badges.push('<span class="ph-badge" style="background:#dcfce7;color:#166534">✔ Facturada' + enFacturas + '</span>');
+  else if (enFacturas) badges.push('<span class="ph-badge" style="background:#dcfce7;color:#166534">Facturada en parte' + enFacturas + '</span>');
+  if (o.facturada !== "S" && o.pendiente_facturar) badges.push('<span class="ph-badge" style="background:#fef3c7;color:#92400e">Pendiente de facturar</span>');
   document.getElementById("d_badges").innerHTML = badges.join("");
 
   const nombre = v("ch_nombre_cli");
@@ -1681,7 +1683,7 @@ async function cargarPedidos() {
 
   const columnas = [
     { title: "Año", field: "anyo", width: 70 },
-    { title: "Orden", field: "orden", width: 110, formatter: (c) => { const d = c.getData(); return d.orden + globo(d.anyo, d.orden); } },
+    { title: "Orden", field: "orden", width: 130, formatter: (c) => { const d = c.getData(); return d.orden + iconoIncid(d) + globo(d.anyo, d.orden); } },
     { title: "Cliente", field: "nombre_cli", minWidth: 220 },
     { title: "Dirección", field: "domicilio_cli", minWidth: 200 },
     { title: "Población", field: "localidad_cli", minWidth: 130 },
@@ -1829,6 +1831,7 @@ async function abrirPanel(orden) {
   if (errFull) console.error("error recargando orden completa:", errFull);
   const o = full || orden;
   pedidoActivo = { anyo: o.anyo, orden: o.orden };
+  facturasPed = [];
   pintarCambiosTiendaFicha(o.anyo, o.orden);   // recuadro rojo si una tienda la cambió estando agendada (SQL 147)
   // la caja del albarán de salida de la orden anterior no debe quedarse abierta
   const cajaAlb = document.getElementById("caja_albaran_salida"); if (cajaAlb) cajaAlb.style.display = "none";
@@ -1899,7 +1902,7 @@ async function abrirPanel(orden) {
     if (sv && sv.some(x => !x.revisado)) client.from("servicios_orden").update({ revisado: true }).eq("anyo", o.anyo).eq("orden", o.orden).then(() => cargarAvisoServicios());
   });
   document.getElementById("ch_tipo_cobro").value = o.tipo_cobro || "";
-  document.getElementById("ch_facturada").textContent = o.facturada === "S" ? "Sí" : "No";
+  pintarFacturasOrden(o);   // el nº de factura llega con cargarFacturasOrden()
   document.getElementById("ch_pendiente_facturar").checked = !!o.pendiente_facturar;
   document.getElementById("ch_textofactura").value = o.textofactura || "";
   document.getElementById("ch_obs_albaran").value = o.obs_albaran || "";
@@ -1918,6 +1921,7 @@ async function abrirPanel(orden) {
     cargarCitaPendiente(o, miApertura),
     cargarUrgente(o, miApertura),
     cargarTiempoTotal(o, miApertura),
+    cargarFacturasOrden(o, miApertura),
     llenarSelectTipoLinea().then(() => mostrarNuevaLinea(false)),
     cargarDetallesMontaje(),
     cargarInstruccionesOrden(),
@@ -2366,15 +2370,28 @@ async function guardarObservaciones() {
   alert("Observaciones guardadas.");
 }
 
-async function consultarFacturas() {
-  if (!pedidoActivo) return;
-  const { data, error } = await client.from("linfacturas")
-    .select("anyo, serie, factura")
-    .eq("anyoord", pedidoActivo.anyo).eq("numeroord", pedidoActivo.orden);
-  if (error) { alert("Error al consultar: " + error.message); return; }
-  if (!data || data.length === 0) { alert("Esta orden todavía no está facturada."); return; }
-  const facturas = [...new Set(data.map(f => `${f.anyo}-${f.serie}-${f.factura}`))];
-  alert("Facturada en: " + facturas.join(", "));
+// Facturas en las que está la orden (por sus líneas en linfacturas; si no hay, el nº que traía el programa antiguo en la cabecera).
+// Se enseñan en Importes → Facturación y en la etiqueta «✔ Facturada» de arriba, con enlace a la factura.
+let facturasPed = [];   // [{ anyo, serie, factura }]
+const numFactura = f => `${f.serie}-${f.anyo}/${f.factura}` + (Number(f.serie) === 5 ? " (proforma)" : "");
+const enlaceFactura = f => `<a href="factura_imprimir.html?ids=${f.anyo}-${f.serie}-${f.factura}" target="_blank" rel="noopener" title="Abrir la factura">${escMont(numFactura(f))}</a>`;
+async function cargarFacturasOrden(o, miApertura) {
+  facturasPed = [];
+  const { data, error } = await client.from("linfacturas").select("anyo, serie, factura").eq("anyoord", o.anyo).eq("numeroord", o.orden);
+  if (miApertura !== aperturaPanel) return;
+  if (error) console.error("facturas de la orden:", error);
+  const vistas = new Set();
+  (data || []).forEach(f => { const k = f.anyo + "-" + f.serie + "-" + f.factura; if (!vistas.has(k)) { vistas.add(k); facturasPed.push(f); } });
+  if (!facturasPed.length && o.numero_factura && o.anyo_factura && o.serie_factura != null)
+    facturasPed.push({ anyo: o.anyo_factura, serie: o.serie_factura, factura: o.numero_factura });
+  facturasPed.sort((a, b) => a.anyo - b.anyo || a.serie - b.serie || a.factura - b.factura);
+  pintarFacturasOrden(o);
+  pintarResumenOrden(o);
+}
+function pintarFacturasOrden(o) {
+  const el = document.getElementById("ch_facturada");
+  if (facturasPed.length) el.innerHTML = (o.facturada === "S" ? "Sí" : "En parte") + " · " + facturasPed.map(enlaceFactura).join(", ");
+  else el.textContent = o.facturada === "S" ? "Sí (sin nº de factura guardado)" : "No";
 }
 
 // --- detalles del montaje (fotos y firma subidas por el montador) ---
@@ -3173,6 +3190,8 @@ async function cargarConMensaje() {
   conMensaje = new Set((data || []).map(r => r.anyo + "/" + r.orden));
 }
 const globo = (a, o) => conMensaje.has(a + "/" + o) ? ' <span title="Mensaje sin leer en el chat" style="background:#dc2626;color:#fff;border-radius:10px;padding:0 6px;font-size:11px">💬</span>' : "";
+// Icono rojo de incidencia junto al nº de orden (orden en incidencia, o completada con incidencia)
+const iconoIncid = d => !d.cierre_motivo && (d.con_incidencia || d.estado === "incidencia" || d.estado === "terminado_incidencia") ? ' <span title="Tiene incidencia" style="background:#dc2626;color:#fff;border-radius:10px;padding:0 6px;font-size:11px">⚠</span>' : "";
 async function avisoChat() {
   const { data } = await client.rpc("chat_sin_leer", { p_anyo: pedidoActivo.anyo, p_orden: pedidoActivo.orden });
   const b = document.getElementById("chat_aviso");

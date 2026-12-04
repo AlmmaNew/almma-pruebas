@@ -223,6 +223,8 @@ async function cargarConMensaje() {
   conMensaje = new Set((data || []).map(r => r.anyo + "/" + r.orden));
 }
 const globo = (a, o) => conMensaje.has(a + "/" + o) ? ' <span title="Mensaje sin leer en el chat" style="background:#dc2626;color:#fff;border-radius:10px;padding:0 6px;font-size:11px">💬</span>' : "";
+// Icono rojo de incidencia junto al nº de orden (orden en incidencia, o completada con incidencia)
+const iconoIncid = d => !d.cierre_motivo && (d.con_incidencia || d.estado === "incidencia" || d.estado === "terminado_incidencia") ? ' <span title="Tiene incidencia" style="background:#dc2626;color:#fff;border-radius:10px;padding:0 6px;font-size:11px">⚠</span>' : "";
 async function cargarPedidos() {
   await cargarConMensaje();
   const { data, error } = await client.from("ordenes")
@@ -236,7 +238,7 @@ async function cargarPedidos() {
 
   const columnas = [
     { title: "Año", field: "anyo", width: 70 },
-    { title: "Orden", field: "orden", width: 110, formatter: (c) => { const d = c.getData(); return `<a href="orden_tienda.html?anyo=${d.anyo}&orden=${d.orden}">${d.orden}</a>${globo(d.anyo, d.orden)}`; } },
+    { title: "Orden", field: "orden", width: 130, formatter: (c) => { const d = c.getData(); return `<a href="orden_tienda.html?anyo=${d.anyo}&orden=${d.orden}">${d.orden}</a>${iconoIncid(d)}${globo(d.anyo, d.orden)}`; } },
     { title: "Cliente", field: "nombre_cli", minWidth: 220 },
     { title: "Referencia de pedido", field: "num_pedido", minWidth: 170 },
     { title: "Estado", field: "estado", minWidth: 200, formatter: (cell) => {

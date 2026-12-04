@@ -44,6 +44,17 @@ table{width:100%;border-collapse:collapse;font-size:13px;} th{background:#dbeafe
 const client = supabase.createClient("https://gdwrbhcklpemxseudchu.supabase.co","eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Imdkd3JiaGNrbHBlbXhzZXVkY2h1Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTYyMzAzNjYsImV4cCI6MjExMTgwNjM2Nn0.p-TuVZbvDFs4WcYtzMXnzBIxidwH5fNpW_K76vjhBJ0");
 const esc = t => String(t ?? "").replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
 const f = d => d ? new Date(d).toLocaleDateString("es-ES") : "—";
+// Nº de la factura (o facturas) en que va la orden. El vendedor no ve las facturas (RLS): a él solo le sale «Sí».
+function facturaTienda(o, filas) {
+  const vistas = new Set(), lista = [];
+  (filas || []).forEach(x => { const k = x.anyo + "-" + x.serie + "-" + x.factura; if (!vistas.has(k)) { vistas.add(k); lista.push(x); } });
+  if (!lista.length && o.facturada !== "S") return "";
+  lista.sort((a, b) => a.anyo - b.anyo || a.serie - b.serie || a.factura - b.factura);
+  const txt = lista.length
+    ? lista.map(x => '<a href="factura_imprimir.html?ids=' + x.anyo + '-' + x.serie + '-' + x.factura + '" target="_blank" rel="noopener">' + x.serie + '-' + x.anyo + '/' + x.factura + '</a>').join(", ")
+    : "Sí";
+  return '<div><div class="k">Facturada en</div><div class="v">' + txt + '</div></div>';
+}
 
 // --- chat de la orden (migracion/60_chat_de_la_orden.sql) ---
 async function cargarChat(anyo, orden, soy) {
@@ -72,12 +83,13 @@ function volver(){ location.href = destino; }
   if (!dep) { location.href = "login.html"; return; }
   await exigirCondiciones(client);
   if (dep.es_admin_tienda) destino = "tienda.html";
-  const { data: o, error } = await client.from("ordenes").select("anyo, orden, nombre_cli, domicilio_cli, localidad_cli, telefono_cli, telefono2_cli, num_pedido, estado, fecha_creacion, fecha_prev_recepcion, fecha_recepcion, fecha_prev_montaje, horamont, fecha_montaje, con_incidencia, cierre_motivo, dependiente_id, tiendas(nombre)").eq("anyo", anyo).eq("orden", orden).maybeSingle();
+  const { data: o, error } = await client.from("ordenes").select("anyo, orden, nombre_cli, domicilio_cli, localidad_cli, telefono_cli, telefono2_cli, num_pedido, estado, fecha_creacion, fecha_prev_recepcion, fecha_recepcion, fecha_prev_montaje, horamont, fecha_montaje, con_incidencia, cierre_motivo, dependiente_id, facturada, tiendas(nombre)").eq("anyo", anyo).eq("orden", orden).maybeSingle();
   if (error || !o) { document.getElementById("cont").innerHTML = '<span class="muted">No se encuentra esa orden o no tienes acceso a ella.</span>'; return; }
   document.getElementById("titulo").textContent = "Orden " + o.anyo + "/" + o.orden;
-  const [li, ci] = await Promise.all([
+  const [li, ci, lf] = await Promise.all([
     client.from("linorden").select("linea, tipolinea, articulo, descripcion, cantidad, recibido, ubicacion").neq("tipolinea", 4).eq("anyo", anyo).eq("orden", orden).order("linea"),
-    client.from("citas_montaje").select("fecha_hora, estado").eq("anyo", anyo).eq("orden", orden).neq("estado", "cancelada").order("fecha_hora")
+    client.from("citas_montaje").select("fecha_hora, estado").eq("anyo", anyo).eq("orden", orden).neq("estado", "cancelada").order("fecha_hora"),
+    client.from("linfacturas").select("anyo, serie, factura").eq("anyoord", anyo).eq("numeroord", orden)   // solo el administrador de la tienda las ve (RLS), sin proformas
   ]);
   const vend = ((await client.rpc("nombres_vendedores")).data || []).find(v => v.id === o.dependiente_id);
   const k = (a,b) => '<div><div class="k">'+a+'</div><div class="v">'+(b || "—")+'</div></div>';
@@ -87,7 +99,7 @@ function volver(){ location.href = destino; }
       k("Cliente", esc(o.nombre_cli))+k("Dirección", esc([o.domicilio_cli, o.localidad_cli].filter(Boolean).join(" - ")))+
       k("Teléfono", esc([o.telefono_cli, o.telefono2_cli].filter(Boolean).join(" / ")))+k("Referencia de pedido", esc(o.num_pedido))+k("Vendedor", esc(vend && vend.nombre))+
       k("Creada", f(o.fecha_creacion))+k("Recepción prevista", f(o.fecha_prev_recepcion))+k("Recibida en almacén", f(o.fecha_recepcion))+
-      k("Montaje previsto", f(o.fecha_prev_montaje) + (o.horamont ? " · " + esc(o.horamont) : ""))+k("Montaje realizado", f(o.fecha_montaje))+
+      k("Montaje previsto", f(o.fecha_prev_montaje) + (o.horamont ? " · " + esc(o.horamont) : ""))+k("Montaje realizado", f(o.fecha_montaje))+facturaTienda(o, lf.data)+
     '</div></div>'+
     '<div class="card"><b>Artículos</b><table style="margin-top:8px"><tr><th>Artículo</th><th>Descripción</th><th>Cant.</th><th>Recibido</th></tr>'+
       (lineas.map(l => '<tr><td>'+esc(l.articulo)+'</td><td>'+esc(l.descripcion)+'</td><td>'+(l.cantidad ?? "")+'</td><td>'+(l.recibido === "S" ? "Sí" : "No")+'</td></tr>').join("") || '<tr><td colspan="4" class="muted">Sin líneas.</td></tr>')+'</table></div>'+
