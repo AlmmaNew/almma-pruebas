@@ -680,7 +680,7 @@ async function iniciar(){
   if(!st.data){document.body.innerHTML='<div style="padding:30px;max-width:560px;font-family:sans-serif"><p><b>Esta pantalla es solo para personal de oficina.</b></p><p>Has entrado como <b>'+esc(ses.session.user.email||'')+'</b>'+(st.error?' (error al comprobarlo: '+esc(st.error.message)+')':', y esa cuenta no está en el personal de oficina')+'.</p><p><button onclick="client.auth.signOut().then(()=>location.href=\'login.html\')" style="padding:8px 14px">Cerrar sesión y entrar con otra cuenta</button></p></div>';return;}
   document.getElementById('lista').innerHTML='<h3>Cargando…</h3>';
   try{await cargarOrdenes();await cargarPendientes();}catch(e){toast('Error al cargar: '+e.message);}
-  pinta();
+  if(DOCS.length)pinta();else pintaLista();
 }
 
 /* girar el albarán (fotos hechas en horizontal) */
