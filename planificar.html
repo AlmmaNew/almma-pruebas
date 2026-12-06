@@ -26,42 +26,74 @@ a{color:#1d4ed8;}
 #toolbar .spacer{flex:1;}
 h1{font-size:20px;margin:18px 24px 4px;color:#1e3a8a;display:flex;align-items:center;gap:10px;flex-wrap:wrap;}
 .acceso{font-size:12px;font-weight:600;background:#f1f5f9;color:#475569;border:1px solid #cbd5e1;border-radius:12px;padding:3px 10px;}
-.sub{margin:0 24px 14px;color:var(--muted);font-size:14px;}
-.tarjetas{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:12px;margin:0 24px 14px;}
-.tarjeta{background:var(--card);border:1px solid #bfdbfe;border-left:5px solid #2563eb;border-radius:8px;padding:10px 14px;}
-.tarjeta .n{font-size:24px;font-weight:700;color:#1e3a8a;} .tarjeta .t{font-size:13px;color:var(--muted);}
-.tarjeta.nar{border-left-color:#fb923c;} .tarjeta.nar .n{color:#c2410c;}
-.tarjeta.gris{border-left-color:#94a3b8;} .tarjeta.gris .n{color:#475569;}
-.tarjeta.amb{border-left-color:#f59e0b;background:#fffbeb;} .tarjeta.amb .n{color:#b45309;}
-.tarjeta.clic{cursor:pointer;} .tarjeta.clic:hover{box-shadow:0 4px 12px -6px rgba(30,64,175,.6);}
+.sub{margin:0 24px 12px;color:var(--muted);font-size:13px;max-width:900px;}
+.tarjetas{display:flex;flex-wrap:wrap;gap:8px;margin:0 24px 12px;}
+.tarjeta{background:var(--card);border:1px solid #e2e8f0;border-radius:10px;padding:7px 13px;display:flex;align-items:baseline;gap:7px;}
+.tarjeta .n{font-size:18px;font-weight:700;color:#1e3a8a;} .tarjeta .t{font-size:12.5px;color:var(--muted);}
+.tarjeta.nar .n{color:#c2410c;}
+.tarjeta.gris .n{color:#475569;}
+.tarjeta.amb .n{color:#b45309;}
+.tarjeta.cero{opacity:.5;} .tarjeta.cero:hover{opacity:1;}
+.tarjeta.clic{cursor:pointer;} .tarjeta.clic:hover{border-color:#93c5fd;}
 .barra{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin:0 24px 14px;}
 .barra label{font-size:13px;color:var(--muted);display:flex;gap:6px;align-items:center;}
+.barra:not(.mas) .extra{display:none;}
+body #b_mas.activo{border-color:#93c5fd;color:#1d4ed8;background:#eff6ff;}
 #progreso{margin:0 24px 10px;font-size:12.5px;color:#1e40af;display:none;}
 .cuerpo{display:grid;grid-template-columns:minmax(0,1fr) 600px;gap:16px;margin:0 24px 30px;align-items:start;}
-@media(max-width:1250px){.cuerpo{grid-template-columns:1fr;}}
+.lado{position:sticky;top:10px;display:flex;flex-direction:column;gap:10px;max-height:calc(100vh - 20px);}
+#mini{position:relative;flex:none;height:190px;border:1px solid #e2e8f0;border-radius:12px;overflow:hidden;cursor:zoom-in;background:#eef2f7;box-shadow:0 1px 2px rgba(15,23,42,.04);transition:box-shadow .15s,border-color .15s;}
+#mini:hover{border-color:#93c5fd;box-shadow:0 6px 18px -8px rgba(37,99,235,.45);}
+#mini_mapa{position:absolute;inset:0;cursor:zoom-in;}
+#mini_mapa .leaflet-tile-pane{filter:grayscale(.75) brightness(1.06) contrast(.9);}
+.mini-pie{position:absolute;left:8px;right:8px;bottom:8px;z-index:500;display:flex;gap:6px;align-items:center;font-size:12px;color:#334155;pointer-events:none;}
+.mini-pie > span{background:rgba(255,255,255,.92);border-radius:999px;padding:3px 10px;box-shadow:0 1px 3px rgba(15,23,42,.15);}
+.mini-pie .mini-ruta:empty{display:none;} .mini-pie .mini-ruta{color:#1d4ed8;font-weight:600;}
+.mini-pie .mini-amp{margin-left:auto;color:#1d4ed8;font-weight:700;}
+.mini-resalte{width:26px;height:26px;border-radius:50%;background:var(--c);border:3px solid #fff;box-shadow:0 0 0 2px var(--c),0 2px 6px rgba(15,23,42,.5);animation:latido 1.2s ease-in-out infinite;}
+#mini_info{display:none;position:absolute;top:8px;left:8px;max-width:calc(100% - 16px);z-index:600;pointer-events:none;background:rgba(255,255,255,.96);border:1px solid #e2e8f0;border-radius:10px;padding:6px 9px;font-size:11.5px;line-height:1.35;color:#334155;box-shadow:0 4px 14px -6px rgba(15,23,42,.35);}
+#mini_info .mi-cab{display:flex;align-items:center;gap:5px;margin-bottom:2px;white-space:nowrap;} #mini_info .mi-cab i{width:9px;height:9px;border-radius:50%;flex:none;} #mini_info .mi-cab span{color:#64748b;}
+#mini_info .mi-ord{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;} #mini_info .mi-ord span{color:#94a3b8;} #mini_info .mi-ord.act{font-weight:700;color:#0f172a;}
+#mini_info .mi-mas{color:#64748b;font-style:italic;}
+@keyframes latido{0%,100%{transform:scale(.8);}50%{transform:scale(1.1);}}
+@media(max-width:1250px){
+  .cuerpo{grid-template-columns:1fr;}
+  .lado{position:static;max-height:none;}
+  /* en pantalla estrecha el mapa flota en una esquina para seguir a la vista */
+  #mini{position:fixed;right:14px;bottom:14px;width:250px;height:165px;z-index:30;box-shadow:0 10px 30px -10px rgba(15,23,42,.45);}
+}
 .col-tit{font-size:15px;font-weight:700;color:#1e3a8a;margin:0 0 8px;}
-.zona{background:var(--card);border:1px solid #bfdbfe;border-radius:8px;margin-bottom:14px;overflow:hidden;}
-.zona-cab{display:flex;align-items:center;gap:10px;padding:9px 14px;background:#ffedd5;color:#9a3412;flex-wrap:wrap;cursor:pointer;}
-.zona-cab b{font-size:15px;} .zona-cab .dato{font-size:12px;background:#fff;border-radius:12px;padding:2px 10px;}
+.zona{background:var(--card);border:1px solid #e2e8f0;border-radius:12px;margin-bottom:10px;overflow:hidden;box-shadow:0 1px 2px rgba(15,23,42,.04);}
+.zona-cab{display:flex;align-items:center;gap:10px;padding:10px 14px;background:#fff;color:#0f172a;flex-wrap:wrap;cursor:pointer;}
+.zona-cab:hover{background:#f8fafc;}
+.zona-cab::before{content:"";width:8px;height:8px;border-radius:50%;background:#fb923c;flex:none;}
+.zona-cab b{font-size:14.5px;font-weight:650;} .zona-cab .dato{font-size:12px;background:#f1f5f9;color:#475569;border-radius:12px;padding:2px 10px;}
 .zona.cerrada .zona-cuerpo{display:none;}
-.zona-van{padding:6px 14px;font-size:12px;color:#334155;background:#fff;border-top:1px solid #fed7aa;display:flex;flex-wrap:wrap;gap:5px;align-items:center;}
-.zona-van .van{background:#eff6ff;border:1px solid #bfdbfe;color:#1e40af;border-radius:10px;padding:1px 8px;}
+.zona-van{padding:6px 14px;font-size:12px;color:#475569;background:#fff;border-top:1px solid #f1f5f9;display:flex;flex-wrap:wrap;gap:5px;align-items:center;}
+.zona-van .van{background:#f8fafc;border:1px solid #e2e8f0;color:#1e40af;border-radius:10px;padding:1px 8px;}
 .zona-van .van i{font-style:normal;color:#15803d;}
 .zona-van .van.lleno{background:#fef2f2;border-color:#fecaca;color:#991b1b;} .zona-van .van.lleno i{color:#b91c1c;}
-.pob{padding:6px 14px;background:#fff7ed;font-weight:600;font-size:13px;color:#9a3412;border-top:1px solid #fed7aa;display:flex;gap:10px;}
+.pob{padding:6px 14px;background:#f8fafc;font-weight:600;font-size:12.5px;color:#334155;border-top:1px solid #eef2f7;display:flex;gap:10px;}
 .pob span{font-weight:400;color:var(--muted);}
 table{width:100%;border-collapse:collapse;font-size:13px;}
-td{padding:7px 8px;border-top:1px solid #f1f5f9;vertical-align:middle;}
-tr.fila td:first-child{border-left:5px solid #fb923c;}
+td{padding:8px 8px;border-top:1px solid #f1f5f9;vertical-align:middle;}
+tr.fila td:first-child{border-left:3px solid #fdba74;}
 tr.fila.concita td:first-child{border-left-color:#94a3b8;}
 tr.ops td{padding:0 8px 10px;border-top:none;}
+tbody.ord:hover{background:#fafcff;}
+@media(hover:hover){
+  tbody.ord .acc-fila{visibility:hidden;}
+  tbody.ord .manual{opacity:.45;transition:opacity .15s;}
+  tbody.ord:hover .acc-fila,tbody.ord:focus-within .acc-fila{visibility:visible;}
+  tbody.ord:hover .manual,tbody.ord:focus-within .manual{opacity:1;}
+}
 .muted{color:var(--muted);font-size:12px;}
 .espera{font-size:11.5px;padding:1px 7px;border-radius:10px;background:#f1f5f9;white-space:nowrap;}
 .espera.mucho{background:#fee2e2;color:#b91c1c;font-weight:600;}
-.km{font-size:11.5px;color:#1e40af;margin-top:2px;} .sinkm{color:#94a3b8;font-style:italic;}
+.km{font-size:11.5px;color:#64748b;margin-top:2px;} .sinkm{color:#94a3b8;font-style:italic;}
 .bdocs{background:#fff;color:#1e40af;border:1px solid #bfdbfe;padding:2px 8px;font-size:12px;margin-top:4px;font-weight:600;}
 .bdocs:hover{background:#eff6ff;}
-.sindocs{font-size:11.5px;color:#9ca3af;display:inline-block;margin-top:4px;}
+.sindocs{font-size:11px;color:#b6bcc6;display:inline-block;margin-top:4px;}
 .docs-grid{display:flex;flex-wrap:wrap;gap:10px;margin:12px 0;}
 .doc{width:160px;border:1px solid #cbd5e1;border-radius:8px;padding:6px;text-decoration:none;color:#1f2937;font-size:12px;display:flex;flex-direction:column;gap:3px;}
 .doc:hover{border-color:#2563eb;box-shadow:0 2px 8px rgba(37,99,235,.15);}
@@ -84,23 +116,30 @@ tr.fila.sacada td:first-child{border-left-color:#9ca3af;}
 .manual button{padding:3px 8px;font-size:12px;}
 .ya-cita{font-size:12px;background:#f1f5f9;border:1px solid #cbd5e1;border-radius:8px;padding:4px 8px;}
 .opciones{display:flex;flex-wrap:wrap;gap:4px;align-items:center;}
-.ops-tit{font-size:12px;font-weight:700;color:#1e3a8a;margin-right:2px;}
+.ops-tit{font-size:12px;font-weight:600;color:#64748b;margin-right:2px;}
 .op{font-size:11.5px;border:1px solid;border-radius:8px;padding:2px 3px 2px 7px;display:flex;gap:4px;align-items:center;}
 .op.zona{background:#f0fdf4;border-color:#86efac;color:#166534;}
 .op.cerca{background:#f7fee7;border-color:#d9f99d;color:#3f6212;}
 .op.lleno{background:#fef2f2;border-color:#fecaca;color:#991b1b;}
 .op .op-pob{max-width:170px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
-.op button{padding:1px 8px;font-size:11px;background:#16a34a;} .op button.rojo{background:#fff;}
-.panel{background:var(--card);border:1px solid #bfdbfe;border-radius:8px;padding:12px;position:sticky;top:10px;max-height:calc(100vh - 20px);overflow-y:auto;}
+.op button{padding:1px 8px;font-size:11px;background:#fff;color:#15803d;border:1px solid #86efac;box-shadow:none !important;} .op button:hover{background:#16a34a;color:#fff;} .op button.rojo{background:#fff;color:#b91c1c;border-color:#fca5a5;} .op button.rojo:hover{background:#fef2f2;}
+.panel{background:var(--card);border:1px solid #e2e8f0;border-radius:12px;padding:12px 14px;flex:1;min-height:0;overflow-y:auto;box-shadow:0 1px 2px rgba(15,23,42,.04);}
+@media(max-width:1250px){.panel{overflow:visible;}}
 .cab-panel{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-bottom:8px;}
-.cab-panel h3{margin:0;font-size:16px;color:#1e3a8a;flex:1;}
+.cab-panel h3{margin:0;font-size:16px;color:#0f172a;flex:1;}
+.vistas{display:flex;background:#f1f5f9;border-radius:10px;padding:3px;gap:2px;margin-bottom:6px;}
+body .vistas button{flex:1;background:transparent;border:1px solid transparent;color:#475569;box-shadow:none;padding:5px 8px;}
+body .vistas button:hover{background:rgba(255,255,255,.6);}
+body .vistas button.on,body .vistas button.on:hover{background:#fff;color:#1d4ed8;border-color:#e2e8f0;box-shadow:0 1px 3px rgba(15,23,42,.1);}
+details.ley{margin:0 0 6px;} details.ley summary{font-size:11.5px;color:#94a3b8;cursor:pointer;list-style:none;} details.ley summary::before{content:"ⓘ ";}
+details.ley summary::-webkit-details-marker{display:none;} details.ley[open] summary{color:#475569;}
 .nav{display:flex;align-items:center;gap:6px;margin-bottom:10px;font-size:13px;}
 .nav b{flex:1;text-align:center;color:#1e3a8a;}
-table.ag th{background:#dbeafe;color:#1e3a8a;text-align:left;padding:6px;font-size:12px;}
-table.ag td{padding:5px 6px;font-size:12px;vertical-align:top;border-top:1px solid #e0e7ff;}
-table.ag tr.dia td{background:#1e3a8a;color:#fff;font-weight:700;font-size:12.5px;padding:6px 8px;}
-table.ag tr.dia td span{font-weight:400;opacity:.8;}
-table.ag td.eq{cursor:pointer;width:125px;background:#f8fafc;}
+table.ag th{background:#fff;color:#64748b;text-align:left;padding:6px;font-size:11px;text-transform:uppercase;letter-spacing:.3px;border-bottom:1px solid #e2e8f0;}
+table.ag td{padding:5px 6px;font-size:12px;vertical-align:top;border-top:1px solid #f1f5f9;}
+table.ag tr.dia td{background:#f1f5f9;color:#0f172a;font-weight:700;font-size:12.5px;padding:7px 8px;border-top:8px solid #fff;}
+table.ag tr.dia td span{font-weight:400;color:#64748b;}
+table.ag td.eq{cursor:pointer;width:125px;background:#fafbfc;}
 table.ag td.eq:hover{background:#eff6ff;}
 table.ag td.eq.completo{background:#fde68a;} table.ag td.eq.sobre{background:#fecaca;}
 table.ag td.eq.sel{outline:2px solid #facc15;outline-offset:-2px;}
@@ -145,12 +184,13 @@ table.ag tr.libre td{color:#15803d;}
 .mz-zona:hover{background:#f8fafc;border-color:#94a3b8;}
 .mz-cab{display:flex;align-items:center;gap:6px;} .mz-cab i{width:12px;height:12px;border-radius:3px;flex:none;}
 .mz-pobs{color:#475569;margin-top:3px;line-height:1.35;}
-.urgentes{border:2px solid #f59e0b;background:#fffbeb;border-radius:12px;padding:8px 10px;margin:0 0 12px;}
-.urg-cab{display:flex;align-items:center;gap:8px;font-size:15px;color:#92400e;margin-bottom:6px;}
+.urgentes{border:1px solid #fcd34d;background:#fffdf5;border-radius:12px;padding:8px 10px;margin:0 0 10px;}
+.urg-cab{display:flex;align-items:center;gap:8px;font-size:14.5px;color:#92400e;margin-bottom:6px;flex-wrap:wrap;}
+.urg-cab .dato{font-size:12px;background:#fff;border-radius:12px;padding:2px 10px;}
 .urgentes table{width:100%;}
 tr.fila.urgente > td:first-child{box-shadow:inset 4px 0 0 #f59e0b;}
 /* 🚚 entregas 24h–48h: recuadro aparte (no es lo mismo que urgente) */
-.urgentes.e48{border-color:#3b82f6;background:#eff6ff;} .urgentes.e48 .urg-cab{color:#1e3a8a;}
+.urgentes.e48{border-color:#93c5fd;background:#f8fbff;} .urgentes.e48 .urg-cab{color:#1e3a8a;}
 tr.fila.e48 > td:first-child{box-shadow:inset 4px 0 0 #3b82f6;}
 .tarjeta.t-e48{border-color:#3b82f6;background:#eff6ff;} .tarjeta.t-e48 .n{color:#1d4ed8;}
 .etq-urg{display:inline-block;background:#f59e0b;color:#451a03;font-size:10.5px;font-weight:800;border-radius:9px;padding:1px 7px;white-space:nowrap;}
@@ -262,10 +302,10 @@ svg text{font-family:inherit;}
   <input id="buscar" placeholder="Buscar nº, cliente, población, tienda…" style="min-width:250px" oninput="filtro=normBusq(this.value);pintarDiferido()">
   <label>Tienda <select id="f_tienda" onchange="pintar()"><option value="">Todas</option></select></label>
   <label>Recibidas <select id="f_meses" onchange="rellenarFiltros();pintar();situarEnMapa()"><option value="3">últimos 3 meses</option><option value="6" selected>últimos 6 meses</option><option value="12">último año</option><option value="0">todas (incluye antiguas)</option><option value="-6">solo antiguas (más de 6 meses)</option><option value="-12">solo antiguas (más de 1 año)</option></select></label>
-  <label>Orden <select id="f_orden" onchange="pintar()"><option value="dist">Por cercanía a la nave</option><option value="espera">Por días esperando</option></select></label>
-  <label><input type="checkbox" id="solo_sin" onchange="pintar()"> Solo sin tiempo de montaje</label>
-  <button class="secondary peq" onclick="verMapaZonas()" title="Mapa con las zonas y las poblaciones que entran en cada una">🗺 Mapa de zonas <span id="n_ruta"></span></button>
-  <label title="Órdenes que se sacaron de la lista porque no se van a montar"><input type="checkbox" id="ver_sacadas" onchange="marcadas.clear();pintar()"> Ver las sacadas de la lista <span id="n_sacadas"></span></label>
+  <button class="secondary peq" id="b_mas" onclick="document.querySelector('.barra').classList.toggle('mas')" title="Orden de la lista, sin tiempo de montaje y sacadas">Más filtros <span id="n_mas"></span> ▾</button>
+  <label class="extra">Orden <select id="f_orden" onchange="pintar()"><option value="dist">Por cercanía a la nave</option><option value="espera">Por días esperando</option></select></label>
+  <label class="extra"><input type="checkbox" id="solo_sin" onchange="pintar()"> Solo sin tiempo de montaje</label>
+  <label class="extra" title="Órdenes que se sacaron de la lista porque no se van a montar"><input type="checkbox" id="ver_sacadas" onchange="marcadas.clear();pintar()"> Ver las sacadas de la lista <span id="n_sacadas"></span></label>
 </div>
 <div id="progreso"></div>
 
@@ -275,16 +315,25 @@ svg text{font-family:inherit;}
     <div id="selbar"></div>
     <div id="lista"><span class="muted">Cargando…</span></div>
   </div>
+  <div class="lado">
+  <div id="mini" onclick="verMapaZonas()" title="Pincha para ampliar el mapa de zonas (buscar zona, ver fotos, lista de ruta)">
+    <div id="mini_mapa"></div>
+    <div id="mini_info"></div>
+    <div class="mini-pie"><span id="mini_txt">Cargando mapa…</span><span id="n_ruta" class="mini-ruta"></span><span class="mini-amp">⤢ Ampliar</span></div>
+  </div>
   <div class="panel">
     <div class="cab-panel">
       <h3>📅 Agendadas</h3>
+      <select class="pq" id="f_eq" onchange="pintar()"><option value="">Todos los equipos</option></select>
+    </div>
+    <div class="vistas">
       <button class="secondary peq" id="b_tabla" onclick="cambiarVista('tabla')">📋 Tabla</button>
       <button class="secondary peq" id="b_avisos" onclick="cambiarVista('avisos')">📲 Avisar y confirmar <span id="n_avisos"></span></button>
       <button class="secondary peq" id="b_cal" onclick="cambiarVista('cal')">🗓 Calendario</button>
-      <select class="pq" id="f_eq" onchange="pintar()"><option value="">Todos los equipos</option></select>
     </div>
-    <div class="leyenda"><span><i style="background:#94a3b8"></i>Propuesta (sin avisar)</span><span><i style="background:#f59e0b"></i>Avisada, esperando respuesta</span><span><i style="background:#2563eb"></i>Confirmada (agendada)</span><span><i style="background:#15803d"></i>Montada</span><span><i style="background:#bbf7d0;border-left:3px solid #dc2626"></i>⚠ Montada con incidencia</span><span><i style="background:#dc2626"></i>Incidencia</span></div>
+    <details class="ley"><summary>Qué significa cada color</summary><div class="leyenda"><span><i style="background:#94a3b8"></i>Propuesta (sin avisar)</span><span><i style="background:#f59e0b"></i>Avisada, esperando respuesta</span><span><i style="background:#2563eb"></i>Confirmada (agendada)</span><span><i style="background:#15803d"></i>Montada</span><span><i style="background:#bbf7d0;border-left:3px solid #dc2626"></i>⚠ Montada con incidencia</span><span><i style="background:#dc2626"></i>Incidencia</span></div></details>
     <div id="derecha"></div>
+  </div>
   </div>
 </div>
 
@@ -910,6 +959,9 @@ function pintar(){
     (citasResp.length ? '<div class="tarjeta clic resp-nueva" onclick="cambiarVista(\'avisos\')"><div class="n">🔔 ' + citasResp.length + '</div><div class="t">respuesta' + (citasResp.length > 1 ? "s" : "") + ' nueva' + (citasResp.length > 1 ? "s" : "") + ' de clientes</div></div>' : "") +
     '<div class="tarjeta"><div class="n">' + proximas + '</div><div class="t">agendadas desde hoy (' + fdia(HOY) + ' en adelante)</div></div>' +
     '<div class="tarjeta amb"><div class="n">' + vis.filter(o => tiempoOrden(o).t == null).length + '</div><div class="t">sin tiempo de montaje completo</div></div>';
+  document.querySelectorAll("#tarjetas .tarjeta .n").forEach(n => n.parentNode.classList.toggle("cero", n.textContent.trim() === "0"));
+  const nMas = (document.getElementById("f_orden").value !== "dist") + document.getElementById("solo_sin").checked + document.getElementById("ver_sacadas").checked;
+  document.getElementById("n_mas").textContent = nMas ? "(" + nMas + ")" : ""; document.getElementById("b_mas").classList.toggle("activo", !!nMas);
   document.getElementById("n_avisos").textContent = ((nP + nA) ? "(" + (nP + nA) + ")" : "") + (citasResp.length ? " 🔔" + citasResp.length : "");
   pintarContadorRuta(); pintarSeleccion(vis);
   pintarLista(vis);
@@ -1068,14 +1120,14 @@ function filaPendiente(o){
   const tTxt = T.sinLineas ? "Sin artículos" : T.t != null ? hm(T.t) + " h" : T.parcial ? hm(T.parcial) + " h + ?" : "Poner tiempo";
   const sac = sacadas[o.n], urg = urgentes[o.n], e48 = ent2448[o.n];
   const h48 = e48 ? (new Date(e48.limite_hasta) < new Date() ? -1 : Math.floor(horasLab2448(new Date(e48.limite_hasta)))) : 0;
-  return '<tr class="fila' + (sac ? " sacada" : "") + (urg ? " urgente" : e48 ? " e48" : "") + '"><td style="width:96px" rowspan="2">' +
+  return '<tbody class="ord" data-n="' + o.n + '"><tr class="fila' + (sac ? " sacada" : "") + (urg ? " urgente" : e48 ? " e48" : "") + '"><td style="width:96px" rowspan="2">' +
       (haySacadas ? '<input type="checkbox" class="marca" title="Marcar" ' + (marcadas.has(o.n) ? "checked" : "") + ' onchange="marcar(\'' + o.n + '\', this.checked)">' : "") +
       '<a href="pedidos.html?anyo=' + o.anyo + '&orden=' + o.orden + '" target="_blank"><b>' + o.n + '</b></a>' +
       (o.inc ? '<div><span class="est incidencia" title="Orden de incidencia: ya tiene todo lo necesario (en casa del cliente o en el almacén), se puede hacer">⚠ Incidencia</span></div>' : "") +
       (d != null ? '<div><span class="espera ' + (d >= 10 ? "mucho" : "") + '" title="Días desde que llegó la última mercancía">' + d + ' días</span></div>' : "") +
-      (haySacadas ? '<div>' + (sac ? '<button class="bsacar" style="color:#1e40af" title="Devolver a la lista" onclick="devolver([\'' + o.n + '\'])">↩ Devolver</button>'
+      (haySacadas ? '<div class="acc-fila">' + (sac ? '<button class="bsacar" style="color:#1e40af" title="Devolver a la lista" onclick="devolver([\'' + o.n + '\'])">↩ Devolver</button>'
                                    : '<button class="bsacar" title="Sacar de la lista: no se va a montar" onclick="sacar([\'' + o.n + '\'])">🚫 Sacar</button>') + '</div>' : "") +
-      (hayUrgentes && !sac ? '<div>' + (urg ? '<button class="burg quitar" title="Quitar de urgentes: vuelve a su zona" onclick="quitarUrgentes([\'' + o.n + '\'])">Quitar ⚡</button>'
+      (hayUrgentes && !sac ? '<div class="acc-fila">' + (urg ? '<button class="burg quitar" title="Quitar de urgentes: vuelve a su zona" onclick="quitarUrgentes([\'' + o.n + '\'])">Quitar ⚡</button>'
                                             : '<button class="burg" title="Pasar a la tabla de urgentes, arriba del todo" onclick="pasarUrgentes([\'' + o.n + '\'])">⚡ Urgente</button>') + '</div>' : "") + '</td>' +
     '<td>' + esc(o.cli) + '<div class="muted">' + esc(o.dir) + '</div><div class="km">' + kmTxt + '</div>' + botonDocs(o) +
       (urg ? '<div class="urg-info">⚡ Urgente desde el ' + fdia(String(urg.marcada_at).slice(0, 10)) + (urg.motivo ? ": " + esc(urg.motivo) : "") + ' · ' + esc(zonaDe(o)) + '</div>' : "") +
@@ -1093,7 +1145,7 @@ function filaPendiente(o){
       (!posOrden(o) ? '<span class="muted">Hace falta la población en el mapa para proponer días.</span>' : vis.map(chip).join("") || '<span class="muted">Ningún equipo va por esta zona en las 2 próximas semanas.</span>') +
       (ops.length > 4 ? '<button class="secondary peq" onclick="verOps(\'' + o.n + '\')">' + (abierto ? "Ver menos" : "+ " + (ops.length - 4) + (ops.length - 4 === 1 ? " opción más" : " opciones más")) + '</button>' : "") +
       (T.t == null && !T.sinLineas ? '<span class="muted" style="color:#b45309">⚠ Sin tiempo completo: no se sabe bien si cabe.</span>' : "") +
-    '</div></td></tr>';
+    '</div></td></tr></tbody>';
 }
 function verOps(n){ abiertoOps.has(n) ? abiertoOps.delete(n) : abiertoOps.add(n); pintar(); }
 
@@ -1198,11 +1250,8 @@ function envolvente(pts){   // polígono que rodea los puntos (para dibujar el �
   return lo.slice(0, -1).concat(hi.slice(0, -1));
 }
 const puntoA = (km, grados) => { const r = grados * Math.PI / 180; return [VLC.lat + km * Math.cos(r) / 111.2, VLC.lon + km * Math.sin(r) / (111.2 * Math.cos(VLC.lat * Math.PI / 180))]; };
-async function verMapaZonas(conservar){   // conservar = true: vuelve a dibujar sin mover el mapa de donde estaba
-  const antes = conservar && mapaZonas && document.getElementById("mz_mapa") ? { c: mapaZonas.getCenter(), z: mapaZonas.getZoom() } : null;
-  const conAg = document.getElementById("mz_ag") ? document.getElementById("mz_ag").checked : false;
-  const ords = [...pendientesVisibles(), ...(conAg ? agenda.filter(o => o.fprev >= HOY && o.estado !== "completado") : [])];
-  // zonas → poblaciones (con su posición y cuántas órdenes)
+// zonas → poblaciones (con su posición y cuántas órdenes); lo usan el mapa grande y el minimapa
+function zonasDeOrdenes(ords){
   const zs = {};
   ords.forEach(o => {
     const z = zonaDe(o); if (/^[📭⏳❓]/u.test(z)) return;
@@ -1214,8 +1263,14 @@ async function verMapaZonas(conservar){   // conservar = true: vuelve a dibujar 
     if (P.pos && P.n === 1) Z.pts.push([P.pos.lat, P.pos.lon]);
   });
   let iCol = 0;
-  zonasMapa = Object.values(zs).sort((a, b) => b.n - a.n).map(Z => ({ ...Z,
+  return Object.values(zs).sort((a, b) => b.n - a.n).map(Z => ({ ...Z,
     color: Z.nombre.startsWith("Valencia · ") ? (COLOR_VLC[Z.nombre.slice(11)] || "#64748b") : PALETA_Z[iCol++ % PALETA_Z.length] }));
+}
+async function verMapaZonas(conservar){   // conservar = true: vuelve a dibujar sin mover el mapa de donde estaba
+  const antes = conservar && mapaZonas && document.getElementById("mz_mapa") ? { c: mapaZonas.getCenter(), z: mapaZonas.getZoom() } : null;
+  const conAg = document.getElementById("mz_ag") ? document.getElementById("mz_ag").checked : false;
+  const ords = [...pendientesVisibles(), ...(conAg ? agenda.filter(o => o.fprev >= HOY && o.estado !== "completado") : [])];
+  zonasMapa = zonasDeOrdenes(ords);
   const lista = zonasMapa.map((Z, i) => '<div class="mz-zona" onclick="enfocarZona(' + i + ')"><div class="mz-cab"><i style="background:' + Z.color + '"></i><b>' + esc(Z.nombre) + '</b> <span class="muted">' + Z.n + ' orden' + (Z.n > 1 ? "es" : "") + '</span></div>' +
     '<div class="mz-pobs">' + Object.values(Z.pobs).sort((a, b) => b.n - a.n || a.nom.localeCompare(b.nom)).map(P => esc(P.nom) + (P.n > 1 ? ' <span class="muted">(' + P.n + ')</span>' : "")).join(" · ") + '</div></div>').join("");
   abrirVentana('<h3>🗺 Mapa de zonas</h3>' +
@@ -1264,6 +1319,69 @@ async function verMapaZonas(conservar){   // conservar = true: vuelve a dibujar 
   verEtq();
   setTimeout(() => mapaZonas && mapaZonas.invalidateSize(), 50);
 }
+/* ---------- minimapa siempre a la vista (6-12-2026): las mismas órdenes y colores que el mapa de zonas, sin poder tocarlo;
+   al pincharlo se abre el mapa de zonas grande. Solo se redibuja si cambian los puntos o la lista de ruta. ---------- */
+let mapaMini = null, capaMini = null, firmaMini = "", tMini = null, posMini = {}, vistaMini = null, marcaMini = null, movidoMini = false, tMover = null;
+const pintarMiniDiferido = () => { clearTimeout(tMini); tMini = setTimeout(pintarMiniMapa, 300); };
+async function pintarMiniMapa(){
+  const div = document.getElementById("mini_mapa"), txt = document.getElementById("mini_txt"); if (!div) return;
+  const zs = zonasDeOrdenes(pendientesVisibles());
+  const puntos = zs.flatMap(Z => Object.values(Z.pobs).filter(P => P.pos).map(P => ({ P, Z, urg: P.ords.some(o => urgentes[o.n]) })));
+  const nOrd = puntos.reduce((s, x) => s + x.P.n, 0);
+  posMini = {}; puntos.forEach(({ P, Z }) => P.ords.forEach(o => posMini[o.n] = { pos: P.pos, color: Z.color, P, Z }));
+  txt.innerHTML = nOrd ? "<b>" + nOrd + "</b> sin agendar · " + zs.length + " zona" + (zs.length !== 1 ? "s" : "") : "Sin órdenes situadas";
+  const ruta = rutaOrds().map(posRuta).filter(Boolean);
+  const firma = puntos.map(x => x.P.pos.lat + "," + x.P.pos.lon + x.Z.color + x.P.n + (x.urg ? "u" : "")).join("|") + "#" + ruta.map(q => q.lat + "," + q.lon).join("|");
+  if (firma === firmaMini && mapaMini) return;
+  try { await cargarLeaflet(); } catch (err) { div.innerHTML = '<div class="muted" style="padding:10px">' + esc(err.message) + '</div>'; return; }
+  if (!mapaMini) {
+    mapaMini = L.map(div, { zoomControl: false, dragging: false, scrollWheelZoom: false, doubleClickZoom: false, boxZoom: false, keyboard: false, touchZoom: false, attributionControl: false });
+    L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", { maxZoom: 18 }).addTo(mapaMini);
+    L.circle([VLC.lat, VLC.lon], { radius: VLC_R_CENTRO * 1000, color: COLOR_VLC.Centro, weight: 1, fillOpacity: .05, interactive: false }).addTo(mapaMini);
+  }
+  firmaMini = firma;
+  if (capaMini) capaMini.remove();
+  capaMini = L.layerGroup().addTo(mapaMini);
+  puntos.forEach(({ P, Z, urg }) => L.circleMarker([P.pos.lat, P.pos.lon], { interactive: false, radius: 3 + Math.min(P.n, 5) * .8, color: urg ? "#f59e0b" : "#fff", weight: urg ? 2.5 : 1, fillColor: Z.color, fillOpacity: .9 }).addTo(capaMini));
+  const nave = NAVE();
+  if (ruta.length) L.polyline([nave, ...ruta, nave].filter(Boolean).map(q => [q.lat, q.lon]), { color: "#1d4ed8", weight: 2, opacity: .7, dashArray: "5 4", interactive: false }).addTo(capaMini);
+  // como el mapa grande: se encuadra lo de alrededor de Valencia (hasta 60 km)
+  const todos = puntos.map(x => [x.P.pos.lat, x.P.pos.lon]);
+  const cerca = todos.filter(p => Math.hypot((p[0] - VLC.lat) * 111.2, (p[1] - VLC.lon) * 85.8) <= 60);
+  const vista = cerca.length ? cerca : todos;
+  mapaMini.invalidateSize();
+  vistaMini = vista; movidoMini = false; if (marcaMini) { marcaMini.remove(); marcaMini = null; } clearTimeout(tMover); document.getElementById("mini_info").style.display = "none";
+  encuadrarMini();
+}
+function encuadrarMini(){ if (vistaMini && vistaMini.length) mapaMini.fitBounds(vistaMini, { padding: [12, 12], maxZoom: 11, animate: false }); else mapaMini.setView([VLC.lat, VLC.lon], 9, { animate: false }); }
+/* al pasar el ratón por una orden de la lista, su punto se resalta en el minimapa (si está fuera de lo que se ve, el mapa se mueve hasta él y vuelve después) */
+function resaltarEnMini(n){
+  if (!mapaMini || !window.L) return;
+  clearTimeout(tMover);
+  if (marcaMini) { marcaMini.remove(); marcaMini = null; }
+  const info = document.getElementById("mini_info"), x = n && posMini[n];
+  if (!x) { info.style.display = "none"; if (movidoMini) { movidoMini = false; encuadrarMini(); } return; }
+  const ll = [x.pos.lat, x.pos.lon];
+  const marcar = () => {
+    marcaMini = L.marker(ll, { interactive: false, zIndexOffset: 1000, icon: L.divIcon({ className: "", iconSize: [26, 26], iconAnchor: [13, 13],
+      html: '<div class="mini-resalte" style="--c:' + x.color + '"></div>' }) }).addTo(mapaMini);
+    // ventanita: las órdenes de ese punto (la que tiene el ratón, primero y en negrita)
+    const ords = [x.P.ords.find(o => o.n === n), ...x.P.ords.filter(o => o.n !== n)].filter(Boolean), MAX = 5;
+    info.innerHTML = '<div class="mi-cab"><i style="background:' + x.color + '"></i><b>' + esc(x.P.nom) + '</b> <span>' + esc(x.Z.nombre) + ' · ' + ords.length + ' orden' + (ords.length > 1 ? "es" : "") + '</span></div>' +
+      ords.slice(0, MAX).map(o => '<div class="mi-ord' + (o.n === n ? " act" : "") + '">' + (urgentes[o.n] ? "⚡ " : "") + esc(o.n) + ' · ' + esc(o.cli) + ' <span>' + esc(nomTienda(o.tiendaId)) + '</span></div>').join("") +
+      (ords.length > MAX ? '<div class="mi-mas">y ' + (ords.length - MAX) + ' más · pincha el mapa para verlas</div>' : "");
+    info.style.display = "block";
+  };
+  if (mapaMini.getBounds().pad(-.08).contains(ll)) { marcar(); return; }
+  // fuera de lo que se ve: el mapa solo se mueve si el ratón se queda medio segundo en la orden
+  info.style.display = "none";
+  tMover = setTimeout(() => { mapaMini.setView(ll, Math.min(mapaMini.getZoom(), 10), { animate: false }); movidoMini = true; marcar(); }, 500);
+}
+document.addEventListener("DOMContentLoaded", () => {
+  const lista = document.getElementById("lista"); let actual = null;
+  lista.addEventListener("mouseover", ev => { const t = ev.target.closest("tbody.ord"); const n = t ? t.dataset.n : null; if (n !== actual) { actual = n; resaltarEnMini(n); } });
+  lista.addEventListener("mouseleave", () => { actual = null; resaltarEnMini(null); });
+});
 /* Globo de un punto del mapa de zonas: cada orden con su tienda, las fotos y el pedido que adjuntó la tienda (documentos_orden)
    y «📷 Ver la calle» (Google Street View en otra pestaña: la dirección solo va a Google si se pulsa, como el enlace de la ficha). */
 function urlCalle(o){
@@ -1308,7 +1426,7 @@ function rutaCambiada(){
   document.querySelectorAll("input[data-ruta]").forEach(i => i.checked = rutaSel.includes(i.dataset.ruta));
   pintarContadorRuta(); pintarRuta(); pintarRutaMapa();
 }
-function pintarContadorRuta(){ const el = document.getElementById("n_ruta"); if (el) el.textContent = rutaSel.length ? "· 🧭 " + rutaSel.length : ""; }
+function pintarContadorRuta(){ const el = document.getElementById("n_ruta"); if (el) el.textContent = rutaSel.length ? "🧭 " + rutaSel.length + " en ruta" : ""; pintarMiniDiferido(); }
 function marcarRuta(n, si){ if (rutaTrabajando) return rutaCambiada(); rutaSel = rutaSel.filter(x => x !== n); if (si) rutaSel.push(n); rutaCambiada(); }
 function marcarRutaVarias(ns){ if (rutaTrabajando) return; ns.forEach(n => { if (!rutaSel.includes(n)) rutaSel.push(n); }); rutaCambiada(); }
 function moverRuta(i, d){ if (rutaTrabajando) return; const j = i + d; if (j < 0 || j >= rutaSel.length) return; [rutaSel[i], rutaSel[j]] = [rutaSel[j], rutaSel[i]]; rutaCambiada(); }
