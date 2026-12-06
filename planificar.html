@@ -42,14 +42,16 @@ body #b_mas.activo{border-color:#93c5fd;color:#1d4ed8;background:#eff6ff;}
 #progreso{margin:0 24px 10px;font-size:12.5px;color:#1e40af;display:none;}
 .cuerpo{display:grid;grid-template-columns:minmax(0,1fr) 600px;gap:16px;margin:0 24px 30px;align-items:start;}
 .lado{position:sticky;top:10px;display:flex;flex-direction:column;gap:10px;max-height:calc(100vh - 20px);}
-#mini{position:relative;flex:none;height:190px;border:1px solid #e2e8f0;border-radius:12px;overflow:hidden;cursor:zoom-in;background:#eef2f7;box-shadow:0 1px 2px rgba(15,23,42,.04);transition:box-shadow .15s,border-color .15s;}
+#mini{position:relative;flex:none;height:190px;border:1px solid #e2e8f0;border-radius:12px;overflow:hidden;background:#eef2f7;box-shadow:0 1px 2px rgba(15,23,42,.04);transition:box-shadow .15s,border-color .15s;}
 #mini:hover{border-color:#93c5fd;box-shadow:0 6px 18px -8px rgba(37,99,235,.45);}
-#mini_mapa{position:absolute;inset:0;cursor:zoom-in;}
+#mini_mapa{position:absolute;inset:0;}
+#mini_mapa .leaflet-control-zoom a{width:24px;height:24px;line-height:22px;font-size:15px;}
 #mini_mapa .leaflet-tile-pane{filter:grayscale(.75) brightness(1.06) contrast(.9);}
 .mini-pie{position:absolute;left:8px;right:8px;bottom:8px;z-index:500;display:flex;gap:6px;align-items:center;font-size:12px;color:#334155;pointer-events:none;}
 .mini-pie > span{background:rgba(255,255,255,.92);border-radius:999px;padding:3px 10px;box-shadow:0 1px 3px rgba(15,23,42,.15);}
 .mini-pie .mini-ruta:empty{display:none;} .mini-pie .mini-ruta{color:#1d4ed8;font-weight:600;}
-.mini-pie .mini-amp{margin-left:auto;color:#1d4ed8;font-weight:700;}
+body .mini-pie .mini-amp{margin-left:auto;pointer-events:auto;background:#2563eb;color:#fff;border:none;border-radius:999px;padding:4px 12px;font-size:12px;font-weight:700;box-shadow:0 1px 3px rgba(15,23,42,.25);}
+body .mini-pie .mini-amp:hover{background:#1d4ed8;}
 .mini-resalte{width:26px;height:26px;border-radius:50%;background:var(--c);border:3px solid #fff;box-shadow:0 0 0 2px var(--c),0 2px 6px rgba(15,23,42,.5);animation:latido 1.2s ease-in-out infinite;}
 #mini_info{display:none;position:absolute;top:8px;left:8px;max-width:calc(100% - 16px);z-index:600;pointer-events:none;background:rgba(255,255,255,.96);border:1px solid #e2e8f0;border-radius:10px;padding:6px 9px;font-size:11.5px;line-height:1.35;color:#334155;box-shadow:0 4px 14px -6px rgba(15,23,42,.35);}
 #mini_info .mi-cab{display:flex;align-items:center;gap:5px;margin-bottom:2px;white-space:nowrap;} #mini_info .mi-cab i{width:9px;height:9px;border-radius:50%;flex:none;} #mini_info .mi-cab span{color:#64748b;}
@@ -316,10 +318,10 @@ svg text{font-family:inherit;}
     <div id="lista"><span class="muted">Cargando…</span></div>
   </div>
   <div class="lado">
-  <div id="mini" onclick="verMapaZonas()" title="Pincha para ampliar el mapa de zonas (buscar zona, ver fotos, lista de ruta)">
+  <div id="mini" title="Arrastra para mover · +/− para acercar · pasa el ratón por un punto para ver sus órdenes · pincha un punto o «Ampliar» para el mapa grande">
     <div id="mini_mapa"></div>
     <div id="mini_info"></div>
-    <div class="mini-pie"><span id="mini_txt">Cargando mapa…</span><span id="n_ruta" class="mini-ruta"></span><span class="mini-amp">⤢ Ampliar</span></div>
+    <div class="mini-pie"><span id="mini_txt">Cargando mapa…</span><span id="n_ruta" class="mini-ruta"></span><button class="mini-amp" onclick="ampliarMini()" title="Abrir el mapa de zonas en grande (buscar zona, fotos, lista de ruta)">⤢ Ampliar</button></div>
   </div>
   <div class="panel">
     <div class="cab-panel">
@@ -1319,63 +1321,87 @@ async function verMapaZonas(conservar){   // conservar = true: vuelve a dibujar 
   verEtq();
   setTimeout(() => mapaZonas && mapaZonas.invalidateSize(), 50);
 }
-/* ---------- minimapa siempre a la vista (6-12-2026): las mismas órdenes y colores que el mapa de zonas, sin poder tocarlo;
-   al pincharlo se abre el mapa de zonas grande. Solo se redibuja si cambian los puntos o la lista de ruta. ---------- */
-let mapaMini = null, capaMini = null, firmaMini = "", tMini = null, posMini = {}, vistaMini = null, marcaMini = null, movidoMini = false, tMover = null;
+/* ---------- minimapa siempre a la vista (6-12-2026): las mismas órdenes y colores que el mapa de zonas.
+   Se puede mover (arrastrando) y acercar (+/− o doble clic); al pasar el ratón por un punto salen sus órdenes; pinchando un punto o «⤢ Ampliar»
+   se abre el mapa de zonas grande. Solo se redibuja si cambian los puntos o la lista de ruta; si solo cambia la ruta, no se mueve de donde se dejó. ---------- */
+let mapaMini = null, capaMini = null, firmaMini = "", firmaPtsMini = "", tMini = null, posMini = {}, vistaMini = null, marcaMini = null, movidoMini = null, tMover = null, autoMini = false, tocadoMini = false;
 const pintarMiniDiferido = () => { clearTimeout(tMini); tMini = setTimeout(pintarMiniMapa, 300); };
+function moverMini(fn){ autoMini = true; try { fn(); } finally { autoMini = false; } }   // movimientos hechos por el programa (no cuentan como «tocado»)
 async function pintarMiniMapa(){
   const div = document.getElementById("mini_mapa"), txt = document.getElementById("mini_txt"); if (!div) return;
   const zs = zonasDeOrdenes(pendientesVisibles());
-  const puntos = zs.flatMap(Z => Object.values(Z.pobs).filter(P => P.pos).map(P => ({ P, Z, urg: P.ords.some(o => urgentes[o.n]) })));
+  const puntos = zs.flatMap(Z => Object.values(Z.pobs).filter(P => P.pos).map(P => ({ P, Z, pos: P.pos, color: Z.color, urg: P.ords.some(o => urgentes[o.n]) })));
   const nOrd = puntos.reduce((s, x) => s + x.P.n, 0);
-  posMini = {}; puntos.forEach(({ P, Z }) => P.ords.forEach(o => posMini[o.n] = { pos: P.pos, color: Z.color, P, Z }));
+  posMini = {}; puntos.forEach(x => x.P.ords.forEach(o => posMini[o.n] = x));
   txt.innerHTML = nOrd ? "<b>" + nOrd + "</b> sin agendar · " + zs.length + " zona" + (zs.length !== 1 ? "s" : "") : "Sin órdenes situadas";
   const ruta = rutaOrds().map(posRuta).filter(Boolean);
-  const firma = puntos.map(x => x.P.pos.lat + "," + x.P.pos.lon + x.Z.color + x.P.n + (x.urg ? "u" : "")).join("|") + "#" + ruta.map(q => q.lat + "," + q.lon).join("|");
+  const firmaPts = puntos.map(x => x.pos.lat + "," + x.pos.lon + x.color + x.P.n + (x.urg ? "u" : "")).join("|");
+  const firma = firmaPts + "#" + ruta.map(q => q.lat + "," + q.lon).join("|");
   if (firma === firmaMini && mapaMini) return;
   try { await cargarLeaflet(); } catch (err) { div.innerHTML = '<div class="muted" style="padding:10px">' + esc(err.message) + '</div>'; return; }
   if (!mapaMini) {
-    mapaMini = L.map(div, { zoomControl: false, dragging: false, scrollWheelZoom: false, doubleClickZoom: false, boxZoom: false, keyboard: false, touchZoom: false, attributionControl: false });
+    mapaMini = L.map(div, { zoomControl: false, scrollWheelZoom: false, boxZoom: false, keyboard: false, attributionControl: false });   // la rueda sigue moviendo la página
+    L.control.zoom({ position: "topright", zoomInTitle: "Acercar", zoomOutTitle: "Alejar" }).addTo(mapaMini);
     L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", { maxZoom: 18 }).addTo(mapaMini);
     L.circle([VLC.lat, VLC.lon], { radius: VLC_R_CENTRO * 1000, color: COLOR_VLC.Centro, weight: 1, fillOpacity: .05, interactive: false }).addTo(mapaMini);
+    mapaMini.on("movestart", () => { if (!autoMini) { tocadoMini = true; movidoMini = null; } });
   }
   firmaMini = firma;
   if (capaMini) capaMini.remove();
   capaMini = L.layerGroup().addTo(mapaMini);
-  puntos.forEach(({ P, Z, urg }) => L.circleMarker([P.pos.lat, P.pos.lon], { interactive: false, radius: 3 + Math.min(P.n, 5) * .8, color: urg ? "#f59e0b" : "#fff", weight: urg ? 2.5 : 1, fillColor: Z.color, fillOpacity: .9 }).addTo(capaMini));
+  puntos.forEach(x => L.circleMarker([x.pos.lat, x.pos.lon], { radius: 4 + Math.min(x.P.n, 5) * .8, color: x.urg ? "#f59e0b" : "#fff", weight: x.urg ? 2.5 : 1, fillColor: x.color, fillOpacity: .9 })
+    .on("mouseover", () => infoMini(x, null)).on("mouseout", () => infoMini(null))
+    .on("click", ev => { L.DomEvent.stopPropagation(ev); ampliarMini(x.pos); })
+    .addTo(capaMini));
   const nave = NAVE();
   if (ruta.length) L.polyline([nave, ...ruta, nave].filter(Boolean).map(q => [q.lat, q.lon]), { color: "#1d4ed8", weight: 2, opacity: .7, dashArray: "5 4", interactive: false }).addTo(capaMini);
   // como el mapa grande: se encuadra lo de alrededor de Valencia (hasta 60 km)
-  const todos = puntos.map(x => [x.P.pos.lat, x.P.pos.lon]);
+  const todos = puntos.map(x => [x.pos.lat, x.pos.lon]);
   const cerca = todos.filter(p => Math.hypot((p[0] - VLC.lat) * 111.2, (p[1] - VLC.lon) * 85.8) <= 60);
-  const vista = cerca.length ? cerca : todos;
+  vistaMini = cerca.length ? cerca : todos;
   mapaMini.invalidateSize();
-  vistaMini = vista; movidoMini = false; if (marcaMini) { marcaMini.remove(); marcaMini = null; } clearTimeout(tMover); document.getElementById("mini_info").style.display = "none";
-  encuadrarMini();
+  if (marcaMini) { marcaMini.remove(); marcaMini = null; } clearTimeout(tMover); infoMini(null);
+  // solo se vuelve a encuadrar si han cambiado los puntos (otros filtros) o si nadie ha movido el mapa
+  if (firmaPts !== firmaPtsMini || !tocadoMini) { firmaPtsMini = firmaPts; tocadoMini = false; movidoMini = null; encuadrarMini(); }
 }
-function encuadrarMini(){ if (vistaMini && vistaMini.length) mapaMini.fitBounds(vistaMini, { padding: [12, 12], maxZoom: 11, animate: false }); else mapaMini.setView([VLC.lat, VLC.lon], 9, { animate: false }); }
-/* al pasar el ratón por una orden de la lista, su punto se resalta en el minimapa (si está fuera de lo que se ve, el mapa se mueve hasta él y vuelve después) */
+function encuadrarMini(){ moverMini(() => { if (vistaMini && vistaMini.length) mapaMini.fitBounds(vistaMini, { padding: [14, 14], maxZoom: 11, animate: false }); else mapaMini.setView([VLC.lat, VLC.lon], 9, { animate: false }); }); }
+// ⤢ Ampliar: el mapa de zonas grande, en el mismo sitio que el pequeño si se ha movido (o en el punto pinchado)
+async function ampliarMini(pos){
+  const c = tocadoMini && mapaMini ? { c: mapaMini.getCenter(), z: mapaMini.getZoom() + 1 } : null;
+  await verMapaZonas();
+  if (!mapaZonas) return;
+  if (pos) mapaZonas.setView([pos.lat, pos.lon], 13); else if (c) mapaZonas.setView(c.c, c.z);
+}
+// ventanita con las órdenes de un punto (nAct = la orden con el ratón en la lista: primero y en negrita)
+function infoMini(x, nAct){
+  const info = document.getElementById("mini_info");
+  if (!x) { info.style.display = "none"; return; }
+  const ords = [x.P.ords.find(o => o.n === nAct), ...x.P.ords.filter(o => o.n !== nAct)].filter(Boolean), MAX = 5;
+  info.innerHTML = '<div class="mi-cab"><i style="background:' + x.color + '"></i><b>' + esc(x.P.nom) + '</b> <span>' + esc(x.Z.nombre) + ' · ' + ords.length + ' orden' + (ords.length > 1 ? "es" : "") + '</span></div>' +
+    ords.slice(0, MAX).map(o => '<div class="mi-ord' + (o.n === nAct ? " act" : "") + '">' + (urgentes[o.n] ? "⚡ " : "") + esc(o.n) + ' · ' + esc(o.cli) + ' <span>' + esc(nomTienda(o.tiendaId)) + '</span></div>').join("") +
+    (ords.length > MAX ? '<div class="mi-mas">y ' + (ords.length - MAX) + ' más · pincha el punto para verlas</div>' : "");
+  info.style.display = "block";
+}
+/* al pasar el ratón por una orden de la lista, su punto se resalta en el minimapa (si está fuera de lo que se ve, el mapa se mueve hasta él
+   tras medio segundo quieto, y al salir de la lista vuelve a donde estaba) */
 function resaltarEnMini(n){
   if (!mapaMini || !window.L) return;
   clearTimeout(tMover);
   if (marcaMini) { marcaMini.remove(); marcaMini = null; }
-  const info = document.getElementById("mini_info"), x = n && posMini[n];
-  if (!x) { info.style.display = "none"; if (movidoMini) { movidoMini = false; encuadrarMini(); } return; }
+  const x = n && posMini[n];
+  if (!x) { infoMini(null); if (movidoMini) { const v = movidoMini; movidoMini = null; moverMini(() => mapaMini.setView(v.c, v.z, { animate: false })); } return; }
   const ll = [x.pos.lat, x.pos.lon];
   const marcar = () => {
     marcaMini = L.marker(ll, { interactive: false, zIndexOffset: 1000, icon: L.divIcon({ className: "", iconSize: [26, 26], iconAnchor: [13, 13],
       html: '<div class="mini-resalte" style="--c:' + x.color + '"></div>' }) }).addTo(mapaMini);
-    // ventanita: las órdenes de ese punto (la que tiene el ratón, primero y en negrita)
-    const ords = [x.P.ords.find(o => o.n === n), ...x.P.ords.filter(o => o.n !== n)].filter(Boolean), MAX = 5;
-    info.innerHTML = '<div class="mi-cab"><i style="background:' + x.color + '"></i><b>' + esc(x.P.nom) + '</b> <span>' + esc(x.Z.nombre) + ' · ' + ords.length + ' orden' + (ords.length > 1 ? "es" : "") + '</span></div>' +
-      ords.slice(0, MAX).map(o => '<div class="mi-ord' + (o.n === n ? " act" : "") + '">' + (urgentes[o.n] ? "⚡ " : "") + esc(o.n) + ' · ' + esc(o.cli) + ' <span>' + esc(nomTienda(o.tiendaId)) + '</span></div>').join("") +
-      (ords.length > MAX ? '<div class="mi-mas">y ' + (ords.length - MAX) + ' más · pincha el mapa para verlas</div>' : "");
-    info.style.display = "block";
+    infoMini(x, n);
   };
   if (mapaMini.getBounds().pad(-.08).contains(ll)) { marcar(); return; }
-  // fuera de lo que se ve: el mapa solo se mueve si el ratón se queda medio segundo en la orden
-  info.style.display = "none";
-  tMover = setTimeout(() => { mapaMini.setView(ll, Math.min(mapaMini.getZoom(), 10), { animate: false }); movidoMini = true; marcar(); }, 500);
+  infoMini(null);
+  tMover = setTimeout(() => {
+    if (!movidoMini) movidoMini = { c: mapaMini.getCenter(), z: mapaMini.getZoom() };   // donde estaba, para volver
+    moverMini(() => mapaMini.setView(ll, Math.min(mapaMini.getZoom(), 10), { animate: false })); marcar();
+  }, 500);
 }
 document.addEventListener("DOMContentLoaded", () => {
   const lista = document.getElementById("lista"); let actual = null;
