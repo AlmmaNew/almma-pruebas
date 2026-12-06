@@ -33,11 +33,17 @@ code{background:#f3f4f6;padding:1px 5px;border-radius:4px}
  <ul>
  <li><b>Usar esta</b> / <b>Añadir también</b>: elige la orden correcta.</li>
  <li><b>Buscar a mano</b>: si no la encuentra. <b>Crear orden nueva</b> si no existe (pide tienda, cliente, nº pedido, tipo de orden).</li>
- <li><b>Añadir como línea nueva</b>: si el albarán trae algo que no estaba en el pedido.</li>
- <li><b>Unir seleccionadas</b>: cuando dos líneas son lo mismo.</li>
- <li><b>🧩 Juntar en una línea</b>: cuando el albarán trae el pedido desglosado (módulo cajones, módulo puertas, vitrina…) y en la orden lo quieres en una sola línea.
- Marca esas líneas del albarán (con <b>Marcar todas</b> van todas de golpe), escribe el nombre (por ejemplo «Composición comedor») y la cantidad, y pulsa <b>🧩 Juntar en una línea</b>.
- Sirve para la orden nueva y para una orden que ya existía; la línea se crea al pulsar <b>✔ Todo correcto: registrar entrada</b>. Las líneas de la orden nueva que se quedan «sin casar» no se crean.</li>
+ </ul></li>
+<li>En el paso <b>3 «¿Dónde va cada cosa del albarán?»</b> sale <b>una fila por cada línea del albarán</b>. En cada fila, el desplegable dice a qué línea de la orden va (ALMMA ya propone una; cámbiala si no es):
+ <ul>
+ <li>El color del borde y el dibujo dicen cómo está: <b>✅ verde</b> = casada, <b>➕ azul</b> = se añade como línea nueva, <b>❓ naranja</b> = falta decidir, <b>➖ gris</b> = ignorada.</li>
+ <li><b>➕ Añadir como línea nueva</b>: si el albarán trae algo que no estaba en el pedido. Debajo puedes cambiar la cantidad y el nombre que tendrá en la orden.</li>
+ <li><b>No va a ninguna (ignorar)</b>: para lo que no hay que apuntar (bolsa de herrajes, portes…).</li>
+ <li><b>Varias líneas del albarán a una sola de la orden</b> (sofá en dos módulos, composición de comedor en piezas…): elige la <b>misma</b> línea de la orden en todas esas filas.
+ Si en la orden no existe, elige «➕ Añadir como línea nueva» en la primera, ponle nombre (por ejemplo «Composición comedor») y en las demás filas elige esa línea nueva.</li>
+ <li>En la columna <b>Bultos</b> pon los bultos de cada fila; se suman en la línea de la orden. Arriba ves el total (por ejemplo «5 de 5» en verde cuando cuadra con los contados a mano).</li>
+ <li>Abajo, <b>«En la orden pero no en este albarán»</b>: lo que todavía falta por llegar de ese fabricante.</li>
+ <li>Si prefieres la pantalla de antes (casillas a los dos lados y <b>🔗 Unir seleccionadas</b>, <b>🧩 Juntar en una línea</b>), pulsa <b>↩ Ver como antes</b>. Para volver a esta, <b>✨ Ver la vista nueva</b>. El ordenador recuerda la que elegiste.</li>
  </ul></li>
 <li>Si un albarán trae mercancía de <b>varios clientes</b>, usa «Este albarán es de varios clientes: repartir las líneas» y asigna cada línea a su cliente.</li>
 <li>Cuando todo esté bien, pulsa <b>✔ Todo correcto: registrar entrada</b>. La orden sube de estado automáticamente.</li>
@@ -150,7 +156,7 @@ La ficha sale al momento de pulsar la orden. Las líneas, fotos, documentos e hi
 <p>Botón <b>🗺️ Rutas</b>: vista por semana (flechas «Semana anterior / siguiente», «Hoy», «Ayer») con los montajes por día y equipo: hora, orden, cliente, localidad, estado, montadores, importe y cobrado.</p>
 <ul>
 <li><b>Elegir camión</b> de cada equipo y día.</li>
-<li><b>Imprimir hoja (PDF con QR)</b>: la hoja de ruta con matrícula, peso total y un espacio de observaciones bajo cada orden. Las órdenes salen <b>al revés de la hora de entrega</b> (la última entrega arriba), para cargar el camión en ese orden y que lo primero que se entregue quede a mano en la puerta. El QR abre el PDF durante <b>30 días</b> desde que se genera; después deja de funcionar (las hojas llevan datos de clientes y no deben quedar abiertas para siempre). Si hace falta más tarde, se vuelve a generar o se abre desde la pantalla DeCA.</li>
+<li><b>Imprimir hoja (PDF con QR)</b>: la hoja de ruta con matrícula, peso total y un espacio de observaciones bajo cada orden. Los <b>bultos</b> de cada línea (y su título) salen en <b style="color:#bf0d0d">rojo</b> para verlos bien al cargar. Las órdenes salen <b>al revés de la hora de entrega</b> (la última entrega arriba), para cargar el camión en ese orden y que lo primero que se entregue quede a mano en la puerta. El QR abre el PDF durante <b>30 días</b> desde que se genera; después deja de funcionar (las hojas llevan datos de clientes y no deben quedar abiertas para siempre). Si hace falta más tarde, se vuelve a generar o se abre desde la pantalla DeCA.</li>
 <li><b>🖨 Imprimir listado (PDF)</b>: listado completo del periodo, con importes y cobros.</li>
 <li>Las órdenes <b>ya montadas</b> salen en <b>verde</b> con la etiqueta <b>✔ Montada</b> (con <b>⚠</b> y raya roja si tuvieron incidencia) y debajo <b>Facturada</b> con el número de factura, o <b>Sin facturar</b>. A esas ya no se les puede añadir ni quitar montadores desde aquí (si hiciera falta, desde Órdenes).</li>
 <li>Casilla <b>Ocultar las ya montadas</b>: deja solo lo que falta por montar (también en el listado impreso). La pantalla recuerda si la dejaste marcada. Ojo: los totales de cobros del día solo suman lo que se ve.</li>

@@ -396,7 +396,8 @@ async function imprimirHoja(dia, equipo, btn, enviar){
     // hasta el 05/06/2026 la empresa facturaba con el CIF de la sociedad; desde el 06/06/2026 con el de Arturo Vera Sierra
     const cif = dia >= "2026-06-06" ? "22690383D - Arturo Vera Sierra" : "E98819030";
     let page, y;
-    const t = (s, x, yy, sz = 8.5, f = F) => page.drawText(limpiar(s), { x, y: yy, size: sz, font: f, color: rgb(0,0,0) });
+    const t = (s, x, yy, sz = 8.5, f = F, c = rgb(0,0,0)) => page.drawText(limpiar(s), { x, y: yy, size: sz, font: f, color: c });
+    const ROJO_BULTOS = rgb(.75,.05,.05);   // «BULTOS» y su número en el mismo color (no negro), para verlos bien al cargar
     const nueva = () => {
       page = doc.addPage([W, H]);
       t("C/.San Isidro 73 - 46133 - Meliana - Valencia   CIF: " + cif, M, H-30, 8);
@@ -412,7 +413,8 @@ async function imprimirHoja(dia, equipo, btn, enviar){
       [["HORA",COL.hora],["ORDEN",COL.orden],["PEDIDO",COL.pedido],["CLIENTE / DIRECCIÓN",COL.cli],["TELÉFONO",COL.tel],["PROVEEDOR",COL.prov]].forEach(([s,x]) => t(s, x, y, 8, B));
       y -= 15;
       page.drawRectangle({ x: M, y: y-4, width: W-2*M, height: 13, color: rgb(.93,.96,1) });
-      [["BULTOS",L.bul],["UBICACIÓN",L.ubi],["DESCRIPCIÓN",L.desc],["CANT",L.cant],["FÁBRICA",L.fab]].forEach(([s,x]) => t(s, x, y, 7.5, B));
+      t("BULTOS", L.bul, y, 7.5, B, ROJO_BULTOS);
+      [["UBICACIÓN",L.ubi],["DESCRIPCIÓN",L.desc],["CANT",L.cant],["FÁBRICA",L.fab]].forEach(([s,x]) => t(s, x, y, 7.5, B));
       y -= 16;
     };
     nueva();
@@ -432,7 +434,7 @@ async function imprimirHoja(dia, equipo, btn, enviar){
       y = Math.min(yy, y - Math.max(ped.length, 2) * 10.5 - 2);
       for (const l of lineas) {
         if (y < 40) nueva();
-        t(String(l.bul), L.bul, y); t(l.ubi, L.ubi, y); t(String(l.cant), L.cant, y);
+        t(String(l.bul), L.bul, y, 9, B, ROJO_BULTOS); t(l.ubi, L.ubi, y); t(String(l.cant), L.cant, y);
         l.desc.forEach((s,i) => t(s, L.desc, y - i*10.5)); l.fab.forEach((s,i) => t(s, L.fab, y - i*10.5));
         y -= Math.max(l.desc.length, l.fab.length) * 10.5;
       }

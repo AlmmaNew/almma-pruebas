@@ -94,6 +94,14 @@ button:disabled{opacity:.4;cursor:not-allowed;}
 .unir{display:flex;gap:8px;align-items:center;margin:8px 0 12px;flex-wrap:wrap;}
 .junta{border:2px solid #7c3aed;background:#f5f3ff;border-radius:8px;padding:10px 12px;margin:0 0 12px}.junta button{background:#7c3aed}
 .grupo{display:grid;grid-template-columns:1fr 78px 78px 26px;gap:8px;align-items:center;border:1px solid var(--border);border-left:5px solid #999;border-radius:8px;padding:8px 10px;margin-bottom:6px;background:#fff;font-size:13px;}
+.fcas{display:grid;grid-template-columns:26px minmax(0,1.05fr) 26px minmax(0,1fr) 64px;gap:8px;align-items:center;border:1px solid var(--border);border-left:5px solid #f59e0b;padding:8px 10px;margin-bottom:5px;background:#fff;font-size:13px}
+.fcas.ok{border-left-color:#16a34a}.fcas.nu{border-left-color:#2563eb;background:#f8fbff}.fcas.no{border-left-color:#f59e0b;background:#fffbeb}.fcas.ig{border-left-color:#cbd5e1;color:#94a3b8}
+.fcas.fcab{background:none;border:0;padding:0 10px 2px;font-size:11px;font-weight:700;color:var(--muted);text-transform:uppercase}
+.fcas .fn{color:var(--muted);font-size:12px;text-align:center}.fcas .fi{text-align:center;font-size:16px}.fcas select{width:100%;padding:6px;font-size:13px}.fcas .fb input{width:100%;padding:5px;text-align:center}
+.fcas .fx{font-size:12px;color:#1e3a8a;margin-top:5px}.fcas .cod{font-size:11px;color:var(--muted)}
+.resc{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px}.resc .rc{background:#f1f5f9;border-radius:8px;padding:6px 12px;min-width:96px}.resc .rt{font-size:11px;color:var(--muted)}.resc .rn{font-size:19px;font-weight:700}
+.pend{margin-top:10px;border:1px dashed #94a3b8;border-radius:8px;padding:8px 12px;font-size:13px}.pend .pt{font-size:12px;color:var(--muted);font-weight:700;margin-bottom:4px}.pend .cod{font-size:11px;color:var(--muted)}
+@media(max-width:700px){.fcas{grid-template-columns:22px minmax(0,1fr) 54px}.fcas .fi{display:none}.fcas .fs{grid-column:1/-1;order:2}.fcas.fcab{display:none}}
 .grupo .gh{color:var(--muted);font-size:11px;}
 .grupo input{padding:5px 6px;}
 .grupo .x{background:transparent;color:var(--bad);border:none;font-size:16px;padding:0;}
@@ -260,9 +268,10 @@ function pintaPanel(){
   h+=`<div class="acciones"><button class="sec2" onclick="ST[cur].buscar=!ST[cur].buscar;pinta()">🔍 Buscar otra orden</button>${!s.ords.includes('NUEVA')?'<button class="sec2" onclick="nueva(\'orden\')">➕ Orden nueva</button>':''}</div>`;
   if(s.buscar)h+=`<div class="busca"><input id="q" placeholder="Buscar por nº de orden, cliente o nº de pedido (solo órdenes de ${d.grupo||'cualquier tienda'})" oninput="pintaRes()"><label style="font-size:12px;color:var(--muted);display:block;margin-top:6px"><input type="checkbox" id="abiertas" style="width:auto" onchange="pintaRes()"> Ocultar órdenes montadas</label><div class="res" id="res"></div></div>`;
   h+=`</div>`;
-  if(s.ords.length){
+  if(s.ords.length&&VISTA==='filas')h+=casarFilasHTML();
+  else if(s.ords.length){
     const base=s.ords.filter(x=>x!=='NUEVA'&&!bloq(ORDM[x]));
-    h+=`<div class="sec"><h4><span class="num">3</span>Casar líneas <span style="font-weight:400;color:var(--muted);font-size:12px">marca varias a cada lado y pulsa «Unir» (propuesta automática sencilla: revísala)</span></h4>${s.ords.some(id=>olines(ordenObj(id,cur),cur).some(l=>l.nueva||fabOk(cur,l.fab)!=='no'))?'':`<div class="avisos" style="margin-bottom:8px;background:#fef2f2;border-color:#fecaca;color:#7f1d1d"><b>Ninguna línea de esta orden es de ${esc(d.fabricante||'este fabricante')}.</b> No se puede ligar nada con otro fabricante: añade las líneas del albarán como líneas nuevas.</div>`}<div class="cols"><div><h5 style="display:flex;justify-content:space-between;align-items:center;gap:6px">Líneas del fabricante (albarán) <button class="sec2 peq" style="text-transform:none" onclick="marcaTodasA()">${s.sel.a.length&&s.sel.a.length===(d.lineas||[]).filter((_,k)=>!s.ign.includes(k)).length?"Desmarcar todas":"Marcar todas"}</button></h5>`;
+    h+=`<div class="sec"><h4><span class="num">3</span>Casar líneas <span style="font-weight:400;color:var(--muted);font-size:12px">marca varias a cada lado y pulsa «Unir» (propuesta automática sencilla: revísala)</span><span style="flex:1"></span><button class="sec2 peq" style="font-weight:400" onclick="cambiaVista('filas')">✨ Ver la vista nueva</button></h4>${s.ords.some(id=>olines(ordenObj(id,cur),cur).some(l=>l.nueva||fabOk(cur,l.fab)!=='no'))?'':`<div class="avisos" style="margin-bottom:8px;background:#fef2f2;border-color:#fecaca;color:#7f1d1d"><b>Ninguna línea de esta orden es de ${esc(d.fabricante||'este fabricante')}.</b> No se puede ligar nada con otro fabricante: añade las líneas del albarán como líneas nuevas.</div>`}<div class="cols"><div><h5 style="display:flex;justify-content:space-between;align-items:center;gap:6px">Líneas del fabricante (albarán) <button class="sec2 peq" style="text-transform:none" onclick="marcaTodasA()">${s.sel.a.length&&s.sel.a.length===(d.lineas||[]).filter((_,k)=>!s.ign.includes(k)).length?"Desmarcar todas":"Marcar todas"}</button></h5>`;
     (d.lineas||[]).forEach((l,k)=>{const g=gDe(cur,'a',k),ig=s.ign.includes(k);
       h+=`<label class="lin ${s.sel.a.includes(k)?'sel':''} ${ig?'ign':''}" style="border-left-color:${g>=0?COL[g%7]:'#cbd5e1'}"><input type="checkbox" ${s.sel.a.includes(k)?'checked':''} onchange="tog('a',${k})"><span class="d"><b>${l.cant||1}×</b> ${esc(l.desc)}<div class="cod">${esc(l.cod||'')} ${g>=0?'<span class="chip c-gr">grupo '+(g+1)+'</span>':ig?'<span class="chip c-hecho">ignorada</span>':'<span class="chip c-rev">sin casar</span>'}</div>${g<0&&!ig&&base.length?`<div class="acciones"><button class="sec2 peq" onclick="event.preventDefault();addLinea(${k})">➕ Añadir como línea nueva a la orden${base.length>1?' '+base[0]:''}</button></div>`:''}</span>${g<0?`<button class="sec2 peq" onclick="event.preventDefault();ign(${k})">${ig?'Quitar':'Ignorar'}</button>`:''}</label>`;});
     h+=`</div><div><h5>Líneas de nuestras órdenes <span style="text-transform:none;color:#1e3a8a">(solo se ligan las de ${esc(d.fabricante||'este fabricante')})</span></h5>`;
@@ -275,11 +284,8 @@ function pintaPanel(){
       s.grupos.forEach((g,gi)=>{const nk=g.o.find(k=>{const l=lineaPorKey(cur,k);return l&&l.nueva;}),nl=nk?lineaPorKey(cur,nk):null;
         const per=g.o.length>1?' (repartido a partes iguales entre '+g.o.length+' líneas)':'';
         h+=`<div class="grupo" style="border-left-color:${COL[gi%7]}"><div><b>Grupo ${gi+1}</b><div class="gh">Fabricante: ${g.a.map(k=>esc(String(d.lineas[k].desc).slice(0,34))).join(' + ')}</div><div class="gh">Nuestra: ${g.o.map(k=>{const l=lineaPorKey(cur,k);return esc(k.split('#')[0]+': '+(l?l.desc:'').slice(0,30))+(l&&l.nueva?' (línea nueva)':'');}).join(' + ')}</div>${nl?`<div class="gh" style="margin-top:4px">Nombre de la línea nueva: <input style="width:60%;padding:3px 6px" value="${esc(nl.desc)}" onchange="editL('${nk}','desc',this.value)"> <button class="sec2 peq" onclick="sugiere(${gi})">Sugerir con el albarán</button></div>`:''}<div class="gh" style="margin-top:4px;color:#1e3a8a">→ Se guarda en la línea de la orden: <b>${g.b==null?'?':g.b} bultos · ${g.p==null?'?':g.p} kg</b>${per}</div></div><div><div class="gh">Bultos</div><input type="number" min="0" value="${g.b==null?'':g.b}" placeholder="?" onchange="setG(${gi},'b',this.value)"></div><div><div class="gh">Peso kg ${g.pm?'':'(auto)'}</div><input type="number" min="0" step="0.1" value="${g.p==null?'':g.p}" placeholder="?" onchange="setG(${gi},'p',this.value)"></div><button class="x" onclick="quitaG(${gi})">✕</button></div>`;});
-      const be=bultosEf(cur),sb=s.grupos.reduce((a,g)=>a+(g.b||0),0),falta=s.grupos.some(g=>g.b==null),sp=s.grupos.reduce((a,g)=>a+(g.p||0),0),tp=Number(val(cur,'peso_kg'))||0,hp=s.grupos.some(g=>g.p!=null),imp=Number(val(cur,'bultos_impresos'))||0;
-      const srcT={mano:'contados a mano',albaran:'según el albarán',orden:''}[be.src];let msg=[],ok=true;
-      if(be.n){if(sb===be.n&&!falta)msg.push(`Bultos: ${sb} de ${be.n} (${srcT}) ✔`);else{ok=false;msg.push(`Bultos repartidos: ${sb} de ${be.n} (${srcT})`+(falta?' · faltan por rellenar':''));}if(be.src==='mano'&&imp&&imp!==be.n)msg.push(`El albarán impreso dice ${imp}: nos fiamos del conteo a mano`);}else{ok=false;msg.push('Sin xB a mano ni bultos en el albarán: se mirarán en la orden.');}
-      if(hp){if(Math.abs(sp-tp)<0.5)msg.push(`Peso: ${sp} de ${tp} kg ✔`);else{ok=false;msg.push(`Peso repartido: ${sp} de ${tp} kg`);}}else if(tp)msg.push(`Peso del albarán: ${tp} kg`);
-      h+=`<div class="tot ${ok?'ok':'warn'}">${msg.join(' · ')}</div><p class="nota" style="margin:6px 0 0">Bultos y peso de cada grupo se guardan en la línea de la orden, para poder mostrar en el DECA lo que llevamos. El peso del albarán se reparte solo (proporcional a los bultos) y se puede corregir.</p>`;}
+      h+=totHTML();
+      h+=`<p class="nota" style="margin:6px 0 0">Bultos y peso de cada grupo se guardan en la línea de la orden, para poder mostrar en el DECA lo que llevamos. El peso del albarán se reparte solo (proporcional a los bultos) y se puede corregir.</p>`;}
     h+=`</div>`;}
   const sinCasar=(d.lineas||[]).filter((l,k)=>gDe(cur,'a',k)<0&&!s.ign.includes(k)).length;
   const nuevas=s.extra.length;
@@ -289,6 +295,57 @@ function pintaPanel(){
   document.getElementById('pbody').innerHTML=h;document.getElementById('pfoot').innerHTML=f;
   if(s.buscar)pintaRes();}
 function pinta(){pintaLista();pintaVisor();pintaPanel();}
+function totHTML(){const s=ST[cur];const be=bultosEf(cur),sb=s.grupos.reduce((a,g)=>a+(g.b||0),0),falta=s.grupos.some(g=>g.b==null),sp=s.grupos.reduce((a,g)=>a+(g.p||0),0),tp=Number(val(cur,'peso_kg'))||0,hp=s.grupos.some(g=>g.p!=null),imp=Number(val(cur,'bultos_impresos'))||0;const srcT={mano:'contados a mano',albaran:'según el albarán',orden:''}[be.src];let msg=[],ok=true;if(be.n){if(sb===be.n&&!falta)msg.push(`Bultos: ${sb} de ${be.n} (${srcT}) ✔`);else{ok=false;msg.push(`Bultos repartidos: ${sb} de ${be.n} (${srcT})`+(falta?' · faltan por rellenar':''));}if(be.src==='mano'&&imp&&imp!==be.n)msg.push(`El albarán impreso dice ${imp}: nos fiamos del conteo a mano`);}else{ok=false;msg.push('Sin xB a mano ni bultos en el albarán: se mirarán en la orden.');}if(hp){if(Math.abs(sp-tp)<0.5)msg.push(`Peso: ${sp} de ${tp} kg ✔`);else{ok=false;msg.push(`Peso repartido: ${sp} de ${tp} kg`);}}else if(tp)msg.push(`Peso del albarán: ${tp} kg`);
+  return `<div class="tot ${ok?'ok':'warn'}">${msg.join(' · ')}</div>`;}
+/* ====== VISTA «FILAS» (06-12-2026): una fila por cada línea del albarán con un desplegable «¿Con cuál va?».
+   Usa los mismos grupos que la vista clásica (s.grupos): elegir el mismo destino en varias filas = varias del albarán → una de la orden.
+   «↩ Ver como antes» vuelve a la vista de casillas (se recuerda en este navegador). ====== */
+let VISTA=(()=>{try{return localStorage.getItem('almma_casar_vista')||'filas';}catch(_){return 'filas';}})();
+function cambiaVista(v){VISTA=v;try{localStorage.setItem('almma_casar_vista',v);}catch(_){}ST[cur].sel={a:[],o:[]};pintaPanel();}
+function aplicaBl(){const s=ST[cur];s.bl=s.bl||{};s.grupos.forEach(g=>{const ks=g.a.filter(k=>Object.prototype.hasOwnProperty.call(s.bl,k));if(!ks.length)return;const vs=ks.map(k=>s.bl[k]).filter(x=>x!=null);g.b=vs.length?vs.reduce((a,b)=>a+b,0):null;});}
+function setBul(k,v){const s=ST[cur];s.bl=s.bl||{};s.bl[k]=v===''?null:Math.max(0,Number(v)||0);aplicaBl();pintaPanel();}
+function setDest(k,v){const s=ST[cur],d=DOCS[cur],l=d.lineas[k];
+  if(v==='multi')return;
+  if(v&&!v.startsWith('nueva:')&&v!=='ig'){const ln=lineaPorKey(cur,v);if(ln&&!ln.nueva&&fabOk(cur,ln.fab)==='no'){toast('Esa línea es de otro fabricante ('+ln.fab+'): no se puede ligar con este albarán ('+d.fabricante+').');return pintaPanel();}}
+  s.sel={a:[],o:[]};
+  s.grupos.forEach(g=>{g.a=g.a.filter(x=>x!==k);});s.grupos=s.grupos.filter(g=>g.a.length&&g.o.length);s.ign=s.ign.filter(x=>x!==k);
+  if(v==='ig')s.ign.push(k);
+  else if(v.startsWith('nueva:')){const oid=destJunta().find(x=>String(x)===v.slice(6));if(oid==null){toast('Elige primero una orden que admita líneas nuevas.');}
+    else{const key=oid+'#x'+(++s.xn);s.extra.push({key,oid,desc:l.desc,cant:l.cant||1,fab:d.fabricante||''});s.grupos.push({a:[k],o:[key],b:null,p:null});}}
+  else if(v){const g=s.grupos.find(g=>g.o.includes(v));if(g){g.a.push(k);g.a.sort((x,y)=>x-y);}else s.grupos.push({a:[k],o:[v],b:null,p:null});}
+  aplicaBl();limpiaExtras();pinta();}
+function casarFilasHTML(){const s=ST[cur],d=DOCS[cur];s.bl=s.bl||{};
+  const todas=[];s.ords.forEach(id=>{const o=ordenObj(id,cur);olines(o,cur).forEach(l=>todas.push(Object.assign({oid:id,oc:o.c},l)));});
+  const ds=destJunta(),nOrd=s.ords.length;
+  const nomO=id=>id==='NUEVA'?'la orden nueva':'la orden '+id;
+  const opLin=l=>{const no=!l.nueva&&fabOk(cur,l.fab)==='no';return `<option value="${esc(l.key)}" ${no?'disabled':''}>${esc(l.cant)}× ${esc(String(l.desc).slice(0,60))}${String(l.key).includes('#x')?' (línea nueva)':''}${l.rec==='S'?' · ya recibida':''}${no?' · otro fabricante':''}</option>`;};
+  const opts=s.ords.map(id=>{const ls=todas.filter(l=>l.oid===id);const o=ordenObj(id,cur);return `<optgroup label="${esc(id==='NUEVA'?'Orden nueva':'Orden '+id)} · ${esc(String(o.c||'').slice(0,30))}">${ls.map(opLin).join('')}</optgroup>`;}).join('')
+    +(ds.length?`<optgroup label="Algo que no está en la orden">${ds.map(x=>`<option value="nueva:${esc(String(x))}">➕ Añadir como línea nueva${ds.length>1||nOrd>1?' en '+nomO(x):''}</option>`).join('')}</optgroup>`:'');
+  let nOk=0,nNu=0,nNo=0,nIg=0,filas='';
+  (d.lineas||[]).forEach((l,k)=>{const gi=gDe(cur,'a',k),ig=s.ign.includes(k),g=gi>=0?s.grupos[gi]:null;
+    let cl,ico,v='';
+    if(ig){cl='ig';ico='➖';v='ig';nIg++;}
+    else if(!g){cl='no';ico='❓';nNo++;}
+    else{const ol=g.o.map(x=>lineaPorKey(cur,x)).filter(Boolean);const nu=ol.some(x=>x.nueva);cl=nu?'nu':'ok';ico=nu?'➕':'✅';nu?nNu++:nOk++;v=g.o.length===1?g.o[0]:'multi';}
+    let sel=`<select onchange="setDest(${k},this.value)"><option value="" ${!v?'selected':''}>— ¿Con cuál va? —</option>${v==='multi'?`<option value="multi" selected>Va a ${g.o.length} líneas: ${esc(g.o.map(x=>{const q=lineaPorKey(cur,x);return q?String(q.desc).slice(0,22):x;}).join(' + '))}</option>`:''}${opts}<option value="ig" ${v==='ig'?'selected':''}>No va a ninguna (ignorar)</option></select>`;
+    if(v&&v!=='ig'&&v!=='multi')sel=sel.replace(`value="${esc(v)}"`,`value="${esc(v)}" selected`);
+    let extra='';
+    if(g){const nk=g.o.find(x=>{const q=lineaPorKey(cur,x);return q&&q.nueva;});const nl=nk?lineaPorKey(cur,nk):null;
+      if(nl&&g.a[0]===k)extra+=`<div class="fx" style="display:flex;gap:5px;align-items:center;flex-wrap:wrap">Línea nueva en ${nomO(nk.split('#')[0])}: <input type="number" min="1" style="width:52px;padding:3px 5px" value="${esc(nl.cant)}" onchange="editL('${nk}','cant',this.value)"> × <input style="flex:1;min-width:150px;padding:3px 6px" value="${esc(nl.desc)}" title="Nombre de la línea en la orden" onchange="editL('${nk}','desc',this.value)">${g.a.length>1?` <button class="sec2 peq" onclick="sugiere(${gi})">Sugerir nombre</button>`:''}</div>`;
+      if(g.a.length>1)extra+=`<div class="fx">🧩 ${g.a[0]===k?'Esta y '+(g.a.length-1)+' línea(s) más del albarán van juntas a una sola línea de la orden.':'Va junto con la línea '+(g.a[0]+1)+' del albarán.'}</div>`;}
+    const bv=ig?null:Object.prototype.hasOwnProperty.call(s.bl,k)?s.bl[k]:(g&&g.a.length===1?g.b:null);
+    filas+=`<div class="fcas ${cl}"><div class="fn">${k+1}</div><div class="fd"><b>${esc(l.cant||1)}×</b> ${esc(l.desc)}<div class="cod">${esc(l.cod||'')}</div></div><div class="fi">${ico}</div><div class="fs">${sel}${extra}</div><div class="fb"><input type="number" min="0" value="${bv==null?'':esc(bv)}" placeholder="?" title="Bultos de esta línea" onchange="setBul(${k},this.value)" ${ig?'disabled':''}></div></div>`;});
+  const be=bultosEf(cur),sb=s.grupos.reduce((a,g)=>a+(g.b||0),0);
+  const card=(n,t,c)=>`<div class="rc"><div class="rt">${t}</div><div class="rn" style="color:${c}">${n}</div></div>`;
+  let h=`<div class="sec"><h4><span class="num">3</span>¿Dónde va cada cosa del albarán? <span style="flex:1"></span><button class="sec2 peq" style="font-weight:400" onclick="cambiaVista('clasica')" title="Volver a la pantalla de casillas de antes">↩ Ver como antes</button></h4>`;
+  if(!todas.some(l=>l.nueva||fabOk(cur,l.fab)!=='no'))h+=`<div class="avisos" style="margin-bottom:8px;background:#fef2f2;border-color:#fecaca;color:#7f1d1d"><b>Ninguna línea de esta orden es de ${esc(d.fabricante||'este fabricante')}.</b> No se puede ligar nada con otro fabricante: elige «➕ Añadir como línea nueva».</div>`;
+  h+=`<div class="resc">${card(nOk,'✅ Casadas','var(--ok)')}${card(nNu,'➕ Líneas nuevas','#1d4ed8')}${card(nNo,'❓ Sin decidir',nNo?'var(--warn)':'#64748b')}${nIg?card(nIg,'➖ Ignoradas','#64748b'):''}${card(be.n?sb+' de '+be.n:sb,'📦 Bultos',be.n&&sb===be.n?'var(--ok)':'var(--warn)')}</div>`;
+  h+=`<div class="fcas fcab"><div class="fn">#</div><div class="fd">Albarán de ${esc(d.fabricante||'fabricante')}</div><div class="fi"></div><div class="fs">Va a ${s.ords.length===1?nomO(s.ords[0])+' · '+esc(ordenObj(s.ords[0],cur).c||''):'…'}</div><div class="fb">Bultos</div></div>${filas}`;
+  const pend=todas.filter(l=>!l.nueva&&fabOk(cur,l.fab)!=='no'&&l.rec!=='S'&&gDe(cur,'o',l.key)<0);
+  const otros=todas.filter(l=>!l.nueva&&fabOk(cur,l.fab)==='no');
+  if(!s.ords.every(x=>x==='NUEVA'))h+=`<div class="pend"><div class="pt">🕓 En la orden pero no en este albarán (siguen pendientes de llegar)</div>${pend.length?pend.map(l=>`<div>· ${esc(l.cant)}× ${esc(l.desc)}${nOrd>1?' <span class="cod">(orden '+esc(l.oid)+')</span>':''}</div>`).join(''):'<div style="color:var(--ok)">Nada: con este albarán ya ha llegado todo lo de este fabricante.</div>'}${otros.length?`<div class="pt" style="margin-top:8px">De otros fabricantes (no se pueden casar con este albarán)</div>${otros.map(l=>`<div>· ${esc(l.cant)}× ${esc(l.desc)} <span class="chip c-no">${esc(l.fab)}</span> <button class="sec2 peq" onclick="marcaMismo(${JSON.stringify(l.fab).replace(/"/g,'&quot;')})">Son el mismo fabricante</button></div>`).join('')}`:''}</div>`;
+  if(s.grupos.length)h+=totHTML()+`<p class="nota" style="margin:6px 0 0">Los bultos de cada fila se suman en la línea de la orden a la que va (para el DECA y la hoja de ruta). El peso del albarán se reparte solo, en proporción a los bultos.</p>`;
+  return h+`</div>`;}
 function tog(l,k){if(l==='o'){const ln=lineaPorKey(cur,k);if(ln&&!ln.nueva&&fabOk(cur,ln.fab)==='no')return toast('Esa línea es de otro fabricante ('+ln.fab+'): no se puede ligar con este albarán ('+DOCS[cur].fabricante+').');}const a=ST[cur].sel[l],i=a.indexOf(k);i<0?a.push(k):a.splice(i,1);pintaPanel();}
 function ign(k){const a=ST[cur].ign,i=a.indexOf(k);i<0?a.push(k):a.splice(i,1);pinta();}
 function limpiaExtras(){const s=ST[cur];const usadas=new Set(s.grupos.flatMap(g=>g.o));s.extra=s.extra.filter(e=>usadas.has(e.key));}
