@@ -80,6 +80,7 @@ button:disabled{opacity:.4;cursor:not-allowed;}
 .alt:hover{border-color:var(--primary);}
 .vacio{border:2px dashed #fca5a5;background:var(--badbg);border-radius:10px;padding:14px;color:#7f1d1d;}
 .oc-top{display:flex;align-items:center;gap:8px}.oc-num{font-size:16px;font-weight:700}
+.orden.incid{border-color:#ea580c;background:#fffaf5}
 .oc-cli{font-size:17px;font-weight:700;color:#0f172a;margin-top:4px}.oc-m{color:var(--muted);font-size:13px;margin-top:1px}
 .oc-pct{font-size:18px;font-weight:800;border-radius:8px;padding:2px 10px}.oc-pct.ok{background:#dcfce7;color:#15803d}.oc-pct.med{background:#fef3c7;color:#b45309}.oc-pct.bajo{background:#fee2e2;color:#b91c1c}
 .oc-por{margin-top:6px;font-size:12px;color:var(--muted);display:flex;gap:6px;flex-wrap:wrap;align-items:center}.oc-por span{background:#f0fdf4;color:#166534;border-radius:6px;padding:1px 7px}
@@ -235,7 +236,7 @@ const okTienda=(o,i)=>{const g=DOCS[i].grupo;return !g||canon(o.t)===g;};
 const refsGrupo=g=>[...new Set(ORD.filter(o=>canon(o.t)===g).map(o=>o.t).filter(Boolean))];
 function relacionadas(o){return ORD.filter(x=>x.i!==o.i&&x.p&&norm(x.p)===norm(o.p)&&x.e!=='completado'&&okTienda(x,cur)).slice(0,3);}
 function accionesCand(o){return bloq(o)
-  ?`<button class="sec2 peq" onclick="verOrden(${o.i})">👁 Ver orden</button><button class="peq" style="background:#b45309" onclick="nueva('incidencia',${o.i})">Crear incidencia (próximamente)</button>`
+  ?`<button class="sec2 peq" onclick="verOrden(${o.i})">👁 Ver orden</button><button class="peq" style="background:#b45309" onclick="nueva('incidencia',${o.i})" title="Crea una orden nueva de incidencia con los datos del cliente y la tienda de esta orden, y con la mercancía de este albarán ya recibida">⚠ Crear incidencia de esta orden</button>`
   :`<button class="sec2 peq" onclick="verOrden(${o.i})">👁 Ver orden</button><button class="peq" onclick="usa(${o.i})">Usar esta</button><button class="sec2 peq" onclick="anade(${o.i})">Añadir también</button>`;}
 /* Paso 2 limpio (06-12-2026): porcentaje grande, cliente bien visible y los motivos en palabras cortas */
 function pctHTML(sc){const p=pct(sc);return `<span class="oc-pct ${p>=90?'ok':p>=60?'med':'bajo'}" title="Parecido estimado: a partir del 90 % casi siempre acierta">${p} %</span>`;}
@@ -252,7 +253,12 @@ function cardOrden(i,id){const o=ordenObj(id,i),d=DOCS[i];const c=d.top.find(t=>
   const tit=id==='NUEVA'?(n.tipo==='incidencia'?'INCIDENCIA NUEVA de la orden '+n.origen:'ORDEN NUEVA creada por ALMMA'):'Orden '+o.i;
   let h=id==='NUEVA'?`<div class="orden" style="margin-bottom:10px"><div class="t">${tit}</div><div class="m">${esc(o.t)} · ${esc(o.c)} · pedido «${esc(o.p)}»</div>`
     :`<div class="orden" style="margin-bottom:10px"><div class="oc-top"><span class="oc-num">✔ Orden ${o.i}</span> ${chipEst(o)}<span style="flex:1"></span>${c?pctHTML(c.score):''}</div><div class="oc-cli">${esc(o.c||'(sin nombre)')}</div><div class="oc-m">${esc(o.t)}${o.p?' · pedido '+esc(o.p):''}${o.d?' · creada '+o.d:''}</div>`;
-  if(id==='NUEVA'){const T=d.grupo?refsGrupo(d.grupo):[...new Set(ORD.map(x=>x.t).filter(Boolean))].slice(0,60);
+  if(id==='NUEVA'&&n.tipo==='incidencia'){const or=ORDM[n.origen]||{};
+    h=`<div class="orden incid" style="margin-bottom:10px"><div class="oc-top"><span class="oc-num">⚠ Incidencia nueva</span><span class="chip c-rev">de la orden ${esc(n.origen)}</span></div><div class="oc-cli">${esc(n.cliente||'(sin nombre)')}</div><div class="oc-m">${esc(n.tienda)}${n.pedido?' · pedido '+esc(n.pedido):''}</div>
+    <div class="avisos" style="margin-top:8px;background:#fff7ed;border-color:#fed7aa;color:#7c2d12">Al registrar la entrada se creará una <b>orden nueva de incidencia</b> con los datos del cliente (nombre, dirección, teléfonos), la tienda y los montadores de la orden ${esc(n.origen)}, enlazada en su Historial.
+    Llevará las líneas de este albarán <b>ya recibidas</b>, así que saldrá en <b>Planificar montajes</b> para darle cita. La orden ${esc(n.origen)} no cambia: solo queda marcada «con incidencia».</div>
+    <div class="campo" style="margin-top:8px"><label>¿Qué ha pasado? (opcional, se apunta en las observaciones de la orden nueva)</label><input value="${esc(n.motivo||'')}" placeholder="Por ejemplo: el espejo llegó roto al entregarlo; el fabricante lo repone" onchange="ST[${i}].nueva.motivo=this.value"></div>`;}
+  else if(id==='NUEVA'){const T=d.grupo?refsGrupo(d.grupo):[...new Set(ORD.map(x=>x.t).filter(Boolean))].slice(0,60);
     h+=`<div class="avisos" style="margin-top:8px;background:#f5f3ff;border-color:#ddd6fe;color:#4c1d95">${n.tipo==='incidencia'?'Entrará como incidencia vinculada a la orden '+n.origen+'.':'La tienda aún no nos ha pasado el pedido del cliente: esta orden se creará con los datos que pongas aquí (los que falten quedan en blanco) y con una <b>línea de importes</b> vacía para rellenar.'}</div>`;
     h+=`<div class="grid" style="margin-top:10px"><div class="campo"><label>Tienda</label><select onchange="ST[${i}].nueva.tienda=this.value;pinta()"><option value="">— elegir —</option>${T.map(t=>`<option ${n.tienda==t?'selected':''}>${esc(t)}</option>`).join('')}</select></div><div class="campo"><label>Cliente final</label><input value="${esc(n.cliente)}" onchange="ST[${i}].nueva.cliente=this.value;pinta()"></div><div class="campo"><label>Nº pedido de la tienda</label><input value="${esc(n.pedido)}" onchange="ST[${i}].nueva.pedido=this.value;pinta()"></div><div class="campo"><label>Tipo de orden</label><select onchange="ST[${i}].nueva.tipo_orden=this.value"><option value="1" ${n.tipo_orden==1?'selected':''}>1 · se factura a la tienda</option><option value="2" ${n.tipo_orden==2?'selected':''}>2 · al fabricante</option><option value="3" ${n.tipo_orden==3?'selected':''}>3 · a un vendedor</option></select></div><div class="campo"><label>Teléfono</label><input value="${esc(n.telefono)}" onchange="ST[${i}].nueva.telefono=this.value"></div><div class="campo"><label>Domicilio</label><input value="${esc(n.domicilio)}" onchange="ST[${i}].nueva.domicilio=this.value"></div><div class="campo"><label>Localidad</label><input value="${esc(n.localidad)}" onchange="ST[${i}].nueva.localidad=this.value"></div></div><div class="avisos" style="margin-top:8px">Lo que no sepas, déjalo en blanco. Después, en pedidos.html, usa «Completar con pedido de la tienda» para que la IA rellene el resto y añada las líneas que falten.</div>`;}
   else if(c)h+=porHTML(c.why);
@@ -276,7 +282,7 @@ function pintaPanel(){
   const otras=d.top.filter(t=>!s.ords.includes(t.id));
   const tie=d.top.length>1&&d.top[0].score-d.top[1].score<10;
   // La más parecida, arriba y sola; el resto de posibles, plegadas tras un botón (petición de Arturo, 06-12-2026)
-  if(!s.ords.length&&(d.cls==='sin orden'||d.cls==='dudoso'||!otras.length))h+=`<div class="vacio"><b>${d.cls==='sin orden'||!otras.length?'No hay ninguna orden con este número ni este cliente.':'Solo hay órdenes poco parecidas: compruébala bien antes de usarla.'}</b> ${d.cls==='sin orden'||!otras.length?'Es probable que la tienda aún no nos haya pasado el pedido: crea una orden nueva.':''}</div>`;
+  if(!s.ords.length&&(d.cls==='sin orden'||d.cls==='dudoso'||!otras.length))h+=`<div class="vacio"><b>${d.cls==='sin orden'||!otras.length?'No hay ninguna orden con este número ni este cliente.':'Solo hay órdenes poco parecidas: compruébala bien antes de usarla.'}</b> ${d.cls==='sin orden'||!otras.length?'Si es un pedido nuevo, crea una orden nueva. Si es una reposición de algo ya entregado (algo roto, una pieza que faltaba…), busca su orden con 🔍 Buscar otra orden y pulsa ⚠ Crear incidencia de esta orden.':''}</div>`;
   if(!s.ords.length&&otras.length)h+=`<div class="oc-sug">La más parecida</div>`+candHTML(ORDM[otras[0].id],otras[0],true);
   const resto=s.ords.length?otras:otras.slice(1);
   h+=`<div class="acciones oc-pie">${resto.length?`<button class="sec2" onclick="ST[cur].verOtras=!ST[cur].verOtras;pintaPanel()">${s.verOtras?'▴ Ocultar las otras posibles':'▾ Ver otras '+resto.length+' posible'+(resto.length>1?'s':'')}</button>${tie&&!s.verOtras?'<span class="chip c-rev" title="Hay otra orden con un porcentaje parecido: ábrela y compara">⚠ hay otra parecida</span>':''}`:''}<span style="flex:1"></span><button class="sec2" onclick="ST[cur].buscar=!ST[cur].buscar;pinta()">🔍 Buscar otra orden</button>${!s.ords.includes('NUEVA')?'<button class="sec2" onclick="nueva(\'orden\')">➕ Orden nueva</button>':''}</div>`;
@@ -398,7 +404,9 @@ function editL(key,k,v){const e=ST[cur].edit;e[key]=Object.assign({},e[key],{[k]
 function corto(x){return String(x).replace(/[\[\(].*?[\]\)]/g,'').split(/[\s,\-\/]+/).filter(w=>w.length>2).slice(0,3).join(' ').toLowerCase();}
 function sugiere(gi){const g=ST[cur].grupos[gi],nk=g.o.find(k=>{const l=lineaPorKey(cur,k);return l&&l.nueva;});if(!nk)return;const nom=[...new Set(g.a.map(k=>corto(DOCS[cur].lineas[k].desc)))].join(' + ');editL(nk,'desc',nom);}
 // peso del albarán repartido entre grupos (si no lo has escrito tú): 1 grupo = todo; varios = proporcional a bultos
-function autoPeso(i){const s=ST[i],tp=Number(val(i,'peso_kg'))||0;if(!tp||!s.grupos.length)return;
+function autoPeso(i){const s=ST[i],tp=Number(val(i,'peso_kg'))||0;
+  if(s.grupos.length===1&&s.grupos[0].b==null&&!(s.bl&&s.grupos[0].a.some(k=>Object.prototype.hasOwnProperty.call(s.bl,k)))){const be=bultosEf(i);if(be.n)s.grupos[0].b=be.n;}   // un solo destino: se lleva todos los bultos contados
+if(!tp||!s.grupos.length)return;
   const sb=s.grupos.reduce((a,g)=>a+(g.b||0),0);
   s.grupos.forEach(g=>{if(g.pm)return;if(s.grupos.length===1)g.p=tp;else if(sb>0&&g.b>0)g.p=Math.round(tp*g.b/sb*10)/10;else g.p=null;});}
 function addLinea(k){const s=ST[cur],d=DOCS[cur],l=d.lineas[k];
@@ -412,9 +420,17 @@ function quita(id){const s=ST[cur];id=String(id);s.ords=s.ords.filter(x=>String(
 function usa(id){if(!okTienda(ORDM[id],cur))return toast('Ese albarán es de '+DOCS[cur].grupo+': no puede ir a una orden de otra tienda.');if(bloq(ORDM[id]))return toast('Esa orden ya está montada: solo admite incidencias.');const s=ST[cur];s.ords=[id];s.verOtras=false;s.extra=[];s.grupos=autoGrupos(cur);s.buscar=false;s.sel={a:[],o:[]};pinta();toast('Orden elegida. Revisa el casado de líneas.');}
 function anade(id){if(!okTienda(ORDM[id],cur))return toast('Ese albarán es de '+DOCS[cur].grupo+': no puede ir a una orden de otra tienda.');if(bloq(ORDM[id]))return toast('Esa orden ya está montada: solo admite incidencias.');const s=ST[cur];if(!s.ords.includes(id))s.ords.push(id);const aut=autoGrupos(cur);aut.forEach(g=>{if(g.o.some(k=>k.startsWith(id+'#'))&&!g.a.some(x=>s.grupos.some(h=>h.a.includes(x))))s.grupos.push(g);});s.buscar=false;pinta();}
 function nueva(tipo,origen){
-  if(tipo!=='orden')return toast('Crear incidencias nuevas desde aquí aún no está disponible: hazlo en pedidos.html y vuelve a buscarla.');
   const s=ST[cur];if(s.ords.includes('NUEVA'))return;
   const d=DOCS[cur],n=s.nueva;
+  /* Incidencia (06-12-2026): llega mercancía para una orden YA ENTREGADA (p. ej. un espejo que se rompió y el fabricante repone).
+     Se crea una orden NUEVA de incidencia con los datos del cliente, la tienda y los montadores de la orden original
+     (traspasar_a_incidencia sin líneas, enlazada en el Historial) y con las líneas de este albarán, que quedan recibidas. */
+  if(tipo==='incidencia'){const o=ORDM[origen];if(!o)return;
+    if(!okTienda(o,cur))return toast('Ese albarán es de '+d.grupo+': no puede ir a una orden de otra tienda.');
+    Object.assign(n,{tipo:'incidencia',origen:o.i,origenAnyo:o.a,tienda:o.t,cliente:o.c,pedido:o.p,motivo:n.motivo||''});
+    s.ords=['NUEVA'];s.extra=[];s.grupos=[];s.buscar=false;s.verOtras=false;s.sel={a:[],o:[]};
+    autoGrupos(cur).forEach(g=>{if(g.o.some(k=>k.startsWith('NUEVA#')))s.grupos.push(g);});
+    pinta();return toast('Incidencia de la orden '+o.i+': se creará al registrar la entrada.');}
   // se rellena con todo lo que el lector sacó del albarán; lo demás se deja en blanco para que lo pongas tú
   if(!n.tienda&&d.grupo){const T=refsGrupo(d.grupo);if(T.length)n.tienda=T[0];}
   if(!n.cliente)n.cliente=d.cliente_final||((d.clientes||[])[0]||{}).nombre||'';
@@ -451,7 +467,9 @@ async function creaOrdenNueva(){
   const s=ST[cur],d=DOCS[cur],n=s.nueva;
   const ref=ORD.find(o=>o.t===n.tienda&&o.tid);if(!ref)throw new Error('No se encuentra la tienda «'+n.tienda+'».');
   const fcod=await resuelveFabricante(d.fabricante);   // antes de crear nada: si se cancela, no queda ninguna orden a medias
-  const r=await client.rpc("crear_orden_staff",{p_tienda_id:ref.tid,p_dependiente_id:null,p_tipo_orden:Number(n.tipo_orden)||1,p_num_pedido:n.pedido||null,p_nombre_cli:n.cliente||null,p_domicilio_cli:n.domicilio||null,p_localidad_cli:n.localidad||null,p_provincia_cli:null,p_telefono_cli:n.telefono||null,p_telefono2_cli:null,p_dni_cli:null});
+  const inc=n.tipo==='incidencia';
+  const r=inc?await client.rpc("traspasar_a_incidencia",{p_anyo:n.origenAnyo,p_orden:n.origen,p_lineas:null,p_recibidas:true})
+    :await client.rpc("crear_orden_staff",{p_tienda_id:ref.tid,p_dependiente_id:null,p_tipo_orden:Number(n.tipo_orden)||1,p_num_pedido:n.pedido||null,p_nombre_cli:n.cliente||null,p_domicilio_cli:n.domicilio||null,p_localidad_cli:n.localidad||null,p_provincia_cli:null,p_telefono_cli:n.telefono||null,p_telefono2_cli:null,p_dni_cli:null});
   if(r.error)throw new Error('No se pudo crear la orden: '+r.error.message);
   const {anyo,orden}=r.data[0];
   const usadas=[...new Set(s.grupos.flatMap(g=>g.o).filter(k=>String(k).startsWith('NUEVA#')))];
@@ -463,7 +481,12 @@ async function creaOrdenNueva(){
   filas.push({anyo,orden,linea:filas.length+1,tipolinea:4,descripcion:"Montaje",cantidad:1,porcentaje:100});   // toda orden lleva su línea de importes
   const ins=await client.from("linorden").insert(filas);
   if(ins.error)throw new Error('La orden '+anyo+'/'+orden+' se creó, pero no sus líneas: '+ins.error.message+'. Añádelas en pedidos.html.');
-  const no={i:orden,a:anyo,tid:ref.tid,t:n.tienda,c:n.cliente||'',p:n.pedido||'',e:'en_proceso',d:new Date().toISOString().slice(0,10),l:lin};
+  if(inc){const mot=String(n.motivo||'').trim();
+    const ob='Incidencia de la orden '+n.origenAnyo+'/'+n.origen+' creada al recibir el albarán '+(val(cur,'num_albaran')||'')+' de '+(d.fabricante||'')+(mot?': '+mot:'.');
+    const u=await client.from("ordenes").update({observaciones:ob}).eq("anyo",anyo).eq("orden",orden);
+    if(u.error)toast('La incidencia '+anyo+'/'+orden+' se creó, pero no se guardó la nota: '+u.error.message);
+    const oo=ORDM[n.origen];if(oo)oo.ci=true;}
+  const no={i:orden,a:anyo,tid:ref.tid,t:n.tienda,c:n.cliente||'',p:n.pedido||'',e:inc?'incidencia':'en_proceso',d:new Date().toISOString().slice(0,10),l:lin};
   no._nums=nums(no.p);no._toks=ntoks(no.c+' '+no.p);no._tset=tk(no.t);no._ltoks=ntoks('');no._fabs=new Set();
   ORD.push(no);ORDM[orden]=no;
   s.extra=s.extra.filter(e=>e.oid!=="NUEVA");
@@ -633,7 +656,8 @@ async function confirma(){
   if(crea){
     if(!s.nueva.tienda)return toast('Elige la tienda de la orden nueva.');
     const nl=new Set(s.grupos.flatMap(g=>g.o).filter(k=>String(k).startsWith('NUEVA#'))).size;
-    if(!confirm('Se va a CREAR una orden nueva:\n\nTienda: '+s.nueva.tienda+'\nCliente: '+(s.nueva.cliente||'(en blanco)')+'\nPedido: '+(s.nueva.pedido||'(en blanco)')+'\nLíneas del albarán: '+nl+' + 1 línea de importes vacía.\n\nY se marcarán como RECIBIDAS las líneas casadas. ¿Confirmar?'))return;
+    if(s.nueva.tipo==='incidencia'){if(!confirm('Se va a CREAR una orden de INCIDENCIA de la orden '+s.nueva.origen+':\n\nCliente: '+(s.nueva.cliente||'(en blanco)')+'\nTienda: '+s.nueva.tienda+'\nLíneas del albarán: '+nl+' (quedarán recibidas) + 1 línea de importes vacía.\n\nLa orden '+s.nueva.origen+' queda marcada «con incidencia». ¿Confirmar?'))return;}
+    else if(!confirm('Se va a CREAR una orden nueva:\n\nTienda: '+s.nueva.tienda+'\nCliente: '+(s.nueva.cliente||'(en blanco)')+'\nPedido: '+(s.nueva.pedido||'(en blanco)')+'\nLíneas del albarán: '+nl+' + 1 línea de importes vacía.\n\nY se marcarán como RECIBIDAS las líneas casadas. ¿Confirmar?'))return;
     confirmando=true;
     try{await creaOrdenNueva();}catch(e){confirmando=false;alert(e.message);pinta();return;}
     confirmando=false;
