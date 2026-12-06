@@ -31,6 +31,12 @@ table{width:100%;border-collapse:collapse;font-size:13px;} th{background:#dbeafe
 .msg.mio{align-self:flex-end;background:#dbeafe;color:#1e3a8a}
 .msg.otro{align-self:flex-start;background:#f1f5f9;color:#1f2430;border:1px solid #e2e4eb}
 .chat-form{display:flex;gap:8px}.chat-form textarea{flex:1;padding:8px;border:1px solid #93c5fd;border-radius:6px;font:inherit;font-size:13px;resize:vertical;min-height:40px}
+.incid{border:2px solid #f97316;background:#fff7ed}
+.incid textarea,.incid input[type=text],.incid input[type=number]{width:100%;padding:8px;border:1px solid #fdba74;border-radius:6px;font:inherit;font-size:14px}
+.incid .q{background:#fff;border:1px solid #fed7aa;border-radius:8px;padding:10px 12px;white-space:pre-wrap;margin:6px 0}
+.incid .ok{background:#16a34a;color:#fff;border-color:#15803d}.incid .nar{background:#ea580c;color:#fff;border-color:#c2410c}
+.incid .log{font-size:12px;color:var(--muted);border-top:1px dashed #fdba74;margin-top:10px;padding-top:6px}
+.incid label.op{display:flex;gap:8px;align-items:flex-start;margin:4px 0;font-size:14px}.incid label.op input{width:auto;margin-top:3px}
 </style>
 <link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="apple-touch-icon.png"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="ALMMA"><script src="pwa.js" defer></script>
 <script src="campana.js"></script>
@@ -83,7 +89,7 @@ function volver(){ location.href = destino; }
   if (!dep) { location.href = "login.html"; return; }
   await exigirCondiciones(client);
   if (dep.es_admin_tienda) destino = "tienda.html";
-  const { data: o, error } = await client.from("ordenes").select("anyo, orden, nombre_cli, domicilio_cli, localidad_cli, telefono_cli, telefono2_cli, num_pedido, estado, fecha_creacion, fecha_prev_recepcion, fecha_recepcion, fecha_prev_montaje, horamont, fecha_montaje, con_incidencia, cierre_motivo, dependiente_id, facturada, tiendas(nombre)").eq("anyo", anyo).eq("orden", orden).maybeSingle();
+  const { data: o, error } = await client.from("ordenes").select("anyo, orden, nombre_cli, domicilio_cli, localidad_cli, telefono_cli, telefono2_cli, num_pedido, estado, fecha_creacion, fecha_prev_recepcion, fecha_recepcion, fecha_prev_montaje, horamont, fecha_montaje, con_incidencia, cierre_motivo, dependiente_id, facturada, anyo_ant, orden_ant, tiendas(nombre)").eq("anyo", anyo).eq("orden", orden).maybeSingle();
   if (error || !o) { document.getElementById("cont").innerHTML = '<span class="muted">No se encuentra esa orden o no tienes acceso a ella.</span>'; return; }
   document.getElementById("titulo").textContent = "Orden " + o.anyo + "/" + o.orden;
   const [li, ci, lf] = await Promise.all([
@@ -101,6 +107,7 @@ function volver(){ location.href = destino; }
       k("Creada", f(o.fecha_creacion))+k("Recepción prevista", f(o.fecha_prev_recepcion))+k("Recibida en almacén", f(o.fecha_recepcion))+
       k("Montaje previsto", f(o.fecha_prev_montaje) + (o.horamont ? " · " + esc(o.horamont) : ""))+k("Montaje realizado", f(o.fecha_montaje))+facturaTienda(o, lf.data)+
     '</div></div>'+
+    '<div id="incid_cont"></div>'+
     '<div class="card"><b>Artículos</b><table style="margin-top:8px"><tr><th>Artículo</th><th>Descripción</th><th>Cant.</th><th>Recibido</th></tr>'+
       (lineas.map(l => '<tr><td>'+esc(l.articulo)+'</td><td>'+esc(l.descripcion)+'</td><td>'+(l.cantidad ?? "")+'</td><td>'+(l.recibido === "S" ? "Sí" : "No")+'</td></tr>').join("") || '<tr><td colspan="4" class="muted">Sin líneas.</td></tr>')+'</table></div>'+
     ((ci.data || []).length ? '<div class="card"><b>Citas de montaje</b><table style="margin-top:8px"><tr><th>Fecha y hora</th><th>Estado</th></tr>'+ci.data.map(c => '<tr><td>'+new Date(c.fecha_hora).toLocaleString("es-ES")+'</td><td>'+esc(c.estado)+'</td></tr>').join("")+'</table></div>' : "") +
@@ -114,6 +121,7 @@ function volver(){ location.href = destino; }
     '<div class="card"><b>Chat con ALMMA</b><div class="muted" style="margin:4px 0 10px">Escribe aquí comentarios sobre esta orden; el personal de ALMMA te responderá.</div><div class="chat" id="chat_lista"></div>'+
     '<div class="chat-form"><textarea id="chat_texto" maxlength="2000" placeholder="Escribe un mensaje..."></textarea><button id="chat_enviar">Enviar</button></div>'+
     '<div style="margin-top:8px"><button class="secondary" id="chat_nolei" title="Devuelve los últimos mensajes a «sin leer» para que los vea tu compañero">Marcar como no leído</button></div></div>';
+  pintarIncidencia(o, lineas);   // incidencias: abrir una (orden entregada) o aceptar/modificar (orden de incidencia). SQL 160
   client.from("ordenes").select("listo_agendar").eq("anyo", anyo).eq("orden", orden).maybeSingle().then(r => { if (r.data) document.getElementById("listo_agendar").checked = !!r.data.listo_agendar; });
   document.getElementById("listo_agendar").onchange = async e => {
     const { error } = await client.rpc("marcar_listo_agendar", { p_anyo: anyo, p_orden: orden, p_listo: e.target.checked });
@@ -145,6 +153,99 @@ function volver(){ location.href = destino; }
     document.getElementById("montaje_cont").innerHTML = (firmas || fotos) ? firmas + fotos : "Todavía no hay fotos ni firma del montaje.";
   } catch (_) { document.getElementById("montaje_cont").textContent = "No se pudo cargar."; }
 })();
+
+// --- incidencias (migracion/160, 06-12-2026) ---
+// · Orden ya entregada: «⚠ Abrir una incidencia» (si ya hay una abierta, enlace a ella, no se duplica).
+// · Orden de incidencia: lo que pone + «✔ Es correcto» / «✎ Modificar» + registro de cambios (quién y cuándo).
+const fh = d => d ? new Date(d).toLocaleString("es-ES", { day:"2-digit", month:"2-digit", year:"numeric", hour:"2-digit", minute:"2-digit" }) : "";
+let INC = null;
+async function pintarIncidencia(o, lineas) {
+  const box = document.getElementById("incid_cont");
+  const montada = ["completado", "terminado_incidencia"].includes(o.estado) || !!o.fecha_montaje;
+  INC = { o, lineas, montada };
+  try {
+    if (o.orden_ant) {   // esta orden ES una incidencia
+      const [io, ca] = await Promise.all([
+        client.from("incidencias_orden").select("que_paso, reponer, abierta_por_tienda, creado_quien, creado_at, aceptada_at, aceptada_quien").eq("anyo", o.anyo).eq("orden", o.orden).maybeSingle(),
+        client.from("incidencias_orden_cambios").select("accion, de_tienda, quien, cuando, antes, ahora").eq("anyo", o.anyo).eq("orden", o.orden).order("cuando")
+      ]);
+      if (io.error && /does not exist|relation/.test(io.error.message)) { box.innerHTML = ""; return; }   // sin el SQL 160
+      INC.io = io.data || {}; INC.log = ca.data || [];
+      pintarIncidenciaPropia();
+    } else if (montada) {   // orden entregada: ¿abrir incidencia?
+      const r = await client.rpc("incidencia_abierta_de", { p_anyo: o.anyo, p_orden: o.orden });
+      if (r.error) { box.innerHTML = ""; return; }   // sin el SQL 160
+      const ab = (r.data || [])[0];
+      box.innerHTML = '<div class="card incid"><b>⚠ ¿Algún problema con esta entrega?</b>' + (ab
+        ? '<div style="margin-top:8px">Ya hay una <b>incidencia abierta</b> de esta orden: la <b>' + ab.anyo + '/' + ab.orden + '</b>. Revisa lo que pone y acéptalo o modifícalo allí.</div><div style="margin-top:10px"><button class="nar" onclick="location.href=\'orden_tienda.html?anyo=' + ab.anyo + '&orden=' + ab.orden + '\'">Ver la incidencia ' + ab.anyo + '/' + ab.orden + ' →</button></div>'
+        : '<div class="muted" style="margin:6px 0 10px">Si algo llegó roto, falta una pieza o hay que volver a casa del cliente, ábrela aquí: se crea una orden de incidencia con los datos de este cliente, ligada a esta orden.</div><div id="inc_form"><button class="nar" onclick="formAbrirIncidencia()">⚠ Abrir una incidencia</button></div>') + '</div>';
+    } else box.innerHTML = "";
+  } catch (_) { box.innerHTML = ""; }
+}
+function formAbrirIncidencia() {
+  const merc = INC.lineas.filter(l => l.tipolinea == null || l.tipolinea === 1);
+  document.getElementById("inc_form").innerHTML =
+    '<div style="font-weight:600;margin-bottom:4px">¿Qué ha pasado? *</div><textarea id="inc_txt" rows="3" placeholder="Por ejemplo: el espejo llegó roto; la puerta del armario no cierra bien…"></textarea>' +
+    (merc.length ? '<div style="font-weight:600;margin:10px 0 2px">¿Qué artículos están afectados?</div>' + merc.map(l => '<label class="op"><input type="checkbox" class="inc_lin" value="' + l.linea + '"> ' + (l.cantidad ?? "") + ' × ' + esc(l.descripcion) + '</label>').join("") : "") +
+    '<div style="font-weight:600;margin:10px 0 2px">¿Qué hay que hacer?</div>' +
+    '<label class="op"><input type="radio" name="inc_tipo" value="1" checked> Hay que reponer algo (una pieza o un artículo nuevo que pide el fabricante)</label>' +
+    '<label class="op"><input type="radio" name="inc_tipo" value="0"> Solo hay que ir a casa del cliente a arreglarlo</label>' +
+    '<div style="margin-top:12px;display:flex;gap:8px;flex-wrap:wrap"><button class="nar" id="inc_crear" onclick="crearIncidencia()">⚠ Crear la incidencia</button><button onclick="pintarIncidencia(INC.o, INC.lineas)">Cancelar</button></div>';
+  document.getElementById("inc_txt").focus();
+}
+async function crearIncidencia() {
+  const txt = document.getElementById("inc_txt").value.trim();
+  if (!txt) { alert("Escribe qué ha pasado."); document.getElementById("inc_txt").focus(); return; }
+  const lin = [...document.querySelectorAll(".inc_lin:checked")].map(x => +x.value);
+  const reponer = document.querySelector('input[name="inc_tipo"]:checked').value === "1";
+  if (!confirm("Se va a crear una orden de INCIDENCIA de la orden " + INC.o.anyo + "/" + INC.o.orden + " (" + (INC.o.nombre_cli || "") + ")" + (lin.length ? " con " + lin.length + " artículo(s)" : "") + ".\n\nALMMA recibirá un aviso. ¿Crear?")) return;
+  const b = document.getElementById("inc_crear"); b.disabled = true; b.textContent = "Creando…";
+  const { data, error } = await client.rpc("crear_incidencia_tienda", { p_anyo: INC.o.anyo, p_orden: INC.o.orden, p_que_paso: txt, p_lineas: lin.length ? lin : null, p_reponer: reponer });
+  if (error) { alert("No se pudo crear: " + error.message); b.disabled = false; b.textContent = "⚠ Crear la incidencia"; return; }
+  const r = data[0];
+  alert(r.ya_existia ? "Ya había una incidencia abierta de esta orden (la " + r.anyo + "/" + r.orden + "): te llevamos a ella para que la revises." : "Creada la incidencia " + r.anyo + "/" + r.orden + ". ALMMA ya tiene el aviso.");
+  location.href = "orden_tienda.html?anyo=" + r.anyo + "&orden=" + r.orden;
+}
+function pintarIncidenciaPropia(editar) {
+  const { o, io, log, montada } = INC, box = document.getElementById("incid_cont");
+  const ACC = { creada: "Creada", aceptada: "Aceptada", modificada: "Modificada" };
+  const hist = log.length ? '<div class="log"><b>Registro de la incidencia</b>' + log.map(c => '<div style="margin-top:3px">' + fh(c.cuando) + ' · <b>' + ACC[c.accion] + '</b> por ' + esc(c.quien || "—") + (c.de_tienda ? " (tienda)" : " (ALMMA)") +
+    (c.accion === "modificada" && c.antes ? '<div style="margin-left:12px">Antes: «' + esc(c.antes) + '»</div>' : "") + '</div>').join("") + '</div>' : "";
+  let h = '<div class="card incid"><b>⚠ Incidencia de la orden <a href="orden_tienda.html?anyo=' + o.anyo_ant + '&orden=' + o.orden_ant + '">' + o.anyo_ant + '/' + o.orden_ant + '</a></b>' +
+    (io.reponer === true ? ' <span class="est" style="background:#ffedd5;color:#9a3412">Hay que reponer algo</span>' : io.reponer === false ? ' <span class="est" style="background:#ffedd5;color:#9a3412">Ir a arreglarlo</span>' : "") +
+    '<div style="font-weight:600;margin-top:10px">Qué ha pasado</div>';
+  if (editar) {
+    h += '<textarea id="inc_txt" rows="3">' + esc(io.que_paso || "") + '</textarea>' +
+      '<div style="font-weight:600;margin:10px 0 2px">¿Falta algún artículo? (opcional; lo que ya está en la orden no se cambia)</div><div id="inc_nuevas"></div>' +
+      '<button style="margin-top:4px" onclick="otraLineaInc()">➕ Añadir artículo</button>' +
+      '<div style="margin-top:12px;display:flex;gap:8px;flex-wrap:wrap"><button class="nar" id="inc_guardar" onclick="responderIncidencia(\'modificar\')">💾 Guardar el cambio</button><button onclick="pintarIncidenciaPropia()">Cancelar</button></div>';
+  } else {
+    h += '<div class="q">' + (io.que_paso ? esc(io.que_paso) : '<span class="muted">ALMMA todavía no ha escrito la descripción. Mira los artículos de abajo.</span>') + '</div>' +
+      (io.aceptada_at ? '<div style="color:#15803d;font-weight:600">✔ Aceptada por ' + esc(io.aceptada_quien || "") + ' el ' + fh(io.aceptada_at) + '</div>' : "") +
+      (montada ? '<div class="muted">Esta incidencia ya está resuelta.</div>'
+        : '<div style="margin-top:8px;display:flex;gap:8px;flex-wrap:wrap">' + (io.aceptada_at ? "" : '<button class="ok" onclick="responderIncidencia(\'aceptar\')">✔ Es correcto</button>') + '<button class="nar" onclick="pintarIncidenciaPropia(true)">✎ Modificar</button></div>');
+  }
+  box.innerHTML = h + hist + '</div>';
+  if (editar) otraLineaInc();
+}
+function otraLineaInc() {
+  const d = document.createElement("div"); d.style.cssText = "display:flex;gap:6px;margin-top:4px";
+  d.innerHTML = '<input type="number" min="1" value="1" style="width:70px" class="inc_n_c" title="Cantidad"><input type="text" class="inc_n_d" placeholder="Descripción del artículo">';
+  document.getElementById("inc_nuevas").appendChild(d);
+}
+async function responderIncidencia(accion) {
+  const { o } = INC;
+  const args = { p_anyo: o.anyo, p_orden: o.orden, p_accion: accion };
+  if (accion === "modificar") {
+    args.p_que_paso = document.getElementById("inc_txt").value.trim();
+    args.p_lineas = [...document.querySelectorAll("#inc_nuevas > div")].map(d => ({ descripcion: d.querySelector(".inc_n_d").value.trim(), cantidad: d.querySelector(".inc_n_c").value })).filter(x => x.descripcion);
+    if (!args.p_que_paso) { alert("Escribe qué ha pasado."); return; }
+  } else if (!confirm("¿Confirmas que la incidencia es correcta tal como está? Quedará registrado con tu nombre y la fecha.")) return;
+  const { error } = await client.rpc("responder_incidencia_tienda", args);
+  if (error) { alert(/No has cambiado nada/.test(error.message) ? "No has cambiado nada." : "No se pudo guardar: " + error.message); return; }
+  alert(accion === "aceptar" ? "Hecho: incidencia aceptada. ALMMA ya lo sabe." : "Cambio guardado con tu nombre y la fecha. ALMMA ya tiene el aviso.");
+  location.reload();
+}
 
 // --- documentos de la orden (migracion/64 y 65: la tienda puede ver y subir PDF o foto a sus órdenes) ---
 async function cargarDocumentos(anyo, orden) {

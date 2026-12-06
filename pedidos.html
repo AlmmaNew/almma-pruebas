@@ -474,6 +474,7 @@ input.bloq-tarifa{background:#e5e7eb;color:#374151;cursor:not-allowed;}
     <div class="ph-pasos" id="d_pasos"></div>
     <div class="ph-auditoria" id="d_auditoria"></div>
     <div id="d_cambios_tienda" style="display:none;margin-top:8px;background:#fee2e2;border:2px solid #dc2626;border-radius:8px;padding:8px 12px;font-size:13px;color:#7f1d1d;"></div>
+    <div id="d_incid_tienda" style="display:none;margin-top:8px;background:#fff7ed;border:2px solid #f97316;border-radius:8px;padding:8px 12px;font-size:13px;color:#7c2d12;"></div>
   </div>
 
   <div class="tabs">
@@ -1833,6 +1834,7 @@ async function abrirPanel(orden) {
   pedidoActivo = { anyo: o.anyo, orden: o.orden };
   facturasPed = [];
   pintarCambiosTiendaFicha(o.anyo, o.orden);   // recuadro rojo si una tienda la cambió estando agendada (SQL 147)
+  pintarIncidenciaFicha(o);   // incidencia: qué ha pasado, aceptada por la tienda y registro de cambios (SQL 160)
   // la caja del albarán de salida de la orden anterior no debe quedarse abierta
   const cajaAlb = document.getElementById("caja_albaran_salida"); if (cajaAlb) cajaAlb.style.display = "none";
   const listaAlb = document.getElementById("lista_albaran_salida"); if (listaAlb) listaAlb.innerHTML = "";
@@ -2097,7 +2099,7 @@ async function cargarAvisoCambiosTienda(){
   if (error || !data || !data.length) { box.style.display = "none"; return; }   // sin el SQL 147, la tabla no existe: no sale nada
   const por = {}; data.forEach(x => (por[x.anyo + "/" + x.orden] ||= []).push(x));
   const claves = Object.keys(por);
-  document.getElementById("aviso_cambios_tienda_t").textContent = "⚠ La tienda ha cambiado " + (claves.length === 1 ? "una orden que ya estaba agendada" : claves.length + " órdenes que ya estaban agendadas") + ": revisa la cita";
+  document.getElementById("aviso_cambios_tienda_t").textContent = "⚠ Cambios de la tienda en " + (claves.length === 1 ? "una orden" : claves.length + " órdenes") + " (citas agendadas o incidencias): revísalos";
   document.getElementById("aviso_cambios_tienda_l").innerHTML = claves.map(k => {
     const [a, n] = k.split("/");
     return '<div style="padding:5px 0;border-top:1px solid #fecaca"><a href="pedidos.html?anyo=' + a + '&orden=' + n + '" style="color:#991b1b"><b>' + k + "</b></a>" +
@@ -2112,9 +2114,38 @@ async function pintarCambiosTiendaFicha(anyo, orden){
   box.style.display = "none";
   const { data, error } = await client.from("avisos_cambios_tienda").select("id, detalle, quien, creado_at, fecha_prev_montaje, horamont").eq("anyo", anyo).eq("orden", orden).eq("visto", false).order("creado_at");
   if (error || !data || !data.length || !pedidoActivo || pedidoActivo.anyo !== anyo || pedidoActivo.orden !== orden) return;
-  box.innerHTML = '<b style="font-size:14px;color:#991b1b">⚠ La tienda ha cambiado esta orden cuando ya estaba agendada: revisa la cita.</b>' + data.map(textoAviso).join("") +
+  box.innerHTML = '<b style="font-size:14px;color:#991b1b">' + (data.every(x => /^Incidencia/.test(x.detalle)) ? "⚠ La tienda ha abierto, aceptado o cambiado esta incidencia." : "⚠ La tienda ha cambiado esta orden cuando ya estaba agendada: revisa la cita.") + '</b>' + data.map(textoAviso).join("") +
     '<div style="margin-top:6px"><button class="secondary" style="padding:3px 10px;font-size:12px" onclick="marcarCambiosTiendaVistos(' + anyo + "," + orden + ')">✔ Marcar visto</button></div>';
   box.style.display = "block";
+}
+// --- incidencia (SQL 160): «qué ha pasado» (lo ve la tienda), si la tienda la aceptó y el registro de cambios ---
+async function pintarIncidenciaFicha(o){
+  const box = document.getElementById("d_incid_tienda");
+  box.style.display = "none";
+  if (!o.orden_ant) return;
+  const [io, ca] = await Promise.all([
+    client.from("incidencias_orden").select("que_paso, reponer, abierta_por_tienda, creado_quien, aceptada_at, aceptada_quien").eq("anyo", o.anyo).eq("orden", o.orden).maybeSingle(),
+    client.from("incidencias_orden_cambios").select("accion, de_tienda, quien, cuando, antes").eq("anyo", o.anyo).eq("orden", o.orden).order("cuando")
+  ]);
+  if (io.error || !pedidoActivo || pedidoActivo.anyo !== o.anyo || pedidoActivo.orden !== o.orden) return;   // sin el SQL 160: no sale
+  const i = io.data || {}, fh = d => new Date(d).toLocaleString("es-ES", { day:"2-digit", month:"2-digit", year:"numeric", hour:"2-digit", minute:"2-digit" });
+  const ACC = { creada:"Creada", aceptada:"Aceptada", modificada:"Modificada" };
+  box.innerHTML = '<b style="font-size:14px">⚠ Incidencia de la orden ' + o.anyo_ant + '/' + o.orden_ant + '</b>' +
+    (i.abierta_por_tienda ? ' <span style="font-size:12px">· abierta por la tienda (' + escMont(i.creado_quien || "") + ')</span>' : "") +
+    (i.reponer === true ? ' · hay que reponer algo' : i.reponer === false ? ' · ir a arreglarlo' : "") +
+    '<div style="margin-top:6px;font-weight:600">Qué ha pasado <span style="font-weight:400">(lo ve la tienda, que puede aceptarlo o modificarlo)</span></div>' +
+    '<textarea id="incid_que_paso" rows="2" style="width:100%;margin-top:3px;font:inherit;font-size:13px;padding:6px;border:1px solid #fdba74;border-radius:6px">' + escMont(i.que_paso || "") + '</textarea>' +
+    '<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:4px"><button class="secondary" style="padding:3px 10px;font-size:12px" onclick="guardarIncidenciaFicha(' + o.anyo + ',' + o.orden + ')">💾 Guardar el texto</button>' +
+    (i.aceptada_at ? '<span style="color:#15803d;font-weight:600">✔ Aceptada por la tienda: ' + escMont(i.aceptada_quien || "") + ' · ' + fh(i.aceptada_at) + '</span>' : '<span>La tienda todavía no la ha aceptado.</span>') + '</div>' +
+    ((ca.data || []).length ? '<div style="margin-top:6px;border-top:1px dashed #fdba74;padding-top:4px;font-size:12px"><b>Registro</b>' + ca.data.map(c => '<div>' + fh(c.cuando) + ' · ' + ACC[c.accion] + ' por ' + escMont(c.quien || "—") + (c.de_tienda ? " (tienda)" : " (ALMMA)") + (c.accion === "modificada" && c.antes ? ' · antes: «' + escMont(c.antes) + '»' : "") + '</div>').join("") + '</div>' : "");
+  box.style.display = "block";
+}
+async function guardarIncidenciaFicha(anyo, orden){
+  const t = document.getElementById("incid_que_paso").value.trim();
+  const { error } = await client.rpc("guardar_incidencia_oficina", { p_anyo: anyo, p_orden: orden, p_que_paso: t });
+  if (error) { alert("No se pudo guardar: " + error.message); return; }
+  const { data: o } = await client.from("ordenes").select("anyo, orden, anyo_ant, orden_ant").eq("anyo", anyo).eq("orden", orden).maybeSingle();
+  if (o) pintarIncidenciaFicha(o);
 }
 async function marcarCambiosTiendaVistos(anyo, orden){
   const { data: { user } } = await client.auth.getUser();

@@ -484,6 +484,8 @@ async function creaOrdenNueva(){
   if(inc){const mot=String(n.motivo||'').trim();
     const ob='Incidencia de la orden '+n.origenAnyo+'/'+n.origen+' creada al recibir el albarán '+(val(cur,'num_albaran')||'')+' de '+(d.fabricante||'')+(mot?': '+mot:'.');
     const u=await client.from("ordenes").update({observaciones:ob}).eq("anyo",anyo).eq("orden",orden);
+    // «qué ha pasado» para la tienda (SQL 160): la tienda lo ve en su orden y puede aceptarlo o modificarlo
+    try{await client.rpc("guardar_incidencia_oficina",{p_anyo:anyo,p_orden:orden,p_que_paso:mot||('Reposición recibida del fabricante ('+(d.fabricante||'')+', albarán '+(val(cur,'num_albaran')||'')+').')});}catch(_){}
     if(u.error)toast('La incidencia '+anyo+'/'+orden+' se creó, pero no se guardó la nota: '+u.error.message);
     const oo=ORDM[n.origen];if(oo)oo.ci=true;}
   const no={i:orden,a:anyo,tid:ref.tid,t:n.tienda,c:n.cliente||'',p:n.pedido||'',e:inc?'incidencia':'en_proceso',d:new Date().toISOString().slice(0,10),l:lin};
