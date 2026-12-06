@@ -81,6 +81,8 @@ button:disabled{opacity:.4;cursor:not-allowed;}
 .vacio{border:2px dashed #fca5a5;background:var(--badbg);border-radius:10px;padding:14px;color:#7f1d1d;}
 .oc-top{display:flex;align-items:center;gap:8px}.oc-num{font-size:16px;font-weight:700}
 .orden.incid{border-color:#ea580c;background:#fffaf5}
+.oc-mont{margin-top:10px;border:1px solid #fed7aa;background:#fffaf5;border-radius:8px;padding:8px 12px}.oc-abierta{margin-top:10px;border:2px solid #f59e0b;background:#fffbeb;border-radius:8px;padding:8px 12px;font-size:13px;color:#78350f}
+.oc-art{display:flex;gap:10px;align-items:center;justify-content:space-between;border-top:1px dashed #fed7aa;padding:6px 0;font-size:13px}.oc-art:first-of-type{border-top:0}.oc-art button{flex:none}
 .oc-cli{font-size:17px;font-weight:700;color:#0f172a;margin-top:4px}.oc-m{color:var(--muted);font-size:13px;margin-top:1px}
 .oc-pct{font-size:18px;font-weight:800;border-radius:8px;padding:2px 10px}.oc-pct.ok{background:#dcfce7;color:#15803d}.oc-pct.med{background:#fef3c7;color:#b45309}.oc-pct.bajo{background:#fee2e2;color:#b91c1c}
 .oc-por{margin-top:6px;font-size:12px;color:var(--muted);display:flex;gap:6px;flex-wrap:wrap;align-items:center}.oc-por span{background:#f0fdf4;color:#166534;border-radius:6px;padding:1px 7px}
@@ -235,6 +237,30 @@ function pintaVisor(){
 const okTienda=(o,i)=>{const g=DOCS[i].grupo;return !g||canon(o.t)===g;};
 const refsGrupo=g=>[...new Set(ORD.filter(o=>canon(o.t)===g).map(o=>o.t).filter(Boolean))];
 function relacionadas(o){return ORD.filter(x=>x.i!==o.i&&x.p&&norm(x.p)===norm(o.p)&&x.e!=='completado'&&okTienda(x,cur)).slice(0,3);}
+/* Incidencias por ARTÍCULO (06-12-2026, petición de Arturo): una orden suele llevar mercancía de varios fabricantes y la incidencia
+   es de uno. Se buscan los artículos YA MONTADOS de este fabricante, de esta tienda y con esta referencia, para abrir la incidencia
+   de ese artículo. Y si el cliente ya tiene una incidencia ABIERTA, se propone añadir ahí la mercancía (aunque sea de otro fabricante). */
+const esMontada=o=>!!o&&(o.e==='completado'||o.e==='terminado_incidencia'||!!o.fm);
+function montadasDeFab(i){const d=DOCS[i];
+  const pn=new Set([...nums((d.refs||[]).join(' ')),...nums(d.pedido_fabricante)]);
+  const seguro=d.cls==='casa solo'&&d.top[0]?String(d.top[0].id):null;
+  const out=[];ORD.forEach(o=>{if(!esMontada(o)||!okTienda(o,i))return;if(!(inter(pn,o._nums).length||String(o.i)===seguro))return;
+    o.l.forEach(l=>{if(l[3]&&fabOk(i,l[3])==='ok')out.push({o,l});});});
+  return out.sort((a,b)=>(b.o.fm||b.o.d).localeCompare(a.o.fm||a.o.d)).slice(0,12);}
+// incidencias abiertas (sin montar) de ese cliente: las que vienen de esa orden, o de la misma tienda con la misma referencia
+function incidAbiertas(o){if(!o)return [];const k=o.a+'/'+o.i;
+  return ORD.filter(x=>x!==o&&!esMontada(x)&&(x.ant===k||(x.e==='incidencia'&&x.tid===o.tid&&x.p&&norm(x.p)===norm(o.p))));}
+const llevaTxt=x=>{const l=(x.l||[]).slice(0,3).map(l=>l[1]+'× '+(String(l[0]).length>40?String(l[0]).slice(0,38).replace(/[\s(]+$/,'')+'…':String(l[0]))+(l[3]?' ('+l[3]+')':''));return l.length?l.join(' · ')+((x.l||[]).length>3?' …':''):'sin artículos todavía';};
+function montadasHTML(){const s=ST[cur],d=DOCS[cur];if(s.ords.length)return '';const m=montadasDeFab(cur);if(!m.length)return '';
+  return `<div class="oc-mont"><div class="oc-sug">🔧 Ya montado de ${esc(d.fabricante||'este fabricante')} con esta referencia</div><div class="nota" style="margin:0 0 6px">¿Es la reposición de alguno? Abre la incidencia de ESE artículo (aunque la orden lleve más cosas de otros fabricantes).</div>`+
+    m.map(({o,l})=>`<div class="oc-art"><div><b>${esc(l[1])}× ${esc(l[0])}</b><div class="oc-m">Orden ${o.i} · ${esc(o.c||'')} · ${esc(o.p||'')}${o.fm?' · montada el '+o.fm.split('-').reverse().join('/'):''}</div></div><button class="peq" style="background:#b45309" onclick="nueva('incidencia',${o.i},${l[4]})">⚠ Incidencia de este artículo</button></div>`).join('')+`</div>`;}
+// la mercancía de este albarán va a una incidencia que ya estaba abierta
+function anadeAIncidencia(id){const s=ST[cur],d=DOCS[cur],x=ORDM[id];if(!x)return;const txt=s.nueva.motivo||'';
+  s.ords=[x.i];s.extra=[];s.sel={a:[],o:[]};s.grupos=autoGrupos(cur);
+  (d.lineas||[]).forEach((l,k)=>{if(s.grupos.some(g=>g.a.includes(k))||s.ign.includes(k))return;const key=x.i+'#x'+(++s.xn);
+    s.extra.push({key,oid:x.i,desc:l.desc,cant:l.cant||1,fab:d.fabricante||''});s.grupos.push({a:[k],o:[key],b:null,p:null});});
+  s.incAdd={id:x.i,texto:txt};s.nueva.tipo='orden';pinta();
+  toast('La mercancía irá a la incidencia '+x.i+' que ya estaba abierta (como líneas nuevas). Se registra al confirmar.');}
 function accionesCand(o){return bloq(o)
   ?`<button class="sec2 peq" onclick="verOrden(${o.i})">👁 Ver orden</button><button class="peq" style="background:#b45309" onclick="nueva('incidencia',${o.i})" title="Crea una orden nueva de incidencia con los datos del cliente y la tienda de esta orden, y con la mercancía de este albarán ya recibida">⚠ Crear incidencia de esta orden</button>`
   :`<button class="sec2 peq" onclick="verOrden(${o.i})">👁 Ver orden</button><button class="peq" onclick="usa(${o.i})">Usar esta</button><button class="sec2 peq" onclick="anade(${o.i})">Añadir también</button>`;}
@@ -257,11 +283,18 @@ function cardOrden(i,id){const o=ordenObj(id,i),d=DOCS[i];const c=d.top.find(t=>
     h=`<div class="orden incid" style="margin-bottom:10px"><div class="oc-top"><span class="oc-num">⚠ Incidencia nueva</span><span class="chip c-rev">de la orden ${esc(n.origen)}</span></div><div class="oc-cli">${esc(n.cliente||'(sin nombre)')}</div><div class="oc-m">${esc(n.tienda)}${n.pedido?' · pedido '+esc(n.pedido):''}</div>
     <div class="avisos" style="margin-top:8px;background:#fff7ed;border-color:#fed7aa;color:#7c2d12">Al registrar la entrada se creará una <b>orden nueva de incidencia</b> con los datos del cliente (nombre, dirección, teléfonos), la tienda y los montadores de la orden ${esc(n.origen)}, enlazada en su Historial.
     Llevará las líneas de este albarán <b>ya recibidas</b>, así que saldrá en <b>Planificar montajes</b> para darle cita. La orden ${esc(n.origen)} no cambia: solo queda marcada «con incidencia».</div>
-    <div class="campo" style="margin-top:8px"><label>¿Qué ha pasado? (opcional, se apunta en las observaciones de la orden nueva)</label><input value="${esc(n.motivo||'')}" placeholder="Por ejemplo: el espejo llegó roto al entregarlo; el fabricante lo repone" onchange="ST[${i}].nueva.motivo=this.value"></div>`;}
+    ${n.articulo?`<div style="margin-top:8px"><b>Artículo afectado:</b> ${esc(n.articulo)} <button class="sec2 peq" onclick="nueva('incidencia',${n.origen})" title="La incidencia es de la orden entera, no de un artículo">quitar</button></div>`:''}
+    <div class="campo" style="margin-top:8px"><label>¿Qué ha pasado? (lo verá la tienda, que puede aceptarlo o modificarlo)</label><input value="${esc(n.motivo||'')}" placeholder="Por ejemplo: el espejo llegó roto al entregarlo; el fabricante lo repone" onchange="ST[${i}].nueva.motivo=this.value;ST[${i}].nueva.motivoAuto=false"></div>`;
+    const ab=incidAbiertas(or);
+    if(ab.length)h+=`<div class="oc-abierta"><b>⚠ Este cliente ya tiene ${ab.length>1?ab.length+' incidencias abiertas':'una incidencia abierta'}.</b> Si esta mercancía es para la misma incidencia (aunque sea de otro fabricante), añádela a ella en vez de crear otra:`+
+      ab.map(x=>`<div class="oc-art"><div><b>Orden ${x.i}</b> ${chipEst(x)}<div class="oc-m">Lleva: ${esc(llevaTxt(x))}</div></div><button class="peq" onclick="anadeAIncidencia(${x.i})">➕ Añadir a la incidencia ${x.i}</button></div>`).join('')+`</div>`;}
   else if(id==='NUEVA'){const T=d.grupo?refsGrupo(d.grupo):[...new Set(ORD.map(x=>x.t).filter(Boolean))].slice(0,60);
     h+=`<div class="avisos" style="margin-top:8px;background:#f5f3ff;border-color:#ddd6fe;color:#4c1d95">${n.tipo==='incidencia'?'Entrará como incidencia vinculada a la orden '+n.origen+'.':'La tienda aún no nos ha pasado el pedido del cliente: esta orden se creará con los datos que pongas aquí (los que falten quedan en blanco) y con una <b>línea de importes</b> vacía para rellenar.'}</div>`;
     h+=`<div class="grid" style="margin-top:10px"><div class="campo"><label>Tienda</label><select onchange="ST[${i}].nueva.tienda=this.value;pinta()"><option value="">— elegir —</option>${T.map(t=>`<option ${n.tienda==t?'selected':''}>${esc(t)}</option>`).join('')}</select></div><div class="campo"><label>Cliente final</label><input value="${esc(n.cliente)}" onchange="ST[${i}].nueva.cliente=this.value;pinta()"></div><div class="campo"><label>Nº pedido de la tienda</label><input value="${esc(n.pedido)}" onchange="ST[${i}].nueva.pedido=this.value;pinta()"></div><div class="campo"><label>Tipo de orden</label><select onchange="ST[${i}].nueva.tipo_orden=this.value"><option value="1" ${n.tipo_orden==1?'selected':''}>1 · se factura a la tienda</option><option value="2" ${n.tipo_orden==2?'selected':''}>2 · al fabricante</option><option value="3" ${n.tipo_orden==3?'selected':''}>3 · a un vendedor</option></select></div><div class="campo"><label>Teléfono</label><input value="${esc(n.telefono)}" onchange="ST[${i}].nueva.telefono=this.value"></div><div class="campo"><label>Domicilio</label><input value="${esc(n.domicilio)}" onchange="ST[${i}].nueva.domicilio=this.value"></div><div class="campo"><label>Localidad</label><input value="${esc(n.localidad)}" onchange="ST[${i}].nueva.localidad=this.value"></div></div><div class="avisos" style="margin-top:8px">Lo que no sepas, déjalo en blanco. Después, en pedidos.html, usa «Completar con pedido de la tienda» para que la IA rellene el resto y añada las líneas que falten.</div>`;}
   else if(c)h+=porHTML(c.why);
+  if(id!=='NUEVA'&&o.e==='incidencia'){const ia=ST[i].incAdd&&String(ST[i].incAdd.id)===String(o.i)?ST[i].incAdd.texto:'';
+    h+=`<div class="avisos" style="margin-top:8px;background:#fff7ed;border-color:#fed7aa;color:#7c2d12">Es una <b>incidencia abierta</b>${o.ant?' de la orden '+esc(o.ant):''} (lleva: ${esc(llevaTxt(o))}). La mercancía de este albarán se añade a ella; si es de otro fabricante, como línea nueva.</div>
+    <div class="campo" style="margin-top:6px"><label>¿Qué es esta mercancía? (opcional; se añade a «Qué ha pasado», que ve la tienda)</label><input value="${esc(ia)}" placeholder="Por ejemplo: también se repone el cristal de la vitrina" onchange="ST[${i}].incAdd={id:${o.i},texto:this.value}"></div>`;}
   if(o.e==='recepcionado_total')h+=`<div class="avisos" style="margin-top:8px">Esta orden ya figura como <b>Recep. total</b>: si llegan más cosas, añádelas como línea nueva o incidencia.</div>`;
   h+=`<div class="acciones">${id!=='NUEVA'?`<button class="sec2 peq" onclick="verOrden(${o.i})">👁 Ver orden</button>`:''}<button class="sec2 peq" onclick="quita('${id}')">✕ Quitar esta orden</button></div></div>`;return h;}
 
@@ -284,6 +317,7 @@ function pintaPanel(){
   // La más parecida, arriba y sola; el resto de posibles, plegadas tras un botón (petición de Arturo, 06-12-2026)
   if(!s.ords.length&&(d.cls==='sin orden'||d.cls==='dudoso'||!otras.length))h+=`<div class="vacio"><b>${d.cls==='sin orden'||!otras.length?'No hay ninguna orden con este número ni este cliente.':'Solo hay órdenes poco parecidas: compruébala bien antes de usarla.'}</b> ${d.cls==='sin orden'||!otras.length?'Si es un pedido nuevo, crea una orden nueva. Si es una reposición de algo ya entregado (algo roto, una pieza que faltaba…), busca su orden con 🔍 Buscar otra orden y pulsa ⚠ Crear incidencia de esta orden.':''}</div>`;
   if(!s.ords.length&&otras.length)h+=`<div class="oc-sug">La más parecida</div>`+candHTML(ORDM[otras[0].id],otras[0],true);
+  h+=montadasHTML();   // artículos ya montados de este fabricante con esta referencia → incidencia de ese artículo
   const resto=s.ords.length?otras:otras.slice(1);
   h+=`<div class="acciones oc-pie">${resto.length?`<button class="sec2" onclick="ST[cur].verOtras=!ST[cur].verOtras;pintaPanel()">${s.verOtras?'▴ Ocultar las otras posibles':'▾ Ver otras '+resto.length+' posible'+(resto.length>1?'s':'')}</button>${tie&&!s.verOtras?'<span class="chip c-rev" title="Hay otra orden con un porcentaje parecido: ábrela y compara">⚠ hay otra parecida</span>':''}`:''}<span style="flex:1"></span><button class="sec2" onclick="ST[cur].buscar=!ST[cur].buscar;pinta()">🔍 Buscar otra orden</button>${!s.ords.includes('NUEVA')?'<button class="sec2" onclick="nueva(\'orden\')">➕ Orden nueva</button>':''}</div>`;
   if(resto.length&&s.verOtras)h+=`<div class="oc-otras">${resto.map(t=>candHTML(ORDM[t.id],t)).join('')}</div>`;
@@ -419,7 +453,7 @@ function addLinea(k){const s=ST[cur],d=DOCS[cur],l=d.lineas[k];
 function quita(id){const s=ST[cur];id=String(id);s.ords=s.ords.filter(x=>String(x)!==id);s.grupos=s.grupos.filter(g=>!g.o.some(k=>k.startsWith(id+'#')));s.extra=s.extra.filter(e=>String(e.oid)!==id);pinta();}
 function usa(id){if(!okTienda(ORDM[id],cur))return toast('Ese albarán es de '+DOCS[cur].grupo+': no puede ir a una orden de otra tienda.');if(bloq(ORDM[id]))return toast('Esa orden ya está montada: solo admite incidencias.');const s=ST[cur];s.ords=[id];s.verOtras=false;s.extra=[];s.grupos=autoGrupos(cur);s.buscar=false;s.sel={a:[],o:[]};pinta();toast('Orden elegida. Revisa el casado de líneas.');}
 function anade(id){if(!okTienda(ORDM[id],cur))return toast('Ese albarán es de '+DOCS[cur].grupo+': no puede ir a una orden de otra tienda.');if(bloq(ORDM[id]))return toast('Esa orden ya está montada: solo admite incidencias.');const s=ST[cur];if(!s.ords.includes(id))s.ords.push(id);const aut=autoGrupos(cur);aut.forEach(g=>{if(g.o.some(k=>k.startsWith(id+'#'))&&!g.a.some(x=>s.grupos.some(h=>h.a.includes(x))))s.grupos.push(g);});s.buscar=false;pinta();}
-function nueva(tipo,origen){
+function nueva(tipo,origen,linea){
   const s=ST[cur];if(s.ords.includes('NUEVA'))return;
   const d=DOCS[cur],n=s.nueva;
   /* Incidencia (06-12-2026): llega mercancía para una orden YA ENTREGADA (p. ej. un espejo que se rompió y el fabricante repone).
@@ -427,7 +461,11 @@ function nueva(tipo,origen){
      (traspasar_a_incidencia sin líneas, enlazada en el Historial) y con las líneas de este albarán, que quedan recibidas. */
   if(tipo==='incidencia'){const o=ORDM[origen];if(!o)return;
     if(!okTienda(o,cur))return toast('Ese albarán es de '+d.grupo+': no puede ir a una orden de otra tienda.');
-    Object.assign(n,{tipo:'incidencia',origen:o.i,origenAnyo:o.a,tienda:o.t,cliente:o.c,pedido:o.p,motivo:n.motivo||''});
+    // incidencia de UN artículo concreto (la orden puede llevar mercancía de varios fabricantes)
+    const art=linea!=null?o.l.find(l=>l[4]===linea):null;
+    const artTxt=art?(art[1]+'× '+art[0]+(art[3]?' ('+art[3]+')':'')):'';
+    Object.assign(n,{tipo:'incidencia',origen:o.i,origenAnyo:o.a,tienda:o.t,cliente:o.c,pedido:o.p,articulo:artTxt,
+      motivo:(n.motivo&&n.origen===o.i&&!n.motivoAuto)?n.motivo:(artTxt?'Reposición de '+artTxt+'.':''),motivoAuto:!!artTxt});
     s.ords=['NUEVA'];s.extra=[];s.grupos=[];s.buscar=false;s.verOtras=false;s.sel={a:[],o:[]};
     autoGrupos(cur).forEach(g=>{if(g.o.some(k=>k.startsWith('NUEVA#')))s.grupos.push(g);});
     pinta();return toast('Incidencia de la orden '+o.i+': se creará al registrar la entrada.');}
@@ -488,7 +526,7 @@ async function creaOrdenNueva(){
     try{await client.rpc("guardar_incidencia_oficina",{p_anyo:anyo,p_orden:orden,p_que_paso:mot||('Reposición recibida del fabricante ('+(d.fabricante||'')+', albarán '+(val(cur,'num_albaran')||'')+').')});}catch(_){}
     if(u.error)toast('La incidencia '+anyo+'/'+orden+' se creó, pero no se guardó la nota: '+u.error.message);
     const oo=ORDM[n.origen];if(oo)oo.ci=true;}
-  const no={i:orden,a:anyo,tid:ref.tid,t:n.tienda,c:n.cliente||'',p:n.pedido||'',e:inc?'incidencia':'en_proceso',d:new Date().toISOString().slice(0,10),l:lin};
+  const no={i:orden,a:anyo,tid:ref.tid,t:n.tienda,c:n.cliente||'',p:n.pedido||'',e:inc?'incidencia':'en_proceso',d:new Date().toISOString().slice(0,10),ant:inc?n.origenAnyo+'/'+n.origen:'',l:lin};
   no._nums=nums(no.p);no._toks=ntoks(no.c+' '+no.p);no._tset=tk(no.t);no._ltoks=ntoks('');no._fabs=new Set();
   ORD.push(no);ORDM[orden]=no;
   s.extra=s.extra.filter(e=>e.oid!=="NUEVA");
@@ -530,7 +568,7 @@ async function cargarOrdenes(){
   if(CARGA.ordenes)return;
   estTxt('Cargando órdenes recientes (solo la primera vez)…');
   const desde=new Date();desde.setMonth(desde.getMonth()-9);const ds=desde.toISOString().slice(0,10);
-  const ords=await paginar(()=>client.from("ordenes").select("anyo,orden,estado,nombre_cli,num_pedido,proveedor,tienda_id,fecha_creacion").gte("fecha_creacion",ds).order("anyo").order("orden"));
+  const ords=await paginar(()=>client.from("ordenes").select("anyo,orden,estado,nombre_cli,num_pedido,proveedor,tienda_id,fecha_creacion,fecha_montaje,anyo_ant,orden_ant").gte("fecha_creacion",ds).order("anyo").order("orden"));
   const tiendas=await paginar(()=>client.from("tiendas").select("id,nombre"));
   const fabs=await paginar(()=>client.from("fabricantes").select("codigo,nombre"));
   const minPorAnyo={};ords.forEach(o=>{if(!(o.anyo in minPorAnyo)||o.orden<minPorAnyo[o.anyo])minPorAnyo[o.anyo]=o.orden;});
@@ -539,7 +577,7 @@ async function cargarOrdenes(){
   const tN={};tiendas.forEach(t=>tN[t.id]=t.nombre);const fN={};fabs.forEach(f=>fN[f.codigo]=f.nombre);
   const porOrd={};lins.forEach(l=>{(porOrd[l.anyo+"/"+l.orden]=porOrd[l.anyo+"/"+l.orden]||[]).push(l);});
   ORD=ords.map(o=>{const ls=porOrd[o.anyo+"/"+o.orden]||[];const t=tN[o.tienda_id]||'';
-    const x={i:o.orden,a:o.anyo,tid:o.tienda_id,t,c:o.nombre_cli||'',p:o.num_pedido||'',e:o.estado||'',d:(o.fecha_creacion||'').slice(0,10),
+    const x={i:o.orden,a:o.anyo,tid:o.tienda_id,t,c:o.nombre_cli||'',p:o.num_pedido||'',e:o.estado||'',d:(o.fecha_creacion||'').slice(0,10),fm:(o.fecha_montaje||'').slice(0,10),ant:o.orden_ant?o.anyo_ant+'/'+o.orden_ant:'',
       l:ls.map(l=>[l.descripcion||l.articulo||'',l.cantidad||1,l.recibido==='S'?'S':'',fN[l.proveedor]||'',l.linea,l.articulo,l.proveedor])};
     x._nums=nums(o.num_pedido);x._toks=ntoks((o.nombre_cli||'')+' '+(o.num_pedido||''));x._tset=tk(t);x._ltoks=ntoks(ls.map(l=>l.descripcion).join(' '));
     x._fabs=new Set([fN[o.proveedor]||'',...x.l.map(l=>l[3])].map(norm).filter(Boolean));return x;});
@@ -713,6 +751,9 @@ async function confirma(){
   await client.from("albaranes_lecturas").update(up).eq("id",d.id);
   confirmando=false;
   if(errs.length){alert('Hubo problemas:\n\n'+errs.join('\n')+'\n\nRevísalo en Consulta almacén antes de repetir.');pinta();return;}
+  if(s.incAdd&&String(s.incAdd.texto||'').trim()&&s.ords.map(String).includes(String(s.incAdd.id))){   // se añade a «qué ha pasado» de la incidencia abierta (SQL 160)
+    try{const ia=ORDM[s.incAdd.id];const q=await client.from("incidencias_orden").select("que_paso").eq("anyo",ia.a).eq("orden",ia.i).maybeSingle();
+      const prev=(q.data&&q.data.que_paso)||'';await client.rpc("guardar_incidencia_oficina",{p_anyo:ia.a,p_orden:ia.i,p_que_paso:(prev?prev+'\n':'')+'+ '+s.incAdd.texto.trim()});}catch(_){}}
   s.hecho=true;toast('Entrada registrada: '+ops.length+' línea(s) marcadas como recibidas.');siguiente();
 }
 async function iniciar(){

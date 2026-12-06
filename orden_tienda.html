@@ -165,12 +165,15 @@ async function pintarIncidencia(o, lineas) {
   INC = { o, lineas, montada };
   try {
     if (o.orden_ant) {   // esta orden ES una incidencia
-      const [io, ca] = await Promise.all([
+      const [io, ca, lo] = await Promise.all([
         client.from("incidencias_orden").select("que_paso, reponer, abierta_por_tienda, creado_quien, creado_at, aceptada_at, aceptada_quien").eq("anyo", o.anyo).eq("orden", o.orden).maybeSingle(),
-        client.from("incidencias_orden_cambios").select("accion, de_tienda, quien, cuando, antes, ahora").eq("anyo", o.anyo).eq("orden", o.orden).order("cuando")
+        client.from("incidencias_orden_cambios").select("accion, de_tienda, quien, cuando, antes, ahora").eq("anyo", o.anyo).eq("orden", o.orden).order("cuando"),
+        client.from("linorden").select("linea, tipolinea, descripcion, cantidad").eq("anyo", o.anyo_ant).eq("orden", o.orden_ant).order("linea")   // artículos del pedido entregado
       ]);
       if (io.error && /does not exist|relation/.test(io.error.message)) { box.innerHTML = ""; return; }   // sin el SQL 160
       INC.io = io.data || {}; INC.log = ca.data || [];
+      const ya = new Set(lineas.map(l => String(l.descripcion || "").trim().toUpperCase()));
+      INC.orig = (lo.data || []).filter(l => (l.tipolinea == null || l.tipolinea === 1) && !ya.has(String(l.descripcion || "").trim().toUpperCase()));
       pintarIncidenciaPropia();
     } else if (montada) {   // orden entregada: ¿abrir incidencia?
       const r = await client.rpc("incidencia_abierta_de", { p_anyo: o.anyo, p_orden: o.orden });
@@ -216,7 +219,9 @@ function pintarIncidenciaPropia(editar) {
     '<div style="font-weight:600;margin-top:10px">Qué ha pasado</div>';
   if (editar) {
     h += '<textarea id="inc_txt" rows="3">' + esc(io.que_paso || "") + '</textarea>' +
-      '<div style="font-weight:600;margin:10px 0 2px">¿Falta algún artículo? (opcional; lo que ya está en la orden no se cambia)</div><div id="inc_nuevas"></div>' +
+      ((INC.orig || []).length ? '<div style="font-weight:600;margin:10px 0 2px">¿Hay más artículos del pedido entregado con problema? (de cualquier fabricante)</div>' +
+        INC.orig.map(l => '<label class="op"><input type="checkbox" class="inc_orig" value="' + l.linea + '"> ' + (l.cantidad ?? "") + ' × ' + esc(l.descripcion) + '</label>').join("") : "") +
+      '<div style="font-weight:600;margin:10px 0 2px">¿Falta algún otro artículo? (opcional; lo que ya está en la orden no se cambia)</div><div id="inc_nuevas"></div>' +
       '<button style="margin-top:4px" onclick="otraLineaInc()">➕ Añadir artículo</button>' +
       '<div style="margin-top:12px;display:flex;gap:8px;flex-wrap:wrap"><button class="nar" id="inc_guardar" onclick="responderIncidencia(\'modificar\')">💾 Guardar el cambio</button><button onclick="pintarIncidenciaPropia()">Cancelar</button></div>';
   } else {
@@ -238,7 +243,8 @@ async function responderIncidencia(accion) {
   const args = { p_anyo: o.anyo, p_orden: o.orden, p_accion: accion };
   if (accion === "modificar") {
     args.p_que_paso = document.getElementById("inc_txt").value.trim();
-    args.p_lineas = [...document.querySelectorAll("#inc_nuevas > div")].map(d => ({ descripcion: d.querySelector(".inc_n_d").value.trim(), cantidad: d.querySelector(".inc_n_c").value })).filter(x => x.descripcion);
+    args.p_lineas = [...document.querySelectorAll(".inc_orig:checked")].map(x => ({ linea_origen: +x.value }))
+      .concat([...document.querySelectorAll("#inc_nuevas > div")].map(d => ({ descripcion: d.querySelector(".inc_n_d").value.trim(), cantidad: d.querySelector(".inc_n_c").value })).filter(x => x.descripcion));
     if (!args.p_que_paso) { alert("Escribe qué ha pasado."); return; }
   } else if (!confirm("¿Confirmas que la incidencia es correcta tal como está? Quedará registrado con tu nombre y la fecha.")) return;
   const { error } = await client.rpc("responder_incidencia_tienda", args);
