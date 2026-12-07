@@ -195,6 +195,31 @@ tr.fila.urgente > td:first-child{box-shadow:inset 4px 0 0 #f59e0b;}
 .urgentes.e48{border-color:#93c5fd;background:#f8fbff;} .urgentes.e48 .urg-cab{color:#1e3a8a;}
 tr.fila.e48 > td:first-child{box-shadow:inset 4px 0 0 #3b82f6;}
 .tarjeta.t-e48{border-color:#3b82f6;background:#eff6ff;} .tarjeta.t-e48 .n{color:#1d4ed8;}
+/* 🗓 Propuesta de rutas por zonas (07-12-2026) */
+#ventana.ancha{width:min(1180px,97vw);}
+.pr-cfg{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:flex-end;background:#f8fafc;border:1px solid #e2e8f0;border-radius:8px;padding:8px 10px;margin:8px 0 12px;font-size:12.5px;}
+.pr-cfg label{display:flex;flex-direction:column;gap:2px;color:#475569;font-weight:600;} .pr-cfg input{width:78px;padding:4px 6px;font-size:13px;}
+.pr-dia{margin:14px 0 6px;font-weight:800;color:#1e3a8a;font-size:15px;border-bottom:2px solid #dbeafe;padding-bottom:3px;}
+.pr-eqs{display:grid;grid-template-columns:repeat(auto-fill,minmax(330px,1fr));gap:10px;}
+.pr-eq{border:1px solid #cbd5e1;border-radius:9px;padding:8px 10px;background:#fff;} .pr-eq.off{opacity:.45;}
+.pr-eq .cab{display:flex;gap:8px;align-items:center;font-weight:700;} .pr-eq .cab .z{font-weight:500;color:#475569;font-size:12.5px;}
+.pr-bloque{margin-top:6px;border-radius:7px;padding:5px 7px;} .pr-bloque.m{background:#eff6ff;} .pr-bloque.t{background:#fff7ed;} .pr-bloque.d{background:#f5f3ff;}
+.pr-bloque .tt{font-size:11.5px;font-weight:800;text-transform:uppercase;letter-spacing:.03em;color:#475569;}
+.pr-it{display:flex;gap:6px;align-items:baseline;font-size:13px;padding:2px 0;} .pr-it .h{font-weight:700;color:#1e3a8a;min-width:42px;}
+.pr-it .x{margin-left:auto;background:none;border:0;color:#94a3b8;cursor:pointer;padding:0 2px;font-size:13px;} .pr-it .x:hover{color:#dc2626;}
+.pr-tam{font-size:10.5px;font-weight:800;border-radius:8px;padding:0 6px;white-space:nowrap;}
+.pr-tam.muy{background:#ede9fe;color:#5b21b6;} .pr-tam.grande{background:#dbeafe;color:#1e40af;} .pr-tam.medio{background:#e2e8f0;color:#334155;} .pr-tam.reparto{background:#ffedd5;color:#9a3412;} .pr-tam.sin{background:#fef3c7;color:#92400e;}
+.pr-pie{font-size:12px;color:#64748b;margin-top:5px;}
+.pr-fuera{margin-top:14px;font-size:13px;} .pr-fuera summary{cursor:pointer;font-weight:700;}
+.pr-viaje{font-size:11px;color:#64748b;padding:1px 0 0 48px;} .pr-viaje::before{content:"↓ ";}
+.pr-it.pasa{color:#b91c1c;} .pr-it.pasa .h{color:#b91c1c;} .pr-it .nuevo{font-size:10.5px;font-weight:800;color:#047857;}
+.pr-mapa-cab{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:4px 0 6px;font-size:12.5px;}
+.pr-mapa-cab .chip{border:1px solid #cbd5e1;background:#fff;border-radius:14px;padding:2px 10px;cursor:pointer;font-size:12.5px;} .pr-mapa-cab .chip.on{background:#1e3a8a;color:#fff;border-color:#1e3a8a;}
+.pr-ley{display:inline-flex;align-items:center;gap:4px;margin-left:6px;} .pr-ley i{display:inline-block;width:14px;height:4px;border-radius:2px;}
+#pr_mapa{height:380px;border:1px solid #cbd5e1;border-radius:9px;margin-bottom:6px;}
+.pr-num span{display:flex;align-items:center;justify-content:center;width:22px;height:22px;border-radius:50%;color:#fff;font-weight:800;font-size:12px;border:2px solid #fff;box-shadow:0 1px 3px rgba(0,0,0,.4);}
+.pr-anadir{margin-top:6px;width:100%;font-size:12.5px;padding:3px 4px;}
+.pr-pop button{display:block;margin:3px 0;font-size:12px;padding:3px 8px;}
 .etq-urg{display:inline-block;background:#f59e0b;color:#451a03;font-size:10.5px;font-weight:800;border-radius:9px;padding:1px 7px;white-space:nowrap;}
 .ordag.urg{outline:2px solid #f59e0b;outline-offset:-1px;background:#fef3c7;}
 /* 🧭 lista de ruta (mapa de zonas) */
@@ -305,6 +330,7 @@ svg text{font-family:inherit;}
   <label>Tienda <select id="f_tienda" onchange="pintar()"><option value="">Todas</option></select></label>
   <label>Recibidas <select id="f_meses" onchange="rellenarFiltros();pintar();situarEnMapa()"><option value="3">últimos 3 meses</option><option value="6" selected>últimos 6 meses</option><option value="12">último año</option><option value="0">todas (incluye antiguas)</option><option value="-6">solo antiguas (más de 6 meses)</option><option value="-12">solo antiguas (más de 1 año)</option></select></label>
   <button class="secondary peq" id="b_mas" onclick="document.querySelector('.barra').classList.toggle('mas')" title="Orden de la lista, sin tiempo de montaje y sacadas">Más filtros <span id="n_mas"></span> ▾</button>
+  <button class="peq" onclick="abrirPropuesta()" title="Reparte las órdenes sin agendar entre los equipos y los próximos días, por zonas: grandes por la mañana, muy grandes todo el día, repartos por la tarde">🗓 Propuesta de rutas</button>
   <label class="extra">Orden <select id="f_orden" onchange="pintar()"><option value="dist">Por cercanía a la nave</option><option value="espera">Por días esperando</option></select></label>
   <label class="extra"><input type="checkbox" id="solo_sin" onchange="pintar()"> Solo sin tiempo de montaje</label>
   <label class="extra" title="Órdenes que se sacaron de la lista porque no se van a montar"><input type="checkbox" id="ver_sacadas" onchange="marcadas.clear();pintar()"> Ver las sacadas de la lista <span id="n_sacadas"></span></label>
@@ -384,7 +410,7 @@ const capFrase = s => { s = String(s || "").trim().toLowerCase(); return s ? s[0
 const lsGet = k => { try { return JSON.parse(localStorage.getItem(k)); } catch (e) { return null; } };
 const lsSet = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} };
 function toast(t){ const el = document.getElementById("toast"); el.textContent = t; el.style.display = "block"; clearTimeout(el._t); el._t = setTimeout(() => el.style.display = "none", 5000); }
-function cerrarVentana(){ document.getElementById("fondo").style.display = document.getElementById("ventana").style.display = "none"; if (colaAviso) terminarCola(); }
+function cerrarVentana(){ document.getElementById("ventana").classList.remove("ancha"); document.getElementById("fondo").style.display = document.getElementById("ventana").style.display = "none"; if (colaAviso) terminarCola(); }
 function abrirVentana(html){ const v = document.getElementById("ventana"); v.innerHTML = '<button class="secondary bt-cerrar-v" onclick="cerrarVentana()" title="Cerrar (tecla Esc)">✕ Cerrar</button>' + html; document.getElementById("fondo").style.display = v.style.display = "block"; v.scrollTop = 0; }
 document.addEventListener("keydown", ev => { if (ev.key === "Escape" && document.getElementById("ventana").style.display === "block") cerrarVentana(); });
 async function logout(){ await client.auth.signOut(); location.href = "login.html"; }
@@ -2187,6 +2213,285 @@ async function recalcular(aMano){
 function recalculoAutomatico(){
   const t = cfg.tiempos_recalculados_at ? new Date(cfg.tiempos_recalculados_at) : null;
   if (!t || Date.now() - t > 12 * 3600e3) recalcular(false);
+}
+
+/* ======================= 🗓 Propuesta de rutas por zonas (Arturo, 07-12-2026) =======================
+   Reparte las órdenes «Sin agendar» que se ven con los filtros entre los equipos activos y los próximos días laborables:
+   · muy grandes (≥ prCfg.muy min) → un equipo TODO EL DÍA (solo días que el equipo tiene libres);
+   · grandes (≥ prCfg.grande min) → por la MAÑANA; repartos (≤ prCfg.reparto min) → por la TARDE; medianas → donde quepan (antes la mañana);
+   · cada equipo y día se centra en UNA zona (zonaDe) + lo que esté a ≤ 12 km; primero urgentes, 24h–48h y las que más esperan.
+   Solo es una propuesta en pantalla: nada se guarda hasta «📅 Proponer» (proponer_cita = cita «Propuesta», que no toca la orden).
+   La clasificación sale del tiempo de montaje (tiempoOrden): en las órdenes no hay marca de «reparto». Sin SQL. */
+const PR_DEF = { reparto: 45, grande: 120, muy: 300, finM: "14:00", iniT: "15:00", finT: "19:00", dias: 5, radio: 12, margen: 10 };
+let prCfg = { ...PR_DEF, ...(lsGet("almma_prop_rutas") || {}) }, prop = null, prDesde = null, prTrabajando = false;
+const PR_TAM = { muy: "🏢 Muy grande", grande: "🏗 Grande", medio: "Mediano", reparto: "🚚 Reparto", sin: "⏱ Sin tiempo" };
+function tamOrden(o){
+  const T = tiempoOrden(o);
+  if (T.t == null) return { tipo: "sin", t: Math.max(T.parcial || 0, 60) };   // sin tiempo completo: como mediana de al menos 1 h
+  const t = T.t;
+  return { tipo: t >= prCfg.muy ? "muy" : t >= prCfg.grande ? "grande" : t <= prCfg.reparto ? "reparto" : "medio", t };
+}
+const prPrioridad = o => (urgentes[o.n] ? 0 : ent2448[o.n] ? 1 : 2);
+const prOrdenar = (a, b) => prPrioridad(a) - prPrioridad(b) || String(a.ultRec || "9999").localeCompare(String(b.ultRec || "9999"));
+function calcularPropuesta(){
+  const viaje = (a, b) => prTramo(a, b).min;   // km a la velocidad de Ajustes + margen entre paradas
+  const salida = minHora(cfg.hora_salida) ?? 480, finM = minHora(prCfg.finM) ?? 840, iniT = minHora(prCfg.iniT) ?? 900, finT = minHora(prCfg.finT) ?? 1140;
+  const fuera = [];
+  let pool = pendientesVisibles().filter(o => rutaLibre(o)).map(o => ({ o, pos: posRuta(o), z: zonaDe(o), ...tamOrden(o) }));
+  pool.filter(x => !x.pos).forEach(x => fuera.push({ ...x, motivo: "sin situar en el mapa (población desconocida)" }));
+  pool = pool.filter(x => x.pos).sort((a, b) => prOrdenar(a.o, b.o));
+  const nd = Math.max(1, Math.min(15, +prCfg.dias || 5)), dias = laborables(prDesde, nd + 20).filter(f => !festivos[f]).slice(0, nd);   // los festivos no cuentan
+  const slots = [];
+  for (const f of dias) for (const e of eqActivos()) {
+    if (diaNoVale(e.id, f)) continue;   // festivo o alguien del equipo fuera
+    const ya = (paradas[e.id + "|" + f] || []);
+    // lo que el equipo ya tiene ese día: su mañana / tarde empiezan cuando acaba lo que ya hay
+    let mIni = salida, tIni = iniT, ultM = null, ultT = null;
+    ya.forEach(s => { const h = minHora(s.hora), t = tiempoOrden(s.o).t || 60; if (h == null) return;
+      if (h < iniT) { if (h + t > mIni) { mIni = h + t; ultM = posOrden(s.o); } } else if (h + t > tIni) { tIni = h + t; ultT = posOrden(s.o); } });
+    slots.push({ f, e: e.id, ya: ya.length, mIni, tIni, ultM, ultT, man: [], tar: [], todo: null, z: null, on: true });
+  }
+  const quita = x => { pool = pool.filter(y => y !== x); };
+  // 1) muy grandes: un equipo todo el día (solo días que estén libres)
+  for (const x of pool.filter(x => x.tipo === "muy")) {
+    const s = slots.find(s => !s.ya && !s.todo && !s.man.length && !s.tar.length);
+    if (!s) { fuera.push({ ...x, motivo: "muy grande: no queda ningún día libre entero en esos días" }); quita(x); continue; }
+    s.todo = { ...x, h: aHora(prSube15(salida + viaje(NAVE(), x.pos))) }; s.z = x.z; quita(x);
+  }
+  // 2) resto de días: una zona por equipo y día
+  const llenar = (s, lista, desde, fin, pos0, tipos, cerca) => {
+    let reloj = desde, cur = pos0 || NAVE();
+    for (;;) {
+      const cand = pool.filter(x => tipos.includes(x.tipo) && cerca(x));
+      if (!cand.length) break;
+      cand.sort((a, b) => (kmAprox(cur, a.pos) ?? 999) - (kmAprox(cur, b.pos) ?? 999) || prOrdenar(a.o, b.o));
+      const x = cand.find(x => prSube15(reloj + viaje(cur, x.pos)) + x.t <= fin + 15);   // 15 min de margen
+      if (!x) break;
+      const llega = prSube15(reloj + viaje(cur, x.pos));
+      lista.push({ ...x, h: aHora(llega) }); quita(x);
+      reloj = llega + x.t; cur = x.pos;
+    }
+    return reloj;
+  };
+  for (const s of slots) {
+    if (s.todo || !pool.some(x => x.tipo !== "muy")) continue;
+    // la zona del día: la de la grande más prioritaria (si no hay grandes, la de la más prioritaria)
+    const semilla = pool.find(x => x.tipo === "grande" && x.t <= finM - s.mIni + 15) || pool.find(x => x.tipo !== "muy" && x.tipo !== "grande");
+    if (!semilla) continue;
+    s.z = semilla.z;
+    const centro = semilla.pos, enZona = r => x => x.z === s.z || (kmAprox(centro, x.pos) ?? 999) <= r;
+    const r1 = +prCfg.radio || 12;
+    // mañana: grandes y luego medianas; tarde: repartos y luego medianas (primero en la zona; si sobra sitio, un poco más lejos)
+    const finMan = llenar(s, s.man, s.mIni, finM, s.ultM, ["grande"], enZona(r1));
+    llenar(s, s.man, finMan, finM, s.man.length ? s.man[s.man.length - 1].pos : s.ultM, ["medio", "sin"], enZona(r1));
+    const posT = s.ultT || (s.man.length ? s.man[s.man.length - 1].pos : null);
+    const finTar = llenar(s, s.tar, s.tIni, finT, posT, ["reparto"], enZona(r1));
+    llenar(s, s.tar, finTar, finT, s.tar.length ? s.tar[s.tar.length - 1].pos : posT, ["reparto", "medio", "sin"], enZona(r1 * 2));
+    if (!s.man.length && !s.tar.length) s.z = null;
+  }
+  pool.forEach(x => fuera.push({ ...x, motivo: x.tipo === "grande" && x.t > finM - salida + 15 ? "grande: no cabe en una mañana" : "no cabe en esos días (amplía los días o pásalo a otra semana)" }));
+  prop = { slots, fuera, dias };
+  slots.forEach(prRehorar);
+  if (!dias.includes(prDiaMapa)) { prDiaMapa = dias[0]; prVista = null; }
+}
+// desplazamiento de una parada a la siguiente: línea recta × 1,3 a la velocidad de ⚙ Ajustes + el margen para aparcar, descargar y subir (prCfg.margen)
+function prTramo(a, b){ const km = a && b ? (kmAprox(a, b) || 0) : 0; return { km, min: km / Math.max(cfg.velocidad_kmh || 45, 10) * 60 + (a && b ? (+prCfg.margen || 0) : 0) }; }
+const prSube15 = m => Math.ceil(m / 15 - 1e-9) * 15;   // la llegada se redondea hacia ARRIBA al cuarto de hora: el viaje nunca se pierde
+// horas de un equipo y día otra vez (al añadir o quitar órdenes), con el viaje de cada parada a la siguiente; marca «pasa» lo que acaba después de su mañana / tarde
+function prRehorar(s){
+  const salida = minHora(cfg.hora_salida) ?? 480, finM = minHora(prCfg.finM) ?? 840, finT = minHora(prCfg.finT) ?? 1140, nave = NAVE();
+  let cur = s.ultM || nave, reloj = s.mIni, km = 0, vMin = 0;
+  const parada = (x, fin) => { const tr = prTramo(cur, x.pos), ll = prSube15(reloj + tr.min);
+    x.km = tr.km; x.vMin = Math.round(tr.min); x.desde = cur === nave ? "la nave" : "la anterior"; km += tr.km; vMin += tr.min;
+    x.h = aHora(ll); reloj = ll + x.t; x.fin = reloj; x.pasa = fin != null && reloj > fin + 15; cur = x.pos; };
+  if (s.todo) { reloj = salida; cur = nave; parada(s.todo, null); }
+  s.man.forEach(x => parada(x, finM));
+  if (s.tar.length) {   // la tarde empieza a su hora (o detrás de lo que el equipo ya tiene por la tarde)
+    if (s.ultT && s.tIni > reloj) cur = s.ultT;
+    reloj = Math.max(s.tIni, reloj);
+  }
+  s.tar.forEach(x => parada(x, finT));
+  const n = (s.todo ? 1 : 0) + s.man.length + s.tar.length, vuelta = n && cur && nave ? prTramo(cur, nave) : { km: 0, min: 0 };
+  s.km = Math.round(km + vuelta.km); s.viaje = Math.round(vMin + vuelta.min - (vuelta.min ? +prCfg.margen || 0 : 0)); s.vuelta = n ? reloj + vuelta.min - (vuelta.min ? +prCfg.margen || 0 : 0) : null;
+}
+// ➕ meter una orden de «Se quedan sin ruta» en un equipo y día: en su bloque (reparto → tarde; grande → mañana; mediana donde quepa) y en el hueco que menos km añade
+function prAnadir(fi, si){
+  const x = prop.fuera[fi], s = prop.slots[si]; if (!x || !s || !x.pos) return;
+  const finM = minHora(prCfg.finM) ?? 840;
+  const finMan = () => { const u = s.man[s.man.length - 1]; return u ? minHora(u.h) + u.t : s.mIni; };
+  const bloque = s.todo || x.tipo === "reparto" ? "tar" : (x.tipo === "grande" || x.tipo === "muy" || finMan() + x.t <= finM + 15) ? "man" : "tar";
+  const lista = s[bloque], ini = bloque === "man" ? (s.ultM || NAVE()) : (s.ultT || (s.man.length ? s.man[s.man.length - 1].pos : s.todo ? s.todo.pos : NAVE()));
+  const km = (a, b) => a && b ? (kmAprox(a, b) || 0) : 0;
+  let mejor = lista.length, coste = Infinity;
+  for (let i = 0; i <= lista.length; i++) {
+    const a = i ? lista[i - 1].pos : ini, b = lista[i] ? lista[i].pos : null;
+    const c = km(a, x.pos) + (b ? km(x.pos, b) - km(a, b) : 0);
+    if (c < coste) { coste = c; mejor = i; }
+  }
+  const { motivo, ...limpio } = x;
+  lista.splice(mejor, 0, { ...limpio, nuevo: true });
+  prop.fuera.splice(fi, 1);
+  if (!s.z) s.z = x.z;
+  s.on = true; prRehorar(s);
+  if (prMapa) prMapa.closePopup();
+  pintarPropuesta();
+}
+// candidatas para un equipo y día: las que se quedan sin ruta, las más cercanas a su recorrido primero
+function prCandidatas(s){
+  const its = [s.todo, ...s.man, ...s.tar].filter(Boolean).map(x => x.pos), ref = its.length ? its : [NAVE()].filter(Boolean);
+  return prop.fuera.map((x, fi) => ({ x, fi, km: x.pos && ref.length ? Math.min(...ref.map(p => kmAprox(p, x.pos) || 0)) : null }))
+    .filter(c => c.km != null).sort((a, b) => a.km - b.km).slice(0, 40);
+}
+const PR_COL = ["#2563eb", "#dc2626", "#16a34a", "#9333ea", "#ea580c", "#0891b2", "#be185d", "#65a30d"];
+const prColor = e => PR_COL[Math.max(0, eqActivos().findIndex(x => x.id === e)) % PR_COL.length];
+let prDiaMapa = null, prMapa = null, prVista = null;
+function prPopFuera(fis){
+  const ss = prop.slots.map((s, i) => [s, i]).filter(([s]) => s.f === prDiaMapa);
+  return '<div class="pr-pop">' + fis.map(fi => { const x = prop.fuera[fi];
+    return '<div style="margin-bottom:6px"><b>' + esc(x.o.n) + '</b> ' + esc(x.o.loc || "") + ' <span class="pr-tam ' + x.tipo + '">' + PR_TAM[x.tipo] + ' ' + hm(x.t) + ' h</span><br><span class="muted">' + esc(nomTienda(x.o.tiendaId)) + '</span>' +
+      (ss.length ? ss.map(([s, i]) => '<button onclick="prAnadir(' + fi + ',' + i + ')" style="border-left:5px solid ' + prColor(s.e) + '">➕ A la ruta de ' + esc(nomEq(s.e)) + '</button>').join("") : '<div class="muted">Ningún equipo ese día.</div>') + '</div>';
+  }).join("") + '</div>';
+}
+async function prPintarMapa(){
+  const div = document.getElementById("pr_mapa"); if (!div) return;
+  try { await cargarLeaflet(); } catch (err) { div.innerHTML = '<div class="muted" style="padding:12px;color:#b91c1c">' + esc(err.message) + '</div>'; return; }
+  if (!document.body.contains(div)) return;
+  if (prMapa) { try { prMapa.remove(); } catch (e) {} }
+  prMapa = L.map(div);
+  L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", { maxZoom: 18, attribution: "© OpenStreetMap" }).addTo(prMapa);
+  const nave = NAVE(), bounds = [];
+  if (nave) { L.circleMarker([nave.lat, nave.lon], { radius: 8, color: "#fff", weight: 2, fillColor: "#0f172a", fillOpacity: 1 }).bindTooltip("Nave (salida y vuelta)").addTo(prMapa); bounds.push([nave.lat, nave.lon]); }
+  // órdenes sin ruta, en gris (las que caen en el mismo sitio, juntas): al pincharlas se pueden meter en la ruta de un equipo
+  const grupos = {};
+  prop.fuera.forEach((x, fi) => { if (x.pos) (grupos[x.pos.lat.toFixed(4) + "," + x.pos.lon.toFixed(4)] ||= []).push(fi); });
+  Object.values(grupos).forEach(fis => { const p = prop.fuera[fis[0]].pos;
+    L.circleMarker([p.lat, p.lon], { radius: 6 + Math.min(fis.length, 4), color: "#fff", weight: 1.5, fillColor: "#9ca3af", fillOpacity: .95 })
+      .bindTooltip(fis.map(fi => prop.fuera[fi].o.n + " " + (prop.fuera[fi].o.loc || "")).slice(0, 6).join("<br>") + "<br><i>Sin ruta: pincha para añadirla</i>")
+      .bindPopup(() => prPopFuera(fis), { maxWidth: 280 }).addTo(prMapa);
+    bounds.push([p.lat, p.lon]); });
+  // el recorrido de cada equipo ese día: nave → paradas numeradas → nave
+  prop.slots.forEach(s => {
+    if (s.f !== prDiaMapa) return;
+    const its = [s.todo, ...s.man, ...s.tar].filter(Boolean); if (!its.length) return;
+    const col = prColor(s.e);
+    L.polyline([nave, ...its.map(x => x.pos), nave].filter(Boolean).map(q => [q.lat, q.lon]), { color: col, weight: 4, opacity: s.on ? .85 : .3, interactive: false }).addTo(prMapa);
+    its.forEach((x, k) => {
+      L.marker([x.pos.lat, x.pos.lon], { opacity: s.on ? 1 : .45, icon: L.divIcon({ className: "pr-num", html: '<span style="background:' + col + '">' + (k + 1) + '</span>', iconSize: [22, 22], iconAnchor: [11, 11] }) })
+        .bindTooltip("<b>" + esc(nomEq(s.e)) + "</b> · " + x.h + " · " + esc(x.o.n) + " " + esc(x.o.loc || "") + "<br>" + PR_TAM[x.tipo] + " " + hm(x.t) + " h" + (x.vMin != null ? "<br>🚐 " + Math.round(x.km) + " km · " + x.vMin + " min desde " + x.desde : "")).addTo(prMapa);
+      bounds.push([x.pos.lat, x.pos.lon]);
+    });
+  });
+  if (prVista) prMapa.setView(prVista.c, prVista.z);
+  else if (bounds.length > 1) prMapa.fitBounds(bounds, { padding: [25, 25] });
+  else prMapa.setView(bounds[0] || [39.47, -0.38], 10);
+  prMapa.on("moveend", () => { prVista = { c: prMapa.getCenter(), z: prMapa.getZoom() }; });
+}
+function abrirPropuesta(){
+  if (!eqActivos().length) { alert("No hay equipos activos. Dalos de alta en «👥 Equipos»."); return; }
+  if (!prDesde || prDesde <= HOY) prDesde = laborables(suma(HOY, 1), 20).find(f => !festivos[f]);
+  calcularPropuesta(); pintarPropuesta();
+}
+function prCambio(k, v){ prCfg[k] = v; lsSet("almma_prop_rutas", prCfg); calcularPropuesta(); pintarPropuesta(); }
+function prItem(x, si, bloque, i){
+  return (x.vMin != null ? '<div class="pr-viaje" title="Desplazamiento desde ' + x.desde + ': ' + Math.round(x.km) + ' km a ' + (cfg.velocidad_kmh || 45) + ' km/h + ' + (+prCfg.margen || 0) + ' min para aparcar y descargar">🚐 ' + Math.round(x.km) + ' km · ' + x.vMin + ' min desde ' + x.desde + '</div>' : "") +
+    '<div class="pr-it'+ (x.pasa ? ' pasa" title="Acaba después de la hora de fin de la ' + (bloque === "man" ? "mañana" : "tarde") : "") + '"><span class="h">' + x.h + (x.pasa ? " ⚠" : "") + '</span><span><a href="pedidos.html?anyo=' + x.o.anyo + '&orden=' + x.o.orden + '" target="_blank"><b>' + esc(x.o.n) + '</b></a> ' + etqUrg(x.o.n) + (x.nuevo ? '<span class="nuevo">➕ AÑADIDA</span> ' : "") +
+    esc(x.o.loc || "") + ' <span class="pr-tam ' + x.tipo + '">' + PR_TAM[x.tipo] + ' ' + hm(x.t) + ' h</span>' +
+    '<div class="muted" style="font-size:11.5px">' + esc((x.o.cli || "").split(" ").slice(0, 2).join(" ")) + ' · ' + esc(nomTienda(x.o.tiendaId)) + '</div></span>' +
+    '<button class="x" title="Quitar de la propuesta" onclick="prQuitar(' + si + ',\'' + bloque + '\',' + i + ')">✕</button></div>';
+}
+function prQuitar(si, bloque, i){
+  const s = prop.slots[si]; let x;
+  if (bloque === "todo") { x = s.todo; s.todo = null; } else x = s[bloque].splice(i, 1)[0];
+  if (x) { const { nuevo, pasa, ...limpio } = x; prop.fuera.unshift({ ...limpio, motivo: "quitada a mano" }); }
+  prRehorar(s); pintarPropuesta();
+}
+const prCitas = () => prop ? prop.slots.filter(s => s.on).reduce((n, s) => n + (s.todo ? 1 : 0) + s.man.length + s.tar.length, 0) : 0;
+function pintarPropuesta(){
+  const inp = (k, tipo, tit, extra) => '<label title="' + tit + '">' + extra + '<input type="' + tipo + '" value="' + esc(prCfg[k]) + '" onchange="prCambio(\'' + k + '\', this.value)"></label>';
+  let h = '<h2 style="margin:0 0 4px">🗓 Propuesta de rutas por zonas</h2>' +
+    '<div class="muted">Con las órdenes «Sin agendar» que ves ahora (respeta los filtros de la lista). <b>🏢 Muy grandes</b>: un equipo todo el día · <b>🏗 Grandes</b>: por la mañana · <b>🚚 Repartos</b>: por la tarde · medianas donde quepan. Cada equipo y día va a una zona. Nada se guarda hasta pulsar <b>📅 Proponer</b>.</div>' +
+    '<div class="pr-cfg">' +
+      '<label>Desde<input type="date" value="' + prDesde + '" min="' + suma(HOY, 1) + '" data-calendario="no" onchange="prDesde=this.value;calcularPropuesta();pintarPropuesta()" style="width:140px"></label>' +
+      inp("dias", "number", "Días laborables a planificar", "Días") +
+      inp("reparto", "number", "Hasta estos minutos de montaje = reparto (por la tarde)", "🚚 Reparto ≤ min") +
+      inp("grande", "number", "Desde estos minutos = grande (por la mañana)", "🏗 Grande ≥ min") +
+      inp("muy", "number", "Desde estos minutos = muy grande (todo el día)", "🏢 Muy grande ≥ min") +
+      inp("finM", "time", "Hasta qué hora es la mañana", "Mañana hasta") +
+      inp("iniT", "time", "Desde qué hora es la tarde", "Tarde desde") +
+      inp("finT", "time", "Hasta qué hora es la tarde", "Tarde hasta") +
+      inp("radio", "number", "Km alrededor de la zona del día que también se aceptan", "Radio km") +
+      inp("margen", "number", "Minutos que se suman en cada parada, además del viaje, para aparcar, descargar y subir", "🚐 Margen por parada (min)") +
+      '<span class="muted" style="align-self:center;font-weight:400">Viaje: km en línea recta × 1,3 a ' + (cfg.velocidad_kmh || 45) + ' km/h (⚙ Ajustes)</span>' +
+      '<button class="secondary peq" onclick="prCfg={...PR_DEF};lsSet(\'almma_prop_rutas\',prCfg);calcularPropuesta();pintarPropuesta()">Valores por defecto</button></div>';
+  // 🗺 mapa del día elegido con el recorrido de cada equipo
+  const ssMapa = prop.slots.filter(s => s.f === prDiaMapa && (s.todo || s.man.length || s.tar.length));
+  h += '<div class="pr-mapa-cab"><b>🗺 Mapa:</b>' + prop.dias.map(f => '<button class="chip' + (f === prDiaMapa ? " on" : "") + '" onclick="prDiaMapa=\'' + f + '\';prVista=null;pintarPropuesta()">' + fdia(f) + '</button>').join("") +
+    ssMapa.map(s => '<span class="pr-ley"><i style="background:' + prColor(s.e) + '"></i>' + esc(nomEq(s.e)) + '</span>').join("") +
+    '<span class="pr-ley"><i style="background:#9ca3af;height:10px;width:10px;border-radius:50%"></i>sin ruta (pincha para añadirla)</span></div><div id="pr_mapa"></div>';
+  const optSlots = prop.slots.map((s, i) => '<option value="' + i + '">' + fdia(s.f) + ' · ' + esc(nomEq(s.e)) + '</option>').join("");
+  for (const f of prop.dias) {
+    const ss = prop.slots.map((s, i) => [s, i]).filter(([s]) => s.f === f);
+    h += '<div class="pr-dia">' + fdia(f) + (festivos[f] ? ' · 🎉 ' + esc(festivos[f]) : "") + '</div>';
+    if (!ss.length) { h += '<div class="muted">Ningún equipo disponible ese día (festivo o ausencias).</div>'; continue; }
+    h += '<div class="pr-eqs">' + ss.map(([s, i]) => {
+      const n = (s.todo ? 1 : 0) + s.man.length + s.tar.length, mont = [s.todo, ...s.man, ...s.tar].filter(Boolean).reduce((a, x) => a + x.t, 0);
+      return '<div class="pr-eq ' + (s.on ? "" : "off") + '"><div class="cab"><input type="checkbox" ' + (s.on ? "checked" : "") + ' ' + (n ? "" : "disabled") + ' onchange="prop.slots[' + i + '].on=this.checked;pintarPropuesta()" title="Proponer este equipo y día">' +
+        esc(nomEq(s.e)) + (s.z ? ' <span class="z">· 📍 ' + esc(s.z) + '</span>' : "") + '</div>' +
+        (s.ya ? '<div class="pr-pie">Ya tiene ' + s.ya + ' montaje' + (s.ya > 1 ? "s" : "") + ' ese día: lo nuevo va en los huecos.</div>' : "") +
+        (s.todo ? '<div class="pr-bloque d"><div class="tt">Todo el día</div>' + prItem(s.todo, i, "todo", 0) + '</div>' : "") +
+        (s.man.length ? '<div class="pr-bloque m"><div class="tt">☀ Mañana</div>' + s.man.map((x, k) => prItem(x, i, "man", k)).join("") + '</div>' : "") +
+        (s.tar.length ? '<div class="pr-bloque t"><div class="tt">🌇 Tarde</div>' + s.tar.map((x, k) => prItem(x, i, "tar", k)).join("") + '</div>' : "") +
+        (n ? '<div class="pr-pie">' + n + ' cita' + (n > 1 ? "s" : "") + ' · ' + hm(mont) + ' h de montaje · 🚐 ' + (s.km || 0) + ' km, ' + hm(s.viaje || 0) + ' h de viaje' + (s.vuelta != null ? ' · vuelta a la nave ~' + aHora(prSube15(s.vuelta)) : "") + '</div>' : '<div class="pr-pie">Nada que proponer.</div>') +
+        ([s.todo, ...s.man, ...s.tar].some(x => x && x.pasa) ? '<div class="pr-pie" style="color:#b91c1c">⚠ Lo marcado en rojo acaba más tarde de la hora fijada: quita alguna o pásala a otro día.</div>' : "") +
+        (prop.fuera.some(x => x.pos) ? '<select class="pr-anadir" onchange="if(this.value!==\'\')prAnadir(+this.value,' + i + ')"><option value="">➕ Añadir otra orden a esta ruta…</option>' +
+          prCandidatas(s).map(c => '<option value="' + c.fi + '">' + esc(c.x.o.n) + ' · ' + esc(c.x.o.loc || "") + ' · ' + PR_TAM[c.x.tipo] + ' ' + hm(c.x.t) + ' h · a ' + Math.round(c.km) + ' km</option>').join("") + '</select>' : "") + '</div>';
+    }).join("") + '</div>';
+  }
+  if (prop.fuera.length) h += '<details class="pr-fuera"' + (prop.fuera.length <= 8 ? " open" : "") + '><summary>Se quedan sin ruta: ' + prop.fuera.length + '</summary>' +
+    prop.fuera.map((x, fi) => '<div class="pr-it"><span><a href="pedidos.html?anyo=' + x.o.anyo + '&orden=' + x.o.orden + '" target="_blank"><b>' + esc(x.o.n) + '</b></a> ' + esc(x.o.loc || "") +
+      ' <span class="pr-tam ' + x.tipo + '">' + PR_TAM[x.tipo] + ' ' + hm(x.t) + ' h</span> <span class="muted">— ' + esc(x.motivo) + '</span></span>' +
+      (x.pos && prop.slots.length ? '<select style="margin-left:auto;font-size:12px;padding:1px 3px" onchange="if(this.value!==\'\')prAnadir(' + fi + ',+this.value)"><option value="">➕ Añadir a…</option>' + optSlots + '</select>' : "") + '</div>').join("") + '</details>';
+  const nc = prCitas();
+  h += '<div class="fila2" style="margin-top:14px;display:flex;gap:8px;flex-wrap:wrap"><button ' + (nc && !prTrabajando ? "" : "disabled") + ' onclick="proponerPropuesta()">' + (prTrabajando ? "Proponiendo…" : "📅 Proponer las marcadas (" + nc + " cita" + (nc !== 1 ? "s" : "") + ")") + '</button>' +
+    '<button class="secondary" onclick="imprimirPropuesta()">🖨 Imprimir</button><button class="secondary" onclick="calcularPropuesta();pintarPropuesta()">🔄 Volver a calcular</button>' +
+    '<span class="muted" style="align-self:center">Quedan como «Propuesta» (no tocan la orden); después se avisa a cada cliente en 📲 Avisar y confirmar.</span></div>';
+  const v = document.getElementById("ventana"), st = v.style.display === "block" && v.classList.contains("ancha") ? v.scrollTop : 0;
+  abrirVentana(h); v.classList.add("ancha"); v.scrollTop = st;
+  prPintarMapa();
+}
+async function proponerPropuesta(){
+  if (prTrabajando || !prop) return;
+  const lotes = prop.slots.filter(s => s.on).map(s => ({ s, its: [s.todo, ...s.man, ...s.tar].filter(Boolean) })).filter(l => l.its.length);
+  const n = lotes.reduce((a, l) => a + l.its.length, 0);
+  if (!n || !confirm("Proponer " + n + " cita" + (n > 1 ? "s" : "") + " en " + lotes.length + " día" + (lotes.length > 1 ? "s" : "") + "/equipo" + (lotes.length > 1 ? "s" : "") + "?\n\nQuedan como «Propuesta»: la orden no cambia hasta que el cliente confirma. Después hay que avisar a cada cliente (📲 Avisar y confirmar).")) return;
+  prTrabajando = true; pintarPropuesta();
+  const hechas = [], fallos = [];
+  try {
+    await recargarCitas();   // por si otra persona ha propuesto alguna mientras tanto
+    for (const { s, its } of lotes) for (const x of its) {
+      if (!rutaLibre(x.o)) { fallos.push(x.o.n + ": ya tiene cita o ha cambiado"); continue; }
+      const { error } = await client.rpc("proponer_cita", { p_anyo: x.o.anyo, p_orden: x.o.orden, p_fecha: s.f, p_hora: x.h, p_equipo: s.e });
+      if (error) fallos.push(x.o.n + ": " + error.message); else hechas.push(x.o.n);
+    }
+    sel = { e: lotes[0].s.e, f: lotes[0].s.f }; lunes = lunesDe(lotes[0].s.f); if (vista === "cal") vista = "tabla";
+    await recargarCitas();
+  } catch (err) { fallos.push(err.message || String(err)); }
+  finally { prTrabajando = false; }
+  cerrarVentana();
+  if (hechas.length) toast("📅 " + hechas.length + " cita" + (hechas.length > 1 ? "s propuestas" : " propuesta") + ". Falta avisar a los clientes (📲 Avisar y confirmar).");
+  if (fallos.length) alert("Estas no se han podido proponer:\n\n" + fallos.join("\n"));
+}
+function imprimirPropuesta(){
+  const w = window.open("", "_blank"); if (!w) { alert("El navegador ha bloqueado la ventana de imprimir."); return; }
+  const fila = x => '<tr><td>' + x.h + '</td><td>' + esc(x.o.n) + (urgentes[x.o.n] ? " ⚡" : "") + '</td><td>' + esc(x.o.loc || "") + '</td><td>' + esc(x.o.cli || "") + '</td><td>' + esc(nomTienda(x.o.tiendaId)) + '</td><td>' + PR_TAM[x.tipo] + ' ' + hm(x.t) + ' h</td></tr>';
+  let h = '<h2>Propuesta de rutas por zonas · ' + fdia(prop.dias[0]) + ' a ' + fdia(prop.dias[prop.dias.length - 1]) + '</h2>';
+  for (const s of prop.slots.filter(s => s.on && (s.todo || s.man.length || s.tar.length)))
+    h += '<h3>' + fdia(s.f) + ' · ' + esc(nomEq(s.e)) + (s.z ? ' · ' + esc(s.z) : "") + '</h3><table>' +
+      (s.todo ? '<tr><th colspan="6">Todo el día</th></tr>' + fila(s.todo) : "") +
+      (s.man.length ? '<tr><th colspan="6">Mañana</th></tr>' + s.man.map(fila).join("") : "") +
+      (s.tar.length ? '<tr><th colspan="6">Tarde</th></tr>' + s.tar.map(fila).join("") : "") + '</table>';
+  w.document.write('<!DOCTYPE html><html lang="es"><head><meta charset="UTF-8"><title>Propuesta de rutas</title><style>body{font-family:Arial,sans-serif;font-size:12px;margin:18px}h2{font-size:16px}h3{font-size:13px;margin:14px 0 4px}table{border-collapse:collapse;width:100%}td,th{border:1px solid #999;padding:3px 6px;text-align:left}th{background:#eee}</style></head><body>' + h + '<script>print()<\/script></body></html>');
+  w.document.close();
 }
 </script>
 <div style="position:fixed;left:0;right:0;bottom:0;z-index:2147483647;background:#ea580c;color:#fff;font:700 12px/1.6 sans-serif;text-align:center;pointer-events:none;opacity:.92">BASE DE PRUEBAS · datos inventados · aquí se puede probar sin miedo</div></body>
