@@ -474,7 +474,7 @@ input.bloq-tarifa{background:#e5e7eb;color:#374151;cursor:not-allowed;}
     <div class="ph-pasos" id="d_pasos"></div>
     <div class="ph-auditoria" id="d_auditoria"></div>
     <div id="d_cambios_tienda" style="display:none;margin-top:8px;background:#fee2e2;border:2px solid #dc2626;border-radius:8px;padding:8px 12px;font-size:13px;color:#7f1d1d;"></div>
-    <div id="d_incid_tienda" style="display:none;margin-top:8px;background:#fff7ed;border:2px solid #f97316;border-radius:8px;padding:8px 12px;font-size:13px;color:#7c2d12;"></div>
+    <div id="d_incid_tienda" style="display:none;margin-top:8px;background:#fff7ed;border:1px solid #fdba74;border-left:4px solid #f97316;border-radius:8px;padding:5px 10px;font-size:13px;color:#7c2d12;"></div>
   </div>
 
   <div class="tabs">
@@ -2132,16 +2132,24 @@ async function pintarIncidenciaFicha(o){
   if (io.error || !pedidoActivo || pedidoActivo.anyo !== o.anyo || pedidoActivo.orden !== o.orden) return;   // sin el SQL 160: no sale
   const i = io.data || {}, fh = d => new Date(d).toLocaleString("es-ES", { day:"2-digit", month:"2-digit", year:"numeric", hour:"2-digit", minute:"2-digit" });
   const ACC = { creada:"Creada", aceptada:"Aceptada", modificada:"Modificada" };
-  box.innerHTML = '<b style="font-size:14px">⚠ Incidencia de la orden ' + o.anyo_ant + '/' + o.orden_ant + '</b>' +
-    (i.abierta_por_tienda ? ' <span style="font-size:12px">· abierta por la tienda (' + escMont(i.creado_quien || "") + ')</span>' : "") +
-    (i.reponer === true ? ' · hay que reponer algo' : i.reponer === false ? ' · ir a arreglarlo' : "") +
+  // plegado en una línea (Arturo, 07-12-2026: ocupaba demasiado); se despliega para ver o cambiar el texto y el registro
+  const n = o.anyo + "/" + o.orden, resumen = String(i.que_paso || "").replace(/\s+/g, " ").trim();
+  box.innerHTML = '<details' + (incidFichaAbierta.has(n) ? " open" : "") + ' ontoggle="this.open ? incidFichaAbierta.add(\'' + n + '\') : incidFichaAbierta.delete(\'' + n + '\')">' +
+    '<summary style="cursor:pointer;display:flex;gap:8px;align-items:baseline;flex-wrap:wrap;list-style:none"><b style="white-space:nowrap">⚠ Incidencia de la ' + o.anyo_ant + '/' + o.orden_ant + '</b>' +
+    '<span style="flex:1;min-width:120px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:#9a3412">' + escMont(resumen || "Sin texto") + '</span>' +
+    (i.aceptada_at ? '<span style="color:#15803d;font-weight:600;white-space:nowrap">✔ Aceptada por la tienda</span>' : '<span style="white-space:nowrap">⏳ La tienda no la ha aceptado</span>') +
+    '<span style="white-space:nowrap;color:#c2410c;font-size:12px">▸ ver y cambiar</span></summary>' +
+    (i.abierta_por_tienda ? '<div style="font-size:12px;margin-top:4px">Abierta por la tienda (' + escMont(i.creado_quien || "") + ')</div>' : "") +
+    (i.reponer === true ? '<div style="font-size:12px">Hay que reponer algo</div>' : i.reponer === false ? '<div style="font-size:12px">Hay que ir a arreglarlo</div>' : "") +
     '<div style="margin-top:6px;font-weight:600">Qué ha pasado <span style="font-weight:400">(lo ve la tienda, que puede aceptarlo o modificarlo)</span></div>' +
     '<textarea id="incid_que_paso" rows="2" style="width:100%;margin-top:3px;font:inherit;font-size:13px;padding:6px;border:1px solid #fdba74;border-radius:6px">' + escMont(i.que_paso || "") + '</textarea>' +
     '<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:4px"><button class="secondary" style="padding:3px 10px;font-size:12px" onclick="guardarIncidenciaFicha(' + o.anyo + ',' + o.orden + ')">💾 Guardar el texto</button>' +
     (i.aceptada_at ? '<span style="color:#15803d;font-weight:600">✔ Aceptada por la tienda: ' + escMont(i.aceptada_quien || "") + ' · ' + fh(i.aceptada_at) + '</span>' : '<span>La tienda todavía no la ha aceptado.</span>') + '</div>' +
-    ((ca.data || []).length ? '<div style="margin-top:6px;border-top:1px dashed #fdba74;padding-top:4px;font-size:12px"><b>Registro</b>' + ca.data.map(c => '<div>' + fh(c.cuando) + ' · ' + ACC[c.accion] + ' por ' + escMont(c.quien || "—") + (c.de_tienda ? " (tienda)" : " (ALMMA)") + (c.accion === "modificada" && c.antes ? ' · antes: «' + escMont(c.antes) + '»' : "") + '</div>').join("") + '</div>' : "");
+    ((ca.data || []).length ? '<div style="margin-top:6px;border-top:1px dashed #fdba74;padding-top:4px;font-size:12px"><b>Registro</b>' + ca.data.map(c => '<div>' + fh(c.cuando) + ' · ' + ACC[c.accion] + ' por ' + escMont(c.quien || "—") + (c.de_tienda ? " (tienda)" : " (ALMMA)") + (c.accion === "modificada" && c.antes ? ' · antes: «' + escMont(c.antes) + '»' : "") + '</div>').join("") + '</div>' : "") +
+    '</details>';
   box.style.display = "block";
 }
+const incidFichaAbierta = new Set();   // órdenes con el recuadro de incidencia desplegado (sigue abierto al guardar)
 async function guardarIncidenciaFicha(anyo, orden){
   const t = document.getElementById("incid_que_paso").value.trim();
   const { error } = await client.rpc("guardar_incidencia_oficina", { p_anyo: anyo, p_orden: orden, p_que_paso: t });

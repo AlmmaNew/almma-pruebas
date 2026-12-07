@@ -200,7 +200,11 @@ tr.fila.e48 > td:first-child{box-shadow:inset 4px 0 0 #3b82f6;}
 .pr-cfg{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:flex-end;background:#f8fafc;border:1px solid #e2e8f0;border-radius:8px;padding:8px 10px;margin:8px 0 12px;font-size:12.5px;}
 .pr-cfg label{display:flex;flex-direction:column;gap:2px;color:#475569;font-weight:600;} .pr-cfg input{width:78px;padding:4px 6px;font-size:13px;}
 .pr-dia{margin:14px 0 6px;font-weight:800;color:#1e3a8a;font-size:15px;border-bottom:2px solid #dbeafe;padding-bottom:3px;}
-.pr-eqs{display:grid;grid-template-columns:repeat(auto-fill,minmax(330px,1fr));gap:10px;}
+.pr-eqs{display:grid;grid-template-columns:1fr;gap:10px;}
+.pr-eq.con-mapa{display:grid;grid-template-columns:minmax(0,1fr) minmax(260px,40%);gap:12px;align-items:stretch;}
+.pr-eq-mapa{min-height:280px;border:1px solid #cbd5e1;border-radius:8px;z-index:0;}
+@media (max-width:760px){.pr-eq.con-mapa{grid-template-columns:1fr;} .pr-eq-mapa{min-height:220px;}}
+.pr-mapa-todos{margin:4px 0 8px;} .pr-mapa-todos summary{cursor:pointer;font-weight:700;color:#1e3a8a;font-size:13px;}
 .pr-eq{border:1px solid #cbd5e1;border-radius:9px;padding:8px 10px;background:#fff;} .pr-eq.off{opacity:.45;}
 .pr-eq .cab{display:flex;gap:8px;align-items:center;font-weight:700;} .pr-eq .cab .z{font-weight:500;color:#475569;font-size:12.5px;}
 .pr-bloque{margin-top:6px;border-radius:7px;padding:5px 7px;} .pr-bloque.m{background:#eff6ff;} .pr-bloque.t{background:#fff7ed;} .pr-bloque.d{background:#f5f3ff;}
@@ -2380,15 +2384,35 @@ function calcularPropuesta(){
   slots.forEach(prRehorar);
   if (!dias.includes(prDiaMapa)) { prDiaMapa = dias[0]; prVista = null; }
 }
-// desplazamiento de una parada a la siguiente: línea recta × 1,3 a la velocidad de ⚙ Ajustes + el margen para aparcar, descargar y subir (prCfg.margen)
-function prTramo(a, b){ const km = a && b ? (kmAprox(a, b) || 0) : 0; return { km, min: km / Math.max(cfg.velocidad_kmh || 45, 10) * 60 + (a && b ? (+prCfg.margen || 0) : 0) }; }
+/* ---------- 🚐 km y tiempo REALES por carretera (Arturo, 07-12-2026) ----------
+   Cada tramo (de una parada a la siguiente, y desde/hasta la nave) se pide a OSRM (los mismos mapas abiertos que los km tienda → cliente), una petición por
+   equipo y día con todas sus paradas. Solo viajan coordenadas de POBLACIÓN (o de la calle sin número en Valencia), nunca direcciones.
+   Tiempo = el que da el mapa para un coche × PR_FURGO (furgoneta/camión). Se guardan en el navegador (almma_osrm_tramos). Mientras no llega, o si el servidor no
+   responde, se usa la aproximación de siempre (línea recta × 1,3 a la velocidad de ⚙ Ajustes) y sale «≈». */
+const PR_FURGO = 1.2, OSRM_RUTA = "https://router.project-osrm.org/route/v1/driving/";
+const kP = p => (+p.lat).toFixed(4) + "," + (+p.lon).toFixed(4), kTr = (a, b) => kP(a) + "|" + kP(b);
+const prTramos = lsGet("almma_osrm_tramos") || {};   // "lat,lon|lat,lon" → [km, min de coche]
+const prGeoCad = {};                                   // cadena de puntos → línea por carretera para los mapas (solo en memoria)
+let prOsrmMal = false, prOsrmCorriendo = false;
+// desplazamiento de una parada a la siguiente + el margen para aparcar, descargar y subir (prCfg.margen)
+function prTramo(a, b){
+  if (!a || !b) return { km: 0, min: 0, real: true };
+  const mg = +prCfg.margen || 0;
+  if (kP(a) === kP(b)) return { km: 0, min: mg, real: true };   // misma población: solo el margen
+  const r = prTramos[kTr(a, b)];
+  if (r) return { km: r[0], min: r[1] * PR_FURGO + mg, real: true };
+  const km = kmAprox(a, b) || 0;
+  return { km, min: km / Math.max(cfg.velocidad_kmh || 45, 10) * 60 + mg, real: false };
+}
 const prSube15 = m => Math.ceil(m / 15 - 1e-9) * 15;   // la llegada se redondea hacia ARRIBA al cuarto de hora: el viaje nunca se pierde
 // horas de un equipo y día otra vez (al añadir o quitar órdenes), con el viaje de cada parada a la siguiente; marca «pasa» lo que acaba después de su mañana / tarde
 function prRehorar(s){
   const salida = minHora(cfg.hora_salida) ?? 480, finM = minHora(prCfg.finM) ?? 840, finT = minHora(prCfg.finT) ?? 1140, nave = NAVE();
-  let cur = s.ultM || nave, reloj = s.mIni, km = 0, vMin = 0;
-  const parada = (x, fin) => { const tr = prTramo(cur, x.pos), ll = prSube15(reloj + tr.min);
-    x.km = tr.km; x.vMin = Math.round(tr.min); x.desde = cur === nave ? "la nave" : "la anterior"; km += tr.km; vMin += tr.min;
+  let cur = s.ultM || nave, reloj = s.mIni, km = 0, vMin = 0, aprox = false;
+  s.pares = [];   // tramos que se recorren, para pedirlos por carretera y dibujarlos
+  const tramo = (a, b) => { if (a && b) s.pares.push([a, b]); const tr = prTramo(a, b); if (!tr.real) aprox = true; return tr; };
+  const parada = (x, fin) => { const tr = tramo(cur, x.pos), ll = prSube15(reloj + tr.min);
+    x.km = tr.km; x.vMin = Math.round(tr.min); x.real = tr.real; x.desde = cur === nave ? "la nave" : "la anterior"; km += tr.km; vMin += tr.min;
     x.h = aHora(ll); reloj = ll + x.t; x.fin = reloj; x.pasa = fin != null && reloj > fin + 15; cur = x.pos; };
   if (s.todo) { reloj = salida; cur = nave; parada(s.todo, null); }
   s.man.forEach(x => parada(x, finM));
@@ -2397,9 +2421,44 @@ function prRehorar(s){
     reloj = Math.max(s.tIni, reloj);
   }
   s.tar.forEach(x => parada(x, finT));
-  const n = (s.todo ? 1 : 0) + s.man.length + s.tar.length, vuelta = n && cur && nave ? prTramo(cur, nave) : { km: 0, min: 0 };
-  s.km = Math.round(km + vuelta.km); s.viaje = Math.round(vMin + vuelta.min - (vuelta.min ? +prCfg.margen || 0 : 0)); s.vuelta = n ? reloj + vuelta.min - (vuelta.min ? +prCfg.margen || 0 : 0) : null;
+  const n = (s.todo ? 1 : 0) + s.man.length + s.tar.length, vuelta = n && cur && nave ? tramo(cur, nave) : { km: 0, min: 0 };
+  const mgV = vuelta.km || vuelta.min ? +prCfg.margen || 0 : 0;   // a la vuelta no hay que aparcar
+  s.km = Math.round(km + vuelta.km); s.viaje = Math.round(vMin + vuelta.min - mgV); s.vuelta = n ? reloj + vuelta.min - mgV : null; s.aprox = aprox;
 }
+// cadenas de puntos seguidos de un equipo y día (nave → paradas → nave; se corta si la tarde empieza en otro sitio)
+function prCadenas(s){
+  const cad = []; let c = null;
+  for (const [a, b] of s.pares || []) { if (c && kP(c[c.length - 1]) === kP(a)) c.push(b); else { c = [a, b]; cad.push(c); } }
+  return cad;
+}
+// pide a OSRM los tramos que falten (una petición por cadena) y vuelve a calcular las horas con los km reales
+async function prCarretera(){
+  if (prOsrmCorriendo || prOsrmMal || !prop) return;
+  prOsrmCorriendo = true; let cambio = false;
+  try {
+    for (const s of prop.slots) for (const c of prCadenas(s)) {
+      const k = c.map(kP).join(";");
+      if (prGeoCad[k] && c.every((p, i) => !i || kP(c[i - 1]) === kP(p) || prTramos[kTr(c[i - 1], p)])) continue;
+      const r = await fetch(OSRM_RUTA + c.map(p => (+p.lon).toFixed(5) + "," + (+p.lat).toFixed(5)).join(";") + "?overview=full&geometries=geojson");
+      if (!r.ok) throw new Error("OSRM " + r.status);
+      const ru = ((await r.json()).routes || [])[0]; if (!ru) continue;
+      ru.legs.forEach((l, i) => { if (kP(c[i]) !== kP(c[i + 1])) prTramos[kTr(c[i], c[i + 1])] = [Math.round(l.distance / 100) / 10, Math.round(l.duration / 6) / 10]; });
+      prGeoCad[k] = ru.geometry.coordinates.map(([lon, lat]) => [lat, lon]);
+      cambio = true;
+      await espera(250);
+    }
+  } catch (err) { prOsrmMal = true; console.warn("km por carretera:", err.message); }
+  prOsrmCorriendo = false;
+  if (!cambio) return;
+  const ks = Object.keys(prTramos); if (ks.length > 4000) ks.slice(0, ks.length - 4000).forEach(k => delete prTramos[k]);
+  lsSet("almma_osrm_tramos", prTramos);
+  if (!prop) return;
+  prop.slots.forEach(prRehorar);
+  const v = document.getElementById("ventana");
+  if (v.style.display === "block" && v.classList.contains("ancha")) pintarPropuesta();
+}
+// las líneas de un equipo y día para el mapa: por carretera si ya se tienen, si no en línea recta (discontinua)
+const prLineas = s => prCadenas(s).map(c => ({ pts: prGeoCad[c.map(kP).join(";")] || c.map(p => [p.lat, p.lon]), real: !!prGeoCad[c.map(kP).join(";")] }));
 // meter una orden en un equipo y día: en su bloque (reparto → tarde; grande → mañana; mediana donde quepa; muy grande en un día vacío = todo el día) y en el hueco que menos km añade
 function prMeter(x, s, marca){
   const { motivo, nuevo, movida, pasa, ...limpio } = x, it = { ...limpio, [marca]: true };
@@ -2423,7 +2482,7 @@ function prMeter(x, s, marca){
 function prAnadir(fi, si){
   const x = prop.fuera[fi], s = prop.slots[si]; if (!x || !s || !x.pos) return;
   prop.fuera.splice(fi, 1); prMeter(x, s, "nuevo");
-  if (prMapa) prMapa.closePopup();
+  try { if (prMapa) prMapa.closePopup(); } catch (e) {}
   pintarPropuesta();
 }
 // sacar una orden de su equipo y día (para quitarla o moverla)
@@ -2500,7 +2559,7 @@ async function prPintarMapa(){
     if (s.f !== prDiaMapa) return;
     const its = [s.todo, ...s.man, ...s.tar].filter(Boolean); if (!its.length) return;
     const col = prColor(s.e);
-    L.polyline([nave, ...its.map(x => x.pos), nave].filter(Boolean).map(q => [q.lat, q.lon]), { color: col, weight: 4, opacity: s.on ? .85 : .3, interactive: false }).addTo(prMapa);
+    prLineas(s).forEach(l => L.polyline(l.pts, { color: col, weight: 4, opacity: s.on ? .85 : .3, dashArray: l.real ? null : "6 5", interactive: false }).addTo(prMapa));
     its.forEach((x, k) => {
       L.marker([x.pos.lat, x.pos.lon], { opacity: s.on ? 1 : .45, icon: L.divIcon({ className: "pr-num", html: '<span style="background:' + col + '">' + (k + 1) + '</span>', iconSize: [22, 22], iconAnchor: [11, 11] }) })
         .bindTooltip("<b>" + esc(nomEq(s.e)) + "</b> · " + x.h + " · " + esc(x.o.n) + " " + esc(x.o.loc || "") + "<br>" + PR_TAM[x.tipo] + " " + hm(x.t) + " h" + (x.vMin != null ? "<br>🚐 " + Math.round(x.km) + " km · " + x.vMin + " min desde " + x.desde : "")).addTo(prMapa);
@@ -2511,6 +2570,42 @@ async function prPintarMapa(){
   else if (bounds.length > 1) prMapa.fitBounds(bounds, { padding: [25, 25] });
   else prMapa.setView(bounds[0] || [39.47, -0.38], 10);
   prMapa.on("moveend", () => { prVista = { c: prMapa.getCenter(), z: prMapa.getZoom() }; });
+}
+/* 🗺 un mapa pequeño por equipo y día, al lado de su ruta (Arturo, 07-12-2026): nave → paradas numeradas → nave, por carretera (discontinua mientras llega
+   o si no se ha podido calcular). En gris, las órdenes sin ruta a menos de 15 km de alguna parada: pinchando una se añade a ESTA ruta.
+   Se crean al verse (IntersectionObserver), para no cargar 20 mapas de golpe. */
+let prMapasEq = [], prObs = null, prMapaGrande = false;
+async function prPintarMapasEq(){
+  prMapasEq.forEach(m => { try { m.remove(); } catch (e) {} }); prMapasEq = [];
+  if (prObs) prObs.disconnect();
+  const divs = [...document.querySelectorAll(".pr-eq-mapa")]; if (!divs.length) return;
+  try { await cargarLeaflet(); } catch (err) { divs.forEach(d => d.innerHTML = '<div class="muted" style="padding:8px">' + esc(err.message) + '</div>'); return; }
+  prObs = new IntersectionObserver(ents => ents.forEach(en => { if (en.isIntersecting && !en.target._hecho) { en.target._hecho = true; prMapaEq(en.target); } }),
+    { root: document.getElementById("ventana"), rootMargin: "300px" });
+  divs.forEach(d => prObs.observe(d));
+}
+function prMapaEq(div){
+  if (!document.body.contains(div) || !prop) return;
+  const si = +div.dataset.si, s = prop.slots[si]; if (!s) return;
+  const its = [s.todo, ...s.man, ...s.tar].filter(Boolean); if (!its.length) return;
+  const m = L.map(div, { scrollWheelZoom: false, attributionControl: false }); prMapasEq.push(m);
+  L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", { maxZoom: 18 }).addTo(m);
+  const col = prColor(s.e), nave = NAVE(), b = [];
+  if (nave) { L.circleMarker([nave.lat, nave.lon], { radius: 7, color: "#fff", weight: 2, fillColor: "#0f172a", fillOpacity: 1 }).bindTooltip("Nave (salida y vuelta)").addTo(m); b.push([nave.lat, nave.lon]); }
+  prLineas(s).forEach(l => { L.polyline(l.pts, { color: col, weight: 4, opacity: .85, dashArray: l.real ? null : "6 5", interactive: false }).addTo(m); });
+  its.forEach((x, k) => {
+    L.marker([x.pos.lat, x.pos.lon], { icon: L.divIcon({ className: "pr-num", html: '<span style="background:' + col + '">' + (k + 1) + '</span>', iconSize: [22, 22], iconAnchor: [11, 11] }) })
+      .bindTooltip(x.h + " · " + esc(x.o.n) + " " + esc(x.o.loc || "") + "<br>" + PR_TAM[x.tipo] + " " + hm(x.t) + " h" + (x.vMin != null ? "<br>🚐 " + (x.real ? "" : "≈ ") + Math.round(x.km) + " km · " + x.vMin + " min desde " + x.desde : "")).addTo(m);
+    b.push([x.pos.lat, x.pos.lon]);
+  });
+  prop.fuera.forEach((x, fi) => {
+    if (!x.pos || Math.min(...its.map(y => kmAprox(y.pos, x.pos) ?? 999)) > 15) return;
+    L.circleMarker([x.pos.lat, x.pos.lon], { radius: 6, color: "#fff", weight: 1.5, fillColor: "#9ca3af", fillOpacity: .95 })
+      .bindTooltip(esc(x.o.n) + " " + esc(x.o.loc || "") + " · " + PR_TAM[x.tipo] + " " + hm(x.t) + " h<br><i>Sin ruta: pincha para añadirla a esta</i>")
+      .on("click", () => { if (confirm("¿Añadir la orden " + x.o.n + " (" + (x.o.loc || "") + ") a la ruta de " + nomEq(s.e) + " del " + fdia(s.f) + "?")) prAnadir(fi, si); })
+      .addTo(m);
+  });
+  if (b.length > 1) m.fitBounds(b, { padding: [18, 18], maxZoom: 13 }); else m.setView(b[0] || [39.47, -0.38], 11);
 }
 function abrirPropuesta(){
   if (!eqActivos().length) { alert("No hay equipos activos. Dalos de alta en «👥 Equipos»."); return; }
@@ -2525,7 +2620,7 @@ function abrirPropuesta(){
 }
 function prCambio(k, v){ prCfg[k] = v; lsSet("almma_prop_rutas", prCfg); calcularPropuesta(); pintarPropuesta(); }
 function prItem(x, si, bloque, i){
-  return (x.vMin != null ? '<div class="pr-viaje" title="Desplazamiento desde ' + x.desde + ': ' + Math.round(x.km) + ' km a ' + (cfg.velocidad_kmh || 45) + ' km/h + ' + (+prCfg.margen || 0) + ' min para aparcar y descargar">🚐 ' + Math.round(x.km) + ' km · ' + x.vMin + ' min desde ' + x.desde + '</div>' : "") +
+  return (x.vMin != null ? '<div class="pr-viaje" title="Desplazamiento desde ' + x.desde + ': ' + Math.round(x.km) + ' km a ' + (cfg.velocidad_kmh || 45) + ' km/h + ' + (+prCfg.margen || 0) + ' min para aparcar y descargar">🚐 ' + (x.real ? "" : "≈ ") + Math.round(x.km) + ' km' + (x.real && x.km ? " por carretera" : "") + ' · ' + x.vMin + ' min desde ' + x.desde + '</div>' : "") +
     '<div class="pr-it'+ (x.pasa ? ' pasa" title="Acaba después de la hora de fin de la ' + (bloque === "man" ? "mañana" : "tarde") : "") + '"><span class="h">' + x.h + (x.pasa ? " ⚠" : "") + '</span><span><a href="pedidos.html?anyo=' + x.o.anyo + '&orden=' + x.o.orden + '" target="_blank"><b>' + esc(x.o.n) + '</b></a> ' + etqUrg(x.o.n) + (x.nuevo ? '<span class="nuevo">➕ AÑADIDA</span> ' : "") + (x.movida ? '<span class="nuevo" style="color:#7c3aed">⇄ MOVIDA</span> ' : "") +
     esc(x.o.loc || "") + ' <span class="pr-tam ' + x.tipo + '">' + PR_TAM[x.tipo] + ' ' + hm(x.t) + ' h</span>' +
     '<div class="muted" style="font-size:11.5px">' + esc((x.o.cli || "").split(" ").slice(0, 2).join(" ")) + ' · ' + esc(nomTienda(x.o.tiendaId)) + '</div></span>' +
@@ -2561,13 +2656,15 @@ function pintarPropuesta(){
       inp("finT", "time", "Hasta qué hora es la tarde", "Tarde hasta") +
       inp("radio", "number", "Km alrededor de la zona del día que también se aceptan", "Radio km") +
       inp("margen", "number", "Minutos que se suman en cada parada, además del viaje, para aparcar, descargar y subir", "🚐 Margen por parada (min)") +
-      '<span class="muted" style="align-self:center;font-weight:400">Viaje: km en línea recta × 1,3 a ' + (cfg.velocidad_kmh || 45) + ' km/h (⚙ Ajustes)</span>' +
+      '<span class="muted" style="align-self:center;font-weight:400">Viaje: km y tiempo <b>por carretera</b> (mapa de OpenStreetMap, tiempo de coche + 20 % por ir en furgoneta)' +
+        (prOsrmMal ? '; <b style="color:#b91c1c">ahora no responde: se usa la línea recta × 1,3 a ' + (cfg.velocidad_kmh || 45) + ' km/h (≈)</b>' : "") + '</span>' +
       '<button class="secondary peq" onclick="prCfg={...PR_DEF};lsSet(\'almma_prop_rutas\',prCfg);calcularPropuesta();pintarPropuesta()">Valores por defecto</button></div>';
   // 🗺 mapa del día elegido con el recorrido de cada equipo
   const ssMapa = prop.slots.filter(s => s.f === prDiaMapa && (s.todo || s.man.length || s.tar.length));
-  h += '<div class="pr-mapa-cab"><b>🗺 Mapa:</b>' + prop.dias.map(f => '<button class="chip' + (f === prDiaMapa ? " on" : "") + '" onclick="prDiaMapa=\'' + f + '\';prVista=null;pintarPropuesta()">' + fdia(f) + '</button>').join("") +
+  h += '<details class="pr-mapa-todos"' + (prMapaGrande ? " open" : "") + ' ontoggle="prMapaGrande=this.open;if(this.open)prPintarMapa()"><summary>🗺 Mapa de todos los equipos a la vez (por día)</summary>' +
+    '<div class="pr-mapa-cab"><b>Día:</b>' + prop.dias.map(f => '<button class="chip' + (f === prDiaMapa ? " on" : "") + '" onclick="prDiaMapa=\'' + f + '\';prVista=null;pintarPropuesta()">' + fdia(f) + '</button>').join("") +
     ssMapa.map(s => '<span class="pr-ley"><i style="background:' + prColor(s.e) + '"></i>' + esc(nomEq(s.e)) + '</span>').join("") +
-    '<span class="pr-ley"><i style="background:#9ca3af;height:10px;width:10px;border-radius:50%"></i>sin ruta (pincha para añadirla)</span></div><div id="pr_mapa"></div>';
+    '<span class="pr-ley"><i style="background:#9ca3af;height:10px;width:10px;border-radius:50%"></i>sin ruta (pincha para añadirla)</span></div><div id="pr_mapa"></div></details>';
   const optSlots = prop.slots.map((s, i) => '<option value="' + i + '">' + fdia(s.f) + ' · ' + esc(nomEq(s.e)) + '</option>').join("");
   for (const f of prop.dias) {
     const ss = prop.slots.map((s, i) => [s, i]).filter(([s]) => s.f === f);
@@ -2575,7 +2672,7 @@ function pintarPropuesta(){
     if (!ss.length) { h += '<div class="muted">Ningún equipo disponible ese día (festivo o ausencias).</div>'; continue; }
     h += '<div class="pr-eqs">' + ss.map(([s, i]) => {
       const n = (s.todo ? 1 : 0) + s.man.length + s.tar.length, mont = [s.todo, ...s.man, ...s.tar].filter(Boolean).reduce((a, x) => a + x.t, 0);
-      return '<div class="pr-eq ' + (s.on ? "" : "off") + '"><div class="cab"><input type="checkbox" ' + (s.on ? "checked" : "") + ' ' + (n ? "" : "disabled") + ' onchange="prop.slots[' + i + '].on=this.checked;pintarPropuesta()" title="Proponer este equipo y día">' +
+      return '<div class="pr-eq ' + (s.on ? "" : "off") + (n ? " con-mapa" : "") + '"><div class="pr-eq-izq"><div class="cab"><input type="checkbox" ' + (s.on ? "checked" : "") + ' ' + (n ? "" : "disabled") + ' onchange="prop.slots[' + i + '].on=this.checked;pintarPropuesta()" title="Proponer este equipo y día">' +
         esc(nomEq(s.e)) + (s.z ? ' <span class="z">· 📍 ' + esc(s.z) + '</span>' : "") + '</div>' +
         (n ? '<div class="pr-herr">' + (prop.slots.length > 1 ? '<select title="Pasar toda esta ruta a otro equipo o día (si ese ya tiene ruta, se intercambian)" onchange="prCambiarRuta(' + i + ',this.value)"><option value="">⇄ Pasar la ruta a otro equipo…</option>' + prOptsSlots(i, true) + '</select>' : "") +
           (s.man.length + s.tar.length > 1 ? '<button class="secondary peq" title="Ordena la mañana y la tarde poniendo primero la más cercana" onclick="prOrdenarCerca(' + i + ')">↕ Por cercanía</button>' : "") + '</div>' : "") +
@@ -2584,10 +2681,11 @@ function pintarPropuesta(){
         (s.todo ? '<div class="pr-bloque d"><div class="tt">Todo el día</div>' + prItem(s.todo, i, "todo", 0) + '</div>' : "") +
         (s.man.length ? '<div class="pr-bloque m"><div class="tt">☀ Mañana</div>' + s.man.map((x, k) => prItem(x, i, "man", k)).join("") + '</div>' : "") +
         (s.tar.length ? '<div class="pr-bloque t"><div class="tt">🌇 Tarde</div>' + s.tar.map((x, k) => prItem(x, i, "tar", k)).join("") + '</div>' : "") +
-        (n ? '<div class="pr-pie">' + n + ' cita' + (n > 1 ? "s" : "") + ' · ' + hm(mont) + ' h de montaje · 🚐 ' + (s.km || 0) + ' km, ' + hm(s.viaje || 0) + ' h de viaje' + (s.vuelta != null ? ' · vuelta a la nave ~' + aHora(prSube15(s.vuelta)) : "") + '</div>' : '<div class="pr-pie">Nada que proponer.</div>') +
+        (n ? '<div class="pr-pie">' + n + ' cita' + (n > 1 ? "s" : "") + ' · ' + hm(mont) + ' h de montaje · 🚐 ' + (s.aprox ? "≈ " : "") + (s.km || 0) + ' km' + (s.aprox ? "" : " por carretera") + ', ' + hm(s.viaje || 0) + ' h de viaje' + (s.vuelta != null ? ' · vuelta a la nave ~' + aHora(prSube15(s.vuelta)) : "") + '</div>' : '<div class="pr-pie">Nada que proponer.</div>') +
         ([s.todo, ...s.man, ...s.tar].some(x => x && x.pasa) ? '<div class="pr-pie" style="color:#b91c1c">⚠ Lo marcado en rojo acaba más tarde de la hora fijada: quita alguna o pásala a otro día.</div>' : "") +
         (prop.fuera.some(x => x.pos) ? '<select class="pr-anadir" onchange="if(this.value!==\'\')prAnadir(+this.value,' + i + ')"><option value="">➕ Añadir otra orden a esta ruta…</option>' +
-          prCandidatas(s).map(c => '<option value="' + c.fi + '">' + esc(c.x.o.n) + ' · ' + esc(c.x.o.loc || "") + ' · ' + PR_TAM[c.x.tipo] + ' ' + hm(c.x.t) + ' h · a ' + Math.round(c.km) + ' km</option>').join("") + '</select>' : "") + '</div>';
+          prCandidatas(s).map(c => '<option value="' + c.fi + '">' + esc(c.x.o.n) + ' · ' + esc(c.x.o.loc || "") + ' · ' + PR_TAM[c.x.tipo] + ' ' + hm(c.x.t) + ' h · a ' + Math.round(c.km) + ' km</option>').join("") + '</select>' : "") + '</div>' +
+        (n ? '<div class="pr-eq-mapa" data-si="' + i + '"></div>' : "") + '</div>';
     }).join("") + '</div>';
   }
   if (prop.fuera.length) h += '<details class="pr-fuera"' + (prop.fuera.length <= 8 ? " open" : "") + '><summary>Se quedan sin ruta: ' + prop.fuera.length + '</summary>' +
@@ -2600,7 +2698,9 @@ function pintarPropuesta(){
     '<span class="muted" style="align-self:center">Quedan como «Propuesta» (no tocan la orden); después se avisa a cada cliente en 📲 Avisar y confirmar.</span></div>';
   const v = document.getElementById("ventana"), st = v.style.display === "block" && v.classList.contains("ancha") ? v.scrollTop : 0;
   abrirVentana(h); v.classList.add("ancha"); v.scrollTop = st;
-  prPintarMapa();
+  prPintarMapasEq();
+  if (prMapaGrande) prPintarMapa();
+  prCarretera();   // si faltan tramos por carretera, los pide y vuelve a pintar
 }
 async function proponerPropuesta(){
   if (prTrabajando || !prop) return;
