@@ -61,6 +61,7 @@ body.solo .panel{padding:10px 14px;}
   <button id="t_tiendas" onclick="pestana('tiendas')">Tarifa de cada tienda</button>
   <button id="t_estad" onclick="pestana('estad')">📊 Qué artículos se consumen</button>
   <button id="t_ajustes" onclick="pestana('ajustes')">Fecha de inicio</button>
+  <button id="t_envio" onclick="pestana('envio')" style="display:none">📧 Enviar tarifas 2027</button>
 </div>
 
 <div id="msg_sql" class="candado" style="display:none;margin:12px 24px 0">Falta ejecutar en Supabase el SQL 148 (tarifas con artículos). Hasta entonces esta pantalla no tiene datos y las órdenes siguen como siempre.</div>
@@ -118,6 +119,31 @@ body.solo .panel{padding:10px 14px;}
   </div>
 </div>
 
+<!-- ============ ENVIAR TARIFAS 2027 ============ -->
+<div class="panel" id="p_envio">
+  <p class="aviso">Un PDF por tienda con una carta («desde el 1 de enero de 2027 se aplican las nuevas tarifas») y la tabla de <b>su</b> tarifa, con los precios
+  que hay ahora en «Precios de cada tarifa». <b>✉️ Enviar</b> sube el PDF, abre tu correo con el email de la tienda, el asunto y el texto escritos (con un enlace al PDF que vale 30 días)
+  y lo apunta como enviado. Si prefieres adjuntarlo, bájalo con <b>⬇</b> y arrástralo al correo.</p>
+  <div id="env_sin_sql" class="candado" style="display:none">Falta ejecutar en Supabase el <b>SQL 164</b>: sin él no se puede elegir qué sale en el PDF ni se apuntan los envíos.</div>
+  <div class="barra">
+    <div><label>Buscar tienda</label><input id="env_buscar" oninput="pintarEnvio()" placeholder="nombre, localidad, tarifa..."></div>
+    <div><label>Mostrar</label><select id="env_filtro" onchange="pintarEnvio()"><option value="">Todas</option><option value="pend">Sin enviar</option><option value="sinemail">Sin email</option><option value="env">Ya enviadas</option></select></div>
+    <label style="display:flex;gap:6px;align-items:center;font-size:13px;color:var(--text);font-weight:400"><input type="checkbox" id="env_defecto" onchange="pintarEnvio()"> Ver también las tiendas activas que van con la tarifa por defecto</label>
+  </div>
+  <div class="barra">
+    <button class="secondary" onclick="marcarEnvioTodas()">☑ Marcar las que faltan (con email)</button>
+    <button id="env_b_cola" onclick="enviarMarcadas()">✉️ Enviar las marcadas, una tras otra</button>
+    <button class="secondary" onclick="descargarZip()">⬇ Descargar los PDF (ZIP)</button>
+    <span class="peq" id="env_est"></span>
+  </div>
+  <div id="tabla_envio"></div>
+  <h3 style="margin:22px 0 6px">PDF de cada tarifa</h3>
+  <p class="aviso">El PDF que se ve en «📄 Ver el PDF» (y que ve la tienda) es un archivo subido aparte. Aquí puedes generar uno nuevo con los precios de la web y, si te gusta, ponerlo como PDF de la tarifa.
+  <b>✎ Qué sale</b> elige los artículos que salen en los PDF de esa tarifa (también en la carta a la tienda) y su texto: no cambia lo que se puede usar en las órdenes.</p>
+  <div id="tabla_pdf_tarifas"></div>
+  <div class="caja" id="caja_quesale" style="display:none"></div>
+</div>
+
 <!-- ============ AJUSTES ============ -->
 <div class="panel" id="p_ajustes">
   <div class="caja" style="max-width:720px">
@@ -146,6 +172,7 @@ const SOLO = params.get("solo") === "1";     // dentro del visor de la orden: so
 if (SOLO) document.body.classList.add("solo");
 
 let PUEDE = false, TARIFAS = [], CONCEPTOS = [], PRECIOS = [], ASIG = [], CFG = null, TIENDAS = [], T_ACT = null, ESTAD = [];
+let HAY164 = true, TODAS_TARIFAS = [];   // TODAS_TARIFAS: también las de solo PDF (para «Ver el PDF actual»)
 
 async function init() {
   const { data: { user } } = await client.auth.getUser();
@@ -154,6 +181,7 @@ async function init() {
   if (!st) { document.body.innerHTML = "<p style='padding:24px'>Esta pantalla es solo para la oficina.</p>"; return; }
   if (st.es_admin) $("btn_admin").style.display = "";
   const rp = await client.rpc("puede_tarifas"); PUEDE = !rp.error && rp.data === true;
+  $("t_envio").style.display = PUEDE ? "" : "none";   // enviar tarifas: solo Arturo y José
   await cargarTodo();
   const hoy = new Date(); $("e_hasta").value = hoy.toISOString().slice(0, 10);
   $("e_desde").value = (CFG && CFG.desde) || hoy.getFullYear() + "-01-01";
@@ -166,13 +194,15 @@ async function cargarTodo() {
   const [t, c, p, a, g, ti] = await Promise.all([
     client.from("tarifas").select("id, nombre, archivo, familia").order("nombre"),
     client.from("tarifa_conceptos").select("*").order("orden"),
-    client.from("tarifa_precios").select("tarifa_id, codigo, importe, porcentaje, modificado_at"),
+    client.from("tarifa_precios").select("tarifa_id, codigo, importe, porcentaje, modificado_at, en_pdf, descripcion_pdf")
+      .then(r => r.error ? client.from("tarifa_precios").select("tarifa_id, codigo, importe, porcentaje, modificado_at").then(r2 => (HAY164 = false, r2)) : (HAY164 = true, r)),   // sin el SQL 164: sin «qué sale en el PDF»
     client.from("tarifas_asignadas").select("tienda_id, tarifa_id"),
     client.from("tarifas_config").select("desde, tarifa_defecto").eq("id", 1).maybeSingle(),
     client.from("tiendas").select("id, nombre, nombre_comercial").order("nombre")]);
   if (c.error) { $("msg_sql").style.display = "block"; }
   CONCEPTOS = c.data || []; PRECIOS = p.data || []; ASIG = a.data || []; CFG = g.data || null; TIENDAS = ti.data || [];
   // solo las tarifas que tienen precios (las de solo PDF antiguas no sirven aquí)
+  TODAS_TARIFAS = t.data || [];
   const conPrecio = new Set(PRECIOS.map(x => x.tarifa_id));
   TARIFAS = (t.data || []).filter(x => conPrecio.has(x.id) || (CFG && CFG.tarifa_defecto === x.id));
   const ant = $("sel_tarifa").value;
@@ -194,8 +224,10 @@ const nombreTarifa = id => (TARIFAS.find(x => x.id === id) || {}).nombre || "";
 const nomTienda = t => t.nombre_comercial && t.nombre_comercial !== t.nombre ? t.nombre_comercial + " · " + t.nombre : t.nombre;
 
 function pestana(n) {
-  ["precios", "tiendas", "estad", "ajustes"].forEach(x => { $("p_" + x).classList.toggle("on", x === n); $("t_" + x).classList.toggle("on", x === n); });
+  if (n === "envio" && !PUEDE) n = "precios";
+  ["precios", "tiendas", "estad", "ajustes", "envio"].forEach(x => { $("p_" + x).classList.toggle("on", x === n); $("t_" + x).classList.toggle("on", x === n); });
   if (n === "tiendas") pintarTiendas();
+  if (n === "envio") cargarEnvio();
   if (n === "estad" && !ESTAD.length) cargarEstad();
 }
 
@@ -353,6 +385,290 @@ function pintarEstad() {
   $("e_tiendas").innerHTML = '<table><tr><th>Tienda</th><th class="num">Líneas</th><th class="num">Artículos distintos</th><th class="num">Facturado</th></tr>'
     + ts.map(t => `<tr${t.id ? ` style="cursor:pointer" onclick="$('e_tienda').value='${t.id}';pintarEstad()" title="Ver los artículos de esta tienda"` : ""}><td>${esc(t.nombre)}</td><td class="num">${t.lineas}</td><td class="num">${t.arts.size}</td><td class="num">${eur(t.importe)}</td></tr>`).join("") + "</table>"
     + (tid ? "" : '<p class="peq">Pulsa una tienda para ver sus artículos.</p>');
+}
+
+/* ---------------- ENVIAR TARIFAS 2027 (Arturo, 07-12-2026; SQL 164) ----------------
+   Un PDF por tienda (carta + tabla de SU tarifa con los precios de la web) y un listado para mandárselo por correo.
+   El correo se abre con mailto: (el navegador no puede adjuntar archivos): lleva un enlace firmado al PDF (30 días), subido a
+   ordenes-adjuntos/0/0/tarifas2027/… (empieza por 0/0/: solo la oficina lo ve, como el PDF de pendientes de Contabilidad). */
+const CAMPANYA = "2027", DESDE_TXT = "1 de enero de 2027";
+let ENV = { tiendas: [], envios: [], serie: null, cargado: false };
+const envMarcadas = new Set();
+const EMAIL_RE = /^[^\s@,;]+@[^\s@,;]+\.[a-z]{2,}$/i;
+// «diana@x.com - alfonso@y.com» → [diana@x.com, alfonso@y.com]; lo que no parezca un email se descarta
+const emailsDe = s => String(s || "").split(/[\s,;/]+|\s-\s/).map(x => x.trim().replace(/^[<(]+|[>).]+$/g, "")).filter(x => EMAIL_RE.test(x));
+async function cargarEnvio(forzar) {
+  if (ENV.cargado && !forzar) { pintarEnvio(); pintarPdfTarifas(); return; }
+  $("tabla_envio").innerHTML = '<p class="aviso">Cargando…</p>';
+  $("env_sin_sql").style.display = HAY164 ? "none" : "block";
+  const [ti, en, se] = await Promise.all([
+    todoT(() => client.from("tiendas").select("id, codigo, nombre, nombre_comercial, email, email_administracion, direccion, cp, localidad").order("nombre")),
+    client.from("tarifas_envios").select("tienda_id, tarifa_id, enviado_at, canal, destino").eq("campanya", CAMPANYA).order("enviado_at", { ascending: false }),
+    client.from("series").select("*").eq("codigo", 1).maybeSingle()]);
+  ENV.tiendas = ti; ENV.envios = en.error ? [] : (en.data || []); ENV.serie = se.data || null; ENV.cargado = true;
+  pintarEnvio(); pintarPdfTarifas();
+}
+async function todoT(fab) { let r = [], d = 0; for (;;) { const { data, error } = await fab().range(d, d + 999); if (error) throw error; r = r.concat(data || []); if (!data || data.length < 1000) return r; d += 1000; } }
+function filasEnvio() {
+  const asig = new Map(ASIG.map(a => [a.tienda_id, a.tarifa_id])), conDef = $("env_defecto").checked, def = CFG?.tarifa_defecto;
+  return ENV.tiendas.filter(t => asig.has(t.id) || (conDef && def && T_ACT && T_ACT.has(t.id))).map(t => {
+    const tarifa = asig.get(t.id) || def, ult = ENV.envios.find(e => e.tienda_id === t.id);
+    const propios = emailsDe(t.email), ems = propios.length ? propios : emailsDe(t.email_administracion);   // el de la tienda; si no tiene, el de administración
+    return { t, tarifa, porDefecto: !asig.has(t.id), ult, ems, malEmail: !!(t.email || "").trim() && !emailsDe(t.email).length };
+  }).sort((a, b) => nombreTarifa(a.tarifa).localeCompare(nombreTarifa(b.tarifa)) || nomTienda(a.t).localeCompare(nomTienda(b.t)));
+}
+const fCorta = ts => new Date(ts).toLocaleString("es-ES", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
+function pintarEnvio() {
+  const q = normBusq($("env_buscar").value.trim()), f = $("env_filtro").value;
+  const todas = filasEnvio(), lista = todas.filter(r => (!q || normBusqDato(nomTienda(r.t) + " " + (r.t.localidad || "") + " " + nombreTarifa(r.tarifa)).includes(q))
+    && (!f || (f === "pend" ? !r.ult : f === "env" ? !!r.ult : !r.ems.length)));
+  const nPend = todas.filter(r => !r.ult).length, nSin = todas.filter(r => !r.ems.length).length;
+  $("env_est").innerHTML = `${todas.length} tiendas · <b>${todas.length - nPend}</b> enviadas · ${nPend} sin enviar` + (nSin ? ` · <span style="color:#b91c1c">${nSin} sin email</span>` : "") + (envMarcadas.size ? ` · <b>${envMarcadas.size}</b> marcadas` : "");
+  $("env_b_cola").disabled = !envMarcadas.size;
+  $("tabla_envio").innerHTML = '<table><tr><th style="width:28px"></th><th>Tienda</th><th>Tarifa</th><th>Email</th><th>Estado</th><th></th></tr>' + lista.map(r => {
+    const id = r.t.id, propios = emailsDe(r.t.email), otro = emailsDe(r.t.email_administracion).filter(x => !propios.includes(x)).join(", ");
+    const est = r.ult ? `<span style="color:#166534">✔ ${r.ult.canal === "email" ? "Enviada" : "Apuntada como enviada"} el ${fCorta(r.ult.enviado_at)}</span>${r.ult.destino ? '<div class="peq">' + esc(r.ult.destino) + "</div>" : ""}`
+      : r.ems.length ? '<span style="color:#92400e">Pendiente</span>' : '<span style="color:#b91c1c">Sin email</span>';
+    return `<tr><td><input type="checkbox" ${envMarcadas.has(id) ? "checked" : ""} ${r.ems.length ? "" : "disabled"} onchange="this.checked ? envMarcadas.add('${id}') : envMarcadas.delete('${id}'); pintarEnvio()"></td>
+      <td><b>${esc(r.t.nombre_comercial || r.t.nombre)}</b>${r.t.nombre_comercial && r.t.nombre_comercial !== r.t.nombre ? '<div class="peq">' + esc(r.t.nombre) + "</div>" : ""}<div class="peq">${esc(r.t.localidad || "")}</div></td>
+      <td>${esc(nombreTarifa(r.tarifa) || "—")}${r.porDefecto ? ' <span class="peq">(por defecto)</span>' : ""}</td>
+      <td><input id="em_${id}" value="${esc(propios.join(", "))}" placeholder="escribe el email" style="width:250px" onchange="guardarEmailTienda('${id}', this)">
+        ${otro ? `<div class="peq">Administración: ${esc(otro)}${propios.length ? ` · <a href="#" onclick="const i=$('em_${id}'); i.value=(i.value ? i.value + ', ' : '') + '${esc(otro)}'; guardarEmailTienda('${id}', i); return false">enviar también aquí</a>` : " (se le envía aquí)"}</div>` : ""}
+        ${r.malEmail ? `<div class="peq" style="color:#b91c1c">En la ficha pone «${esc(r.t.email)}», que no es un email.</div>` : ""}</td>
+      <td>${est}</td>
+      <td style="white-space:nowrap"><button class="mini secondary" title="Ver el PDF" onclick="verPdfTienda('${id}')">📄</button> <button class="mini secondary" title="Descargar el PDF (para adjuntarlo)" onclick="bajarPdfTienda('${id}')">⬇</button>
+        <button class="mini" onclick="enviarTienda('${id}')" ${r.ems.length ? "" : "disabled"}>✉️ Enviar</button>
+        ${r.ult ? "" : `<button class="mini secondary" title="Ya se le ha enviado por otro medio" onclick="apuntarEnviada('${id}')">✔ Apuntar</button>`}</td></tr>`;
+  }).join("") + "</table>" + (lista.length ? "" : '<p class="aviso">No hay tiendas con ese filtro.</p>');
+}
+function marcarEnvioTodas() { filasEnvio().filter(r => !r.ult && r.ems.length).forEach(r => envMarcadas.add(r.t.id)); pintarEnvio(); }
+async function guardarEmailTienda(id, inp) {
+  const v = inp.value.trim(), ems = emailsDe(v);
+  if (v && !ems.length) { alert("Eso no parece un email (tiene que ser como nombre@dominio.com). Varios, separados por comas."); return; }
+  const { error } = await client.from("tiendas").update({ email: ems.join(", ") || null }).eq("id", id);
+  if (error) { alert("No se pudo guardar el email: " + error.message); return; }
+  const t = ENV.tiendas.find(x => x.id === id); if (t) t.email = ems.join(", ") || null;
+  inp.style.background = "#dcfce7"; setTimeout(() => { pintarEnvio(); }, 600);
+}
+
+/* --- el PDF --- */
+function cargarJsPDF() {
+  if (window.jspdf) return Promise.resolve();
+  return new Promise((ok, ko) => { const s = document.createElement("script"); s.src = "https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"; s.onload = ok; s.onerror = () => ko(new Error("no se ha podido cargar el generador de PDF (¿sin conexión?)")); document.head.appendChild(s); });
+}
+const e2 = x => { const [e, d] = Math.abs(+x).toFixed(2).split("."); return e.replace(/\B(?=(\d{3})+(?!\d))/g, ".") + "," + d + " €"; };
+const UNID = { "€/h": " / hora", "€/ud": " / unidad", "€/km": " / km", "€/m": " / metro", "€/pieza": " / pieza", "€/visita": " / visita" };
+// texto del precio de un artículo en el PDF (lo que vale es la web: tarifa_precios)
+function precioTxt(c, p, desc) {
+  const pct = p.porcentaje == null ? 100 : +p.porcentaje;
+  if (c.unidad === "% PVP" || (p.importe == null && pct !== 100)) return (pct.toLocaleString("es-ES", { minimumFractionDigits: Number.isInteger(pct) ? 0 : 2, maximumFractionDigits: 2 })) + " % sobre el PVP" + (p.importe != null && +p.importe ? " + " + e2(p.importe) : "");
+  const consultar = /a pactar/i.test(desc) ? "A pactar" : "A consultar";
+  if (p.importe == null) return consultar;
+  if (+p.importe === 0) return /a (pactar|consultar)/i.test(desc) ? consultar : "Gratis";
+  return e2(p.importe) + (UNID[c.unidad] || "") + (pct !== 100 ? " (" + pct.toLocaleString("es-ES") + " %)" : "");
+}
+// artículos de una tarifa que salen en el PDF, por sección
+function lineasPdf(tid) {
+  const mios = new Map(PRECIOS.filter(p => p.tarifa_id === tid).map(p => [p.codigo, p]));
+  return CONCEPTOS.filter(c => mios.has(c.codigo) && c.activo && mios.get(c.codigo).en_pdf !== false && c.codigo !== (HAY164 ? "" : "X01"))
+    .map(c => { const p = mios.get(c.codigo), desc = (p.descripcion_pdf || c.descripcion).replace(/\s*\((a pactar[^)]*|a consultar)\)\s*$/i, ""); return { c, seccion: c.seccion.replace(/^\d+\.\s*/, ""), desc, precio: precioTxt(c, p, c.descripcion) }; });
+}
+const tituloTarifa = tid => { const t = TODAS_TARIFAS.find(x => x.id === tid) || {}; return (t.familia === "descanso" ? "Tarifa de descanso " : "Tarifa de servicios para el mueble ") + CAMPANYA; };
+// doc = jsPDF ya creado; tienda = null → solo la tarifa (sin carta)
+async function hacerPdf(tid, tienda) {
+  await cargarJsPDF();
+  const pdf = new window.jspdf.jsPDF({ unit: "mm", format: "a4", compress: true });
+  const W = 210, X0 = 18, X1 = 192, AZUL = [30, 64, 175];
+  let y = 0;
+  const cab = () => { pdf.setFillColor(...AZUL); pdf.rect(0, 0, W, 16, "F"); pdf.setTextColor(255); pdf.setFont("helvetica", "bold"); pdf.setFontSize(12); pdf.text("ALMMA · almacén y montaje", X0, 10.5);
+    pdf.setFont("helvetica", "normal"); pdf.setFontSize(10); pdf.text("Tarifas " + CAMPANYA, X1, 10.5, { align: "right" }); pdf.setTextColor(0); y = 26; };
+  const salto = h => { if (y + h > 278) { pdf.addPage(); cab(); } };
+  const parrafo = (txt, tam = 10.5, color = 30) => { pdf.setFont("helvetica", "normal"); pdf.setFontSize(tam); pdf.setTextColor(color); const ls = pdf.splitTextToSize(txt, X1 - X0); salto(ls.length * tam * 0.45); pdf.text(ls, X0, y); y += ls.length * tam * 0.45 + 2.5; pdf.setTextColor(0); };
+  cab();
+  const lineas = lineasPdf(tid), t = TODAS_TARIFAS.find(x => x.id === tid) || {};
+  if (tienda) {
+    const s = ENV.serie || {};
+    pdf.setFontSize(9); pdf.setTextColor(90);
+    [s.emisor_nombre || "ALMMA", s.emisor_nif ? "NIF " + s.emisor_nif : "", [s.emisor_direccion, s.emisor_cp_localidad].filter(Boolean).join(" · "), "Tel. 613 037 899"].filter(Boolean).forEach(l => { pdf.text(l, X0, y); y += 4.2; });
+    pdf.text(new Date().toLocaleDateString("es-ES", { day: "numeric", month: "long", year: "numeric" }), X1, 26, { align: "right" });
+    pdf.setTextColor(0); y += 6;
+    pdf.setFont("helvetica", "normal"); pdf.setFontSize(10); pdf.text("A la atención de:", X0, y); y += 5;
+    pdf.setFont("helvetica", "bold"); pdf.setFontSize(12); pdf.text(tienda.nombre_comercial || tienda.nombre, X0, y); y += 5;
+    pdf.setFont("helvetica", "normal"); pdf.setFontSize(9.5); pdf.setTextColor(90);
+    const sub = [tienda.nombre_comercial && tienda.nombre_comercial !== tienda.nombre ? tienda.nombre : "", [tienda.direccion, [tienda.cp, tienda.localidad].filter(Boolean).join(" ")].filter(Boolean).join(", ")].filter(Boolean);
+    sub.forEach(l => { pdf.text(l, X0, y); y += 4.5; }); pdf.setTextColor(0); y += 6;
+    pdf.setFont("helvetica", "bold"); pdf.setFontSize(13); pdf.text("Nuevas tarifas a partir del " + DESDE_TXT, X0, y); y += 8;
+    parrafo("Estimados clientes:");
+    parrafo("Les informamos de que a partir del " + DESDE_TXT + " se aplicarán las nuevas tarifas de nuestros servicios. A continuación les detallamos la tarifa que corresponde a su tienda.");
+    parrafo("Los montajes realizados hasta el 31 de diciembre de 2026 se facturarán con la tarifa actual. Todos los precios son sin IVA.");
+    parrafo("Muchas gracias por su confianza. Para cualquier duda, pueden llamarnos al 613 037 899.");
+    y += 3;
+  }
+  salto(20);
+  pdf.setFont("helvetica", "bold"); pdf.setFontSize(tienda ? 13 : 16); pdf.setTextColor(...AZUL); pdf.text(tituloTarifa(tid), X0, y); pdf.setTextColor(0); y += 5;
+  pdf.setFont("helvetica", "normal"); pdf.setFontSize(9); pdf.setTextColor(90); pdf.text("Precios sin IVA. En vigor desde el " + DESDE_TXT + ".", X0, y); pdf.setTextColor(0); y += 6;
+  if (!lineas.length) parrafo(t.archivo ? "Su tarifa va en un documento aparte." : "Les enviaremos el detalle de su tarifa en breve.");
+  let secc = null;
+  lineas.forEach((l, i) => {
+    const ds = pdf.setFont("helvetica", "normal").setFontSize(10).splitTextToSize(l.desc, X1 - X0 - 58), h = ds.length * 4.4 + 2.6;
+    if (l.seccion !== secc) { salto(10 + h); secc = l.seccion; y += 2; pdf.setFillColor(...AZUL); pdf.rect(X0 - 2, y - 4.6, X1 - X0 + 4, 7, "F"); pdf.setTextColor(255); pdf.setFont("helvetica", "bold"); pdf.setFontSize(10.5); pdf.text(secc.toUpperCase(), X0, y); pdf.setTextColor(0); y += 7; }
+    salto(h);
+    pdf.setFont("helvetica", "normal"); pdf.setFontSize(10); pdf.text(ds, X0, y);
+    pdf.setFont("helvetica", "bold"); pdf.text(l.precio, X1, y, { align: "right" });
+    pdf.setDrawColor(225); pdf.line(X0 - 2, y + h - 3.4, X1 + 2, y + h - 3.4); y += h;
+  });
+  // condiciones de las tarifas de mueble (las del PDF de siempre), si no es una tarifa reducida (p. ej. solo almacén)
+  const cods = new Set(lineas.map(l => l.c.codigo));
+  if (t.familia === "mueble" && lineas.length > 5) {
+    y += 4; salto(30); pdf.setFont("helvetica", "bold"); pdf.setFontSize(10.5); pdf.text("Información importante", X0, y); y += 5.5;
+    const notas = [cods.has("M04") || cods.has("M06") ? "Las horas de trabajo tienen un mínimo de 1 hora y después se facturan por medias horas." : "",
+      cods.has("M27") ? "Desplazamiento: hasta 30 km, gratis; a partir de 30 km se cobra el kilometraje de ida y vuelta." : "",
+      "Todos nuestros servicios se hacen con equipos de 2 o más montadores, según el volumen o el peso.",
+      "Las tarifas no incluyen grúas ni elevadores: si hacen falta, su alquiler corre por cuenta del cliente.",
+      "Para traslados grandes o proyectos especiales, pídannos un presupuesto."].filter(Boolean);
+    notas.forEach(n => parrafo("• " + n, 9.5, 60));
+  }
+  const n = pdf.getNumberOfPages();
+  for (let i = 1; i <= n; i++) { pdf.setPage(i); pdf.setFont("helvetica", "normal"); pdf.setFontSize(8); pdf.setTextColor(140); pdf.text("ALMMA almacén y montaje · Tel. 613 037 899 · Página " + i + " de " + n, W / 2, 290, { align: "center" }); pdf.setTextColor(0); }
+  return pdf;
+}
+const nombreArchivo = (txt) => (txt).normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/[^\w\-]+/g, "_").replace(/_+/g, "_").replace(/^_|_$/g, "") + ".pdf";
+const filaDe = id => filasEnvio().find(r => r.t.id === id) || (() => { const t = ENV.tiendas.find(x => x.id === id); return t ? { t, tarifa: (ASIG.find(a => a.tienda_id === id) || {}).tarifa_id || CFG?.tarifa_defecto, ems: emailsDe(t.email) } : null; })();
+async function pdfTienda(id) { const r = filaDe(id); if (!r || !r.tarifa) throw new Error("Esta tienda no tiene tarifa."); return { pdf: await hacerPdf(r.tarifa, r.t), nombre: nombreArchivo("Tarifas ALMMA " + CAMPANYA + " " + (r.t.nombre_comercial || r.t.nombre)), r }; }
+async function verPdfTienda(id) { const v = window.open("", "_blank"); try { const { pdf } = await pdfTienda(id); v.location.href = URL.createObjectURL(pdf.output("blob")); } catch (e) { v.close(); alert("No se pudo hacer el PDF: " + e.message); } }
+async function bajarPdfTienda(id) { try { const { pdf, nombre } = await pdfTienda(id); pdf.save(nombre); } catch (e) { alert("No se pudo hacer el PDF: " + e.message); } }
+
+/* --- enviar --- */
+function asuntoEmail() { return "Nuevas tarifas ALMMA desde el " + DESDE_TXT.replace("1 de enero de 2027", "01-01-2027"); }
+function cuerpoEmail(url) {
+  return "Buenos días:\n\nLes informamos de que a partir del " + DESDE_TXT + " se aplicarán las nuevas tarifas de ALMMA almacén y montaje.\n\n" +
+    "Pueden ver y descargar la tarifa que corresponde a su tienda en este enlace (válido durante 30 días):\n" + url + "\n\n" +
+    "Los montajes realizados hasta el 31 de diciembre de 2026 se facturarán con la tarifa actual.\n\n" +
+    "Para cualquier duda, pueden llamarnos al 613 037 899.\n\nMuchas gracias por su confianza.\nUn saludo,\nALMMA almacén y montaje";
+}
+async function prepararEnvio(id) {
+  const inp = $("em_" + id), deCasilla = inp ? emailsDe(inp.value) : [], ems = deCasilla.length ? deCasilla : (filaDe(id) || { ems: [] }).ems;   // lo escrito en la casilla (o el de la ficha si la fila no se ve)
+  if (!ems.length) throw new Error("Esta tienda no tiene un email válido.");
+  const { pdf, nombre, r } = await pdfTienda(id);
+  const ruta = "0/0/tarifas" + CAMPANYA + "/" + crypto.randomUUID() + "/" + nombre;
+  const up = await client.storage.from("ordenes-adjuntos").upload(ruta, pdf.output("blob"), { contentType: "application/pdf" });
+  if (up.error) throw up.error;
+  const sg = await client.storage.from("ordenes-adjuntos").createSignedUrl(ruta, 30 * 86400);
+  if (sg.error) throw sg.error;
+  return { ems, ruta, url: sg.data.signedUrl, r };
+}
+async function apuntarEnvio(id, canal, destino, ruta, tarifa) {
+  const fila = { tienda_id: id, tarifa_id: tarifa || null, campanya: CAMPANYA, canal, destino: destino || null, archivo: ruta || null };
+  const { error } = await client.from("tarifas_envios").insert(fila);
+  if (error) { alert("Se ha abierto el correo, pero no se ha podido apuntar el envío: " + error.message + (HAY164 ? "" : "\n(Falta el SQL 164.)")); return; }
+  ENV.envios.unshift({ ...fila, enviado_at: new Date().toISOString() }); envMarcadas.delete(id);
+}
+async function enviarTienda(id, enCola) {
+  try {
+    $("env_est").textContent = "Preparando el PDF…";
+    const { ems, ruta, url, r } = await prepararEnvio(id);
+    location.href = "mailto:" + ems.join(",") + "?subject=" + encodeURIComponent(asuntoEmail()) + "&body=" + encodeURIComponent(cuerpoEmail(url));
+    await apuntarEnvio(id, "email", ems.join(", "), ruta, r.tarifa);
+    if (!enCola) pintarEnvio();
+    return true;
+  } catch (e) { alert("No se pudo preparar el envío: " + (e.message || e)); pintarEnvio(); return false; }
+}
+async function apuntarEnviada(id) {
+  const r = filaDe(id); if (!r) return;
+  const como = prompt("¿Cómo se le ha enviado a " + (r.t.nombre_comercial || r.t.nombre) + "? (p. ej. «en mano», «por WhatsApp»)", "");
+  if (como === null) return;
+  await apuntarEnvio(id, "otro", como.trim() || "por otro medio", null, r.tarifa); pintarEnvio();
+}
+// cola: una tienda detrás de otra (como «Recordatorios de mañana» de Planificar)
+let colaEnv = null;
+function enviarMarcadas() {
+  const ids = filasEnvio().filter(r => envMarcadas.has(r.t.id) && r.ems.length).map(r => r.t.id);
+  if (!ids.length) return;
+  colaEnv = { ids, i: 0, hechas: 0 }; pintarCola();
+}
+function pintarCola() {
+  let v = $("ventana_env");
+  if (!v) { v = document.createElement("div"); v.id = "ventana_env"; v.style.cssText = "position:fixed;inset:0;background:rgba(15,23,42,.45);display:flex;align-items:center;justify-content:center;z-index:50"; document.body.appendChild(v); }
+  if (!colaEnv || colaEnv.i >= colaEnv.ids.length) { const q = colaEnv; colaEnv = null; v.remove(); pintarEnvio(); if (q) alert("Correos abiertos: " + q.hechas + " de " + q.ids.length + "." + (q.hechas < q.ids.length ? " Las demás siguen marcadas." : "")); return; }
+  const r = filaDe(colaEnv.ids[colaEnv.i]);
+  v.innerHTML = `<div style="background:#fff;border-radius:12px;padding:18px 20px;max-width:520px;width:92%;box-shadow:0 10px 30px rgba(0,0,0,.25)">
+    <div style="background:#fef3c7;border:1px solid #fcd34d;border-radius:8px;padding:6px 10px;font-size:13px;margin-bottom:10px">✉️ Enviando: <b>${colaEnv.i + 1} de ${colaEnv.ids.length}</b>${colaEnv.hechas ? " · " + colaEnv.hechas + " abiertos" : ""}</div>
+    <h3 style="margin:0 0 4px">${esc(r.t.nombre_comercial || r.t.nombre)}</h3>
+    <div class="peq">${esc(nombreTarifa(r.tarifa))} · ${esc((($("em_" + r.t.id) || {}).value) || r.ems.join(", "))}</div>
+    <p class="peq" style="margin:10px 0">Se abre tu programa de correo con el email, el asunto y el texto escritos: pulsa Enviar allí y vuelve a esta pestaña para la siguiente.</p>
+    <div style="display:flex;gap:8px;flex-wrap:wrap"><button onclick="siguienteCola(true)">✉️ Abrir el correo y pasar a la siguiente</button>
+    <button class="secondary" onclick="siguienteCola(false)">Saltar ▸</button><button class="secondary" onclick="colaEnv.i = colaEnv.ids.length; pintarCola()">Parar</button></div></div>`;
+}
+async function siguienteCola(enviar) {
+  if (!colaEnv) return;
+  if (enviar && await enviarTienda(colaEnv.ids[colaEnv.i], true)) colaEnv.hechas++;
+  colaEnv.i++; pintarCola();
+}
+async function descargarZip() {
+  const filas = filasEnvio().filter(r => r.tarifa && (!envMarcadas.size || envMarcadas.has(r.t.id)));
+  if (!filas.length) return;
+  $("env_est").textContent = "Haciendo " + filas.length + " PDF…";
+  try {
+    if (!window.JSZip) await new Promise((ok, ko) => { const s = document.createElement("script"); s.src = "https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js"; s.onload = ok; s.onerror = () => ko(new Error("no se pudo cargar el compresor")); document.head.appendChild(s); });
+    const z = new JSZip();
+    for (const r of filas) { const { pdf, nombre } = await pdfTienda(r.t.id); z.file(nombre, pdf.output("blob")); }
+    const blob = await z.generateAsync({ type: "blob" }), a = document.createElement("a");
+    a.href = URL.createObjectURL(blob); a.download = "Tarifas_ALMMA_" + CAMPANYA + (envMarcadas.size ? "_marcadas" : "") + ".zip"; a.click();
+  } catch (e) { alert("No se pudo hacer el ZIP: " + e.message); }
+  pintarEnvio();
+}
+
+/* --- PDF de cada tarifa (el que se ve en «Ver el PDF») --- */
+function pintarPdfTarifas() {
+  const usadas = new Map(); filasEnvio().forEach(r => usadas.set(r.tarifa, (usadas.get(r.tarifa) || 0) + 1));
+  const lista = TARIFAS.slice().sort((a, b) => (usadas.get(b.id) || 0) - (usadas.get(a.id) || 0) || a.nombre.localeCompare(b.nombre));
+  $("tabla_pdf_tarifas").innerHTML = '<table><tr><th>Tarifa</th><th class="num">Tiendas</th><th>PDF actual</th><th>Artículos en el PDF</th><th></th></tr>' + lista.map(t => {
+    const ps = PRECIOS.filter(p => p.tarifa_id === t.id), ult = ps.map(p => p.modificado_at).filter(Boolean).sort().pop();
+    const subido = t.archivo && /^\d{12,}_/.test(t.archivo) ? new Date(+t.archivo.split("_")[0]) : null;
+    const viejo = subido && ult && new Date(ult) > subido;
+    return `<tr><td><b>${esc(t.nombre)}</b></td><td class="num">${usadas.get(t.id) || ""}</td>
+      <td>${t.archivo ? `<a href="#" onclick="verPdf('${t.id}');return false">📄 Ver</a>${subido ? ' <span class="peq">subido el ' + subido.toLocaleDateString("es-ES") + "</span>" : ""}${viejo ? '<div class="peq" style="color:#b45309">⚠ Hay precios cambiados después: puede no coincidir con la web.</div>' : ""}` : '<span class="peq">Sin PDF</span>'}</td>
+      <td>${lineasPdf(t.id).length} de ${ps.length}</td>
+      <td style="white-space:nowrap"><button class="mini secondary" onclick="verPdfTarifa('${t.id}')">📄 Ver con los precios de la web</button>
+        <button class="mini secondary" onclick="quesale('${t.id}')" ${HAY164 ? "" : "disabled"}>✎ Qué sale</button>
+        <button class="mini" onclick="usarPdfTarifa('${t.id}')">⬆ Usar como PDF de la tarifa</button></td></tr>`;
+  }).join("") + "</table>";
+}
+async function verPdfTarifa(tid) { const v = window.open("", "_blank"); try { const pdf = await hacerPdf(tid, null); v.location.href = URL.createObjectURL(pdf.output("blob")); } catch (e) { v.close(); alert("No se pudo hacer el PDF: " + e.message); } }
+async function usarPdfTarifa(tid) {
+  const t = TARIFAS.find(x => x.id === tid);
+  if (!confirm("¿Poner el PDF hecho con los precios de la web como PDF de «" + t.nombre + "»?\n\nEs el que se ve con «📄 Ver el PDF» (también la tienda, en «Ver tarifa»). El PDF anterior se guarda (no se borra)."))  return;
+  try {
+    const pdf = await hacerPdf(tid, null), ruta = Date.now() + "_" + nombreArchivo(t.nombre + " precios web");
+    const up = await client.storage.from("tarifas").upload(ruta, pdf.output("blob"), { contentType: "application/pdf" }); if (up.error) throw up.error;
+    const { error } = await client.from("tarifas").update({ archivo: ruta }).eq("id", tid); if (error) throw error;
+    await cargarTodo(); pintarPdfTarifas(); alert("Hecho: «" + t.nombre + "» ya tiene el PDF nuevo.");
+  } catch (e) { alert("No se pudo cambiar el PDF: " + (e.message || e)); }
+}
+function quesale(tid) {
+  const t = TARIFAS.find(x => x.id === tid), mios = new Map(PRECIOS.filter(p => p.tarifa_id === tid).map(p => [p.codigo, p]));
+  const cs = CONCEPTOS.filter(c => mios.has(c.codigo));
+  $("caja_quesale").style.display = "block";
+  $("caja_quesale").innerHTML = `<h4 style="margin:0 0 6px">✎ Qué sale en el PDF de «${esc(t.nombre)}»</h4><p class="peq" style="margin:0 0 8px">Se guarda al momento. No cambia lo que se puede usar en las órdenes ni los precios.</p>
+    <div class="barra"><button class="mini secondary" onclick="quesaleTodos('${tid}', true)">☑ Todos</button><button class="mini secondary" onclick="quesaleTodos('${tid}', false)">☐ Ninguno</button>
+    <button class="mini secondary" onclick="verPdfTarifa('${tid}')">📄 Ver cómo queda</button><button class="mini secondary" onclick="$('caja_quesale').style.display='none'">Cerrar</button></div>
+    <table><tr><th>Sale</th><th>Artículo</th><th>Texto en el PDF (vacío = el del artículo)</th><th class="num">Precio en el PDF</th></tr>` + cs.map(c => { const p = mios.get(c.codigo);
+      return `<tr class="${p.en_pdf === false ? "inactivo" : ""}"><td><input type="checkbox" ${p.en_pdf === false ? "" : "checked"} onchange="guardarQuesale('${tid}', '${c.codigo}', {en_pdf: this.checked})"></td>
+        <td><span class="cod">${esc(c.codigo)}</span> ${esc(c.descripcion)}</td>
+        <td><input value="${esc(p.descripcion_pdf || "")}" placeholder="${esc(c.descripcion)}" style="width:100%" onchange="guardarQuesale('${tid}', '${c.codigo}', {descripcion_pdf: this.value.trim() || null})"></td>
+        <td class="num">${esc(precioTxt(c, p, c.descripcion))}</td></tr>`; }).join("") + "</table>";
+  $("caja_quesale").scrollIntoView({ behavior: "smooth", block: "start" });
+}
+async function guardarQuesale(tid, codigo, cambio) {
+  const { error } = await client.from("tarifa_precios").update(cambio).eq("tarifa_id", tid).eq("codigo", codigo);
+  if (error) { alert("No se pudo guardar: " + error.message); return; }
+  const p = PRECIOS.find(x => x.tarifa_id === tid && x.codigo === codigo); if (p) Object.assign(p, cambio);
+  quesale(tid); pintarPdfTarifas();
+}
+async function quesaleTodos(tid, si) {
+  const { error } = await client.from("tarifa_precios").update({ en_pdf: si }).eq("tarifa_id", tid).neq("codigo", "X01");   // X01 «fuera de tarifa» nunca sale
+  if (error) { alert("No se pudo guardar: " + error.message); return; }
+  PRECIOS.filter(x => x.tarifa_id === tid && x.codigo !== "X01").forEach(p => p.en_pdf = si); quesale(tid); pintarPdfTarifas();
 }
 
 /* ---------------- AJUSTES ---------------- */
