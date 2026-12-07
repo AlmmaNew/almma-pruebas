@@ -9,6 +9,7 @@
 <script src="busqueda.js"></script>
 <script src="capacidad.js"></script>
 <script src="alertas_direccion.js"></script>
+<script src="recordatorios.js"></script>
 <style>
 :root{--primary:#2563eb;--bg:#f5f6fa;--card:#fff;--border:#e2e4eb;--text:#1f2430;--muted:#6b7280;}
 *{box-sizing:border-box;}
@@ -145,6 +146,7 @@ async function init() {
   pintarGrupos(grupos.filter(g => g.botones.length));
   cargarBuzon();
   if (st && st.es_admin) avisoAusencias(user.id);
+  if (esStaff) avisoRecordatorios();
 }
 
 const htmlBoton = b => '<a class="boton" href="' + b.href + '" data-t="' + escB(normBusqDato(b.t + " " + b.d)) + '"><div class="ico">' + b.ico + '</div><div><b>' + b.t + '</b><span>' + b.d + '</span></div></a>';
@@ -170,6 +172,20 @@ function pintarGrupos(grupos) {
     });
     document.getElementById("nada_bus").style.display = hay ? "none" : "block";
   });
+}
+/* 🔔 Recordatorios de la cita del día siguiente (recordatorios.js): si quedan por enviar, se dice en el botón de Planificar (en rojo desde las 17:00) */
+async function avisoRecordatorios() {
+  try {
+    const a = document.querySelector('a.boton[href="planificar.html"]'); if (!a) return;
+    const dia = await diaRecordatorio(client), r = await recordatoriosDe(client, dia);
+    const n = r.ordenes.filter(o => !r.enviados.has(o.anyo + "/" + o.orden)).length;
+    if (!n) return;
+    const tarde = new Date().getHours() >= 17;
+    a.href = "planificar.html?vista=rec";
+    a.style.borderLeftColor = tarde ? "#dc2626" : "#f59e0b"; if (tarde) a.style.background = "#fff7f7";
+    a.querySelector("span").innerHTML = '<b style="display:inline;color:' + (tarde ? "#b91c1c" : "#92400e") + ';font-size:13px;margin:0">' + (tarde ? "⚠ " : "🔔 ") + n +
+      (n === 1 ? " recordatorio" : " recordatorios") + ' de cita sin enviar</b> · Agendar por zonas, avisar y confirmar';
+  } catch (e) { console.warn("recordatorios:", e.message); }
 }
 /* Superusuarios: cambios en ausencias y vacaciones hechos por otros y sin ver (SQL 149). Sin el SQL, no sale nada. */
 async function avisoAusencias(yo) {

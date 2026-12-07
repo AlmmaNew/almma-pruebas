@@ -215,7 +215,25 @@ input.bloq-tarifa{background:#e5e7eb;color:#374151;cursor:not-allowed;}
 .tr-tipo{border:2px solid #fcd34d;background:#fffbeb;border-radius:10px;padding:10px 12px;margin:10px 0;}
 .tr-op{display:flex;gap:10px;align-items:flex-start;padding:8px;border-radius:8px;cursor:pointer;margin:2px 0;}
 .tr-op:hover{background:#fef3c7;} .tr-op input{width:auto;margin-top:3px;}
-.tr-op:has(input:checked){background:#fff;outline:2px solid #2563eb;}</style>
+.tr-op:has(input:checked){background:#fff;outline:2px solid #2563eb;}
+/* 🚚 24h–48h: pendiente de respuesta de la tienda y ventana de envío */
+.e2448-pend{margin:6px 0 4px;padding:8px 12px;border-radius:8px;background:#fef3c7;border:1px solid #f59e0b;color:#78350f;}
+.e2448-pend.gris{background:#eef2ff;border-color:#a5b4fc;color:#3730a3;}
+#aviso_e2448.con-espera{background:#fffbeb;border-color:#f59e0b;}
+#aviso_e2448.con-espera summary{color:#92400e;}
+#aviso_e2448.con-solicitud{background:#f5f3ff;border-color:#7c3aed;}
+#aviso_e2448.con-solicitud summary{color:#5b21b6;}
+.e2448-sol{padding:10px 12px;border-radius:8px;background:#f5f3ff;border:1px solid #a78bfa;color:#3b0764;}
+.e2448-carga{margin-top:10px;padding:8px 10px;border:1px solid var(--border);border-radius:8px;}
+.e2448-carga table{width:100%;border-collapse:collapse;font-size:12.5px;}
+.e2448-carga th,.e2448-carga td{text-align:left;padding:4px 6px;border-top:1px solid var(--border);}
+.e2448-carga tr.verde td{background:#f0fdf4;} .e2448-carga tr.nar td{background:#fffbeb;} .e2448-carga tr.rojo td{background:#fef2f2;}
+.e2448-carga tr td:first-child{text-transform:capitalize;}
+#e2448_envio{display:none;position:fixed;inset:0;background:rgba(0,0,0,.35);align-items:flex-start;justify-content:center;padding:40px 16px;overflow-y:auto;z-index:70;}
+.e2448-env{background:var(--card);border:1px solid var(--border);border-radius:10px;width:100%;max-width:620px;padding:20px;}
+.e2448-op{display:flex;gap:6px;align-items:center;border:1px solid var(--border);border-radius:8px;padding:8px 14px;cursor:pointer;font-weight:600;}
+.e2448-op input{width:auto;}
+.e2448-op:has(input:checked){outline:2px solid #2563eb;background:#eff6ff;}</style>
 <link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="apple-touch-icon.png"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="ALMMA"><script src="pwa.js" defer></script>
 <script src="campana.js"></script>
 <link rel="stylesheet" href="estilo_oficina.css">
@@ -465,6 +483,7 @@ input.bloq-tarifa{background:#e5e7eb;color:#374151;cursor:not-allowed;}
       <span class="ph-num" id="d_titulo"></span>
       <span id="d_estado_pill"></span>
       <span id="d_urgente"></span>
+      <span id="d_e2448"></span>
       <span id="d_badges"></span>
       <span class="ph-spacer"></span>
       <button class="secondary ph-btn" onclick="cerrarPanel()" title="Cerrar">✕</button>
@@ -541,9 +560,9 @@ input.bloq-tarifa{background:#e5e7eb;color:#374151;cursor:not-allowed;}
         <div class="campo"><label>Peso kg (total líneas)</label><div class="dato" id="ch_peso">0</div></div>
       </div>
     </div>
-    <!-- Servicio «Entrega 24h–48h» (SQL 136): solo oficina; las tiendas no lo ven todavía (se ofrecerá en 2027) -->
+    <!-- Servicio «Entrega 24h–48h» (SQL 136; la tienda la pide y acepta el precio desde orden_tienda.html, SQL 163) -->
     <div class="tarjeta" id="tarjeta_e2448" style="display:none;">
-      <div class="tarjeta-titulo">🚚 Entrega 24h–48h <span class="meta" style="font-weight:normal;font-size:12px;">· servicio con precio especial · de momento solo lo ve la oficina</span></div>
+      <div class="tarjeta-titulo">🚚 Entrega 24h–48h <span class="meta" style="font-weight:normal;font-size:12px;">· servicio con precio especial · la tienda también puede pedirla desde su pantalla</span></div>
       <div id="e2448_cuerpo" style="font-size:13px;"></div>
     </div>
     <!-- Eliminar: lejos del botón de cerrar para que no se pulse sin querer (petición de Arturo) -->
@@ -2205,16 +2224,18 @@ async function cargarE2448(o, miApertura) {
   const tarjeta = document.getElementById("tarjeta_e2448");
   const [{ data, error }] = await Promise.all([client.from("entregas_24_48").select("*").eq("anyo", o.anyo).eq("orden", o.orden).maybeSingle(), cargarFestivos2448()]);
   if (miApertura !== aperturaPanel) return;
-  if (error) { hayE2448 = false; tarjeta.style.display = "none"; return; }   // sin el SQL 136 no sale nada
+  if (error) { hayE2448 = false; tarjeta.style.display = "none"; e2448 = null; etqE2448(); return; }   // sin el SQL 136 no sale nada
   e2448 = data; e2448Orden = o; tarjeta.style.display = "";
-  pintarE2448();
+  pintarE2448(); etqE2448();
 }
 function pintarE2448(formulario) {
   const c = document.getElementById("e2448_cuerpo"), e = e2448, o = e2448Orden;
-  const abierta = e && !["rechazada", "cancelada"].includes(e.estado);
+  const abierta = e && !["rechazada", "cancelada", "denegada"].includes(e.estado);
+  if (e && e.estado === "solicitada" && !formulario) { pintarSolicitudE2448(); return; }
   if (formulario || !abierta) {
     let h = "";
-    if (e && !abierta && !formulario) h += '<div class="meta" style="margin-bottom:8px;">La última propuesta (' + precioE2448(e) + ') quedó <b>' + (e.estado === "rechazada" ? "rechazada por la tienda" : "anulada") + '</b> el ' + fhE(e.cerrada_at) + (e.cerrada_motivo ? ": " + escMont(e.cerrada_motivo) : "") + '.</div>';
+    if (e && e.estado === "denegada" && !formulario) h += '<div class="meta" style="margin-bottom:8px;">La última solicitud de la tienda (' + fhE(e.solicitada_at) + ') se contestó que <b>no</b> el ' + fhE(e.respondida_at) + (e.respuesta_oficina ? ": " + escMont(e.respuesta_oficina) : "") + '.</div>';
+    else if (e && !abierta && !formulario) h += '<div class="meta" style="margin-bottom:8px;">La última propuesta (' + precioE2448(e) + ') quedó <b>' + (e.estado === "rechazada" ? "rechazada por la tienda" : "anulada") + '</b> el ' + fhE(e.cerrada_at) + (e.cerrada_motivo ? ": " + escMont(e.cerrada_motivo) : "") + '.</div>';
     const merc = (window._lineasOrden || []).filter(l => l.tipolinea !== 4);
     const sePuedeSeparar = merc.length > 1 && !(o && o.fecha_montaje);
     if (!formulario) {
@@ -2236,8 +2257,11 @@ function pintarE2448(formulario) {
       '<div class="campo e2448-pct"><label>Porcentaje (%)</label><input id="e2448_pct" type="number" step="0.01" min="0" oninput="recalcE2448()"></div>' +
       '<div class="campo"><label>Se cobra a la tienda</label><div class="dato" id="e2448_total">-</div></div>' +
       '<div class="campo"><label>La mercancía</label><select id="e2448_merc"><option value="">—</option>' + Object.entries(E2448_MERC).map(([k, t]) => '<option value="' + k + '">' + t + '</option>').join("") + '</select></div>' +
-      '<div class="campo" style="grid-column:1/-1;"><label>Notas</label><input id="e2448_notas" placeholder="Opcional"></div></div>' +
-      '<div style="display:flex;gap:8px;margin-top:8px;">' + (separar ? '<button onclick="separarE2448()">✂ Separar y crear la orden nueva</button>' : '<button onclick="guardarPropuestaE2448()">💾 Guardar propuesta</button>') +
+      '<div class="campo" style="grid-column:1/-1;"><label>Notas' + (formulario === "responder" ? " (internas, la tienda no las ve)" : "") + '</label><input id="e2448_notas" placeholder="Opcional"></div>' +
+      (formulario === "responder" ? '<div class="campo" style="grid-column:1/-1;"><label>Mensaje para la tienda (opcional, lo ve en su pantalla)</label><input id="e2448_msg_tienda" placeholder="Por ejemplo: lo podemos llevar el jueves por la mañana"></div>' : "") + '</div>' +
+      '<div style="display:flex;gap:8px;margin-top:8px;">' + (separar ? '<button onclick="separarE2448()">✂ Separar y crear la orden nueva</button>'
+        : formulario === "responder" ? '<button onclick="responderSolicitudE2448(true)">✅ Responder SÍ a la tienda con este precio</button>'
+        : '<button onclick="guardarPropuestaE2448()">💾 Guardar propuesta</button>') +
       '<button class="secondary" onclick="pintarE2448()">Cancelar</button></div>';
     document.getElementById("e2448_tipo").value = v.tipo_precio || "fijo";
     document.getElementById("e2448_fijo").value = v.tipo_precio === "fijo" ? v.importe : "";
@@ -2256,13 +2280,22 @@ function pintarE2448(formulario) {
   let h = '<div style="display:flex;flex-wrap:wrap;gap:6px 18px;margin-bottom:8px;"><span>Precio: ' + precioE2448(e) + '</span>' +
     (e.mercancia ? '<span>' + E2448_MERC[e.mercancia] + '</span>' : "") + (e.notas ? '<span class="meta">' + escMont(e.notas) + '</span>' : "") + '</div>';
   const paso = (ok, t) => '<div style="padding:2px 0;' + (ok ? "" : "color:var(--muted)") + '">' + (ok ? "✅ " : "⬜ ") + t + '</div>';
-  h += paso(true, "Precio indicado a la tienda el " + fhE(e.propuesta_at));
-  h += paso(!!e.aceptada_at, e.aceptada_at ? "La tienda acepta el precio" + (e.aceptada_quien ? " (" + escMont(e.aceptada_quien) + ")" : "") + " · " + escMont(e.aceptada_canal || "") + " · " + fhE(e.aceptada_at) : "La tienda acepta el precio");
+  h += paso(true, "Precio puesto el " + fhE(e.propuesta_at));
+  if (e.solicitada_at) h = '<div class="meta" style="margin-bottom:4px">🙋 La pidió la tienda' + (e.solicitada_quien ? " (" + escMont(e.solicitada_quien) + ")" : "") + ' el ' + fhE(e.solicitada_at) + (e.solicitada_nota ? ": «" + escMont(e.solicitada_nota) + "»" : "") + '</div>' + h;
+  const enPantalla = !!e.solicitada_at && !!e.respondida_at;   // respuesta a su solicitud: la tienda lo ve en su pantalla y en la campana
+  h += paso(!!e.enviada_at || enPantalla || !!e.aceptada_at, e.enviada_at ? "Precio enviado a la tienda por " + (e.enviada_canal === "email" ? "correo" : "WhatsApp") + (e.enviada_a ? " (" + escMont(e.enviada_a) + ")" : "") + " el " + fhE(e.enviada_at)
+    : enPantalla ? "Precio comunicado a la tienda en su pantalla (aviso en su campana 🔔) el " + fhE(e.respondida_at) + (e.respuesta_oficina ? ": «" + escMont(e.respuesta_oficina) + "»" : "") : "Enviar el precio a la tienda (WhatsApp o correo)");
+  if (e.estado === "propuesta" && (e.enviada_at || enPantalla))
+    h += '<div class="e2448-pend">⏳ <b>Pendiente de respuesta de la tienda</b> desde hace ' + haceE(e.enviada_at || e.respondida_at) + '. ' + (enPantalla ? "Puede aceptarlo ella misma desde su pantalla; si te contesta por otro lado, apúntalo abajo." : "Cuando conteste, apúntalo abajo: «✅ La tienda acepta el precio» o «✗ No lo acepta».") + '</div>';
+  else if (e.estado === "propuesta")
+    h += '<div class="e2448-pend gris">📤 Falta <b>enviarle el precio a la tienda</b>: pulsa «📤 Enviar el precio a la tienda».</div>';
+  h += paso(!!e.aceptada_at, e.aceptada_at ? "La tienda acepta el precio" + (e.aceptada_quien ? " (" + escMont(e.aceptada_quien) + ")" : "") + " · " + (e.aceptada_canal === "web" ? "desde su pantalla" : escMont(e.aceptada_canal || "")) + " · " + fhE(e.aceptada_at) : "La tienda acepta el precio");
   h += paso(!!e.confirmada_at, e.confirmada_at ? "Servicio confirmado a la tienda el " + fhE(e.confirmada_at) + " → entregar entre el <b>" + fhE(e.limite_desde) + "</b> y el <b>" + fhE(e.limite_hasta) + "</b>" : "Confirmamos el servicio a la tienda (empieza el plazo)");
   if (e.estado === "confirmada") { const p = plazoE2448(e, o); h += '<div style="margin-top:6px;font-weight:700;color:' + p.color + '">' + p.txt + '</div>'; }
   h += '<div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:10px;align-items:flex-end;">';
   if (e.estado === "propuesta") {
-    h += '<div class="campo" style="margin:0"><label>Quién de la tienda</label><input id="e2448_quien" placeholder="Nombre" style="width:160px"></div>' +
+    h += '<button onclick="abrirEnvioE2448()">📤 ' + (e.enviada_at ? "Volver a enviar" : "Enviar el precio a la tienda") + '</button><span style="flex-basis:100%;height:0"></span>' +
+      '<div class="campo" style="margin:0"><label>Quién de la tienda</label><input id="e2448_quien" placeholder="Nombre" style="width:160px"></div>' +
       '<div class="campo" style="margin:0"><label>Por dónde</label><select id="e2448_canal"><option value="llamada">Llamada</option><option value="whatsapp">WhatsApp</option><option value="email">Email</option><option value="presencial">En persona</option></select></div>' +
       '<button onclick="aceptarE2448()">✅ La tienda acepta el precio</button>' +
       '<button class="secondary" onclick="cancelarE2448(true)">✗ No lo acepta</button>' +
@@ -2273,6 +2306,159 @@ function pintarE2448(formulario) {
   h += '<button class="secondary ph-del" onclick="cancelarE2448(false)">Anular</button></div>';
   if (e.estado === "confirmada") h += '<div class="meta" style="font-size:11px;margin-top:6px;">En la pestaña Líneas está la línea de importes «SERVICIO ENTREGA 24-48H» con el precio: se factura con el resto de la orden y en la factura sale dentro de esta orden, junto al montaje. Al anular, se quita (si aún no está facturada).</div>';
   c.innerHTML = h;
+  etqE2448();
+  const canal = document.getElementById("e2448_canal");
+  if (canal && e.enviada_canal) canal.value = e.enviada_canal;   // lo normal: contesta por donde se le envió
+}
+// etiqueta en la cabecera de la ficha (se ve desde cualquier pestaña)
+function etqE2448() {
+  const d = document.getElementById("d_e2448"), e = e2448; if (!d) return;
+  const vivo = e && ["solicitada", "propuesta", "aceptada", "confirmada"].includes(e.estado);
+  d.innerHTML = !vivo ? "" : e.estado === "solicitada"
+    ? '<span class="ph-badge" style="background:#7c3aed;color:#fff" title="La tienda la ha pedido el ' + fhE(e.solicitada_at) + '">🙋 La tienda pide entrega 24h–48h: responde</span>'
+    : e.estado === "propuesta" && (e.enviada_at || e.respondida_at)
+    ? '<span class="ph-badge" style="background:#fef3c7;color:#92400e;border:1px solid #f59e0b" title="Precio de la entrega 24h–48h enviado a la tienda el ' + fhE(e.enviada_at) + '">⏳ 24h–48h: esperando respuesta de la tienda</span>'
+    : e.estado === "propuesta" ? '<span class="ph-badge" style="background:#e0e7ff;color:#3730a3">🚚 24h–48h: precio sin enviar</span>'
+    : e.estado === "aceptada" ? '<span class="ph-badge" style="background:#dbeafe;color:#1e40af">🚚 24h–48h aceptada: falta confirmar</span>'
+    : '<span class="ph-badge" style="background:#1d4ed8;color:#fff">🚚 Entrega 24h–48h</span>';
+}
+/* 🙋 La tienda la SOLICITA (SQL 163, 07-12-2026): la oficina ve su nota y la CARGA de los 2 próximos días laborables (lo que tendría que
+   entregarse en el plazo) y responde ✅ Sí (con el precio → la tienda lo acepta en su pantalla) o ✖ No (con el motivo). */
+function pintarSolicitudE2448() {
+  const c = document.getElementById("e2448_cuerpo"), e = e2448;
+  c.innerHTML = '<div class="e2448-sol">🙋 <b>La tienda solicita la entrega en 24–48 h</b>' + (e.solicitada_quien ? ' (' + escMont(e.solicitada_quien) + ')' : "") + ' · ' + fhE(e.solicitada_at) + ' · hace ' + haceE(e.solicitada_at) +
+      (e.solicitada_nota ? '<div style="margin-top:4px">«' + escMont(e.solicitada_nota) + '»</div>' : "") +
+      '<div class="meta" style="margin-top:4px">La tienda sabe que tiene un coste adicional. Mira la carga de estos días y contesta: si dices que sí, pon el precio y ella lo acepta (o no) desde su pantalla.</div></div>' +
+    '<div id="e2448_carga" class="e2448-carga"><span class="meta">Mirando la carga de los próximos días…</span></div>' +
+    '<div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:10px;"><button onclick="pintarE2448(\'responder\')">✅ Sí, podemos: poner el precio</button>' +
+    '<button class="secondary" onclick="responderSolicitudE2448(false)">✖ No podemos</button></div>';
+  etqE2448(); cargarCargaE2448();
+}
+// carga: montajes ya agendados (sin montar), citas propuestas/avisadas y equipos que trabajan, día a día; más las 24h–48h en marcha
+async function cargarCargaE2448() {
+  const box = document.getElementById("e2448_carga"); if (!box) return;
+  await cargarFestivos2448();
+  const dias = []; for (let d = new Date(), i = 0; dias.length < 2 && i < 20; i++) { d.setDate(d.getDate() + 1); if (d.getDay() && d.getDay() !== 6 && !festivos2448.has(diaISO(d))) dias.push(diaISO(d)); }
+  const [ord, cit, eq, aus, e48] = await Promise.all([
+    client.from("ordenes").select("anyo, orden, fecha_prev_montaje").gte("fecha_prev_montaje", dias[0]).lte("fecha_prev_montaje", dias[1] + "T23:59:59").is("fecha_montaje", null).is("cierre_motivo", null),
+    client.from("citas_montaje").select("anyo, orden, fecha_hora").in("estado", ["propuesta", "avisada"]).gte("fecha_hora", dias[0]).lte("fecha_hora", dias[1] + "T23:59:59"),
+    client.from("equipos_montaje").select("id, nombre, montadores").eq("activo", true),
+    client.from("ausencias").select("montador_id, desde, hasta").not("montador_id", "is", null).lte("desde", dias[1]).gte("hasta", dias[0]),
+    client.from("entregas_24_48").select("anyo, orden, estado, ordenes(fecha_montaje)").in("estado", ["aceptada", "confirmada"])]);
+  if (!document.body.contains(box)) return;
+  const equipos = eq.data || [], fuera = aus.data || [];
+  const filas = dias.map(f => {
+    const ag = (ord.data || []).filter(o => String(o.fecha_prev_montaje).slice(0, 10) === f).length;
+    const pr = (cit.data || []).filter(x => diaISO(new Date(x.fecha_hora)) === f && !(ord.data || []).some(o => o.anyo === x.anyo && o.orden === x.orden)).length;
+    const aus = equipos.filter(q => (q.montadores || []).some(m => fuera.some(a => a.montador_id === m && a.desde <= f && a.hasta >= f)));
+    const trabajan = Math.max(equipos.length - aus.length, 0), porEq = trabajan ? (ag + pr) / trabajan : 99;
+    const col = porEq >= 5 ? "rojo" : porEq >= 3 ? "nar" : "verde";
+    return '<tr class="' + col + '"><td><b>' + new Date(f + "T12:00").toLocaleDateString("es-ES", { weekday: "long", day: "numeric", month: "short" }) + '</b></td><td>' + ag + ' agendado' + (ag === 1 ? "" : "s") +
+      (pr ? ' + ' + pr + ' propuesta' + (pr === 1 ? "" : "s") : "") + '</td><td>' + trabajan + ' de ' + equipos.length + ' equipo' + (equipos.length === 1 ? "" : "s") + (aus.length ? ' <span class="meta">(' + aus.map(q => escMont(q.nombre)).join(", ") + ' con alguien fuera)</span>' : "") + '</td>' +
+      '<td><b>' + (trabajan ? (Math.round(porEq * 10) / 10).toLocaleString("es-ES") : "—") + '</b> por equipo</td></tr>';
+  });
+  const vivas48 = (e48.data || []).filter(x => !x.ordenes?.fecha_montaje && !(x.anyo === e2448Orden?.anyo && x.orden === e2448Orden?.orden)).length;
+  box.innerHTML = '<div style="font-weight:700;margin-bottom:4px">📊 Carga de los próximos días laborables (el plazo de 24–48 h)</div>' +
+    '<table><tr><th>Día</th><th>Montajes</th><th>Equipos</th><th>Media</th></tr>' + filas.join("") + '</table>' +
+    '<div class="meta" style="margin-top:4px">' + (vivas48 ? '🚚 Hay <b>' + vivas48 + '</b> entrega' + (vivas48 > 1 ? "s" : "") + ' 24h–48h más en marcha. ' : "") +
+    'Verde = poca carga, naranja = bastante, rojo = muy cargado (orientativo: cuenta montajes, no horas). <a href="planificar.html" target="_blank">📍 Verlo en Planificar</a></div>';
+}
+async function responderSolicitudE2448(si) {
+  const o = pedidoActivo; let p = { p_anyo: o.anyo, p_orden: o.orden, p_si: si };
+  if (si) {
+    const pct = document.getElementById("e2448_tipo").value === "porcentaje", importe = importeE2448();
+    if (importe == null || importe <= 0) { alert(pct ? "Escribe el importe y el porcentaje." : "Escribe el precio del servicio."); return; }
+    Object.assign(p, { p_texto: document.getElementById("e2448_msg_tienda").value.trim() || null, p_tipo_precio: pct ? "porcentaje" : "fijo", p_importe: importe,
+      p_base: pct ? parseFloat(document.getElementById("e2448_base").value) : null, p_porcentaje: pct ? parseFloat(document.getElementById("e2448_pct").value) : null,
+      p_mercancia: document.getElementById("e2448_merc").value || null, p_notas: document.getElementById("e2448_notas").value.trim() || null });
+    if (!confirm("¿Responder SÍ a la tienda con un precio de " + eurE(importe) + "?\n\nLe llega un aviso y lo acepta (o no) desde su pantalla. El plazo empieza cuando tú lo confirmes después.")) return;
+  } else {
+    const t = prompt("Responder NO a la tienda. ¿Por qué? (lo verá la tienda)", "Ahora mismo tenemos la agenda completa");
+    if (t === null) return; p.p_texto = t.trim() || null;
+  }
+  const { data, error } = await client.rpc("responder_solicitud_24_48", p);
+  if (error) { alert("No se ha podido responder: " + error.message); return; }
+  e2448 = data; pintarE2448(); etqE2448(); cargarLlamadas(); cargarAvisoE2448();
+}
+function haceE(v) {
+  const m = Math.max(0, Math.round((Date.now() - new Date(v)) / 6e4));
+  return m < 60 ? m + " min" : m < 48 * 60 ? Math.round(m / 60) + " h" : Math.round(m / 1440) + " días";
+}
+/* 📤 Enviar el precio a la tienda (Arturo, 07-12-2026; SQL 162): se elige WhatsApp o correo y a quién (el vendedor de la orden o la tienda);
+   se abre WhatsApp (wa.me) o el programa de correo (mailto) con el mensaje ya escrito, que se puede cambiar. Al pulsar, queda apuntado
+   (entregas_24_48.enviada_* + Llamadas) y en pantalla sale «⏳ Pendiente de respuesta de la tienda» hasta que se apunta si lo acepta.
+   El mensaje sale de este ordenador / móvil: no lo manda la base de datos. */
+let hayEnvioE2448 = null, envioE2448 = null;
+async function comprobarEnvioE2448() {
+  if (hayEnvioE2448 !== null) return hayEnvioE2448;
+  const { error } = await client.from("entregas_24_48").select("enviada_at").limit(1);
+  return hayEnvioE2448 = !error;
+}
+const movilE = t => { const d = String(t || "").replace(/\D/g, "").replace(/^0034|^34(?=\d{9}$)/, ""); return /^[67]\d{8}$/.test(d) ? d : null; };
+async function abrirEnvioE2448() {
+  const e = e2448, o = e2448Orden; if (!e || !o) return;
+  const [t, d] = await Promise.all([
+    o.tienda_id ? client.from("tiendas").select("nombre, persona_contacto, telefono, telefono2, email, email_administracion").eq("id", o.tienda_id).maybeSingle() : { data: null },
+    o.dependiente_id ? client.from("dependientes").select("nombre, telefono1, email").eq("id", o.dependiente_id).maybeSingle() : { data: null }]);
+  const ti = t.data || {}, de = d.data || {};
+  // destinatarios posibles: primero el vendedor de la orden, luego la tienda
+  const wa = [], ml = [], vistos = new Set();
+  const addW = (quien, tel) => { const m = movilE(tel); if (m && !vistos.has(m)) { vistos.add(m); wa.push({ quien, dato: m, txt: quien + " · " + m.replace(/(\d{3})(\d{3})(\d{3})/, "$1 $2 $3") }); } };
+  const addM = (quien, em) => { em = String(em || "").trim(); if (/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(em) && !vistos.has(em.toLowerCase())) { vistos.add(em.toLowerCase()); ml.push({ quien, dato: em, txt: quien + " · " + em }); } };
+  if (de.nombre) { addW(de.nombre + " (vendedor)", de.telefono1); addM(de.nombre + " (vendedor)", de.email); }
+  const nt = ti.nombre || "la tienda";
+  addW(nt, ti.telefono); addW(nt, ti.telefono2); addM(nt, ti.email); addM(nt + " (administración)", ti.email_administracion);
+  envioE2448 = { wa, ml, nt };
+  const saludo = de.nombre ? "Hola " + de.nombre.split(" ")[0] + "," : ti.persona_contacto ? "Hola " + ti.persona_contacto.split(" ")[0] + "," : "Hola,";
+  const ref = [o.num_pedido ? "pedido " + o.num_pedido : "", o.nombre_cli ? "cliente " + o.nombre_cli : ""].filter(Boolean).join(", ");
+  const precio = eurE(e.importe) + (e.tipo_precio === "porcentaje" ? " (" + Number(e.porcentaje).toLocaleString("es-ES") + " % de " + eurE(e.base) + ")" : "");
+  const msg = saludo + "\n\nLe proponemos el servicio de ENTREGA EN 24-48 HORAS para " + (ref || "su pedido") + " (nuestra orden " + o.anyo + "/" + o.orden + ").\n\n" +
+    "Precio especial: " + precio + ", IVA no incluido.\n" +
+    "Plazo: lo entregamos entre 24 y 48 horas laborables (sin fines de semana ni festivos) desde que le confirmemos el servicio.\n" +
+    (e.mercancia && e.mercancia !== "otra" ? "Mercancía: " + E2448_MERC[e.mercancia] + ".\n" : "") +
+    "\n¿Nos confirma si le interesa? Basta con responder a este mensaje.\n\nGracias,\nALMMA almacén y montaje";
+  let v = document.getElementById("e2448_envio");
+  if (!v) { v = document.createElement("div"); v.id = "e2448_envio"; document.body.appendChild(v); }
+  v.innerHTML = '<div class="e2448-env"><button class="secondary" style="float:right" onclick="cerrarEnvioE2448()">✕</button>' +
+    '<h3 style="margin-top:0">📤 Enviar el precio a la tienda</h3>' +
+    '<div class="meta" style="margin-bottom:10px">Orden ' + o.anyo + '/' + o.orden + ' · ' + escMont(nt) + ' · ' + eurE(e.importe) + '</div>' +
+    '<div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px">' +
+      '<label class="e2448-op"><input type="radio" name="e2448_por" value="whatsapp" checked onchange="destinosE2448()"> 🟢 WhatsApp</label>' +
+      '<label class="e2448-op"><input type="radio" name="e2448_por" value="email" onchange="destinosE2448()"> ✉️ Correo</label></div>' +
+    '<div class="campo"><label>A quién</label><select id="e2448_dest" style="width:100%"></select></div>' +
+    '<div class="campo"><label>Mensaje (puedes cambiarlo)</label><textarea id="e2448_msg" rows="12" style="width:100%;font-family:inherit;font-size:13px">' + escMont(msg) + '</textarea></div>' +
+    '<p class="meta" style="font-size:12px">Se abre WhatsApp o tu programa de correo con el mensaje escrito: <b>lo envías tú desde allí</b>. Aquí queda apuntado que se ha enviado y la orden queda <b>⏳ pendiente de respuesta de la tienda</b>.</p>' +
+    '<div style="display:flex;gap:8px;margin-top:10px"><button id="e2448_btn_env" onclick="enviarE2448()">Abrir y apuntar el envío</button><button class="secondary" onclick="cerrarEnvioE2448()">Cancelar</button></div></div>';
+  v.style.display = "flex";
+  if (!wa.length && ml.length) v.querySelector('input[value="email"]').checked = true;
+  destinosE2448();
+}
+function destinosE2448() {
+  const por = document.querySelector('input[name="e2448_por"]:checked').value, l = por === "email" ? envioE2448.ml : envioE2448.wa;
+  document.getElementById("e2448_dest").innerHTML = l.map((x, i) => '<option value="' + i + '">' + escMont(x.txt) + '</option>').join("") +
+    (por === "email" ? (l.length ? "" : '<option value="-1">Sin correo en la ficha: lo escribirás en tu programa de correo</option>')
+      : '<option value="-1">Otro: elegir el contacto en WhatsApp</option>');
+  document.getElementById("e2448_btn_env").textContent = por === "email" ? "✉️ Abrir el correo y apuntar el envío" : "🟢 Abrir WhatsApp y apuntar el envío";
+}
+function cerrarEnvioE2448() { const v = document.getElementById("e2448_envio"); if (v) v.style.display = "none"; }
+async function enviarE2448() {
+  const por = document.querySelector('input[name="e2448_por"]:checked').value, i = +document.getElementById("e2448_dest").value;
+  const x = (por === "email" ? envioE2448.ml : envioE2448.wa)[i] || null, msg = document.getElementById("e2448_msg").value.trim();
+  if (!msg) { alert("Escribe el mensaje."); return; }
+  const o = e2448Orden;
+  // primero se abre (si se hace después de esperar a la base de datos, el navegador puede bloquear la ventana)
+  if (por === "email") location.href = "mailto:" + (x ? encodeURIComponent(x.dato) : "") + "?subject=" + encodeURIComponent("Entrega 24-48 h · orden " + o.anyo + "/" + o.orden + (o.num_pedido ? " · pedido " + o.num_pedido : "")) + "&body=" + encodeURIComponent(msg);
+  else window.open("https://wa.me/" + (x ? "34" + x.dato : "") + "?text=" + encodeURIComponent(msg), "_blank");
+  const a = x ? x.txt : (por === "email" ? "correo escrito a mano" : "contacto elegido en WhatsApp"), ahora = new Date().toISOString();
+  if (await comprobarEnvioE2448()) {
+    const { data, error } = await client.from("entregas_24_48").update({ enviada_at: ahora, enviada_por: staffUserId, enviada_canal: por, enviada_a: a })
+      .eq("anyo", o.anyo).eq("orden", o.orden).eq("estado", "propuesta").select().single();
+    if (error) alert("Se ha abierto el mensaje, pero no se ha podido apuntar el envío: " + error.message);
+    else e2448 = data;
+  } else e2448 = { ...e2448, enviada_at: ahora, enviada_canal: por, enviada_a: a };   // sin el SQL 162: solo en pantalla (y en Llamadas)
+  await client.from("llamadas_orden").insert({ anyo: o.anyo, orden: o.orden, canal: por, creado_por: staffUserId,
+    notas: "📤 Entrega 24h-48h: precio de " + eurE(e2448.importe) + " enviado a la tienda (" + a + "). Pendiente de su respuesta." });
+  cerrarEnvioE2448(); pintarE2448(); cargarLlamadas(); cargarAvisoE2448();
 }
 function recalcE2448() {
   const pct = document.getElementById("e2448_tipo").value === "porcentaje";
@@ -2299,6 +2485,10 @@ async function guardarPropuestaE2448() {
     propuesta_at: new Date().toISOString(), propuesta_por: staffUserId, aceptada_at: null, aceptada_quien: null, aceptada_canal: null,
     confirmada_at: null, confirmada_por: null, limite_desde: null, limite_hasta: null, linea: null, cerrada_at: null, cerrada_motivo: null,
   };
+  // precio nuevo = hay que volver a enviárselo a la tienda
+  if (await comprobarEnvioE2448()) Object.assign(fila, { enviada_at: null, enviada_por: null, enviada_canal: null, enviada_a: null });
+  // si la pidió la tienda, ve el precio nuevo en su pantalla (SQL 163)
+  if (e2448 && e2448.solicitada_at) Object.assign(fila, { respondida_at: new Date().toISOString(), respondida_por: staffUserId });
   const { data, error } = await client.from("entregas_24_48").upsert(fila).select().single();
   if (error) { alert("No se ha podido guardar: " + error.message); return; }
   e2448 = data; pintarE2448(); cargarAvisoE2448();
@@ -2344,23 +2534,41 @@ async function cancelarE2448(rechazada) {
   if (error) { alert("No se ha podido anular: " + error.message); return; }
   e2448 = data; pintarE2448(); cargarLineas(); cargarLlamadas(); cargarAvisoE2448();
 }
-/* Aviso encima de los filtros: entregas 24h–48h en marcha (propuestas sin respuesta, aceptadas sin confirmar y confirmadas sin montar). */
+/* Aviso encima de los filtros: entregas 24h–48h en marcha (solicitudes de las tiendas, propuestas sin respuesta, aceptadas sin confirmar y confirmadas sin montar). */
 async function cargarAvisoE2448() {
   const box = document.getElementById("aviso_e2448");
-  const { data, error } = await client.from("entregas_24_48").select("anyo, orden, estado, importe, propuesta_at, limite_desde, limite_hasta, ordenes(nombre_cli, fecha_montaje, tiendas(nombre))")
-    .in("estado", ["propuesta", "aceptada", "confirmada"]).order("limite_hasta", { nullsFirst: false });
-  const vivas = (data || []).filter(e => !(e.estado === "confirmada" && e.ordenes?.fecha_montaje));
+  const sel = "anyo, orden, estado, importe, propuesta_at, limite_desde, limite_hasta, ordenes(nombre_cli, fecha_montaje, tiendas(nombre))";
+  const pide = (s, est) => client.from("entregas_24_48").select(s).in("estado", est).order("limite_hasta", { nullsFirst: false });
+  const VIVOS = ["propuesta", "aceptada", "confirmada"];
+  // con el SQL 163 también las solicitudes de las tiendas; con el 162, si se envió el precio; si no, lo de siempre
+  let { data, error } = await pide(sel + ", enviada_at, enviada_canal, solicitada_at, solicitada_quien, respondida_at", ["solicitada", ...VIVOS]);
+  if (error) ({ data, error } = await pide(sel + (await comprobarEnvioE2448() ? ", enviada_at, enviada_canal" : ""), VIVOS));
+  if (error) ({ data, error } = await pide(sel, VIVOS));
+  const vivas = (data || []).filter(e => !(e.estado === "confirmada" && e.ordenes?.fecha_montaje))
+    .sort((a, b) => (b.estado === "solicitada") - (a.estado === "solicitada"));
   if (error || !vivas.length) { box.style.display = "none"; return; }
   await cargarFestivos2448();
   const conf = vivas.filter(e => e.estado === "confirmada");
   const pasadas = conf.filter(e => new Date(e.limite_hasta) < Date.now()).length;
-  document.getElementById("aviso_e2448_t").textContent = "🚚 Entregas 24h–48h en marcha (" + vivas.length + ")" + (pasadas ? " · ⛔ " + pasadas + " fuera de plazo" : "");
-  const est = { propuesta: "Precio indicado, falta que la tienda acepte", aceptada: "Aceptada por la tienda, falta confirmársela" };
+  const comunicada = e => e.enviada_at || (e.solicitada_at && e.respondida_at);
+  const solicitudes = vivas.filter(e => e.estado === "solicitada").length;
+  const esperando = vivas.filter(e => e.estado === "propuesta" && comunicada(e)).length, sinEnviar = vivas.filter(e => e.estado === "propuesta" && !comunicada(e)).length;
+  document.getElementById("aviso_e2448_t").textContent = "🚚 Entregas 24h–48h en marcha (" + vivas.length + ")" +
+    (solicitudes ? " · 🙋 " + solicitudes + " solicitud" + (solicitudes > 1 ? "es" : "") + " de tienda sin responder" : "") +
+    (esperando ? " · ⏳ " + esperando + " pendiente" + (esperando > 1 ? "s" : "") + " de respuesta de la tienda" : "") +
+    (sinEnviar ? " · 📤 " + sinEnviar + " sin enviar" : "") + (pasadas ? " · ⛔ " + pasadas + " fuera de plazo" : "");
+  box.classList.toggle("con-espera", !!esperando && !solicitudes);
+  box.classList.toggle("con-solicitud", !!solicitudes);
+  if (solicitudes && !box.dataset.abiertoSolo) { box.open = true; box.dataset.abiertoSolo = "1"; }   // la primera vez se abre solo
+  const est = { propuesta: "Precio puesto, falta enviárselo a la tienda", aceptada: "Aceptada por la tienda, falta confirmársela" };
+  const estDe = e => e.estado === "solicitada" ? '<b style="color:#6d28d9">🙋 La tienda la solicita' + (e.solicitada_quien ? " (" + escMont(e.solicitada_quien) + ")" : "") + ' hace ' + haceE(e.solicitada_at) + ': responde sí o no</b>'
+    : e.estado === "propuesta" && comunicada(e) ? '<b style="color:#b45309">⏳ Pendiente de respuesta de la tienda</b> (' + (e.enviada_at ? "enviado por " + (e.enviada_canal === "email" ? "correo" : "WhatsApp") + " hace " + haceE(e.enviada_at) : "en su pantalla desde hace " + haceE(e.respondida_at)) + ')'
+    : '<span class="meta">' + est[e.estado] + '</span>';
   document.getElementById("aviso_e2448_l").innerHTML = vivas.map(e => {
     const p = e.estado === "confirmada" ? plazoE2448(e, e.ordenes) : null;
     return '<div style="padding:3px 0"><a href="#" onclick="irAOrden(' + e.anyo + ',' + e.orden + ');return false"><b>' + e.anyo + '/' + e.orden + '</b></a> — ' +
-      escMont(e.ordenes?.nombre_cli || "") + (e.ordenes?.tiendas?.nombre ? ' · ' + escMont(e.ordenes.tiendas.nombre) : "") + ' · ' + eurE(e.importe) + ' · ' +
-      (p ? '<b style="color:' + p.color + '">' + p.txt + '</b> (hasta el ' + fhE(e.limite_hasta) + ')' : '<span class="meta">' + est[e.estado] + '</span>') + '</div>';
+      escMont(e.ordenes?.nombre_cli || "") + (e.ordenes?.tiendas?.nombre ? ' · ' + escMont(e.ordenes.tiendas.nombre) : "") + (e.importe != null ? ' · ' + eurE(e.importe) : "") + ' · ' +
+      (p ? '<b style="color:' + p.color + '">' + p.txt + '</b> (hasta el ' + fhE(e.limite_hasta) + ')' : estDe(e)) + '</div>';
   }).join("");
   box.style.display = "block";
 }

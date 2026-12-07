@@ -8,6 +8,7 @@
 <script src="sesion.js"></script>
 <script src="calendario.js"></script>
 <script src="tiendas_activas.js"></script>
+<script src="recordatorios.js"></script>
 <style>
 :root{--primary:#2563eb;--bg:#f5f6fa;--card:#fff;--border:#e2e4eb;--text:#1f2430;--muted:#6b7280;}
 *{box-sizing:border-box;}
@@ -213,6 +214,8 @@ tr.fila.e48 > td:first-child{box-shadow:inset 4px 0 0 #3b82f6;}
 .pr-it .x{margin-left:auto;background:none;border:0;color:#94a3b8;cursor:pointer;padding:0 2px;font-size:13px;} .pr-it .x:hover{color:#dc2626;}
 .pr-tam{font-size:10.5px;font-weight:800;border-radius:8px;padding:0 6px;white-space:nowrap;}
 .pr-tam.muy{background:#ede9fe;color:#5b21b6;} .pr-tam.grande{background:#dbeafe;color:#1e40af;} .pr-tam.medio{background:#e2e8f0;color:#334155;} .pr-tam.reparto{background:#ffedd5;color:#9a3412;} .pr-tam.sin{background:#fef3c7;color:#92400e;}
+.pr-pref{font-size:10.5px;font-weight:800;border-radius:8px;padding:0 6px;background:#dcfce7;color:#166534;cursor:help;}
+.pr-pref.mal{background:#fee2e2;color:#b91c1c;}
 .pr-pie{font-size:12px;color:#64748b;margin-top:5px;}
 .pr-fuera{margin-top:14px;font-size:13px;} .pr-fuera summary{cursor:pointer;font-weight:700;}
 .pr-viaje{font-size:11px;color:#64748b;padding:1px 0 0 48px;} .pr-viaje::before{content:"↓ ";}
@@ -268,6 +271,11 @@ button.urg{background:#f59e0b;color:#fff;}
 .fila-grupo{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:4px 0 8px;}
 .fila-grupo button[disabled]{opacity:.45;cursor:default;}
 .sel-aviso{width:17px;height:17px;vertical-align:middle;margin:0 4px 0 0;cursor:pointer;}
+.aviso-f.recordado{border-left-color:#16a34a;background:#f0fdf4;}
+.rec-cab{display:flex;align-items:center;gap:8px;flex-wrap:wrap;} .rec-cab .peq{margin-left:auto;}
+.rec-aviso{background:#fee2e2;border:1px solid #fca5a5;color:#991b1b;border-radius:8px;padding:6px 10px;margin:0 0 8px;font-size:13.5px;}
+#b_rec.rec-tarde{background:#fee2e2;border-color:#f87171;color:#991b1b;}
+a.boton-tel{display:inline-block;padding:5px 10px;border:1px solid #cbd5e1;border-radius:6px;text-decoration:none;color:#0f172a;background:#fff;font-size:13px;}
 .cola-aviso{background:#fef3c7;border:1px solid #fcd34d;color:#78350f;border-radius:8px;padding:6px 10px;margin:0 90px 8px 0;font-size:13.5px;}
 .tarjeta.resp-nueva{border-color:#a855f7;background:#faf5ff;} .tarjeta.resp-nueva .n{color:#7e22ce;}
 .aviso-f .cuando{font-weight:700;color:#1e3a8a;font-size:12px;}
@@ -366,6 +374,7 @@ svg text{font-family:inherit;}
     <div class="vistas">
       <button class="secondary peq" id="b_tabla" onclick="cambiarVista('tabla')">📋 Tabla</button>
       <button class="secondary peq" id="b_avisos" onclick="cambiarVista('avisos')">📲 Avisar y confirmar <span id="n_avisos"></span></button>
+      <button class="secondary peq" id="b_rec" onclick="cambiarVista('rec')" title="WhatsApp a los clientes recordándoles la cita del día siguiente">🔔 Recordatorios de mañana <span id="n_rec"></span></button>
       <button class="secondary peq" id="b_cal" onclick="cambiarVista('cal')">🗓 Calendario</button>
     </div>
     <details class="ley"><summary>Qué significa cada color</summary><div class="leyenda"><span><i style="background:#94a3b8"></i>Propuesta (sin avisar)</span><span><i style="background:#f59e0b"></i>Avisada, esperando respuesta</span><span><i style="background:#2563eb"></i>Confirmada (agendada)</span><span><i style="background:#15803d"></i>Montada</span><span><i style="background:#bbf7d0;border-left:3px solid #dc2626"></i>⚠ Montada con incidencia</span><span><i style="background:#dc2626"></i>Incidencia</span></div></details>
@@ -419,7 +428,7 @@ const capFrase = s => { s = String(s || "").trim().toLowerCase(); return s ? s[0
 const lsGet = k => { try { return JSON.parse(localStorage.getItem(k)); } catch (e) { return null; } };
 const lsSet = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} };
 function toast(t){ const el = document.getElementById("toast"); el.textContent = t; el.style.display = "block"; clearTimeout(el._t); el._t = setTimeout(() => el.style.display = "none", 5000); }
-function cerrarVentana(){ document.getElementById("ventana").classList.remove("ancha"); document.getElementById("fondo").style.display = document.getElementById("ventana").style.display = "none"; if (colaAviso) terminarCola(); }
+function cerrarVentana(){ document.getElementById("ventana").classList.remove("ancha"); document.getElementById("fondo").style.display = document.getElementById("ventana").style.display = "none"; if (colaAviso) terminarCola(); if (colaRec) terminarColaRec(); }
 function abrirVentana(html){ const v = document.getElementById("ventana"); v.innerHTML = '<button class="secondary bt-cerrar-v" onclick="cerrarVentana()" title="Cerrar (tecla Esc)">✕ Cerrar</button>' + html; document.getElementById("fondo").style.display = v.style.display = "block"; v.scrollTop = 0; }
 document.addEventListener("keydown", ev => { if (ev.key === "Escape" && document.getElementById("ventana").style.display === "block") cerrarVentana(); });
 async function logout(){ await client.auth.signOut(); location.href = "login.html"; }
@@ -486,6 +495,9 @@ const pseudo = {};   // equipos que no están dados de alta (órdenes agendadas 
   // planificar.html?urgente=2026/123 (desde la pestaña ⚡ Urgente de la ficha de la orden): abre «¿cuándo la montamos?»
   const pUrg = new URLSearchParams(location.search).get("urgente");
   if (pUrg && /^\d{4}\/\d+$/.test(pUrg)) abrirUrgenteDia(pUrg);
+  // recordatorios del día siguiente: el número en el botón (y en rojo a partir de las 17:00 si faltan); planificar.html?vista=rec abre la lista
+  cargarRecordatorios().catch(e => console.warn("recordatorios:", e.message));
+  if (new URLSearchParams(location.search).get("vista") === "rec") cambiarVista("rec");
   // cada 3 minutos mira si hay respuestas nuevas de clientes (sin repintar si se está editando o hay una ventana abierta)
   if (hayRespuestas) setInterval(async () => {
     if (document.hidden || editando || document.getElementById("ventana").style.display === "block") return;
@@ -1005,8 +1017,9 @@ function pintar(){
   document.getElementById("n_avisos").textContent = ((nP + nA) ? "(" + (nP + nA) + ")" : "") + (citasResp.length ? " 🔔" + citasResp.length : "");
   pintarContadorRuta(); pintarSeleccion(vis);
   pintarLista(vis);
-  ["tabla", "avisos", "cal"].forEach(v => document.getElementById("b_" + v).classList.toggle("on", vista === v));
-  document.getElementById("derecha").innerHTML = vista === "tabla" ? tabla() : vista === "avisos" ? avisos() : calendario();
+  ["tabla", "avisos", "rec", "cal"].forEach(v => document.getElementById("b_" + v).classList.toggle("on", vista === v));
+  pintarAvisoRec();
+  document.getElementById("derecha").innerHTML = vista === "tabla" ? tabla() : vista === "avisos" ? avisos() : vista === "rec" ? recordatorios() : calendario();
 }
 function pintarLista(vis){
   const orden = document.getElementById("f_orden").value, nave = NAVE();
@@ -1907,7 +1920,7 @@ function calendario(){
   }
   return h + '</div><div class="muted" style="margin-top:6px">🎉 = festivo o puente. 🏖 = alguien del equipo de vacaciones, ausente o de baja. <span style="color:#b45309">●</span> = citas aún sin confirmar. <span class="etq-urg">⚡</span> = pedidos urgentes. Pulsa un día para verlo en la tabla.</div>';
 }
-async function cambiarVista(v){ vista = v; await cargarAgenda(); pintar(); }
+async function cambiarVista(v){ vista = v; await cargarAgenda(); if (v === "rec") { pintar(); await cargarRecordatorios(); } pintar(); }
 async function moverSemana(n){ lunes = n === 0 ? lunesDe(HOY) : suma(lunes, 7 * n); await cargarAgenda(); pintar(); }
 async function moverMes(m){ mes = m; await cargarAgenda(); pintar(); }
 async function irDia(f){ lunes = lunesDe(f); vista = "tabla"; await cargarAgenda(); const e = eqActivos()[0]; sel = { e: sel ? sel.e : (e ? e.id : null), f }; pintar(); }
@@ -2170,6 +2183,126 @@ async function marcarAvisado(id, enCola){
   toast(avisoAbierto && avisoAbierto.token ? "📲 Avisado. Si el cliente contesta desde el enlace, saldrá aquí arriba (🔔); si contesta por WhatsApp, pulsa ✅ Confirmar o ✖." : "📲 Avisado. Cuando el cliente conteste, pulsa ✅ Confirmar o ✖.");
 }
 
+/* ---------- 🔔 RECORDATORIOS DEL DÍA ANTES (Arturo, 07-12-2026) ----------
+   Lista de las órdenes con montaje previsto el siguiente día laborable (recordatorios.js) para mandar a cada cliente un WhatsApp
+   recordándole la cita. WhatsApp no deja enviar de golpe sin la API de empresa: se abren uno detrás de otro. Cada envío se apunta
+   en «Llamadas» de la orden (notas que empiezan por RECORD_PREFIJO + fecha) y así la lista sabe cuáles faltan. Sin SQL. */
+let recDia = null, recOrd = [], recEnv = new Map(), recCargado = 0, colaRec = null, recAbierto = null;
+async function cargarRecordatorios(forzar){
+  if (!forzar && recCargado && Date.now() - recCargado < 60000) return;
+  recDia = await diaRecordatorio(client, HOY);
+  const r = await recordatoriosDe(client, recDia);
+  recEnv = r.enviados;
+  const porAnyo = {}; r.ordenes.forEach(o => (porAnyo[o.anyo] = porAnyo[o.anyo] || []).push(o.orden));
+  const filas = [];
+  await Promise.all(Object.entries(porAnyo).map(async ([a, lst]) => {
+    const { data } = await client.from("ordenes").select(ORD_SEL).eq("anyo", +a).in("orden", lst); (data || []).forEach(x => filas.push(x));
+  }));
+  const { data: cc } = await client.from("citas_montaje").select("id, anyo, orden, estado, equipo_id, franja_desde").eq("estado", "confirmada")
+    .gte("fecha_hora", recDia).lt("fecha_hora", suma(recDia, 1));
+  const citas = {}; (cc || []).forEach(c => citas[c.anyo + "/" + c.orden] = c);
+  recOrd = filas.map(normOrden).filter(o => !planificaLaTienda(o.tiendaId)).map(o => Object.assign(o, { cita: citas[o.n] || null }))
+    .sort((a, b) => (minHora(a.hora) ?? 9999) - (minHora(b.hora) ?? 9999) || a.cli.localeCompare(b.cli));
+  recCargado = Date.now();
+  pintarAvisoRec();
+}
+const recPend = () => recOrd.filter(o => !recEnv.has(o.n));
+function pintarAvisoRec(){
+  const n = recPend().length, el = document.getElementById("n_rec"); if (el) el.textContent = n ? "(" + n + ")" : (recOrd.length ? "✔" : "");
+  const b = document.getElementById("b_rec"); if (b) b.classList.toggle("rec-tarde", !!n && new Date().getHours() >= 17);
+}
+// «🕘 Llegamos de 16:00 a 18:00 h» con la franja de la orden (horamont: «16:00-18:00» o una hora)
+function lineaRec(o){
+  const m = String(o.hora || "").match(/^\s*(\d{1,2})(?:[:.h](\d{2}))?\s*-\s*(\d{1,2})(?:[:.h](\d{2}))?/);
+  if (m) return "🕘 *Llegamos de " + m[1].padStart(2, "0") + ":" + (m[2] || "00") + " a " + m[3].padStart(2, "0") + ":" + (m[4] || "00") + " h* (hora aproximada)";
+  if (o.cita && o.cita.franja_desde != null) return lineaFranja(o.cita.franja_desde);
+  const h = minHora(o.hora); return h != null ? lineaFranja(h) : "";
+}
+function mensajeRecordatorio(o, token){
+  const nombre = capFrase((o.cli || "").trim().split(/\s+/)[0] || "");
+  const fecha = flargo(recDia), cuando = (recDia === suma(HOY, 1) ? "mañana, " : "el ") + fecha;
+  return "*ALMMA* almacén y montaje\n*" + nomTienda(o.tiendaId) + "*\n\n" +
+    "Hola *" + nombre + "*, le recordamos que " + cuando + " pasaremos a instalar su pedido:\n📦 *" + resumenPedido(o.lineas) + "*\n\n" +
+    (lineaRec(o) ? lineaRec(o) + "\n" : "") + "📍 " + [o.dir, o.loc].filter(Boolean).join(", ") + "\n\n" +
+    "Recuerde que tiene que haber una persona mayor de edad en casa y dejar despejada la zona donde se va a montar.\n\n" +
+    (token ? "Si tiene que indicarnos algo (acceso, aparcamiento…), puede hacerlo aquí:\n" + URL_CITA + token + "\n\n" : "") +
+    "Si surge cualquier imprevisto, llámenos al 📞 613 037 899.\n\n" +
+    "Muchas gracias,\n*ALMMA* · Entregas y montajes";
+}
+function recordatorios(){
+  if (!recDia) return '<div class="muted">Cargando…</div>';
+  const fe = document.getElementById("f_eq").value;
+  const lista = recOrd.filter(o => !fe || equipoDeOrden(o) === fe);
+  const pend = lista.filter(o => !recEnv.has(o.n)), hechos = lista.filter(o => recEnv.has(o.n));
+  const conMovil = pend.filter(o => telWhats(o.tel) || telWhats(o.tel2));
+  const fila = o => { const env = recEnv.get(o.n), movil = telWhats(o.tel) || telWhats(o.tel2), eq = equipoDeOrden(o);
+    return '<div class="aviso-f ' + (env ? "recordado" : "propuesta") + '"><div class="cuando">' + esc(o.hora || "sin hora") + '<div class="muted">' + esc(eq ? corto(eq) : "sin equipo") + '</div></div>' +
+      '<div><a href="pedidos.html?anyo=' + o.anyo + '&orden=' + o.orden + '" target="_blank"><b>' + o.n + '</b></a> ' + etqUrg(o.n) + ' · ' + esc(o.cli) +
+      ' <span class="muted">📞 ' + esc(o.tel || o.tel2 || "sin teléfono") + '</span><div class="muted">' + esc(o.loc) + ' · ' + esc(nomTienda(o.tiendaId)) + (o.cita ? "" : " · sin cita confirmada en Planificar") + '</div>' +
+      (env ? '<div class="muted" style="color:#166534">✔ Recordado ' + (env.canal === "whatsapp" ? "por WhatsApp" : env.canal === "llamada" ? "por teléfono" : "") + ' el ' + fHoraCorta(env.fecha) + '</div>' :
+        movil ? "" : '<div class="muted" style="color:#b91c1c">Sin móvil: llámale y pulsa «Anotar llamada».</div>') + '</div>' +
+      '<div class="bts">' + (env ? '<span class="est confirmada">Recordado</span><button class="secondary" onclick="abrirRec(\'' + o.n + '\')">Reenviar</button>' :
+        (movil ? '<button class="verde" onclick="abrirRec(\'' + o.n + '\')">📲 Recordar</button>' : '') +
+        ((o.tel || o.tel2) ? '<a class="boton-tel" href="tel:' + esc(String(o.tel || o.tel2).replace(/\s/g, "")) + '">📞 Llamar</a>' : '') +
+        '<button class="secondary" onclick="anotarRec(\'' + o.n + '\', \'llamada\')">Anotar llamada</button>') + '</div></div>'; };
+  const tarde = new Date().getHours() >= 17 && pend.length;
+  return '<div class="rec-cab"><b>🔔 Recordatorios del ' + esc(flargo(recDia)) + '</b> <span class="muted">(' + (recDia === suma(HOY, 1) ? "mañana" : "siguiente día laborable") + ' · ' + lista.length + ' montaje' + (lista.length === 1 ? "" : "s") + ')</span>' +
+      '<button class="secondary peq" onclick="cargarRecordatorios(true).then(pintar)">↻ Actualizar</button></div>' +
+    '<div class="muted" style="margin:4px 0 8px">Un WhatsApp a cada cliente recordándole la cita. Se abren uno detrás de otro: en WhatsApp solo hay que pulsar Enviar y volver aquí. Queda apuntado en «Llamadas» de cada orden.</div>' +
+    (tarde ? '<div class="rec-aviso">⚠ Son más de las 17:00 y ' + (pend.length > 1 ? "quedan <b>" + pend.length + "</b> recordatorios" : "queda <b>1</b> recordatorio") + ' sin enviar.</div>' : "") +
+    '<div class="grupo">Sin recordar (' + pend.length + ')</div>' +
+    (conMovil.length ? '<div class="fila-grupo"><button class="verde peq" onclick="recordarTodos([' + conMovil.map(o => "'" + o.n + "'").join(",") + '])">🟢 ' + (conMovil.length > 1 ? 'Enviar los ' + conMovil.length + ', uno tras otro' : 'Enviar el recordatorio') + '</button></div>' : "") +
+    (pend.map(fila).join("") || '<div class="muted">' + (lista.length ? "✔ Todos recordados." : "No hay montajes ese día.") + '</div>') +
+    '<div class="grupo">Ya recordados (' + hechos.length + ')</div>' + (hechos.map(fila).join("") || '<div class="muted">Ninguno todavía.</div>');
+}
+async function abrirRec(n){
+  const o = recOrd.find(x => x.n === n); if (!o) return;
+  let token = null;
+  if (o.cita && hayRespuestas) { const { data, error } = await client.rpc("token_cita", { p_id: o.cita.id, p_franja: null }); if (!error) token = data; }
+  recAbierto = o;
+  const msg = mensajeRecordatorio(o, token), tels = [o.tel, o.tel2].filter(t => telWhats(t));
+  const enCola = colaRec && colaRec.ns[colaRec.i] === n;
+  abrirVentana((enCola ? '<div class="cola-aviso">🔔 Recordando: <b>' + (colaRec.i + 1) + ' de ' + colaRec.ns.length + '</b>' + (colaRec.hechas ? ' · ' + colaRec.hechas + ' enviado' + (colaRec.hechas > 1 ? "s" : "") : "") + '</div>' : "") +
+    '<h3>🔔 Recordar la cita · ' + esc(o.cli) + '</h3><div class="muted">Orden ' + o.n + ' · ' + esc(nomTienda(o.tiendaId)) + ' · ' + esc(fdia(recDia)) + ' ' + esc(o.hora) + '</div>' +
+    '<div class="fila2"><label class="muted">Enviar al:</label>' + (tels.length ? '<select id="rc_tel">' + tels.map(t => '<option value="' + telWhats(t) + '">' + esc(t) + '</option>').join("") + '</select>' :
+      '<b style="color:#b91c1c">La orden no tiene un móvil.</b>') + '<span class="muted">Puedes retocar el texto antes de enviarlo.</span></div>' +
+    '<div class="aviso-2col"><textarea id="rc_msg" oninput="document.getElementById(\'burbuja\').innerHTML=aWhats(this.value)">' + esc(msg) + '</textarea>' +
+    '<div class="whats"><div class="whats-cab">🟢 ' + esc(o.cli) + '</div><div class="whats-fondo"><div class="burbuja" id="burbuja">' + aWhats(msg) + '</div></div></div></div>' +
+    '<div class="fila2">' + (tels.length ? '<button class="verde" onclick="enviarRec(true)">🟢 Abrir WhatsApp' + (enCola ? ' y pasar al siguiente' : '') + '</button>' : "") +
+      '<button class="ambar" onclick="enviarRec(false)">Anotar como enviado' + (enCola ? ' y siguiente' : '') + '</button>' +
+      (enCola ? '<button class="secondary" onclick="siguienteRec()">Saltar ▸</button><button class="secondary" onclick="cerrarVentana()">Parar</button>' : '<button class="secondary" onclick="cerrarVentana()">Cancelar</button>') + '</div>' +
+    '<div class="muted">«Abrir WhatsApp» abre WhatsApp con el número y el mensaje escritos: solo hay que pulsar Enviar. Queda apuntado en la pestaña «Llamadas» de la orden.</div>');
+}
+async function apuntarRec(o, canal, texto){
+  const { error } = await client.from("llamadas_orden").insert({ anyo: o.anyo, orden: o.orden, canal, creado_por: user.id,
+    notas: RECORD_PREFIJO + recFechaTxt(recDia) + (texto ? ":\n" + texto : " (por teléfono)") });
+  if (error) { alert("No se ha podido apuntar en Llamadas: " + error.message); return false; }
+  recEnv.set(o.n, { canal, fecha: new Date().toISOString() }); pintarAvisoRec(); return true;
+}
+async function enviarRec(abrir){
+  const o = recAbierto; if (!o) return;
+  const texto = document.getElementById("rc_msg").value;
+  if (abrir) window.open("https://wa.me/" + document.getElementById("rc_tel").value + "?text=" + encodeURIComponent(texto), "_blank");   // antes de esperar (si no, el navegador lo bloquea)
+  if (!await apuntarRec(o, "whatsapp", texto)) return;
+  if (colaRec) { colaRec.hechas++; siguienteRec(); return; }
+  recAbierto = null; cerrarVentana(); pintar(); toast("🔔 Recordatorio de " + o.n + " apuntado en Llamadas.");
+}
+async function anotarRec(n, canal){
+  const o = recOrd.find(x => x.n === n); if (!o) return;
+  if (!confirm("¿Apuntar que a " + (o.cli || n) + " se le ha recordado la cita por teléfono?")) return;
+  if (await apuntarRec(o, canal, "")) { pintar(); toast("📞 Apuntado en Llamadas de " + n + "."); }
+}
+function recordarTodos(ns){ if (!ns.length) return; colaRec = { ns, i: 0, hechas: 0 }; abrirRec(ns[0]); }
+function siguienteRec(){
+  if (!colaRec) return;
+  colaRec.i++;
+  if (colaRec.i < colaRec.ns.length) abrirRec(colaRec.ns[colaRec.i]); else cerrarVentana();
+}
+function terminarColaRec(){
+  const q = colaRec; colaRec = null; recAbierto = null; if (!q) return;
+  pintar(); toast("🔔 Enviados " + q.hechas + " de " + q.ns.length + " recordatorios." + (q.hechas < q.ns.length ? " Los demás siguen en «Sin recordar»." : ""));
+}
+
 /* ---------- tiempo de montaje por artículo ---------- */
 const TIEMPOS = [null, 5, 10, 15, 20, 30, 45, 60, 75, 90, 120, 150, 180, 240, 300, 360, 420, 480];
 const TOTALES = Array.from({ length: 40 }, (_, i) => (i + 1) * 15);   // de ¼ h a 10 h, de 15 en 15 min
@@ -2321,13 +2454,52 @@ function tamOrden(o){
   const t = T.t;
   return { tipo: t >= prCfg.muy ? "muy" : t >= prCfg.grande ? "grande" : t <= prCfg.reparto ? "reparto" : "medio", t };
 }
+/* 🙋 Lo que pide el cliente (Arturo, 07-12-2026): si en el enlace de la cita respondió «No me va bien» eligiendo días (lunes…sábado) y/o
+   «Por la mañana» / «Por la tarde», la propuesta solo lo pone esos días y en esa parte del día. Sale de la última respuesta «no» de la orden
+   (citas_montaje.respuesta_preferencia, SQL 131). Si no eligió nada, cualquier día. */
+let prefsCli = {};
+const PR_DSEM = { lunes: 1, martes: 2, miercoles: 3, jueves: 4, viernes: 5, sabado: 6, domingo: 0 };
+const PR_NDIA = ["dom", "lun", "mar", "mié", "jue", "vie", "sáb"];
+function leerPref(txt, com){
+  const t = String(txt || "").toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "");
+  const dias = new Set(Object.entries(PR_DSEM).filter(([k]) => new RegExp("\\b" + k + "\\b").test(t)).map(([, v]) => v));
+  const franja = /manana/.test(t) && !/tarde/.test(t) ? "man" : /tarde/.test(t) && !/manana/.test(t) ? "tar" : null;
+  if (!dias.size && !franja && !String(com || "").trim()) return null;
+  return { dias, franja, txt: String(txt || "").trim(), com: String(com || "").trim() };
+}
+async function cargarPrefs(){
+  if (!hayRespuestas) return;
+  try {
+    const { data, error } = await client.from("citas_montaje").select("anyo, orden, respuesta_preferencia, respuesta_comentario, respuesta_at")
+      .eq("respuesta_cliente", "no").order("respuesta_at", { ascending: false }).limit(3000);
+    if (error) return;
+    prefsCli = {};
+    (data || []).forEach(c => { const n = c.anyo + "/" + c.orden; if (n in prefsCli) return; prefsCli[n] = leerPref(c.respuesta_preferencia, c.respuesta_comentario); });
+  } catch (e) {}
+}
+const prDsem = f => new Date(f + "T12:00:00").getDay();
+// ¿le va bien al cliente ese día? ¿y esa parte del día («man», «tar»; «todo» = todo el día vale si el día vale)?
+const prVaDia = (x, f) => !x.pref || !x.pref.dias.size || x.pref.dias.has(prDsem(f));
+const prVaFranja = (x, b) => !x.pref || !x.pref.franja || b === "todo" || x.pref.franja === b;
+const prVa = (x, f, b) => prVaDia(x, f) && prVaFranja(x, b);
+function prPrefTxt(p){
+  if (!p) return "";
+  const d = [...p.dias].sort((a, b) => (a || 7) - (b || 7)).map(n => PR_NDIA[n]).join(", ");
+  return [d, p.franja === "man" ? "por la mañana" : p.franja === "tar" ? "por la tarde" : ""].filter(Boolean).join(" · ") || "ver comentario";
+}
+// etiqueta 🙋 en verde si la ruta lo respeta, en rojo si no (p. ej. tras moverla a mano)
+function prPrefEtq(x, f, b){
+  if (!x.pref) return "";
+  const ok = f ? prVa(x, f, b) : null, tit = "El cliente pidió: " + (x.pref.txt || "—") + (x.pref.com ? " · «" + x.pref.com + "»" : "");
+  return ' <span class="pr-pref' + (ok === false ? " mal" : "") + '" title="' + esc(tit) + '">🙋 ' + (ok === false ? "⚠ NO es lo que pidió: " : "Pidió: ") + esc(prPrefTxt(x.pref)) + '</span>';
+}
 const prPrioridad = o => (urgentes[o.n] ? 0 : ent2448[o.n] ? 1 : 2);
 const prOrdenar = (a, b) => prPrioridad(a) - prPrioridad(b) || String(a.ultRec || "9999").localeCompare(String(b.ultRec || "9999"));
 function calcularPropuesta(){
   const viaje = (a, b) => prTramo(a, b).min;   // km a la velocidad de Ajustes + margen entre paradas
   const salida = minHora(cfg.hora_salida) ?? 480, finM = minHora(prCfg.finM) ?? 840, iniT = minHora(prCfg.iniT) ?? 900, finT = minHora(prCfg.finT) ?? 1140;
   const fuera = [];
-  let pool = pendientesVisibles().filter(o => rutaLibre(o)).map(o => ({ o, pos: posRuta(o), z: zonaDe(o), ...tamOrden(o) }));
+  let pool = pendientesVisibles().filter(o => rutaLibre(o)).map(o => ({ o, pos: posRuta(o), z: zonaDe(o), pref: prefsCli[o.n] || null, ...tamOrden(o) }));
   pool.filter(x => !x.pos).forEach(x => fuera.push({ ...x, motivo: "sin situar en el mapa (población desconocida)" }));
   pool = pool.filter(x => x.pos).sort((a, b) => prOrdenar(a.o, b.o));
   const nd = Math.max(1, Math.min(15, +prCfg.dias || 5)), dias = laborables(prDesde, nd + 20).filter(f => !festivos[f]).slice(0, nd);   // los festivos no cuentan
@@ -2344,15 +2516,16 @@ function calcularPropuesta(){
   const quita = x => { pool = pool.filter(y => y !== x); };
   // 1) muy grandes: un equipo todo el día (solo días que estén libres)
   for (const x of pool.filter(x => x.tipo === "muy")) {
-    const s = slots.find(s => !s.ya && !s.todo && !s.man.length && !s.tar.length);
-    if (!s) { fuera.push({ ...x, motivo: "muy grande: no queda ningún día libre entero en esos días" }); quita(x); continue; }
+    const s = slots.find(s => !s.ya && !s.todo && !s.man.length && !s.tar.length && prVaDia(x, s.f));
+    if (!s) { fuera.push({ ...x, motivo: "muy grande: no queda ningún día libre entero en esos días" + (x.pref && x.pref.dias.size ? " que pide el cliente" : "") }); quita(x); continue; }
     s.todo = { ...x, h: aHora(prSube15(salida + viaje(NAVE(), x.pos))) }; s.z = x.z; quita(x);
   }
   // 2) resto de días: una zona por equipo y día
-  const llenar = (s, lista, desde, fin, pos0, tipos, cerca) => {
+  // vale(x): qué órdenes entran en ese bloque (por su tamaño y por lo que pide el cliente)
+  const llenar = (s, lista, desde, fin, pos0, vale, cerca) => {
     let reloj = desde, cur = pos0 || NAVE();
     for (;;) {
-      const cand = pool.filter(x => tipos.includes(x.tipo) && cerca(x));
+      const cand = pool.filter(x => vale(x) && cerca(x));
       if (!cand.length) break;
       cand.sort((a, b) => (kmAprox(cur, a.pos) ?? 999) - (kmAprox(cur, b.pos) ?? 999) || prOrdenar(a.o, b.o));
       const x = cand.find(x => prSube15(reloj + viaje(cur, x.pos)) + x.t <= fin + 15);   // 15 min de margen
@@ -2366,20 +2539,25 @@ function calcularPropuesta(){
   for (const s of slots) {
     if (s.todo || !pool.some(x => x.tipo !== "muy")) continue;
     // la zona del día: la de la grande más prioritaria (si no hay grandes, la de la más prioritaria)
-    const semilla = pool.find(x => x.tipo === "grande" && x.t <= finM - s.mIni + 15) || pool.find(x => x.tipo !== "muy" && x.tipo !== "grande");
+    const semilla = pool.find(x => x.tipo === "grande" && x.t <= finM - s.mIni + 15 && prVa(x, s.f, "man")) || pool.find(x => x.tipo !== "muy" && x.tipo !== "grande" && prVaDia(x, s.f))
+      || pool.find(x => x.tipo === "grande" && prVa(x, s.f, "tar"));
     if (!semilla) continue;
     s.z = semilla.z;
     const centro = semilla.pos, enZona = r => x => x.z === s.z || (kmAprox(centro, x.pos) ?? 999) <= r;
     const r1 = +prCfg.radio || 12;
     // mañana: grandes y luego medianas; tarde: repartos y luego medianas (primero en la zona; si sobra sitio, un poco más lejos)
-    const finMan = llenar(s, s.man, s.mIni, finM, s.ultM, ["grande"], enZona(r1));
-    llenar(s, s.man, finMan, finM, s.man.length ? s.man[s.man.length - 1].pos : s.ultM, ["medio", "sin"], enZona(r1));
+    // lo que pide el cliente manda: un reparto que quiere mañana va por la mañana; una grande que quiere tarde, por la tarde
+    const pide = (x, b) => x.pref && x.pref.franja === b && x.tipo !== "muy";
+    const finMan = llenar(s, s.man, s.mIni, finM, s.ultM, x => x.tipo === "grande" && prVa(x, s.f, "man"), enZona(r1));
+    llenar(s, s.man, finMan, finM, s.man.length ? s.man[s.man.length - 1].pos : s.ultM, x => (["medio", "sin"].includes(x.tipo) || pide(x, "man")) && prVa(x, s.f, "man"), enZona(r1));
     const posT = s.ultT || (s.man.length ? s.man[s.man.length - 1].pos : null);
-    const finTar = llenar(s, s.tar, s.tIni, finT, posT, ["reparto"], enZona(r1));
-    llenar(s, s.tar, finTar, finT, s.tar.length ? s.tar[s.tar.length - 1].pos : posT, ["reparto", "medio", "sin"], enZona(r1 * 2));
+    const finTar = llenar(s, s.tar, s.tIni, finT, posT, x => (x.tipo === "reparto" || (x.tipo === "grande" && pide(x, "tar"))) && prVa(x, s.f, "tar"), enZona(r1));
+    llenar(s, s.tar, finTar, finT, s.tar.length ? s.tar[s.tar.length - 1].pos : posT, x => (["reparto", "medio", "sin"].includes(x.tipo) || pide(x, "tar")) && prVa(x, s.f, "tar"), enZona(r1 * 2));
     if (!s.man.length && !s.tar.length) s.z = null;
   }
-  pool.forEach(x => fuera.push({ ...x, motivo: x.tipo === "grande" && x.t > finM - salida + 15 ? "grande: no cabe en una mañana" : "no cabe en esos días (amplía los días o pásalo a otra semana)" }));
+  pool.forEach(x => fuera.push({ ...x, motivo: x.tipo === "grande" && x.t > finM - salida + 15 ? "grande: no cabe en una mañana"
+    : x.pref && (x.pref.dias.size || x.pref.franja) ? (dias.some(f => prVaDia(x, f)) ? "no cabe en los días y horas que pide el cliente" : "el cliente pide otros días: amplía los días")
+    : "no cabe en esos días (amplía los días o pásalo a otra semana)" }));
   prop = { slots, fuera, dias };
   slots.forEach(prRehorar);
   if (!dias.includes(prDiaMapa)) { prDiaMapa = dias[0]; prVista = null; }
@@ -2465,7 +2643,7 @@ function prMeter(x, s, marca){
   if (x.tipo === "muy" && !s.todo && !s.man.length && !s.tar.length && !s.ya) { s.todo = it; s.z = x.z; s.on = true; prRehorar(s); return; }
   const finM = minHora(prCfg.finM) ?? 840;
   const finMan = () => { const u = s.man[s.man.length - 1]; return u ? minHora(u.h) + u.t : s.mIni; };
-  const bloque = s.todo || x.tipo === "reparto" ? "tar" : (x.tipo === "grande" || x.tipo === "muy" || finMan() + x.t <= finM + 15) ? "man" : "tar";
+  const bloque = s.todo ? "tar" : x.pref && x.pref.franja ? x.pref.franja : x.tipo === "reparto" ? "tar" : (x.tipo === "grande" || x.tipo === "muy" || finMan() + x.t <= finM + 15) ? "man" : "tar";
   const lista = s[bloque], ini = bloque === "man" ? (s.ultM || NAVE()) : (s.ultT || (s.man.length ? s.man[s.man.length - 1].pos : s.todo ? s.todo.pos : NAVE()));
   const km = (a, b) => a && b ? (kmAprox(a, b) || 0) : 0;
   let mejor = lista.length, coste = Infinity;
@@ -2607,13 +2785,15 @@ function prMapaEq(div){
   });
   if (b.length > 1) m.fitBounds(b, { padding: [18, 18], maxZoom: 13 }); else m.setView(b[0] || [39.47, -0.38], 11);
 }
-function abrirPropuesta(){
+async function abrirPropuesta(){
   if (!eqActivos().length) { alert("No hay equipos activos. Dalos de alta en «👥 Equipos»."); return; }
+  await cargarPrefs();
   if (!prDesde || prDesde <= HOY) prDesde = laborables(suma(HOY, 1), 20).find(f => !festivos[f]);
   // si ya había una propuesta (cerrada sin proponer), se recupera con los cambios hechos a mano; solo se quitan las órdenes que ya tienen cita
   if (prop && prop.dias[0] >= prDesde) {
     for (const s of prop.slots) { if (s.todo && !rutaLibre(s.todo.o)) s.todo = null; s.man = s.man.filter(x => rutaLibre(x.o)); s.tar = s.tar.filter(x => rutaLibre(x.o)); prRehorar(s); }
     prop.fuera = prop.fuera.filter(x => rutaLibre(x.o));
+    for (const x of [...prop.fuera, ...prop.slots.flatMap(s => [s.todo, ...s.man, ...s.tar])]) if (x) x.pref = prefsCli[x.o.n] || null;
     pintarPropuesta(); toast("Propuesta recuperada tal como la dejaste. «🔄 Volver a calcular» la hace de nuevo."); return;
   }
   calcularPropuesta(); pintarPropuesta();
@@ -2622,7 +2802,7 @@ function prCambio(k, v){ prCfg[k] = v; lsSet("almma_prop_rutas", prCfg); calcula
 function prItem(x, si, bloque, i){
   return (x.vMin != null ? '<div class="pr-viaje" title="Desplazamiento desde ' + x.desde + ': ' + Math.round(x.km) + ' km a ' + (cfg.velocidad_kmh || 45) + ' km/h + ' + (+prCfg.margen || 0) + ' min para aparcar y descargar">🚐 ' + (x.real ? "" : "≈ ") + Math.round(x.km) + ' km' + (x.real && x.km ? " por carretera" : "") + ' · ' + x.vMin + ' min desde ' + x.desde + '</div>' : "") +
     '<div class="pr-it'+ (x.pasa ? ' pasa" title="Acaba después de la hora de fin de la ' + (bloque === "man" ? "mañana" : "tarde") : "") + '"><span class="h">' + x.h + (x.pasa ? " ⚠" : "") + '</span><span><a href="pedidos.html?anyo=' + x.o.anyo + '&orden=' + x.o.orden + '" target="_blank"><b>' + esc(x.o.n) + '</b></a> ' + etqUrg(x.o.n) + (x.nuevo ? '<span class="nuevo">➕ AÑADIDA</span> ' : "") + (x.movida ? '<span class="nuevo" style="color:#7c3aed">⇄ MOVIDA</span> ' : "") +
-    esc(x.o.loc || "") + ' <span class="pr-tam ' + x.tipo + '">' + PR_TAM[x.tipo] + ' ' + hm(x.t) + ' h</span>' +
+    esc(x.o.loc || "") + ' <span class="pr-tam ' + x.tipo + '">' + PR_TAM[x.tipo] + ' ' + hm(x.t) + ' h</span>' + prPrefEtq(x, prop.slots[si].f, bloque) +
     '<div class="muted" style="font-size:11.5px">' + esc((x.o.cli || "").split(" ").slice(0, 2).join(" ")) + ' · ' + esc(nomTienda(x.o.tiendaId)) + '</div></span>' +
     '<span class="pr-acc">' + (bloque !== "todo" ? '<button class="x" title="Subir" onclick="prSubir(' + si + ',\'' + bloque + '\',' + i + ',-1)">▲</button><button class="x" title="Bajar" onclick="prSubir(' + si + ',\'' + bloque + '\',' + i + ',1)">▼</button>' : "") +
     (prop.slots.length > 1 ? '<select class="pr-mover" title="Pasar esta orden a otro equipo o día" onchange="prMover(' + si + ',\'' + bloque + '\',' + i + ',this.value)"><option value="">⇄</option>' + prOptsSlots(si) + '</select>' : "") +
@@ -2690,7 +2870,7 @@ function pintarPropuesta(){
   }
   if (prop.fuera.length) h += '<details class="pr-fuera"' + (prop.fuera.length <= 8 ? " open" : "") + '><summary>Se quedan sin ruta: ' + prop.fuera.length + '</summary>' +
     prop.fuera.map((x, fi) => '<div class="pr-it"><span><a href="pedidos.html?anyo=' + x.o.anyo + '&orden=' + x.o.orden + '" target="_blank"><b>' + esc(x.o.n) + '</b></a> ' + esc(x.o.loc || "") +
-      ' <span class="pr-tam ' + x.tipo + '">' + PR_TAM[x.tipo] + ' ' + hm(x.t) + ' h</span> <span class="muted">— ' + esc(x.motivo) + '</span></span>' +
+      ' <span class="pr-tam ' + x.tipo + '">' + PR_TAM[x.tipo] + ' ' + hm(x.t) + ' h</span>' + prPrefEtq(x) + ' <span class="muted">— ' + esc(x.motivo) + '</span></span>' +
       (x.pos && prop.slots.length ? '<select style="margin-left:auto;font-size:12px;padding:1px 3px" onchange="if(this.value!==\'\')prAnadir(' + fi + ',+this.value)"><option value="">➕ Añadir a…</option>' + optSlots + '</select>' : "") + '</div>').join("") + '</details>';
   const nc = prCitas();
   h += '<div class="fila2" style="margin-top:14px;display:flex;gap:8px;flex-wrap:wrap"><button ' + (nc && !prTrabajando ? "" : "disabled") + ' onclick="proponerPropuesta()">' + (prTrabajando ? "Proponiendo…" : "📅 Proponer las marcadas (" + nc + " cita" + (nc !== 1 ? "s" : "") + ")") + '</button>' +
@@ -2726,7 +2906,7 @@ async function proponerPropuesta(){
 }
 function imprimirPropuesta(){
   const w = window.open("", "_blank"); if (!w) { alert("El navegador ha bloqueado la ventana de imprimir."); return; }
-  const fila = x => '<tr><td>' + x.h + '</td><td>' + (x.vMin != null ? Math.round(x.km) + ' km · ' + x.vMin + ' min' : '') + '</td><td>' + esc(x.o.n) + (urgentes[x.o.n] ? " ⚡" : "") + '</td><td>' + esc(x.o.loc || "") + '</td><td>' + esc(x.o.cli || "") + '</td><td>' + esc(nomTienda(x.o.tiendaId)) + '</td><td>' + PR_TAM[x.tipo] + ' ' + hm(x.t) + ' h</td></tr>';
+  const fila = x => '<tr><td>' + x.h + '</td><td>' + (x.vMin != null ? Math.round(x.km) + ' km · ' + x.vMin + ' min' : '') + '</td><td>' + esc(x.o.n) + (urgentes[x.o.n] ? " ⚡" : "") + '</td><td>' + esc(x.o.loc || "") + '</td><td>' + esc(x.o.cli || "") + (x.pref ? '<br><i>Pide: ' + esc(prPrefTxt(x.pref)) + '</i>' : "") + '</td><td>' + esc(nomTienda(x.o.tiendaId)) + '</td><td>' + PR_TAM[x.tipo] + ' ' + hm(x.t) + ' h</td></tr>';
   let h = '<h2>Propuesta de rutas por zonas · ' + fdia(prop.dias[0]) + ' a ' + fdia(prop.dias[prop.dias.length - 1]) + '</h2>';
   for (const s of prop.slots.filter(s => s.on && (s.todo || s.man.length || s.tar.length)))
     h += '<h3>' + fdia(s.f) + ' · ' + esc(nomEq(s.e)) + (s.z ? ' · ' + esc(s.z) : "") + ' · ' + (s.km || 0) + ' km, ' + hm(s.viaje || 0) + ' h de viaje' + (s.vuelta != null ? ' · vuelta a la nave ~' + aHora(prSube15(s.vuelta)) : "") + '</h3><table>' +

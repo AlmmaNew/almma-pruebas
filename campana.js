@@ -1,10 +1,10 @@
 // Campanita de avisos (migracion/114_avisos_y_campanita.sql).
 // Uso: iniciarCampana(client, "staff")  o  iniciarCampana(client, "tienda")
-// Junta en un solo sitio: avisos (archivos subidos, lista para agendar, orden completa) y mensajes de chat sin leer.
+// Junta en un solo sitio: avisos (archivos subidos, lista para agendar, orden completa, entrega 24h–48h: SQL 163) y mensajes de chat sin leer.
 // Si el SQL 114 aún no está ejecutado, solo enseña los mensajes de chat y no da error.
 (function () {
   const esc = s => String(s == null ? "" : s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
-  const ICONO = { archivo: "📎", listo_agendar: "📅", orden_completa: "✅", chat: "💬", valoracion_baja: "⭐" };
+  const ICONO = { archivo: "📎", listo_agendar: "📅", orden_completa: "✅", chat: "💬", valoracion_baja: "⭐", entrega_24_48: "🚚" };
 
   window.iniciarCampana = function (client, rol) {
     if (document.getElementById("campana_btn")) return;
