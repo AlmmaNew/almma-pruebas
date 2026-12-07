@@ -1775,7 +1775,8 @@ function pintarUrgente(quien) {
       : '<p class="meta" style="margin:0 0 10px;">Márcalo si hay que darle prioridad. Sale resaltado con ⚡ en <b>Planificar montajes</b> (en la lista, en la tabla de los equipos y en el mapa) y en el <b>Listado de rutas</b>. Se puede marcar aunque todavía falte mercancía por llegar.</p>') +
     '<div class="campo"><label>Motivo</label><input id="urg_motivo" maxlength="200" placeholder="Opcional. Por ejemplo: el cliente se va de viaje el viernes" value="' + escMont((u && u.motivo) || "") + '"></div>' +
     '<div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:10px;">' +
-      (u ? '<button onclick="guardarUrgente()">💾 Guardar motivo</button><button class="secondary" onclick="quitarUrgente()">Quitar ⚡ urgente</button>'
+      (u ? (!montada ? '<a href="planificar.html?urgente=' + urgenteOrden.anyo + '/' + urgenteOrden.orden + '" target="_blank" style="text-decoration:none"><button type="button" style="background:#f59e0b;color:#451a03;" title="Abre Planificar con el primer día posible para montarla (o eliges día y hora a mano) y el WhatsApp al cliente">📅 Buscar día para montarla</button></a>' : "") +
+           '<button onclick="guardarUrgente()">💾 Guardar motivo</button><button class="secondary" onclick="quitarUrgente()">Quitar ⚡ urgente</button>'
          : '<button style="background:#f59e0b;color:#451a03;" onclick="guardarUrgente()">⚡ Marcar como urgente</button>') + '</div>' +
     (montada ? '<p class="meta" style="margin:10px 0 0;">Esta orden ya está montada: la marca se queda apuntada, pero ya no se resalta en las rutas.</p>' : "") +
     '<p class="meta" style="margin:10px 0 0;">Es otra cosa distinta de la <b>🚚 Entrega 24h–48h</b> (pestaña Pedido): urgente no lleva precio ni plazo, y no cambia la situación ni las fechas de la orden. Solo lo ve la oficina.</p>';
@@ -1788,6 +1789,7 @@ async function guardarUrgente() {
   if (error) { alert("No se ha podido guardar: " + error.message); return; }
   if (pedidoActivo && pedidoActivo.anyo === o.anyo && pedidoActivo.orden === o.orden) await cargarUrgente(o, aperturaPanel);
   if (!nueva) alert("Motivo guardado.");
+  else if (!o.fecha_montaje && !o.fecha_prev_montaje && confirm("⚡ Marcada como urgente.\n\n¿Buscar ya el primer día posible para montarla y avisar al cliente? (se abre Planificar montajes)")) window.open("planificar.html?urgente=" + o.anyo + "/" + o.orden, "_blank");
 }
 async function quitarUrgente() {
   const o = urgenteOrden;

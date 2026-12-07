@@ -212,6 +212,11 @@ tr.fila.e48 > td:first-child{box-shadow:inset 4px 0 0 #3b82f6;}
 .pr-pie{font-size:12px;color:#64748b;margin-top:5px;}
 .pr-fuera{margin-top:14px;font-size:13px;} .pr-fuera summary{cursor:pointer;font-weight:700;}
 .pr-viaje{font-size:11px;color:#64748b;padding:1px 0 0 48px;} .pr-viaje::before{content:"↓ ";}
+.pr-acc{margin-left:auto;display:flex;gap:1px;align-items:center;white-space:nowrap;} .pr-acc .x{margin-left:0;} .pr-mover{font-size:11.5px;padding:0 1px;width:38px;border:1px solid #cbd5e1;border-radius:5px;background:#fff;color:#475569;}
+.pr-herr{display:flex;gap:6px;flex-wrap:wrap;margin:4px 0 2px;} .pr-herr select{font-size:12px;padding:2px 4px;max-width:100%;}
+.urg-pri,.urg-op{border:2px solid #fcd34d;background:#fffbeb;border-radius:9px;padding:8px 10px;margin:8px 0;cursor:pointer;} .urg-op{border-width:1px;background:#fff;} .urg-pri.on,.urg-op.on{border-color:#d97706;box-shadow:0 0 0 2px #fde68a;}
+.urg-pri .tt,.urg-man .tt{font-size:12px;font-weight:800;color:#92400e;text-transform:uppercase;letter-spacing:.03em;margin-bottom:2px;}
+.urg-man{border:1px dashed #94a3b8;border-radius:9px;padding:8px 10px;margin-top:10px;} .urg-man label{display:flex;flex-direction:column;font-size:12.5px;gap:2px;}
 .pr-it.pasa{color:#b91c1c;} .pr-it.pasa .h{color:#b91c1c;} .pr-it .nuevo{font-size:10.5px;font-weight:800;color:#047857;}
 .pr-mapa-cab{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:4px 0 6px;font-size:12.5px;}
 .pr-mapa-cab .chip{border:1px solid #cbd5e1;background:#fff;border-radius:14px;padding:2px 10px;cursor:pointer;font-size:12.5px;} .pr-mapa-cab .chip.on{background:#1e3a8a;color:#fff;border-color:#1e3a8a;}
@@ -474,6 +479,9 @@ const pseudo = {};   // equipos que no están dados de alta (órdenes agendadas 
   if (!equipos.filter(e => e.activo).length) toast("Aún no hay equipos: créalos con el botón «👥 Equipos» (arriba a la derecha).");
   situarEnMapa();
   recalculoAutomatico();
+  // planificar.html?urgente=2026/123 (desde la pestaña ⚡ Urgente de la ficha de la orden): abre «¿cuándo la montamos?»
+  const pUrg = new URLSearchParams(location.search).get("urgente");
+  if (pUrg && /^\d{4}\/\d+$/.test(pUrg)) abrirUrgenteDia(pUrg);
   // cada 3 minutos mira si hay respuestas nuevas de clientes (sin repintar si se está editando o hay una ventana abierta)
   if (hayRespuestas) setInterval(async () => {
     if (document.hidden || editando || document.getElementById("ventana").style.display === "block") return;
@@ -1119,6 +1127,8 @@ async function pasarUrgentes(lista){
   await cargarUrgentes(); pintar();
   toast(lista.length === 1 ? "⚡ Orden " + lista[0] + " en Urgentes." : "⚡ " + lista.length + " órdenes en Urgentes.");
   const b = document.getElementById("bloque_urg"); if (b) b.scrollIntoView({ behavior: "smooth", block: "start" });
+  // una sola orden y aún sin cita: proponer ya el primer día posible (Arturo, 07-12-2026)
+  if (lista.length === 1 && urgentes[lista[0]] && !citasAbiertas.some(c => c.anyo + "/" + c.orden === lista[0])) abrirUrgenteDia(lista[0]);
 }
 async function quitarUrgentes(lista){
   if (!lista.length) return;
@@ -1131,6 +1141,81 @@ async function quitarUrgentes(lista){
 const urgentesMarcadas = () => pasarUrgentes(marcadasVisibles());
 const sacarMarcadas = () => sacar(marcadasVisibles());
 const devolverMarcadas = () => devolver(marcadasVisibles());
+/* ---------- ⚡ Urgente → ¿cuándo? (Arturo, 07-12-2026) ----------
+   Al marcar UNA orden como urgente (o con «📅 Buscar día»), la pantalla propone el primer día posible: el primer día laborable desde mañana en que algún equipo
+   tiene sitio (montaje + viaje dentro de la jornada), el que menos tiempo añade a su ruta primero. Si hay que adelantarla más, día (también hoy), hora y equipo a mano.
+   Nada se guarda hasta que la oficina pulsa «✅ Aceptar y avisar al cliente»: entonces se propone la cita en la ruta de ese equipo y día (proponer_cita)
+   y se abre la ventana del WhatsApp al cliente con el enlace para confirmar (la de 📲 Avisar). */
+function huecosUrgente(o, n = 6){
+  const r = [], pos = posOrden(o);
+  for (const f of laborables(suma(HOY, 1), 20)) {
+    if (festivos[f]) continue;
+    for (const e of eqActivos()) {
+      if (diaNoVale(e.id, f)) continue;
+      const p = dia(e.id, f), h = horaSugerida(o, e.id, f), con = dia(e.id, f, { o, estado: "propuesta", hora: h });
+      if (con.total > JORNADA()) continue;   // no cabe ese día con ese equipo
+      const cerca = p.ps.length && pos ? Math.min(...p.ps.map(s => kmAprox(posOrden(s.o), pos) ?? 999)) : null;
+      r.push({ e: e.id, f, h, n: p.ps.length, libre: JORNADA() - con.total, extra: con.total - p.total, cerca: cerca != null && cerca < 999 ? Math.round(cerca) : null, zona: p.ps.some(s => zonaDe(s.o) === zonaDe(o)) });
+    }
+    if (r.length >= n) break;
+  }
+  return r.sort((a, b) => a.f.localeCompare(b.f) || a.extra - b.extra || b.libre - a.libre).slice(0, n);
+}
+let urgAbierta = null;
+function abrirUrgenteDia(nOrd){
+  const [a, b] = String(nOrd).split("/").map(Number), o = buscarOrden(a, b);
+  if (!o) { alert("La orden " + nOrd + " no está en Planificar: todavía le falta mercancía por recibir o ya está agendada. Cuando tenga todo, saldrá arriba en ⚡ Urgentes."); return; }
+  if (citasAbiertas.some(c => c.anyo === a && c.orden === b)) { alert("La orden " + nOrd + " ya tiene una cita abierta: cámbiala desde la tabla de la derecha (✎)."); return; }
+  if (!eqActivos().length) { alert("No hay equipos activos. Dalos de alta en «👥 Equipos»."); return; }
+  const ops = huecosUrgente(o), T = tiempoOrden(o), t = T.t ?? Math.max(T.parcial || 0, 60), pri = ops[0];
+  urgAbierta = { o, ops };
+  const opTxt = x => '<b>' + fdia(x.f) + '</b> · ' + esc(nomEq(x.e)) + ' · ' + x.h + ' h<div class="muted" style="font-size:12px">' +
+    (x.n ? 'Ya tiene ' + x.n + ' montaje' + (x.n > 1 ? "s" : "") + (x.zona ? " en la misma zona" : x.cerca != null ? ", el más cercano a " + x.cerca + " km" : "") : "Día libre: sale de la nave") +
+    ' · añade ' + hm(x.extra) + ' h (montaje + viaje) · le quedan ' + hm(x.libre) + ' h libres</div>';
+  abrirVentana('<h3>⚡ Orden urgente ' + esc(o.n) + ': ¿cuándo la montamos?</h3>' +
+    '<div class="muted">' + esc(o.cli) + ' · ' + esc(o.loc || "sin población") + ' (' + esc(zonaDe(o)) + ') · ' + esc(nomTienda(o.tiendaId)) + ' · ⏱ ' + hm(t) + ' h' + (T.t == null ? " (sin tiempo completo: se cuenta 1 h)" : "") + '</div>' +
+    (pri ? '<div class="urg-pri" onclick="elegirHuecoUrg(0)"><div class="tt">📅 Primer día posible</div>' + opTxt(pri) + '</div>' +
+      (ops.length > 1 ? '<details style="margin:6px 0"><summary class="muted" style="cursor:pointer">Otras opciones (' + (ops.length - 1) + ')</summary>' +
+        ops.slice(1).map((x, i) => '<div class="urg-op" onclick="elegirHuecoUrg(' + (i + 1) + ')">' + opTxt(x) + '</div>').join("") + '</details>' : "")
+      : '<div class="ya-cita" style="color:#b91c1c">No hay ningún equipo con sitio en los próximos días laborables. Elige día, hora y equipo a mano.</div>') +
+    '<div class="urg-man"><div class="tt">✎ ¿Hay que adelantarla más? Elige día y hora a mano</div><div class="fila2">' +
+      '<label>Día <input type="date" id="ug_f" min="' + HOY + '" value="' + (pri ? pri.f : suma(HOY, 1)) + '" onchange="revisarUrg()"></label>' +
+      '<label>Hora <input type="time" id="ug_h" step="900" value="' + (pri ? pri.h : "09:00") + '" onchange="revisarUrg()"></label>' +
+      '<label>Equipo <select id="ug_e" onchange="revisarUrg()">' + eqActivos().map(e => '<option value="' + e.id + '"' + (pri && pri.e === e.id ? " selected" : "") + '>' + esc(e.nombre) + '</option>').join("") + '</select></label></div>' +
+      '<div id="ug_info" class="muted"></div></div>' +
+    '<div class="fila2" style="margin-top:12px"><button class="verde" onclick="aceptarUrgente()">✅ Aceptar y avisar al cliente</button><button class="secondary" onclick="cerrarVentana()">Ahora no</button></div>' +
+    '<div class="muted">Al aceptar, la cita queda <b>propuesta</b> en la ruta de ese equipo y día y se abre el <b>WhatsApp</b> para el cliente con el enlace para confirmar. La orden no cambia hasta que el cliente (o la oficina) la confirma.</div>');
+  revisarUrg();
+}
+function elegirHuecoUrg(i){
+  const x = urgAbierta && urgAbierta.ops[i]; if (!x) return;
+  document.getElementById("ug_f").value = x.f; document.getElementById("ug_h").value = x.h; document.getElementById("ug_e").value = x.e;
+  document.querySelectorAll(".urg-pri, .urg-op").forEach((el, k) => el.classList.toggle("on", k === i));
+  revisarUrg();
+}
+// cómo quedaría el día elegido a mano: montajes que ya tiene, horas de trabajo y avisos (festivo, vacaciones, sobrecarga)
+function revisarUrg(){
+  const el = document.getElementById("ug_info"); if (!el || !urgAbierta) return;
+  const f = document.getElementById("ug_f").value, h = document.getElementById("ug_h").value, e = document.getElementById("ug_e").value;
+  if (!f || !horaValida(h)) { el.textContent = ""; return; }
+  const p = dia(e, f), con = dia(e, f, { o: urgAbierta.o, estado: "propuesta", hora: h }), w = D(f).getDay(), aus = ausentesEq(e, f);
+  const avisos = [f === HOY ? "es HOY: el equipo ya habrá salido" : "", w === 0 || w === 6 ? "es fin de semana" : "", festivos[f] ? "es festivo (" + festivos[f] + ")" : "",
+    aus.length ? txtAus(aus) : "", con.total > JORNADA() ? "se pasa de la jornada: " + hm(con.total) + " h de trabajo (" + hm(JORNADA()) + " h)" : ""].filter(Boolean);
+  el.innerHTML = esc(nomEq(e)) + ' el ' + fdia(f) + ': ' + (p.ps.length ? 'ya tiene ' + p.ps.length + ' montaje' + (p.ps.length > 1 ? "s" : "") + ' (' + p.ps.map(s => esc(s.hora || "") + " " + esc(s.o.loc || "")).join(", ") + ')' : "no tiene nada") +
+    ' · con esta: ' + hm(con.total) + ' h de trabajo' + (avisos.length ? '<div style="color:#b91c1c;font-weight:600">⚠ ' + avisos.map(esc).join(" · ") + '</div>' : "");
+}
+async function aceptarUrgente(){
+  if (!urgAbierta) return;
+  const o = urgAbierta.o, f = document.getElementById("ug_f").value, h = document.getElementById("ug_h").value, e = document.getElementById("ug_e").value;
+  if (!f) { alert("Elige el día."); return; }
+  if (f === HOY && !confirm("La cita es para HOY. ¿Seguro?")) return;
+  const ok = await proponer(o.anyo, o.orden, e, f, h);
+  if (!ok) return;
+  urgAbierta = null;
+  const c = citasAbiertas.find(x => x.anyo === o.anyo && x.orden === o.orden && x.estado === "propuesta");
+  if (c) abrirAviso(c.id); else cerrarVentana();
+}
+
 
 function plegar(el){ if (filtro) return; const z = el.dataset.z; zonasAbiertas.has(z) ? zonasAbiertas.delete(z) : zonasAbiertas.add(z); pintar(); }
 function plegarTodas(abrir){ abrir ? zonasVisibles.forEach(z => zonasAbiertas.add(z)) : zonasAbiertas.clear(); pintar(); }
@@ -1155,7 +1240,7 @@ function filaPendiente(o){
       (d != null ? '<div><span class="espera ' + (d >= 10 ? "mucho" : "") + '" title="Días desde que llegó la última mercancía">' + d + ' días</span></div>' : "") +
       (haySacadas ? '<div class="acc-fila">' + (sac ? '<button class="bsacar" style="color:#1e40af" title="Devolver a la lista" onclick="devolver([\'' + o.n + '\'])">↩ Devolver</button>'
                                    : '<button class="bsacar" title="Sacar de la lista: no se va a montar" onclick="sacar([\'' + o.n + '\'])">🚫 Sacar</button>') + '</div>' : "") +
-      (hayUrgentes && !sac ? '<div class="acc-fila">' + (urg ? '<button class="burg quitar" title="Quitar de urgentes: vuelve a su zona" onclick="quitarUrgentes([\'' + o.n + '\'])">Quitar ⚡</button>'
+      (hayUrgentes && !sac ? '<div class="acc-fila">' + (urg ? '<button class="burg" title="Proponer el primer día posible o elegir día y hora a mano, y avisar al cliente" onclick="abrirUrgenteDia(\'' + o.n + '\')">📅 Buscar día</button><button class="burg quitar" title="Quitar de urgentes: vuelve a su zona" onclick="quitarUrgentes([\'' + o.n + '\'])">Quitar ⚡</button>'
                                             : '<button class="burg" title="Pasar a la tabla de urgentes, arriba del todo" onclick="pasarUrgentes([\'' + o.n + '\'])">⚡ Urgente</button>') + '</div>' : "") + '</td>' +
     '<td>' + esc(o.cli) + '<div class="muted">' + esc(o.dir) + '</div><div class="km">' + kmTxt + '</div>' + botonDocs(o) +
       (urg ? '<div class="urg-info">⚡ Urgente desde el ' + fdia(String(urg.marcada_at).slice(0, 10)) + (urg.motivo ? ": " + esc(urg.motivo) : "") + ' · ' + esc(zonaDe(o)) + '</div>' : "") +
@@ -1846,6 +1931,7 @@ async function proponer(anyo, orden, e, f, h){
   sel = { e, f }; lunes = lunesDe(f); if (vista === "cal") vista = "tabla";
   await recargarCitas();
   toast(o.n + " propuesta para el " + fdia(f) + " a las " + h + " h. Falta avisar al cliente (📲 Avisar).");
+  return true;
 }
 function proponerManual(anyo, orden){
   const k = anyo + "_" + orden;
@@ -2314,9 +2400,10 @@ function prRehorar(s){
   const n = (s.todo ? 1 : 0) + s.man.length + s.tar.length, vuelta = n && cur && nave ? prTramo(cur, nave) : { km: 0, min: 0 };
   s.km = Math.round(km + vuelta.km); s.viaje = Math.round(vMin + vuelta.min - (vuelta.min ? +prCfg.margen || 0 : 0)); s.vuelta = n ? reloj + vuelta.min - (vuelta.min ? +prCfg.margen || 0 : 0) : null;
 }
-// ➕ meter una orden de «Se quedan sin ruta» en un equipo y día: en su bloque (reparto → tarde; grande → mañana; mediana donde quepa) y en el hueco que menos km añade
-function prAnadir(fi, si){
-  const x = prop.fuera[fi], s = prop.slots[si]; if (!x || !s || !x.pos) return;
+// meter una orden en un equipo y día: en su bloque (reparto → tarde; grande → mañana; mediana donde quepa; muy grande en un día vacío = todo el día) y en el hueco que menos km añade
+function prMeter(x, s, marca){
+  const { motivo, nuevo, movida, pasa, ...limpio } = x, it = { ...limpio, [marca]: true };
+  if (x.tipo === "muy" && !s.todo && !s.man.length && !s.tar.length && !s.ya) { s.todo = it; s.z = x.z; s.on = true; prRehorar(s); return; }
   const finM = minHora(prCfg.finM) ?? 840;
   const finMan = () => { const u = s.man[s.man.length - 1]; return u ? minHora(u.h) + u.t : s.mIni; };
   const bloque = s.todo || x.tipo === "reparto" ? "tar" : (x.tipo === "grande" || x.tipo === "muy" || finMan() + x.t <= finM + 15) ? "man" : "tar";
@@ -2328,13 +2415,52 @@ function prAnadir(fi, si){
     const c = km(a, x.pos) + (b ? km(x.pos, b) - km(a, b) : 0);
     if (c < coste) { coste = c; mejor = i; }
   }
-  const { motivo, ...limpio } = x;
-  lista.splice(mejor, 0, { ...limpio, nuevo: true });
-  prop.fuera.splice(fi, 1);
+  lista.splice(mejor, 0, it);
   if (!s.z) s.z = x.z;
   s.on = true; prRehorar(s);
+}
+// ➕ una orden de «Se quedan sin ruta» a un equipo y día
+function prAnadir(fi, si){
+  const x = prop.fuera[fi], s = prop.slots[si]; if (!x || !s || !x.pos) return;
+  prop.fuera.splice(fi, 1); prMeter(x, s, "nuevo");
   if (prMapa) prMapa.closePopup();
   pintarPropuesta();
+}
+// sacar una orden de su equipo y día (para quitarla o moverla)
+function prSacar(si, bloque, i){
+  const s = prop.slots[si]; let x;
+  if (bloque === "todo") { x = s.todo; s.todo = null; } else x = s[bloque].splice(i, 1)[0];
+  if (!s.todo && !s.man.length && !s.tar.length) s.z = null;
+  prRehorar(s); return x;
+}
+// ⇄ pasar UNA orden a otro equipo y/o día
+function prMover(si, bloque, i, dest){
+  if (dest === "" || +dest === si) return;
+  const x = prSacar(si, bloque, i); if (!x) return;
+  prMeter(x, prop.slots[+dest], "movida"); pintarPropuesta();
+}
+// ⇄ pasar la ruta ENTERA a otro equipo y/o día; si ese ya tenía ruta propuesta, se intercambian
+// (lo que cada equipo ya tenía agendado de antes no se mueve: sigue siendo suyo)
+function prCambiarRuta(si, dest){
+  if (dest === "" || +dest === si) return;
+  const a = prop.slots[si], b = prop.slots[+dest];
+  for (const k of ["todo", "man", "tar", "z"]) [a[k], b[k]] = [b[k], a[k]];
+  for (const s of [a, b]) { if (s.todo && s.ya) { s.man.unshift(s.todo); s.todo = null; }   // ya tiene algo ese día: no puede ser «todo el día»; va detrás de lo que tiene por la mañana (saldrá en rojo si no cabe)
+    s.on = true; prRehorar(s); }
+  pintarPropuesta();
+}
+// ▲ ▼ cambiar el orden dentro de la mañana o la tarde
+function prSubir(si, bloque, i, d){
+  const l = prop.slots[si][bloque], j = i + d; if (j < 0 || j >= l.length) return;
+  [l[i], l[j]] = [l[j], l[i]]; prRehorar(prop.slots[si]); pintarPropuesta();
+}
+// ↕ ordenar por cercanía la mañana y la tarde de un equipo (el más cercano primero, desde la nave o lo anterior)
+function prOrdenarCerca(si){
+  const s = prop.slots[si], km = (a, b) => a && b ? (kmAprox(a, b) || 0) : 999;
+  const ordena = (l, ini) => { const r = [], q = [...l]; let cur = ini; while (q.length) { q.sort((a, b) => km(cur, a.pos) - km(cur, b.pos)); const x = q.shift(); r.push(x); cur = x.pos; } return r; };
+  s.man = ordena(s.man, s.todo ? s.todo.pos : (s.ultM || NAVE()));
+  s.tar = ordena(s.tar, s.ultT || (s.man.length ? s.man[s.man.length - 1].pos : s.todo ? s.todo.pos : NAVE()));
+  prRehorar(s); pintarPropuesta();
 }
 // candidatas para un equipo y día: las que se quedan sin ruta, las más cercanas a su recorrido primero
 function prCandidatas(s){
@@ -2389,21 +2515,35 @@ async function prPintarMapa(){
 function abrirPropuesta(){
   if (!eqActivos().length) { alert("No hay equipos activos. Dalos de alta en «👥 Equipos»."); return; }
   if (!prDesde || prDesde <= HOY) prDesde = laborables(suma(HOY, 1), 20).find(f => !festivos[f]);
+  // si ya había una propuesta (cerrada sin proponer), se recupera con los cambios hechos a mano; solo se quitan las órdenes que ya tienen cita
+  if (prop && prop.dias[0] >= prDesde) {
+    for (const s of prop.slots) { if (s.todo && !rutaLibre(s.todo.o)) s.todo = null; s.man = s.man.filter(x => rutaLibre(x.o)); s.tar = s.tar.filter(x => rutaLibre(x.o)); prRehorar(s); }
+    prop.fuera = prop.fuera.filter(x => rutaLibre(x.o));
+    pintarPropuesta(); toast("Propuesta recuperada tal como la dejaste. «🔄 Volver a calcular» la hace de nuevo."); return;
+  }
   calcularPropuesta(); pintarPropuesta();
 }
 function prCambio(k, v){ prCfg[k] = v; lsSet("almma_prop_rutas", prCfg); calcularPropuesta(); pintarPropuesta(); }
 function prItem(x, si, bloque, i){
   return (x.vMin != null ? '<div class="pr-viaje" title="Desplazamiento desde ' + x.desde + ': ' + Math.round(x.km) + ' km a ' + (cfg.velocidad_kmh || 45) + ' km/h + ' + (+prCfg.margen || 0) + ' min para aparcar y descargar">🚐 ' + Math.round(x.km) + ' km · ' + x.vMin + ' min desde ' + x.desde + '</div>' : "") +
-    '<div class="pr-it'+ (x.pasa ? ' pasa" title="Acaba después de la hora de fin de la ' + (bloque === "man" ? "mañana" : "tarde") : "") + '"><span class="h">' + x.h + (x.pasa ? " ⚠" : "") + '</span><span><a href="pedidos.html?anyo=' + x.o.anyo + '&orden=' + x.o.orden + '" target="_blank"><b>' + esc(x.o.n) + '</b></a> ' + etqUrg(x.o.n) + (x.nuevo ? '<span class="nuevo">➕ AÑADIDA</span> ' : "") +
+    '<div class="pr-it'+ (x.pasa ? ' pasa" title="Acaba después de la hora de fin de la ' + (bloque === "man" ? "mañana" : "tarde") : "") + '"><span class="h">' + x.h + (x.pasa ? " ⚠" : "") + '</span><span><a href="pedidos.html?anyo=' + x.o.anyo + '&orden=' + x.o.orden + '" target="_blank"><b>' + esc(x.o.n) + '</b></a> ' + etqUrg(x.o.n) + (x.nuevo ? '<span class="nuevo">➕ AÑADIDA</span> ' : "") + (x.movida ? '<span class="nuevo" style="color:#7c3aed">⇄ MOVIDA</span> ' : "") +
     esc(x.o.loc || "") + ' <span class="pr-tam ' + x.tipo + '">' + PR_TAM[x.tipo] + ' ' + hm(x.t) + ' h</span>' +
     '<div class="muted" style="font-size:11.5px">' + esc((x.o.cli || "").split(" ").slice(0, 2).join(" ")) + ' · ' + esc(nomTienda(x.o.tiendaId)) + '</div></span>' +
-    '<button class="x" title="Quitar de la propuesta" onclick="prQuitar(' + si + ',\'' + bloque + '\',' + i + ')">✕</button></div>';
+    '<span class="pr-acc">' + (bloque !== "todo" ? '<button class="x" title="Subir" onclick="prSubir(' + si + ',\'' + bloque + '\',' + i + ',-1)">▲</button><button class="x" title="Bajar" onclick="prSubir(' + si + ',\'' + bloque + '\',' + i + ',1)">▼</button>' : "") +
+    (prop.slots.length > 1 ? '<select class="pr-mover" title="Pasar esta orden a otro equipo o día" onchange="prMover(' + si + ',\'' + bloque + '\',' + i + ',this.value)"><option value="">⇄</option>' + prOptsSlots(si) + '</select>' : "") +
+    '<button class="x" title="Quitar de la propuesta" onclick="prQuitar(' + si + ',\'' + bloque + '\',' + i + ')">✕</button></span></div>';
+}
+// opciones «otro equipo y día» (todos menos el propio); los del mismo día primero
+function prOptsSlots(si, conCuantas){
+  const f0 = prop.slots[si].f;
+  return prop.slots.map((s, i) => [s, i]).filter(([s, i]) => i !== si).sort((a, b) => (a[0].f !== f0) - (b[0].f !== f0) || a[0].f.localeCompare(b[0].f))
+    .map(([s, i]) => { const n = (s.todo ? 1 : 0) + s.man.length + s.tar.length;
+      return '<option value="' + i + '">' + (s.f === f0 ? "Mismo día" : fdia(s.f)) + ' · ' + esc(nomEq(s.e)) + (conCuantas ? (n ? " (se intercambian: tiene " + n + ")" : " (libre)") : "") + '</option>'; }).join("");
 }
 function prQuitar(si, bloque, i){
-  const s = prop.slots[si]; let x;
-  if (bloque === "todo") { x = s.todo; s.todo = null; } else x = s[bloque].splice(i, 1)[0];
-  if (x) { const { nuevo, pasa, ...limpio } = x; prop.fuera.unshift({ ...limpio, motivo: "quitada a mano" }); }
-  prRehorar(s); pintarPropuesta();
+  const x = prSacar(si, bloque, i);
+  if (x) { const { nuevo, movida, pasa, ...limpio } = x; prop.fuera.unshift({ ...limpio, motivo: "quitada a mano" }); }
+  pintarPropuesta();
 }
 const prCitas = () => prop ? prop.slots.filter(s => s.on).reduce((n, s) => n + (s.todo ? 1 : 0) + s.man.length + s.tar.length, 0) : 0;
 function pintarPropuesta(){
@@ -2437,6 +2577,9 @@ function pintarPropuesta(){
       const n = (s.todo ? 1 : 0) + s.man.length + s.tar.length, mont = [s.todo, ...s.man, ...s.tar].filter(Boolean).reduce((a, x) => a + x.t, 0);
       return '<div class="pr-eq ' + (s.on ? "" : "off") + '"><div class="cab"><input type="checkbox" ' + (s.on ? "checked" : "") + ' ' + (n ? "" : "disabled") + ' onchange="prop.slots[' + i + '].on=this.checked;pintarPropuesta()" title="Proponer este equipo y día">' +
         esc(nomEq(s.e)) + (s.z ? ' <span class="z">· 📍 ' + esc(s.z) + '</span>' : "") + '</div>' +
+        (n ? '<div class="pr-herr">' + (prop.slots.length > 1 ? '<select title="Pasar toda esta ruta a otro equipo o día (si ese ya tiene ruta, se intercambian)" onchange="prCambiarRuta(' + i + ',this.value)"><option value="">⇄ Pasar la ruta a otro equipo…</option>' + prOptsSlots(i, true) + '</select>' : "") +
+          (s.man.length + s.tar.length > 1 ? '<button class="secondary peq" title="Ordena la mañana y la tarde poniendo primero la más cercana" onclick="prOrdenarCerca(' + i + ')">↕ Por cercanía</button>' : "") + '</div>' : "") +
+        (n && mont + (s.viaje || 0) > JORNADA() + 30 ? '<div class="pr-pie" style="color:#b91c1c">⚠ ' + hm(mont + (s.viaje || 0)) + ' h de trabajo (montaje + viaje): más que la jornada de ' + hm(JORNADA()) + ' h (⚙ Ajustes).' + (s.ya ? " Sin contar lo que ya tenía agendado." : "") + '</div>' : "") +
         (s.ya ? '<div class="pr-pie">Ya tiene ' + s.ya + ' montaje' + (s.ya > 1 ? "s" : "") + ' ese día: lo nuevo va en los huecos.</div>' : "") +
         (s.todo ? '<div class="pr-bloque d"><div class="tt">Todo el día</div>' + prItem(s.todo, i, "todo", 0) + '</div>' : "") +
         (s.man.length ? '<div class="pr-bloque m"><div class="tt">☀ Mañana</div>' + s.man.map((x, k) => prItem(x, i, "man", k)).join("") + '</div>' : "") +
@@ -2483,13 +2626,13 @@ async function proponerPropuesta(){
 }
 function imprimirPropuesta(){
   const w = window.open("", "_blank"); if (!w) { alert("El navegador ha bloqueado la ventana de imprimir."); return; }
-  const fila = x => '<tr><td>' + x.h + '</td><td>' + esc(x.o.n) + (urgentes[x.o.n] ? " ⚡" : "") + '</td><td>' + esc(x.o.loc || "") + '</td><td>' + esc(x.o.cli || "") + '</td><td>' + esc(nomTienda(x.o.tiendaId)) + '</td><td>' + PR_TAM[x.tipo] + ' ' + hm(x.t) + ' h</td></tr>';
+  const fila = x => '<tr><td>' + x.h + '</td><td>' + (x.vMin != null ? Math.round(x.km) + ' km · ' + x.vMin + ' min' : '') + '</td><td>' + esc(x.o.n) + (urgentes[x.o.n] ? " ⚡" : "") + '</td><td>' + esc(x.o.loc || "") + '</td><td>' + esc(x.o.cli || "") + '</td><td>' + esc(nomTienda(x.o.tiendaId)) + '</td><td>' + PR_TAM[x.tipo] + ' ' + hm(x.t) + ' h</td></tr>';
   let h = '<h2>Propuesta de rutas por zonas · ' + fdia(prop.dias[0]) + ' a ' + fdia(prop.dias[prop.dias.length - 1]) + '</h2>';
   for (const s of prop.slots.filter(s => s.on && (s.todo || s.man.length || s.tar.length)))
-    h += '<h3>' + fdia(s.f) + ' · ' + esc(nomEq(s.e)) + (s.z ? ' · ' + esc(s.z) : "") + '</h3><table>' +
-      (s.todo ? '<tr><th colspan="6">Todo el día</th></tr>' + fila(s.todo) : "") +
-      (s.man.length ? '<tr><th colspan="6">Mañana</th></tr>' + s.man.map(fila).join("") : "") +
-      (s.tar.length ? '<tr><th colspan="6">Tarde</th></tr>' + s.tar.map(fila).join("") : "") + '</table>';
+    h += '<h3>' + fdia(s.f) + ' · ' + esc(nomEq(s.e)) + (s.z ? ' · ' + esc(s.z) : "") + ' · ' + (s.km || 0) + ' km, ' + hm(s.viaje || 0) + ' h de viaje' + (s.vuelta != null ? ' · vuelta a la nave ~' + aHora(prSube15(s.vuelta)) : "") + '</h3><table>' +
+      (s.todo ? '<tr><th colspan="7">Todo el día</th></tr>' + fila(s.todo) : "") +
+      (s.man.length ? '<tr><th colspan="7">Mañana</th></tr>' + s.man.map(fila).join("") : "") +
+      (s.tar.length ? '<tr><th colspan="7">Tarde</th></tr>' + s.tar.map(fila).join("") : "") + '</table>';
   w.document.write('<!DOCTYPE html><html lang="es"><head><meta charset="UTF-8"><title>Propuesta de rutas</title><style>body{font-family:Arial,sans-serif;font-size:12px;margin:18px}h2{font-size:16px}h3{font-size:13px;margin:14px 0 4px}table{border-collapse:collapse;width:100%}td,th{border:1px solid #999;padding:3px 6px;text-align:left}th{background:#eee}</style></head><body>' + h + '<script>print()<\/script></body></html>');
   w.document.close();
 }
