@@ -89,7 +89,7 @@ function citaDemo(){
   const base = { valida: true, estado: "avisada", fecha: d.toISOString().slice(0, 10), franja_desde: 600, franja_min: 120,
     nombre: "María", tienda: "Muebles Ejemplo", localidad: "Paterna",
     articulos: ["Armario 3 puertas", "Cama 150 con canapé", "Mesita de noche (2)"], respuesta: null, logo: logoDemo() };
-  if (demo === "confirmada") Object.assign(base, { respuesta: "si", respondido_at: new Date().toISOString() });
+  if (demo === "confirmada") Object.assign(base, { estado: "confirmada", respuesta: "si", respondido_at: new Date().toISOString() });
   if (demo === "cambiada") Object.assign(base, { valida: false, motivo: "cambiada" });
   return base;
 }
@@ -133,8 +133,16 @@ function bloqueRespuesta(){
   const nota = cita.nota ? '<div class="estado nota"><b class="g">💬 Hemos recibido su aviso</b>«' + esc(cita.nota) + '»' + (cita.nota_at ? '<div class="muted">Enviado el ' + fHora(cita.nota_at) + '</div>' : "") + '</div>' : "";
   return siNo() + nota;
 }
+// Confirmada (por el cliente o por la oficina) = la fecha ya no se cambia desde aquí: hay que llamar a la oficina (Arturo, 07-12-2026; SQL 161)
+const confirmada = () => cita.estado === "confirmada";
+function bloqueado(){
+  return '<div class="estado aviso" id="bloqueo"><b class="g">🔒 La fecha ya está confirmada</b>No se puede cambiar desde aquí. Si necesita cambiarla, contacte con la oficina:' +
+    '<a class="bt enviar" style="text-decoration:none;margin-bottom:0" href="' + TEL_LINK + '">📞 Llamar a la oficina · ' + TEL + '</a></div>';
+}
 function siNo(){
-  const r = cita.respuesta; if (!r) return "";
+  const r = cita.respuesta;
+  if (confirmada() && r !== "si") return '<div class="estado ok"><b class="g">✅ Cita confirmada</b>Iremos a la dirección indicada el ' + fLarga(cita.fecha).toLowerCase() + ', ' + franja(cita).toLowerCase() + ' (hora aproximada).</div>';
+  if (!r) return "";
   const cuando = cita.respondido_at ? '<div class="muted">Respondió el ' + fHora(cita.respondido_at) + '</div>' : "";
   if (r === "si") return '<div class="estado ok"><b class="g">✅ Cita confirmada</b>Iremos a la dirección indicada el ' + fLarga(cita.fecha).toLowerCase() + ', ' + franja(cita).toLowerCase() + ' (hora aproximada). ¡Gracias!' + cuando + '</div>';
   if (r === "no") return '<div class="estado no"><b class="g">📆 Nos ha dicho que no le va bien</b>Le escribiremos con otro día.' + (cita.preferencia ? '<div style="margin-top:6px">Prefiere: <b>' + esc(cita.preferencia) + '</b></div>' : "") + (cita.comentario ? '<div>«' + esc(cita.comentario) + '»</div>' : "") + cuando + '</div>';
@@ -162,11 +170,15 @@ function pintar(){
   }
   let h = cabecera() + bloqueRespuesta() + bloqueCita();
   if (modo === "inicio") {
-    h += '<div class="tarjeta"><b>' + (cita.respuesta === "si" ? "¿Algo más?" : cita.respuesta ? "¿Quiere cambiar su respuesta?" : "¿Le va bien este día?") + '</b>' +
-      (cita.respuesta !== "si" ? '<button class="bt si" onclick="responder(\'si\')">✅ Sí, me va bien<small>Confirmo el día y la hora</small></button>' : "") +
-      (cita.respuesta !== "no" ? '<button class="bt no" onclick="ir(\'no\')">📆 No me va bien<small>Prefiero otro día u otra hora</small></button>' : "") +
+    const fija = confirmada();
+    h += '<div class="tarjeta"><b>' + (fija || cita.respuesta === "si" ? "¿Algo más?" : cita.respuesta ? "¿Quiere cambiar su respuesta?" : "¿Le va bien este día?") + '</b>' +
+      (!fija && cita.respuesta !== "si" ? '<button class="bt si" onclick="responder(\'si\')">✅ Sí, me va bien<small>Confirmo el día y la hora</small></button>' : "") +
+      (fija ? '<button class="bt no" onclick="intentoCambiar()">📆 Cambiar la fecha<small>Necesito otro día u otra hora</small></button>'
+            : cita.respuesta !== "no" ? '<button class="bt no" onclick="ir(\'no\')">📆 No me va bien<small>Prefiero otro día u otra hora</small></button>' : "") +
       '<button class="bt nota" onclick="ir(\'nota\')">💬 ' + (cita.nota ? "Avisar de otra cosa" : "Quiero avisar de algo") + '<small>Sin ascensor, acceso difícil, que me llamen antes…</small></button></div>' +
       '<div class="tarjeta muted"><b style="color:#0f172a">Para que todo vaya bien</b><ul class="cosas"><li>Tiene que haber una persona mayor de edad en casa.</li><li>Deje despejada la zona donde se va a montar.</li><li>Si no hay ascensor o el acceso es complicado, avísenos.</li></ul></div>';
+  } else if (modo === "bloqueado") {
+    h = cabecera() + bloqueado() + bloqueCita() + '<button class="bt volver" onclick="ir(\'inicio\')">← Volver</button>';
   } else if (modo === "no") {
     h += '<div class="tarjeta"><b>¿Qué le vendría mejor?</b><div class="muted">Marque lo que quiera (puede marcar varios).</div>' +
       '<label class="tit">Días</label><div class="chips">' + OPC_DIA.map(chip).join("") + '</div>' +
@@ -193,7 +205,8 @@ function cerrarPantalla(){
 }
 function chip(t){ return '<button class="chip ' + (elegidos.has(t) ? "on" : "") + '" onclick="marcar(this, \'' + t + '\')">' + t + '</button>'; }
 function marcar(b, t){ elegidos.has(t) ? elegidos.delete(t) : elegidos.add(t); b.classList.toggle("on"); }
-function ir(m){ modo = m; elegidos.clear(); pintar(); window.scrollTo(0, 0); }
+function ir(m){ if (m === "no" && confirmada()) m = "bloqueado"; modo = m; elegidos.clear(); pintar(); window.scrollTo(0, 0); }
+function intentoCambiar(){ ir("bloqueado"); }
 
 let enviando = false;
 async function responder(r){
@@ -221,6 +234,12 @@ async function responder(r){
     else Object.assign(cita, { respuesta: r, preferencia, comentario: txt || null, respondido_at: new Date().toISOString() });
     ir(siguiente);
   } catch (e) {
+    // la oficina la confirmó mientras el cliente tenía la página abierta (SQL 161): recargar y decirle que llame
+    if (String(e?.message || "").includes("CITA_CONFIRMADA")) {
+      const { data } = await client.rpc("cita_publica", { p_token: token });
+      if (data) cita = data; else cita.estado = "confirmada";
+      ir("bloqueado"); return;
+    }
     alert("No se ha podido enviar. Compruebe que tiene internet y pruebe otra vez, o llámenos al " + TEL + ".");
   } finally { enviando = false; }
 }

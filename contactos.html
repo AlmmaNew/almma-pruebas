@@ -1,0 +1,239 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ALMMA - Contacto con clientes</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="sesion.js"></script>
+<script src="busqueda.js"></script>
+<style>
+:root{--primary:#2563eb;--bg:#f5f6fa;--card:#fff;--border:#e2e4eb;--text:#1f2430;--muted:#6b7280;}
+*{box-sizing:border-box;}
+body{margin:0;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Arial,sans-serif;background:var(--bg);color:var(--text);}
+button{background:var(--primary);color:#fff;border:none;padding:8px 14px;border-radius:6px;cursor:pointer;font-size:14px;font-family:inherit;}
+button:hover{opacity:.9;} button.secondary{background:#fff;color:var(--text);border:1px solid var(--border);}
+input,select,textarea{padding:8px 10px;border:1px solid var(--border);border-radius:6px;font-size:14px;font-family:inherit;}
+#toolbar{display:flex;gap:8px;padding:10px 16px;background:var(--card);border-bottom:1px solid var(--border);flex-wrap:wrap;align-items:center;}
+#toolbar h1{font-size:17px;margin:0 0 0 6px;flex:1;}
+main{max-width:1100px;margin:0 auto;padding:16px;}
+.barra{display:flex;gap:10px;align-items:flex-end;flex-wrap:wrap;margin-bottom:12px;}
+.campo-mini label{display:block;font-size:11px;color:var(--muted);margin-bottom:4px;font-weight:600;}
+.campo-mini{max-width:100%;min-width:0;} #q{width:280px;max-width:100%;}
+.resumen{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:14px;}
+.resumen button{background:#fff;color:var(--text);border:1px solid var(--border);border-radius:999px;padding:6px 12px;font-size:13px;}
+.resumen button.on{background:#dbeafe;border-color:#93c5fd;color:#1e3a8a;font-weight:700;}
+.resumen button b{margin-left:4px;}
+.cli{background:#fff;border:1px solid var(--border);border-left:5px solid #94a3b8;border-radius:10px;margin-bottom:10px;}
+.cli.nueva{border-left-color:#7c3aed;} .cli.si{border-left-color:#16a34a;} .cli.no{border-left-color:#dc2626;} .cli.avisada{border-left-color:#d97706;}
+.cli .cab{display:flex;flex-wrap:wrap;gap:6px 16px;align-items:center;padding:12px 14px;cursor:pointer;}
+.cli .cab:hover{background:#f8fafc;}
+.cli .nom{font-weight:700;font-size:16px;flex:1 1 240px;} .cli .nom small{display:block;font-weight:400;color:var(--muted);font-size:13px;margin-top:2px;}
+.cli .ult{color:var(--muted);font-size:13px;text-align:right;min-width:150px;}
+.chip{display:inline-block;border-radius:999px;padding:3px 10px;font-size:12px;font-weight:700;background:#f1f5f9;color:#334155;white-space:nowrap;}
+.chip.si{background:#dcfce7;color:#166534;} .chip.no{background:#fee2e2;color:#991b1b;} .chip.avisada{background:#fef3c7;color:#92400e;}
+.chip.nueva{background:#ede9fe;color:#5b21b6;} .chip.nota{background:#e0f2fe;color:#075985;}
+.det{display:none;border-top:1px solid var(--border);padding:12px 14px 14px;} .cli.abierta .det{display:block;}
+.acciones{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px;} .acciones a,.acciones button{font-size:13px;padding:6px 12px;}
+.acciones a{text-decoration:none;border-radius:6px;background:#fff;border:1px solid var(--border);color:var(--text);} .acciones a.wa{background:#16a34a;color:#fff;border-color:#16a34a;}
+.citabox{background:#f8fafc;border:1px solid var(--border);border-radius:8px;padding:10px 12px;margin-bottom:12px;font-size:14px;}
+.linea{display:flex;gap:10px;padding:8px 0;border-bottom:1px dashed var(--border);font-size:14px;}
+.linea:last-child{border-bottom:0;} .linea .ic{font-size:18px;width:24px;text-align:center;flex:none;}
+.linea .f{color:var(--muted);font-size:12px;} .linea .t{white-space:pre-wrap;}
+.linea.cliente .t{color:#5b21b6;}
+.apuntar{display:none;background:#eff6ff;border:1px solid #bfdbfe;border-radius:8px;padding:10px;margin-bottom:12px;}
+.apuntar textarea{width:100%;min-height:60px;margin:6px 0;}
+.vacio{color:var(--muted);padding:20px 4px;}
+#mas{display:none;margin:10px auto;}
+</style>
+<link rel="stylesheet" href="estilo_oficina.css">
+<script src="volver.js" defer></script>
+</head>
+<body>
+<div id="toolbar">
+  <button class="secondary" onclick="location.href='inicio.html'">🏠 Inicio</button>
+  <button class="secondary" onclick="location.href='pedidos.html'">Ordenes</button>
+  <button class="secondary" onclick="location.href='planificar.html'">📍 Planificar</button>
+  <h1>📞 Contacto con clientes</h1>
+</div>
+<main>
+  <div class="barra">
+    <div class="campo-mini"><label for="q">Buscar</label><input id="q" type="search" placeholder="Cliente, nº de orden, teléfono, población…" autocomplete="off"></div>
+    <div class="campo-mini"><label for="dias">Contactos de los últimos</label><select id="dias"><option value="7">7 días</option><option value="30" selected>30 días</option><option value="90">3 meses</option><option value="365">1 año</option></select></div>
+    <div class="campo-mini"><label for="canal">Por</label><select id="canal"><option value="">Todo</option><option value="whatsapp">🟢 WhatsApp</option><option value="llamada">📞 Llamada</option><option value="email">✉️ Email</option><option value="presencial">🧍 En persona</option></select></div>
+  </div>
+  <div class="resumen" id="resumen"></div>
+  <div id="lista"><div class="vacio">Cargando…</div></div>
+  <button class="secondary" id="mas" onclick="limite += 60; pintar()">Ver más</button>
+</main>
+<script>
+/* Contacto con clientes (Arturo, 07-12-2026): todo lo apuntado en «Llamadas» de las órdenes (llamadas_orden: WhatsApp de la cita,
+   respuestas del enlace cita.html, llamadas…) agrupado por orden/cliente, con la situación de su cita y el historial.
+   Solo oficina (la RLS de llamadas_orden y citas_montaje es de staff). Sin SQL nuevo. */
+const client = supabase.createClient(
+  "https://gdwrbhcklpemxseudchu.supabase.co",
+  "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Imdkd3JiaGNrbHBlbXhzZXVkY2h1Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTYyMzAzNjYsImV4cCI6MjExMTgwNjM2Nn0.p-TuVZbvDFs4WcYtzMXnzBIxidwH5fNpW_K76vjhBJ0"
+);
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
+const fHora = ts => new Date(ts).toLocaleString("es-ES", { day: "2-digit", month: "2-digit", year: "2-digit", hour: "2-digit", minute: "2-digit" });
+const fDia = ts => new Date(ts).toLocaleDateString("es-ES", { weekday: "short", day: "numeric", month: "short", timeZone: "Europe/Madrid" });
+const frH = m => Math.floor(m / 60) + (m % 60 ? ":" + String(m % 60).padStart(2, "0") : "");
+const ICO = { whatsapp: "🟢", llamada: "📞", email: "✉️", presencial: "🧍" };
+const SIT = [   // filtros de arriba
+  ["todas", "Todos"], ["nueva", "🔔 Respuestas sin ver"], ["si", "✅ Confirmaron"], ["no", "📆 No les va bien"],
+  ["avisada", "📲 Avisados sin respuesta"], ["nota", "💬 Con aviso del cliente"],
+];
+let clientes = [], filtro = "todas", limite = 60, staffNom = {};
+
+// consultas por lotes de órdenes (anyo + orden)
+async function porOrdenes(tabla, campos, claves) {
+  const porAnyo = {}; claves.forEach(k => { const [a, o] = k.split("/"); (porAnyo[a] ||= []).push(+o); });
+  const res = [];
+  for (const [a, ords] of Object.entries(porAnyo))
+    for (let i = 0; i < ords.length; i += 200) {
+      const { data, error } = await client.from(tabla).select(campos).eq("anyo", +a).in("orden", ords.slice(i, i + 200));
+      if (error) throw error; res.push(...(data || []));
+    }
+  return res;
+}
+
+async function cargar() {
+  document.getElementById("lista").innerHTML = '<div class="vacio">Cargando…</div>';
+  const desde = new Date(Date.now() - (+document.getElementById("dias").value) * 864e5).toISOString();
+  try {
+    let q = client.from("llamadas_orden").select("id, anyo, orden, fecha, canal, notas, creado_por").gte("fecha", desde).order("fecha", { ascending: false }).limit(5000);
+    if (document.getElementById("canal").value) q = q.eq("canal", document.getElementById("canal").value);
+    const { data: ll, error } = await q; if (error) throw error;
+    const claves = [...new Set((ll || []).map(l => l.anyo + "/" + l.orden))];
+    const [ords, citas, tiendas] = await Promise.all([
+      porOrdenes("ordenes", "anyo, orden, nombre_cli, telefono_cli, telefono2_cli, localidad_cli, tienda_id, estado", claves),
+      porOrdenes("citas_montaje", "id, anyo, orden, estado, fecha_hora, franja_desde, respuesta_cliente, respuesta_at, respuesta_preferencia, respuesta_comentario, nota_cliente, nota_cliente_at, respuesta_nueva, created_at", claves),
+      client.from("tiendas").select("id, nombre, nombre_comercial").then(r => r.data || []),
+    ]);
+    const nomT = {}; tiendas.forEach(t => nomT[t.id] = (t.nombre_comercial || "").trim() || t.nombre);
+    const ordM = {}; ords.forEach(o => ordM[o.anyo + "/" + o.orden] = o);
+    // la cita que cuenta: la abierta (propuesta/avisada/confirmada) más reciente; si no hay, la última
+    const citaM = {};
+    citas.sort((a, b) => (a.estado === "cancelada") - (b.estado === "cancelada") || new Date(b.created_at) - new Date(a.created_at))
+         .forEach(c => { const k = c.anyo + "/" + c.orden; if (!citaM[k]) citaM[k] = c; });
+    const quien = [...new Set(ll.map(l => l.creado_por).filter(Boolean))];
+    if (quien.length) { const { data: st } = await client.from("staff").select("user_id, nombre").in("user_id", quien); (st || []).forEach(s => staffNom[s.user_id] = s.nombre); }
+    clientes = claves.map(k => {
+      const o = ordM[k] || {}, c = citaM[k] || null, hist = ll.filter(l => l.anyo + "/" + l.orden === k);
+      const [anyo, orden] = k.split("/").map(Number);
+      return { k, anyo, orden, o, c, hist, ultima: hist[0].fecha, tienda: nomT[o.tienda_id] || "",
+        sit: situacion(c), buscar: normBusqDato([k, orden, o.nombre_cli, o.telefono_cli, o.telefono2_cli, o.localidad_cli, nomT[o.tienda_id]].join(" ")) };
+    });
+    pintar();
+  } catch (e) {
+    document.getElementById("lista").innerHTML = '<div class="vacio">No se ha podido cargar: ' + esc(e.message || e) + '</div>';
+  }
+}
+
+function situacion(c) {
+  if (!c || c.estado === "cancelada" || c.estado === "realizada") return [];
+  const s = [];
+  if (c.respuesta_nueva) s.push("nueva");
+  if (c.estado === "confirmada" || c.respuesta_cliente === "si") s.push("si");
+  else if (c.respuesta_cliente === "no") s.push("no");
+  else if (c.estado === "avisada") s.push("avisada");
+  if (c.nota_cliente) s.push("nota");
+  return s;
+}
+function chipCita(c) {
+  if (!c) return '<span class="chip">Sin cita</span>';
+  const dia = fDia(c.fecha_hora) + (c.franja_desde != null ? " · " + frH(c.franja_desde) + "–" + frH(c.franja_desde + 120) + " h" : "");
+  if (c.estado === "cancelada") return '<span class="chip">Cita anulada</span>';
+  if (c.estado === "realizada") return '<span class="chip si">Montado</span>';
+  if (c.estado === "confirmada") return '<span class="chip si">✅ Confirmada ' + esc(dia) + '</span>';
+  if (c.respuesta_cliente === "no") return '<span class="chip no">📆 No le va bien ' + esc(dia) + '</span>';
+  if (c.estado === "avisada") return '<span class="chip avisada">📲 Avisado ' + esc(dia) + ' · sin respuesta</span>';
+  return '<span class="chip">Propuesta ' + esc(dia) + '</span>';
+}
+const movil = t => { const d = String(t || "").replace(/\D/g, "").replace(/^0034|^34(?=[67]\d{8}$)/, ""); return /^[67]\d{8}$/.test(d) ? "34" + d : null; };
+
+function pintar() {
+  const toks = normBusq(document.getElementById("q").value).split(" ").filter(Boolean);
+  const porTexto = clientes.filter(x => toks.every(t => x.buscar.includes(t)));
+  document.getElementById("resumen").innerHTML = SIT.map(([k, t]) => {
+    const n = k === "todas" ? porTexto.length : porTexto.filter(x => x.sit.includes(k)).length;
+    return '<button class="' + (filtro === k ? "on" : "") + '" onclick="filtro=\'' + k + '\';limite=60;pintar()">' + t + '<b>' + n + '</b></button>';
+  }).join("");
+  const lista = porTexto.filter(x => filtro === "todas" || x.sit.includes(filtro))
+    .sort((a, b) => b.sit.includes("nueva") - a.sit.includes("nueva") || new Date(b.ultima) - new Date(a.ultima));
+  document.getElementById("lista").innerHTML = lista.length ? lista.slice(0, limite).map(tarjeta).join("") :
+    '<div class="vacio">' + (clientes.length ? "No hay ninguno que coincida." : "No hay contactos apuntados en ese periodo.") + '</div>';
+  document.getElementById("mas").style.display = lista.length > limite ? "block" : "none";
+}
+
+function tarjeta(x) {
+  const o = x.o, c = x.c;
+  const clase = x.sit.includes("nueva") ? "nueva" : x.sit.includes("no") ? "no" : x.sit.includes("si") ? "si" : x.sit.includes("avisada") ? "avisada" : "";
+  return '<div class="cli ' + clase + '" id="c_' + x.anyo + '_' + x.orden + '">' +
+    '<div class="cab" onclick="this.parentNode.classList.toggle(\'abierta\')">' +
+      '<div class="nom">' + esc(o.nombre_cli || "(sin nombre)") + '<small>' + x.anyo + '/' + x.orden + (o.localidad_cli ? ' · ' + esc(o.localidad_cli) : "") + (x.tienda ? ' · ' + esc(x.tienda) : "") + '</small></div>' +
+      (x.sit.includes("nueva") ? '<span class="chip nueva">🔔 Respuesta nueva</span>' : "") + chipCita(c) +
+      (c && c.nota_cliente && c.estado !== "cancelada" ? '<span class="chip nota">💬 Aviso</span>' : "") +
+      '<div class="ult">Último contacto<br><b>' + fHora(x.ultima) + '</b> · ' + x.hist.length + (x.hist.length === 1 ? " apunte" : " apuntes") + '</div>' +
+    '</div><div class="det">' + detalle(x) + '</div></div>';
+}
+
+function detalle(x) {
+  const o = x.o, c = x.c, k = x.anyo + "_" + x.orden;
+  const tels = [o.telefono_cli, o.telefono2_cli].filter(Boolean);
+  const wa = tels.map(movil).find(Boolean);
+  let h = '<div class="acciones">' +
+    '<a href="pedidos.html?anyo=' + x.anyo + '&orden=' + x.orden + '">📋 Abrir la orden</a>' +
+    tels.map(t => '<a href="tel:' + esc(String(t).replace(/[^\d+]/g, "")) + '">📞 ' + esc(t) + '</a>').join("") +
+    (wa ? '<a class="wa" href="https://wa.me/' + wa + '" target="_blank" rel="noopener">🟢 WhatsApp</a>' : "") +
+    '<button class="secondary" onclick="abrirApunte(\'' + k + '\')">➕ Apuntar un contacto</button>' +
+    (c && c.respuesta_nueva ? '<button onclick="visto(\'' + c.id + '\')">👁 Visto</button>' : "") + '</div>' +
+    '<div class="apuntar" id="ap_' + k + '"><b>Apuntar un contacto con el cliente</b><br>' +
+      '<select id="apc_' + k + '"><option value="llamada">📞 Llamada</option><option value="whatsapp">🟢 WhatsApp</option><option value="email">✉️ Email</option><option value="presencial">🧍 En persona</option></select>' +
+      '<textarea id="apt_' + k + '" maxlength="1000" placeholder="Qué se ha hablado (p. ej. no contesta; prefiere el martes por la tarde)"></textarea>' +
+      '<button onclick="guardarApunte(' + x.anyo + ',' + x.orden + ',\'' + k + '\')">Guardar</button> <button class="secondary" onclick="abrirApunte(\'' + k + '\')">Cancelar</button></div>';
+  if (c && (c.respuesta_cliente || c.nota_cliente)) {
+    h += '<div class="citabox"><b>Lo que ha dicho el cliente en el enlace de la cita</b>' +
+      (c.respuesta_cliente === "si" ? '<div>✅ Le va bien' + (c.respuesta_at ? ' (' + fHora(c.respuesta_at) + ')' : "") + '</div>' : "") +
+      (c.respuesta_cliente === "no" ? '<div>📆 No le va bien' + (c.respuesta_at ? ' (' + fHora(c.respuesta_at) + ')' : "") +
+        (c.respuesta_preferencia ? ' · Prefiere: <b>' + esc(c.respuesta_preferencia) + '</b>' : "") + (c.respuesta_comentario ? ' · «' + esc(c.respuesta_comentario) + '»' : "") + '</div>' : "") +
+      (c.nota_cliente ? '<div>💬 «' + esc(c.nota_cliente) + '»' + (c.nota_cliente_at ? ' (' + fHora(c.nota_cliente_at) + ')' : "") + '</div>' : "") + '</div>';
+  }
+  h += '<b>Historial</b>' + x.hist.map(l => {
+    const delCliente = /desde el enlace|por el cliente/i.test(l.notas || "");
+    return '<div class="linea' + (delCliente ? " cliente" : "") + '"><span class="ic">' + (ICO[l.canal] || "📝") + '</span><div>' +
+      '<div class="f">' + fHora(l.fecha) + ' · ' + (delCliente ? "El cliente (enlace)" : esc(staffNom[l.creado_por] || "Oficina")) + '</div>' +
+      '<div class="t">' + esc(l.notas || "") + '</div></div></div>';
+  }).join("");
+  return h;
+}
+
+function abrirApunte(k) { const d = document.getElementById("ap_" + k); d.style.display = d.style.display === "block" ? "none" : "block"; if (d.style.display === "block") document.getElementById("apt_" + k).focus(); }
+async function guardarApunte(anyo, orden, k) {
+  const notas = document.getElementById("apt_" + k).value.trim();
+  if (!notas) { alert("Escribe qué se ha hablado."); return; }
+  const { data: { user } } = await client.auth.getUser();
+  const { error } = await client.from("llamadas_orden").insert({ anyo, orden, canal: document.getElementById("apc_" + k).value, notas, creado_por: user?.id });
+  if (error) { alert("No se ha podido guardar: " + error.message); return; }
+  await cargar(); document.getElementById("c_" + k)?.classList.add("abierta");
+}
+async function visto(id) {
+  const { error } = await client.rpc("marcar_respuesta_vista", { p_id: id });
+  if (error) { alert("No se ha podido marcar: " + error.message); return; }
+  clientes.forEach(x => { if (x.c && x.c.id === id) { x.c.respuesta_nueva = false; x.sit = situacion(x.c); } });
+  pintar();
+}
+
+(async () => {
+  const { data: { user } } = await client.auth.getUser();
+  if (!user) { location.href = "login.html?volver=contactos.html"; return; }
+  const { data: st } = await client.from("staff").select("solo_montajes, solo_deca").eq("user_id", user.id).maybeSingle();
+  if (!st || st.solo_montajes || st.solo_deca) { document.getElementById("lista").innerHTML = '<div class="vacio">Esta pantalla es solo para la oficina.</div>'; return; }
+  document.getElementById("q").addEventListener("input", () => { limite = 60; pintar(); });
+  document.getElementById("dias").addEventListener("change", cargar);
+  document.getElementById("canal").addEventListener("change", cargar);
+  cargar();
+})();
+</script>
+<div style="position:fixed;left:0;right:0;bottom:0;z-index:2147483647;background:#ea580c;color:#fff;font:700 12px/1.6 sans-serif;text-align:center;pointer-events:none;opacity:.92">BASE DE PRUEBAS · datos inventados · aquí se puede probar sin miedo</div></body>
+</html>
