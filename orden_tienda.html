@@ -175,7 +175,13 @@ const eur48 = v => Number(v || 0).toLocaleString("es-ES", { minimumFractionDigit
 const num48 = v => Number(v).toLocaleString("es-ES", { maximumFractionDigits: 2 });
 const pct48 = e => num48(e && e.porcentaje != null && e.tipo_precio === "recargo" ? e.porcentaje : PCT48);
 const cond48 = h => (E48 && E48.cond && E48.cond["h" + h]) || { pct: PCT48, minimo: +h === 24 ? 100 : 60, importe: null };
-const COND48 = h => 'un <b>recargo del ' + num48(cond48(h).pct) + ' %</b> sobre la tarifa que tienes aplicable, es decir, sobre todos los servicios de esta orden (líneas de importe), redondeado al euro, con un <b>mínimo de ' + eur48(cond48(h).minimo) + '</b>';
+// Resumen corto de lo que se cobra (Arturo, 08-12-2026: «solo un resumen de lo que se cobra, nada de líneas de importe»)
+const COND48 = h => num48(cond48(h).pct) + ' % de los servicios, mínimo ' + eur48(cond48(h).minimo);
+// Arturo (08-12-2026): poner también el total con los servicios, para que se vea que la urgencia se SUMA al precio normal
+const TOTAL48 = (base, extra) => base != null && extra != null ? ' · total con los servicios: <b>' + eur48(Number(base) + Number(extra)) + '</b>' : '';
+const COSTE48 = h => cond48(h).importe != null
+  ? '<b>+' + eur48(cond48(h).importe) + '</b>' + TOTAL48(E48 && E48.cond && E48.cond.base, cond48(h).importe) + ' (' + COND48(h) + ')'
+  : '<b>' + COND48(h) + '</b>';
 async function cargarE2448Tienda(o) {
   const box = document.getElementById("e2448_cont");
   const cerrada = !!o.cierre_motivo, montada = ["completado", "terminado_incidencia"].includes(o.estado) || !!o.fecha_montaje;
@@ -189,7 +195,7 @@ function pintarE2448Tienda(formulario) {
   const box = document.getElementById("e2448_cont"), { o, e, montada, cerrada } = E48;
   const plz = e ? (e.plazo_horas || 48) : 48;
   const precio = !e ? "" : e.tipo_precio === "recargo"
-    ? 'recargo del <b>' + pct48(e) + ' %</b> sobre los servicios de esta orden, mínimo ' + eur48(e.minimo ?? cond48(plz).minimo) + (e.importe != null ? ' (' + (e.estado === "confirmada" ? "" : "con los servicios de ahora, ") + '<b>' + eur48(e.importe) + '</b>, IVA no incluido)' : "")
+    ? (e.importe != null ? '<b>+' + eur48(e.importe) + '</b>' + TOTAL48(e.base, e.importe) + ' (' : '(') + pct48(e) + ' % de los servicios, mínimo ' + eur48(e.minimo ?? cond48(plz).minimo) + '; IVA no incluido)'
     : e.importe != null ? '<b>' + eur48(e.importe) + '</b> (IVA no incluido)' : "";
   const vivo = e && ["solicitada", "propuesta", "aceptada", "confirmada"].includes(e.estado);
   if (!vivo && (montada || cerrada)) { box.innerHTML = ""; return; }   // ya entregada o anulada: no se puede pedir
@@ -198,17 +204,16 @@ function pintarE2448Tienda(formulario) {
     if (e && e.estado === "denegada") h += '<div class="e48-no">✖ La última vez ALMMA no pudo hacerla' + (e.respuesta_oficina ? ': ' + esc(e.respuesta_oficina) : "") + ' (' + fh(e.respondida_at) + ').</div>';
     if (e && e.estado === "rechazada") h += '<div class="muted" style="margin-top:6px">La última propuesta (' + precio + ') no se aceptó (' + fh(e.cerrada_at) + ').</div>';
     if (e && e.estado === "cancelada") h += '<div class="muted" style="margin-top:6px">La última entrega urgente se anuló (' + fh(e.cerrada_at) + ').</div>';
-    const ahora = h2 => cond48(h2).importe != null ? ' Con los servicios de ahora: <b>' + eur48(cond48(h2).importe) + '</b>.' : '';
     if (!formulario) {
-      h += '<div class="muted" style="margin:6px 0 10px">¿El cliente lo necesita ya? Podemos entregarlo con un <b>coste adicional</b> sobre los servicios de esta orden (va en una línea aparte de la factura, y si después se añade algún servicio, también lo lleva):' +
-        '<br>· <b>En 24 horas</b> laborables: ' + COND48(24) + '.' + ahora(24) +
-        '<br>· <b>En 48 horas</b> laborables: ' + COND48(48) + '.' + ahora(48) +
-        '<br>Pídelo aquí: ALMMA lo mira según la carga de trabajo que tenga y te responde (o te dice que esta vez no es posible). No se cobra nada hasta que lo aceptes.</div>' +
+      h += '<div class="muted" style="margin:6px 0 10px">Coste adicional (IVA no incluido):' +
+        '<br>· <b>En 24 horas</b>: ' + COSTE48(24) +
+        '<br>· <b>En 48 horas</b>: ' + COSTE48(48) +
+        '<br>No se cobra nada hasta que lo aceptes.</div>' +
         '<button class="az" onclick="pintarE2448Tienda(true)">🚚 Solicitar entrega urgente</button>';
     } else {
       h += '<div style="font-weight:600;margin:10px 0 4px">¿En cuánto tiempo?</div>' +
-        '<label class="op"><input type="radio" name="e48_plazo" value="24" onchange="okTxt48()"> <span><b>En 24 horas</b> laborables · ' + COND48(24) + '.' + ahora(24) + '</span></label>' +
-        '<label class="op" style="margin-top:6px"><input type="radio" name="e48_plazo" value="48" checked onchange="okTxt48()"> <span><b>En 48 horas</b> laborables · ' + COND48(48) + '.' + ahora(48) + '</span></label>' +
+        '<label class="op"><input type="radio" name="e48_plazo" value="24" onchange="okTxt48()"> <span><b>En 24 horas</b> · ' + COSTE48(24) + '</span></label>' +
+        '<label class="op" style="margin-top:6px"><input type="radio" name="e48_plazo" value="48" checked onchange="okTxt48()"> <span><b>En 48 horas</b> · ' + COSTE48(48) + '</span></label>' +
         '<div style="margin-top:8px"><label class="op"><input type="checkbox" id="e48_ok"> <span id="e48_ok_txt"></span></label>' +
         '<div style="font-weight:600;margin:10px 0 4px">¿Algo que debamos saber? (opcional)</div><textarea id="e48_nota" rows="2" placeholder="Por ejemplo: el cliente se va de viaje el viernes; la mercancía es de exposición…" style="width:100%;padding:8px;border:1px solid #93c5fd;border-radius:6px;font:inherit;font-size:14px"></textarea>' +
         '<div style="margin-top:10px;display:flex;gap:8px;flex-wrap:wrap"><button class="az" id="e48_btn" onclick="solicitarE2448Tienda()">🚚 Enviar la solicitud a ALMMA</button><button onclick="pintarE2448Tienda()">Cancelar</button></div></div>';
@@ -217,21 +222,20 @@ function pintarE2448Tienda(formulario) {
     h += '<div class="e48-esp">⏳ <b>Solicitada la entrega en ' + plz + ' horas</b> el ' + fh(e.solicitada_at) + (e.solicitada_quien ? ' por ' + esc(e.solicitada_quien) : "") + '. ALMMA la está mirando según su carga de trabajo y te responderá. Te llegará un aviso en la campana 🔔.' +
       (e.solicitada_nota ? '<div style="margin-top:4px">Tu nota: «' + esc(e.solicitada_nota) + '»</div>' : "") + '</div>';
   } else if (e.estado === "propuesta") {
-    h += '<div class="e48-si">✅ <b>ALMMA puede hacer la entrega en ' + plz + ' horas.</b> ' + (e.tipo_precio === "recargo" ? 'Condición: ' + precio + '. Va en una línea aparte de la factura, redondeado al euro; si el porcentaje no llega al mínimo, se cobra el mínimo; si después se añade algún servicio a la orden, también lleva el recargo.' : 'Precio: ' + precio + '.') + (e.respuesta_oficina ? '<div style="margin-top:4px">ALMMA: «' + esc(e.respuesta_oficina) + '»</div>' : "") +
-      '<div style="margin-top:4px">El plazo de ' + plz + ' horas laborables (sin fines de semana ni festivos) empieza cuando ALMMA te confirme el servicio, después de que aceptes.</div></div>' +
+    h += '<div class="e48-si">✅ <b>ALMMA puede hacer la entrega en ' + plz + ' horas.</b> Coste: ' + precio + '.' + (e.respuesta_oficina ? '<div style="margin-top:4px">ALMMA: «' + esc(e.respuesta_oficina) + '»</div>' : "") + '</div>' +
       '<div style="margin-top:10px;display:flex;gap:8px;flex-wrap:wrap"><button class="ok48" onclick="responderPrecioE2448(true)">✅ Acepto ' + (e.tipo_precio === "recargo" ? "la condición" : "el precio") + '</button><button onclick="responderPrecioE2448(false)">✗ No me interesa</button></div>';
   } else if (e.estado === "aceptada") {
-    h += '<div class="e48-si">✔ Has aceptado la entrega en ' + plz + ' horas con ' + (e.tipo_precio === "recargo" ? "la condición: " : "el precio de ") + precio + (e.aceptada_quien ? ' (' + esc(e.aceptada_quien) + ', ' + fh(e.aceptada_at) + ')' : "") + '. ALMMA te confirmará el servicio en breve: entonces empieza el plazo.</div>';
+    h += '<div class="e48-si">✔ Has aceptado la entrega en ' + plz + ' horas: ' + precio + (e.aceptada_quien ? ' · ' + esc(e.aceptada_quien) + ', ' + fh(e.aceptada_at) : "") + '. ALMMA te la confirmará en breve.</div>';
   } else if (e.estado === "confirmada") {
     h += e.montada ? '<div class="e48-si">✔ Entrega urgente hecha.</div>'
-      : '<div class="e48-si">🚚 <b>Confirmada.</b> La entregaremos ' + (plz === 24 ? 'antes del <b>' + fh(e.limite_hasta) + '</b>' : 'entre el <b>' + fh(e.limite_desde) + '</b> y el <b>' + fh(e.limite_hasta) + '</b>') + '. ' + (e.tipo_precio === "recargo" ? "Lleva un " : "Precio: ") + precio + '.</div>';
+      : '<div class="e48-si">🚚 <b>Confirmada.</b> La entregaremos ' + (plz === 24 ? 'antes del <b>' + fh(e.limite_hasta) + '</b>' : 'entre el <b>' + fh(e.limite_desde) + '</b> y el <b>' + fh(e.limite_hasta) + '</b>') + '. Coste: ' + precio + '.</div>';
   }
   box.innerHTML = h + '</div>';
   if (formulario) okTxt48();
 }
 function okTxt48() {
   const p = document.querySelector('input[name="e48_plazo"]:checked'), t = document.getElementById("e48_ok_txt"); if (!p || !t) return;
-  t.innerHTML = 'Entiendo que la entrega en ' + p.value + ' horas tiene un <b>coste adicional</b>: ' + COND48(p.value) + '.';
+  t.innerHTML = 'Entiendo que la entrega en ' + p.value + ' horas tiene un coste adicional: ' + COSTE48(p.value) + ', IVA no incluido.';
 }
 async function solicitarE2448Tienda() {
   const plz = +(document.querySelector('input[name="e48_plazo"]:checked') || {}).value || 48;
@@ -246,7 +250,7 @@ async function responderPrecioE2448(acepta) {
   let txt = null;
   if (acepta) {
     const e = E48.e, plz = e.plazo_horas || 48, txt = e.tipo_precio === "recargo"
-      ? "¿Aceptas la entrega en " + plz + " horas con un recargo del " + pct48(e) + " % sobre todos los servicios de esta orden, con un mínimo de " + eur48(e.minimo) + (e.importe != null ? " (con los servicios de ahora, " + eur48(e.importe) + ")" : "") + ", IVA no incluido?\n\nVa en una línea aparte de la factura de esta orden, redondeado al euro. Si después se añade algún servicio a la orden, también lleva el recargo."
+      ? "¿Aceptas la entrega en " + plz + " horas" + (e.importe != null ? " por " + eur48(e.importe) + " más" + (e.base != null ? " (total con los servicios: " + eur48(Number(e.base) + Number(e.importe)) + ")" : "") : "") + " (" + pct48(e) + " % de los servicios, mínimo " + eur48(e.minimo) + "; IVA no incluido)?"
       : "¿Aceptas el precio de " + eur48(e.importe) + " (IVA no incluido) por la entrega urgente?\n\nSe añadirá a la factura de esta orden.";
     if (!confirm(txt)) return;
   }
@@ -275,14 +279,14 @@ function pintarReservaTienda(formulario) {
   const box = document.getElementById("reserva_cont"), r = RES.reserva;
   const vivo = r && ["solicitada", "reservada"].includes(r.estado);
   if (!vivo && !RES.se_puede_pedir) { box.innerHTML = ""; return; }
-  const cond = 'La reserva cuesta <b>' + eur48(RES.precio_reserva) + '</b> (IVA no incluido; va en la siguiente factura). Si la anulas el mismo día en que se reserva, no se cobra nada. ' +
-    'Si la anulas con 2 días laborables o más de antelación, solo se cobra la reserva. Si la anulas con menos, o la mercancía no ha llegado a tiempo al almacén, se cobran <b>' + eur48(RES.precio_anulacion) + ' más</b>.';
+  const cond = 'Coste (IVA no incluido): reserva <b>' + eur48(RES.precio_reserva) + '</b>. Si la anulas el mismo día, gratis; con 2 días laborables o más, solo la reserva; ' +
+    'con menos, o si la mercancía no llega a tiempo, <b>' + eur48(RES.precio_anulacion) + ' más</b>.';
   let h = '<div class="card e48" style="border-color:#0891b2;background:#f0fdff"><b>📅 Reservar una fecha de montaje</b>';
   if (!vivo) {
     if (r && r.estado === "denegada") h += '<div class="e48-no">✖ La última vez no pudimos reservar el ' + diaRT(r) + (r.respuesta_oficina ? ': ' + esc(r.respuesta_oficina) : "") + '.</div>';
     if (r && ["anulada", "no_llego"].includes(r.estado)) h += '<div class="muted" style="margin-top:6px">La reserva del ' + diaRT(r) + (r.estado === "no_llego" ? ' se cerró porque la mercancía no llegó a tiempo' : ' se anuló') + ' (' + fh(r.cerrada_at) + ')' + (Number(r.cargo) ? ' · cobrado ' + eur48(r.cargo) : ' · sin coste') + '.</div>';
     if (!formulario) {
-      h += '<div class="muted" style="margin:6px 0 10px">¿El cliente quiere asegurar ya un día aunque la mercancía aún no haya llegado? ' + cond + '</div>' +
+      h += '<div class="muted" style="margin:6px 0 10px">' + cond + '</div>' +
         '<button class="az" style="background:#0891b2;border-color:#0e7490;color:#fff" onclick="pintarReservaTienda(true)">📅 Pedir una fecha</button>';
     } else {
       const d = new Date(); d.setDate(d.getDate() + 1);
