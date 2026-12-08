@@ -114,6 +114,7 @@ function volver(){ location.href = destino; }
     '</div></div>'+
     '<div id="incid_cont"></div>'+
     '<div id="e2448_cont"></div>'+
+    '<div id="reserva_cont"></div>'+
     '<div class="card"><b>Artículos</b><table style="margin-top:8px"><tr><th>Artículo</th><th>Descripción</th><th>Cant.</th><th>Recibido</th></tr>'+
       (lineas.map(l => '<tr><td>'+esc(l.articulo)+'</td><td>'+esc(l.descripcion)+'</td><td>'+(l.cantidad ?? "")+'</td><td>'+(l.recibido === "S" ? "Sí" : "No")+'</td></tr>').join("") || '<tr><td colspan="4" class="muted">Sin líneas.</td></tr>')+'</table></div>'+
     ((ci.data || []).length ? '<div class="card"><b>Citas de montaje</b><table style="margin-top:8px"><tr><th>Fecha y hora</th><th>Estado</th></tr>'+ci.data.map(c => '<tr><td>'+new Date(c.fecha_hora).toLocaleString("es-ES")+'</td><td>'+esc(c.estado)+'</td></tr>').join("")+'</table></div>' : "") +
@@ -129,6 +130,7 @@ function volver(){ location.href = destino; }
     '<div style="margin-top:8px"><button class="secondary" id="chat_nolei" title="Devuelve los últimos mensajes a «sin leer» para que los vea tu compañero">Marcar como no leído</button></div></div>';
   pintarIncidencia(o, lineas);   // incidencias: abrir una (orden entregada) o aceptar/modificar (orden de incidencia). SQL 160
   cargarE2448Tienda(o);          // entrega 24h–48h: pedirla y aceptar el precio. SQL 163
+  cargarReservaTienda(o);        // 📅 reservar fecha sin mercancía. SQL 173
   client.from("ordenes").select("listo_agendar").eq("anyo", anyo).eq("orden", orden).maybeSingle().then(r => { if (r.data) document.getElementById("listo_agendar").checked = !!r.data.listo_agendar; });
   document.getElementById("listo_agendar").onchange = async e => {
     const { error } = await client.rpc("marcar_listo_agendar", { p_anyo: anyo, p_orden: orden, p_listo: e.target.checked });
@@ -161,67 +163,175 @@ function volver(){ location.href = destino; }
   } catch (_) { document.getElementById("montaje_cont").textContent = "No se pudo cargar."; }
 })();
 
-// --- 🚚 entrega 24h–48h pedida por la tienda (migracion/163, 07-12-2026) ---
-// La tienda la solicita (sabiendo que tiene un coste adicional) → ALMMA responde sí (con precio) o no según su carga →
-// la tienda acepta o no el precio → ALMMA la confirma y empieza el plazo. Cada paso llega a la campana del otro.
+// --- 🚚 entrega urgente en 24 h o 48 h pedida por la tienda (migracion/163, 07-12-2026) ---
+// La tienda la solicita (sabiendo que tiene un coste adicional) → ALMMA responde sí o no según su carga →
+// la tienda acepta o no la condición → ALMMA la confirma y empieza el plazo. Cada paso llega a la campana del otro.
+// Condición (migracion/171 y 172, 08-12-2026, Arturo): recargo del 30 % sobre la tarifa del cliente = sobre todos los servicios (líneas de
+// importe) de la orden, en una línea aparte, redondeado al euro, con un MÍNIMO de 100 € (24 h) o 60 € (48 h); lo que se añada después también lo lleva.
+// El % y el mínimo salen de la tarifa de la tienda (artículos X02 y X03): condicion_24_48().
 let E48 = null;
+const PCT48 = 30;
 const eur48 = v => Number(v || 0).toLocaleString("es-ES", { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + " €";
+const num48 = v => Number(v).toLocaleString("es-ES", { maximumFractionDigits: 2 });
+const pct48 = e => num48(e && e.porcentaje != null && e.tipo_precio === "recargo" ? e.porcentaje : PCT48);
+const cond48 = h => (E48 && E48.cond && E48.cond["h" + h]) || { pct: PCT48, minimo: +h === 24 ? 100 : 60, importe: null };
+const COND48 = h => 'un <b>recargo del ' + num48(cond48(h).pct) + ' %</b> sobre la tarifa que tienes aplicable, es decir, sobre todos los servicios de esta orden (líneas de importe), redondeado al euro, con un <b>mínimo de ' + eur48(cond48(h).minimo) + '</b>';
 async function cargarE2448Tienda(o) {
   const box = document.getElementById("e2448_cont");
   const cerrada = !!o.cierre_motivo, montada = ["completado", "terminado_incidencia"].includes(o.estado) || !!o.fecha_montaje;
-  const { data, error } = await client.rpc("entrega_24_48_tienda", { p_anyo: o.anyo, p_orden: o.orden });
+  const [{ data, error }, cond] = await Promise.all([client.rpc("entrega_24_48_tienda", { p_anyo: o.anyo, p_orden: o.orden }),
+    client.rpc("condicion_24_48", { p_anyo: o.anyo, p_orden: o.orden })]);
   if (error) { box.innerHTML = ""; return; }   // sin el SQL 163 no sale nada
-  E48 = { o, e: data, montada, cerrada };
+  E48 = { o, e: data, montada, cerrada, cond: cond && !cond.error ? cond.data : null };
   pintarE2448Tienda();
 }
 function pintarE2448Tienda(formulario) {
   const box = document.getElementById("e2448_cont"), { o, e, montada, cerrada } = E48;
-  const precio = e && e.importe != null ? '<b>' + eur48(e.importe) + '</b> (IVA no incluido)' : "";
+  const plz = e ? (e.plazo_horas || 48) : 48;
+  const precio = !e ? "" : e.tipo_precio === "recargo"
+    ? 'recargo del <b>' + pct48(e) + ' %</b> sobre los servicios de esta orden, mínimo ' + eur48(e.minimo ?? cond48(plz).minimo) + (e.importe != null ? ' (' + (e.estado === "confirmada" ? "" : "con los servicios de ahora, ") + '<b>' + eur48(e.importe) + '</b>, IVA no incluido)' : "")
+    : e.importe != null ? '<b>' + eur48(e.importe) + '</b> (IVA no incluido)' : "";
   const vivo = e && ["solicitada", "propuesta", "aceptada", "confirmada"].includes(e.estado);
   if (!vivo && (montada || cerrada)) { box.innerHTML = ""; return; }   // ya entregada o anulada: no se puede pedir
-  let h = '<div class="card e48"><b>🚚 Entrega urgente en 24–48 horas</b>';
+  let h = '<div class="card e48"><b>🚚 Entrega urgente en 24 o 48 horas</b>';
   if (!vivo) {
     if (e && e.estado === "denegada") h += '<div class="e48-no">✖ La última vez ALMMA no pudo hacerla' + (e.respuesta_oficina ? ': ' + esc(e.respuesta_oficina) : "") + ' (' + fh(e.respondida_at) + ').</div>';
     if (e && e.estado === "rechazada") h += '<div class="muted" style="margin-top:6px">La última propuesta (' + precio + ') no se aceptó (' + fh(e.cerrada_at) + ').</div>';
-    if (e && e.estado === "cancelada") h += '<div class="muted" style="margin-top:6px">La última entrega 24–48 h se anuló (' + fh(e.cerrada_at) + ').</div>';
+    if (e && e.estado === "cancelada") h += '<div class="muted" style="margin-top:6px">La última entrega urgente se anuló (' + fh(e.cerrada_at) + ').</div>';
+    const ahora = h2 => cond48(h2).importe != null ? ' Con los servicios de ahora: <b>' + eur48(cond48(h2).importe) + '</b>.' : '';
     if (!formulario) {
-      h += '<div class="muted" style="margin:6px 0 10px">¿El cliente lo necesita ya? Podemos entregarlo en 24 a 48 horas laborables, <b>con un coste adicional</b>. Pídelo aquí: ALMMA lo mira según la carga de trabajo que tenga y te responde con el precio (o te dice que esta vez no es posible). No se cobra nada hasta que aceptes el precio.</div>' +
-        '<button class="az" onclick="pintarE2448Tienda(true)">🚚 Solicitar entrega 24–48 h</button>';
+      h += '<div class="muted" style="margin:6px 0 10px">¿El cliente lo necesita ya? Podemos entregarlo con un <b>coste adicional</b> sobre los servicios de esta orden (va en una línea aparte de la factura, y si después se añade algún servicio, también lo lleva):' +
+        '<br>· <b>En 24 horas</b> laborables: ' + COND48(24) + '.' + ahora(24) +
+        '<br>· <b>En 48 horas</b> laborables: ' + COND48(48) + '.' + ahora(48) +
+        '<br>Pídelo aquí: ALMMA lo mira según la carga de trabajo que tenga y te responde (o te dice que esta vez no es posible). No se cobra nada hasta que lo aceptes.</div>' +
+        '<button class="az" onclick="pintarE2448Tienda(true)">🚚 Solicitar entrega urgente</button>';
     } else {
-      h += '<div style="margin-top:8px"><label class="op"><input type="checkbox" id="e48_ok"> <span>Entiendo que la entrega en 24–48 h tiene un <b>coste adicional</b> que ALMMA me indicará antes de hacerla.</span></label>' +
+      h += '<div style="font-weight:600;margin:10px 0 4px">¿En cuánto tiempo?</div>' +
+        '<label class="op"><input type="radio" name="e48_plazo" value="24" onchange="okTxt48()"> <span><b>En 24 horas</b> laborables · ' + COND48(24) + '.' + ahora(24) + '</span></label>' +
+        '<label class="op" style="margin-top:6px"><input type="radio" name="e48_plazo" value="48" checked onchange="okTxt48()"> <span><b>En 48 horas</b> laborables · ' + COND48(48) + '.' + ahora(48) + '</span></label>' +
+        '<div style="margin-top:8px"><label class="op"><input type="checkbox" id="e48_ok"> <span id="e48_ok_txt"></span></label>' +
         '<div style="font-weight:600;margin:10px 0 4px">¿Algo que debamos saber? (opcional)</div><textarea id="e48_nota" rows="2" placeholder="Por ejemplo: el cliente se va de viaje el viernes; la mercancía es de exposición…" style="width:100%;padding:8px;border:1px solid #93c5fd;border-radius:6px;font:inherit;font-size:14px"></textarea>' +
         '<div style="margin-top:10px;display:flex;gap:8px;flex-wrap:wrap"><button class="az" id="e48_btn" onclick="solicitarE2448Tienda()">🚚 Enviar la solicitud a ALMMA</button><button onclick="pintarE2448Tienda()">Cancelar</button></div></div>';
     }
   } else if (e.estado === "solicitada") {
-    h += '<div class="e48-esp">⏳ <b>Solicitada</b> el ' + fh(e.solicitada_at) + (e.solicitada_quien ? ' por ' + esc(e.solicitada_quien) : "") + '. ALMMA la está mirando según su carga de trabajo y te responderá con el precio. Te llegará un aviso en la campana 🔔.' +
+    h += '<div class="e48-esp">⏳ <b>Solicitada la entrega en ' + plz + ' horas</b> el ' + fh(e.solicitada_at) + (e.solicitada_quien ? ' por ' + esc(e.solicitada_quien) : "") + '. ALMMA la está mirando según su carga de trabajo y te responderá. Te llegará un aviso en la campana 🔔.' +
       (e.solicitada_nota ? '<div style="margin-top:4px">Tu nota: «' + esc(e.solicitada_nota) + '»</div>' : "") + '</div>';
   } else if (e.estado === "propuesta") {
-    h += '<div class="e48-si">✅ <b>ALMMA puede hacer la entrega en 24–48 h.</b> Precio: ' + precio + '.' + (e.respuesta_oficina ? '<div style="margin-top:4px">ALMMA: «' + esc(e.respuesta_oficina) + '»</div>' : "") +
-      '<div style="margin-top:4px">El plazo de 24 a 48 horas laborables (sin fines de semana ni festivos) empieza cuando ALMMA te confirme el servicio, después de que aceptes.</div></div>' +
-      '<div style="margin-top:10px;display:flex;gap:8px;flex-wrap:wrap"><button class="ok48" onclick="responderPrecioE2448(true)">✅ Acepto el precio</button><button onclick="responderPrecioE2448(false)">✗ No me interesa</button></div>';
+    h += '<div class="e48-si">✅ <b>ALMMA puede hacer la entrega en ' + plz + ' horas.</b> ' + (e.tipo_precio === "recargo" ? 'Condición: ' + precio + '. Va en una línea aparte de la factura, redondeado al euro; si el porcentaje no llega al mínimo, se cobra el mínimo; si después se añade algún servicio a la orden, también lleva el recargo.' : 'Precio: ' + precio + '.') + (e.respuesta_oficina ? '<div style="margin-top:4px">ALMMA: «' + esc(e.respuesta_oficina) + '»</div>' : "") +
+      '<div style="margin-top:4px">El plazo de ' + plz + ' horas laborables (sin fines de semana ni festivos) empieza cuando ALMMA te confirme el servicio, después de que aceptes.</div></div>' +
+      '<div style="margin-top:10px;display:flex;gap:8px;flex-wrap:wrap"><button class="ok48" onclick="responderPrecioE2448(true)">✅ Acepto ' + (e.tipo_precio === "recargo" ? "la condición" : "el precio") + '</button><button onclick="responderPrecioE2448(false)">✗ No me interesa</button></div>';
   } else if (e.estado === "aceptada") {
-    h += '<div class="e48-si">✔ Has aceptado el precio de ' + precio + (e.aceptada_quien ? ' (' + esc(e.aceptada_quien) + ', ' + fh(e.aceptada_at) + ')' : "") + '. ALMMA te confirmará el servicio en breve: entonces empieza el plazo.</div>';
+    h += '<div class="e48-si">✔ Has aceptado la entrega en ' + plz + ' horas con ' + (e.tipo_precio === "recargo" ? "la condición: " : "el precio de ") + precio + (e.aceptada_quien ? ' (' + esc(e.aceptada_quien) + ', ' + fh(e.aceptada_at) + ')' : "") + '. ALMMA te confirmará el servicio en breve: entonces empieza el plazo.</div>';
   } else if (e.estado === "confirmada") {
-    h += e.montada ? '<div class="e48-si">✔ Entrega 24–48 h hecha.</div>'
-      : '<div class="e48-si">🚚 <b>Confirmada.</b> La entregaremos entre el <b>' + fh(e.limite_desde) + '</b> y el <b>' + fh(e.limite_hasta) + '</b>. Precio: ' + precio + '.</div>';
+    h += e.montada ? '<div class="e48-si">✔ Entrega urgente hecha.</div>'
+      : '<div class="e48-si">🚚 <b>Confirmada.</b> La entregaremos ' + (plz === 24 ? 'antes del <b>' + fh(e.limite_hasta) + '</b>' : 'entre el <b>' + fh(e.limite_desde) + '</b> y el <b>' + fh(e.limite_hasta) + '</b>') + '. ' + (e.tipo_precio === "recargo" ? "Lleva un " : "Precio: ") + precio + '.</div>';
   }
   box.innerHTML = h + '</div>';
+  if (formulario) okTxt48();
+}
+function okTxt48() {
+  const p = document.querySelector('input[name="e48_plazo"]:checked'), t = document.getElementById("e48_ok_txt"); if (!p || !t) return;
+  t.innerHTML = 'Entiendo que la entrega en ' + p.value + ' horas tiene un <b>coste adicional</b>: ' + COND48(p.value) + '.';
 }
 async function solicitarE2448Tienda() {
-  if (!document.getElementById("e48_ok").checked) { alert("Marca la casilla: la entrega en 24–48 h tiene un coste adicional."); return; }
+  const plz = +(document.querySelector('input[name="e48_plazo"]:checked') || {}).value || 48;
+  if (!document.getElementById("e48_ok").checked) { alert("Marca la casilla: la entrega urgente tiene un coste adicional."); return; }
   const b = document.getElementById("e48_btn"); b.disabled = true; b.textContent = "Enviando…";
-  const { data, error } = await client.rpc("solicitar_entrega_24_48", { p_anyo: E48.o.anyo, p_orden: E48.o.orden, p_nota: document.getElementById("e48_nota").value.trim() || null });
+  const { data, error } = await client.rpc("solicitar_entrega_24_48", { p_anyo: E48.o.anyo, p_orden: E48.o.orden, p_nota: document.getElementById("e48_nota").value.trim() || null, p_plazo: plz });
   if (error) { alert("No se ha podido enviar: " + error.message); b.disabled = false; b.textContent = "🚚 Enviar la solicitud a ALMMA"; return; }
   E48.e = data; pintarE2448Tienda();
-  alert("Solicitud enviada. ALMMA te responderá con el precio; te llegará un aviso en la campana 🔔.");
+  alert("Solicitud enviada. ALMMA te responderá; te llegará un aviso en la campana 🔔.");
 }
 async function responderPrecioE2448(acepta) {
   let txt = null;
-  if (acepta) { if (!confirm("¿Aceptas el precio de " + eur48(E48.e.importe) + " (IVA no incluido) por la entrega en 24–48 h?\n\nSe añadirá a la factura de esta orden.")) return; }
+  if (acepta) {
+    const e = E48.e, plz = e.plazo_horas || 48, txt = e.tipo_precio === "recargo"
+      ? "¿Aceptas la entrega en " + plz + " horas con un recargo del " + pct48(e) + " % sobre todos los servicios de esta orden, con un mínimo de " + eur48(e.minimo) + (e.importe != null ? " (con los servicios de ahora, " + eur48(e.importe) + ")" : "") + ", IVA no incluido?\n\nVa en una línea aparte de la factura de esta orden, redondeado al euro. Si después se añade algún servicio a la orden, también lleva el recargo."
+      : "¿Aceptas el precio de " + eur48(e.importe) + " (IVA no incluido) por la entrega urgente?\n\nSe añadirá a la factura de esta orden.";
+    if (!confirm(txt)) return;
+  }
   else { txt = prompt("¿Por qué no te interesa? (opcional)", ""); if (txt === null) return; }
   const { data, error } = await client.rpc("responder_precio_24_48", { p_anyo: E48.o.anyo, p_orden: E48.o.orden, p_acepta: acepta, p_texto: txt });
   if (error) { alert("No se ha podido guardar: " + error.message); return; }
   E48.e = data; pintarE2448Tienda();
+}
+
+// --- 📅 reservar una fecha de montaje sin tener la mercancía (migracion/173, 08-12-2026, Arturo) ---
+// La tienda pide un día (y mañana o tarde); ALMMA acepta según su carga. Cuesta la reserva (20 €, en una orden de cobro aparte que va en la
+// siguiente factura). Anular el mismo día en que se reservó: nada. Con 2 días laborables o más: solo la reserva. Con menos, o si la mercancía
+// no llega a tiempo: 120 € más (importes de la tarifa de la tienda: X04 y X05).
+let RES = null;
+const FRANJA_RT = { manana: "por la mañana", tarde: "por la tarde" };
+const fechaRT = f => f ? new Date(f + "T12:00").toLocaleDateString("es-ES", { weekday: "long", day: "numeric", month: "long" }) : "";
+const diaRT = r => fechaRT(r.fecha) + " " + (FRANJA_RT[r.franja] || "(mañana o tarde)");
+async function cargarReservaTienda(o) {
+  const box = document.getElementById("reserva_cont");
+  const { data, error } = await client.rpc("reserva_fecha_tienda", { p_anyo: o.anyo, p_orden: o.orden });
+  if (error || !data) { box.innerHTML = ""; return; }   // sin el SQL 173 no sale nada
+  RES = { o, ...data };
+  pintarReservaTienda();
+}
+function pintarReservaTienda(formulario) {
+  const box = document.getElementById("reserva_cont"), r = RES.reserva;
+  const vivo = r && ["solicitada", "reservada"].includes(r.estado);
+  if (!vivo && !RES.se_puede_pedir) { box.innerHTML = ""; return; }
+  const cond = 'La reserva cuesta <b>' + eur48(RES.precio_reserva) + '</b> (IVA no incluido; va en la siguiente factura). Si la anulas el mismo día en que se reserva, no se cobra nada. ' +
+    'Si la anulas con 2 días laborables o más de antelación, solo se cobra la reserva. Si la anulas con menos, o la mercancía no ha llegado a tiempo al almacén, se cobran <b>' + eur48(RES.precio_anulacion) + ' más</b>.';
+  let h = '<div class="card e48" style="border-color:#0891b2;background:#f0fdff"><b>📅 Reservar una fecha de montaje</b>';
+  if (!vivo) {
+    if (r && r.estado === "denegada") h += '<div class="e48-no">✖ La última vez no pudimos reservar el ' + diaRT(r) + (r.respuesta_oficina ? ': ' + esc(r.respuesta_oficina) : "") + '.</div>';
+    if (r && ["anulada", "no_llego"].includes(r.estado)) h += '<div class="muted" style="margin-top:6px">La reserva del ' + diaRT(r) + (r.estado === "no_llego" ? ' se cerró porque la mercancía no llegó a tiempo' : ' se anuló') + ' (' + fh(r.cerrada_at) + ')' + (Number(r.cargo) ? ' · cobrado ' + eur48(r.cargo) : ' · sin coste') + '.</div>';
+    if (!formulario) {
+      h += '<div class="muted" style="margin:6px 0 10px">¿El cliente quiere asegurar ya un día aunque la mercancía aún no haya llegado? ' + cond + '</div>' +
+        '<button class="az" style="background:#0891b2;border-color:#0e7490;color:#fff" onclick="pintarReservaTienda(true)">📅 Pedir una fecha</button>';
+    } else {
+      const d = new Date(); d.setDate(d.getDate() + 1);
+      const min = d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
+      h += '<div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:8px"><div><div style="font-weight:600;margin-bottom:4px">Día</div><input type="date" id="rt_fecha" min="' + min + '" style="padding:8px;border:1px solid #67e8f9;border-radius:6px;font:inherit"></div>' +
+        '<div><div style="font-weight:600;margin-bottom:4px">Franja</div><select id="rt_franja" style="padding:8px;border:1px solid #67e8f9;border-radius:6px;font:inherit"><option value="">Me da igual</option><option value="manana">Por la mañana</option><option value="tarde">Por la tarde</option></select></div></div>' +
+        '<div class="muted" style="margin-top:4px">Solo días laborables (de lunes a viernes, sin festivos).</div>' +
+        '<div style="margin-top:8px"><label class="op"><input type="checkbox" id="rt_ok"> <span>Entiendo las condiciones: ' + cond + '</span></label></div>' +
+        '<div style="font-weight:600;margin:10px 0 4px">¿Algo que debamos saber? (opcional)</div><textarea id="rt_nota" rows="2" style="width:100%;padding:8px;border:1px solid #67e8f9;border-radius:6px;font:inherit;font-size:14px"></textarea>' +
+        '<div style="margin-top:10px;display:flex;gap:8px;flex-wrap:wrap"><button class="az" style="background:#0891b2;border-color:#0e7490;color:#fff" id="rt_btn" onclick="pedirReservaTienda()">📅 Enviar la petición a ALMMA</button><button onclick="pintarReservaTienda()">Cancelar</button></div>';
+    }
+  } else if (r.estado === "solicitada") {
+    h += '<div class="e48-esp">⏳ <b>Pedida la fecha: ' + diaRT(r) + '</b> (' + fh(r.solicitada_at) + (r.solicitada_quien ? ', ' + esc(r.solicitada_quien) : "") + '). ALMMA lo mira según su carga y te responderá; te llegará un aviso en la campana 🔔.' +
+      (r.solicitada_nota ? '<div style="margin-top:4px">Tu nota: «' + esc(r.solicitada_nota) + '»</div>' : "") + '</div>' +
+      '<div style="margin-top:8px"><button onclick="anularReservaTienda()">✖ Ya no la necesito</button></div>';
+  } else {
+    const lab = r.laborables_hasta;
+    h += '<div class="e48-si">📅 <b>Fecha reservada: ' + diaRT(r) + '</b>. La mercancía tiene que estar en el almacén antes. Coste de la reserva: ' + eur48(r.cargo) + ' (IVA no incluido).</div>' +
+      '<div class="muted" style="margin-top:6px">' + (r.mismo_dia ? 'Se ha reservado hoy: si la anulas hoy, no se cobra nada.'
+        : lab >= 2 ? 'Si la anulas ahora (quedan ' + lab + ' días laborables), solo se cobra la reserva.'
+        : 'Quedan menos de 2 días laborables: si la anulas ahora, se cobran ' + eur48(RES.precio_anulacion) + ' más.') + '</div>' +
+      '<div style="margin-top:8px"><button onclick="anularReservaTienda()">✖ Anular la reserva</button></div>';
+  }
+  box.innerHTML = h + '</div>';
+}
+async function pedirReservaTienda() {
+  const f = document.getElementById("rt_fecha").value;
+  if (!f) { alert("Elige el día."); return; }
+  const dw = new Date(f + "T12:00").getDay(); if (dw === 0 || dw === 6) { alert("Elige un día de lunes a viernes."); return; }
+  if (!document.getElementById("rt_ok").checked) { alert("Marca la casilla de las condiciones."); return; }
+  const b = document.getElementById("rt_btn"); b.disabled = true; b.textContent = "Enviando…";
+  const { data, error } = await client.rpc("solicitar_reserva_fecha", { p_anyo: RES.o.anyo, p_orden: RES.o.orden, p_fecha: f,
+    p_franja: document.getElementById("rt_franja").value || null, p_nota: document.getElementById("rt_nota").value.trim() || null });
+  if (error) { alert("No se ha podido enviar: " + error.message); b.disabled = false; b.textContent = "📅 Enviar la petición a ALMMA"; return; }
+  RES = { o: RES.o, ...data }; pintarReservaTienda();
+  alert("Petición enviada. ALMMA te responderá; te llegará un aviso en la campana 🔔.");
+}
+async function anularReservaTienda() {
+  const r = RES.reserva;
+  const { data: c } = await client.rpc("coste_anular_reserva", { p_id: r.id });
+  const aviso = !c || c.caso === "sin_reservar" ? "Todavía no estaba reservada: no se cobra nada."
+    : c.caso === "mismo_dia" ? "Se reservó hoy: anularla no cuesta nada."
+    : c.caso === "con_antelacion" ? "Solo se cobra la reserva (" + eur48(r.cargo) + ")."
+    : "Quedan menos de 2 días laborables: además de la reserva se cobran " + eur48(c.importe) + ".";
+  const t = prompt(aviso + "\n\n¿Anular la reserva del " + diaRT(r) + "? Escribe el motivo (opcional) y pulsa Aceptar.", "");
+  if (t === null) return;
+  const { error } = await client.rpc("anular_reserva_fecha", { p_id: r.id, p_motivo: t.trim() || null, p_sin_cargo: false });
+  if (error) { alert("No se ha podido anular: " + error.message); return; }
+  cargarReservaTienda(RES.o);
 }
 
 // --- incidencias (migracion/160, 06-12-2026) ---

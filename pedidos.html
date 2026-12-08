@@ -288,6 +288,10 @@ input.bloq-tarifa{background:#e5e7eb;color:#374151;cursor:not-allowed;}
   <button class="secondary" onclick="logout()">Salir</button>
 </div>
 
+<details id="aviso_reservas" style="display:none;margin:12px 24px 0;background:#ecfeff;border:1px solid #0891b2;border-radius:8px;padding:8px 14px;">
+  <summary style="cursor:pointer;font-weight:600;color:#155e75;" id="aviso_reservas_t"></summary>
+  <div id="aviso_reservas_l" style="margin-top:8px;font-size:13px;"></div>
+</details>
 <details id="aviso_e2448" style="display:none;margin:12px 24px 0;background:#eff6ff;border:1px solid #3b82f6;border-radius:8px;padding:8px 14px;">
   <summary style="cursor:pointer;font-weight:600;color:#1e3a8a;" id="aviso_e2448_t"></summary>
   <div id="aviso_e2448_l" style="margin-top:8px;font-size:13px;"></div>
@@ -562,8 +566,13 @@ input.bloq-tarifa{background:#e5e7eb;color:#374151;cursor:not-allowed;}
     </div>
     <!-- Servicio «Entrega 24h–48h» (SQL 136; la tienda la pide y acepta el precio desde orden_tienda.html, SQL 163) -->
     <div class="tarjeta" id="tarjeta_e2448" style="display:none;">
-      <div class="tarjeta-titulo">🚚 Entrega 24h–48h <span class="meta" style="font-weight:normal;font-size:12px;">· servicio con precio especial · la tienda también puede pedirla desde su pantalla</span></div>
+      <div class="tarjeta-titulo">🚚 Entrega urgente en 24 h o 48 h <span class="meta" style="font-weight:normal;font-size:12px;">· con recargo · la tienda también puede pedirla desde su pantalla</span></div>
       <div id="e2448_cuerpo" style="font-size:13px;"></div>
+    </div>
+    <!-- 📅 Reserva de fecha sin mercancía (SQL 173): la tienda la pide, la oficina la acepta; 20 € en una orden de cobro vinculada -->
+    <div class="tarjeta" id="tarjeta_reserva" style="display:none;">
+      <div class="tarjeta-titulo">📅 Reserva de fecha sin mercancía <span class="meta" style="font-weight:normal;font-size:12px;">· la tienda también puede pedirla desde su pantalla</span></div>
+      <div id="reserva_cuerpo" style="font-size:13px;"></div>
     </div>
     <!-- Eliminar: lejos del botón de cerrar para que no se pulse sin querer (petición de Arturo) -->
     <div class="tarjeta tarjeta-peligro">
@@ -919,6 +928,7 @@ async function comprobarSesion() {
   cargarAvisoServicios();
   cargarAvisoCambiosTienda();
   cargarAvisoE2448();
+  cargarAvisoReservas();
   await cargarPedidos();   // sin filtros no carga nada: avisa de que hay que buscar
   document.getElementById("anyo_desde").value = new Date().getFullYear();   // "Año desde" ya puesto; solo hay que pulsar Buscar
 
@@ -1950,6 +1960,7 @@ async function abrirPanel(orden) {
     cargarInstruccionesOrden(),
     cargarDocumentosOrden(),
     cargarLineas().then(() => cargarE2448(o, miApertura)),   // el recuadro 🚚 necesita las líneas (botón ✂ Separar)
+    cargarReserva(o, miApertura),
     cargarIncidencias(),
     cargarHistorial(o),
     cargarLlamadas(),
@@ -2186,9 +2197,25 @@ async function marcarCambiosTiendaVistos(anyo, orden){
 /* ---------- 🚚 Entrega 24h–48h (SQL 136) ----------
    Servicio con precio especial (fijo o %), valorado en cada pedido. Solo oficina: las tiendas no lo ven todavía.
    propuesta (precio indicado a la tienda) → aceptada (la tienda acepta el precio) → confirmada (se lo confirmamos:
-   empieza el plazo de 24 h a 48 h y se añade la línea «SERVICIO ENTREGA 24-48H»). Cumplida = la orden ya tiene fecha de montaje. */
-let e2448 = null, e2448Orden = null, hayE2448 = true, festivos2448 = null;
-const LINEA_E2448 = "SERVICIO ENTREGA 24-48H";
+   empieza el plazo de 24 h a 48 h y se añade la línea «SERVICIO ENTREGA 24-48H»). Cumplida = la orden ya tiene fecha de montaje.
+   Desde el SQL 171 (08-12-2026, condición de Arturo): el precio es un RECARGO del 30 % sobre la suma de las líneas de importes de la orden,
+   en una línea aparte «RECARGO ENTREGA 24-48H (30 %)» redondeada al euro (,50 sube). La pone y la recalcula la base de datos (al confirmar
+   y cada vez que cambian los servicios). Solo Arturo y José (puede_finanzas) pueden poner otro %. Las de precio fijo/% de antes se ven igual. */
+let e2448 = null, e2448Orden = null, hayE2448 = true, festivos2448 = null, puedeFinE2448 = null;
+const LINEA_E2448 = "SERVICIO ENTREGA 24-48H", PCT_E2448 = 30;
+const esRecargoE2448 = l => /^RECARGO ENTREGA (24|48)/.test(l.descripcion || "");
+// suma de los servicios de la orden (líneas de importes, sin el recargo) y recargo redondeado al euro (,50 sube), con el mínimo (SQL 172)
+const serviciosE2448 = () => Math.round((window._lineasOrden || []).filter(l => l.tipolinea === 4 && !esRecargoE2448(l)).reduce((s, l) => s + Number(l.importe_cobrar || 0), 0) * 100) / 100;
+const recargoE2448 = (base, pct, min) => Math.max(Math.round(Math.round(base * pct) / 100 + 1e-9), Number(min || 0));
+// condición de la tarifa de la tienda: X02 (24 h) y X03 (48 h) → % y mínimo (SQL 172, condicion_24_48)
+let condE2448 = null;
+const condDeE2448 = h => (condE2448 && condE2448["h" + h]) || { pct: PCT_E2448, minimo: +h === 24 ? 100 : 60 };
+const condTxtE2448 = h => { const c = condDeE2448(h); return "recargo del " + pctTxt(c.pct) + " % (mínimo " + eurE(c.minimo) + ")"; };
+const pctTxt = p => Number(p).toLocaleString("es-ES", { maximumFractionDigits: 2 });
+async function puedeFinanzasE2448() {
+  if (puedeFinE2448 === null) { const { data } = await client.rpc("puede_finanzas"); puedeFinE2448 = !!data; }
+  return puedeFinE2448;
+}
 // El plazo cuenta solo días laborables: ni sábados, ni domingos, ni los festivos (tabla `festivos`, Administración → Festivos)
 async function cargarFestivos2448() {
   if (festivos2448) return festivos2448;
@@ -2218,12 +2245,16 @@ function plazoE2448(e, o) {
   return { txt: "⏱ Quedan " + Math.floor(h) + " h laborables" + (d > 0 ? " (lo ideal, a partir de dentro de " + Math.ceil(d) + " h laborables)" : ""), color: h < 12 ? "#d97706" : "#1d4ed8" };
 }
 function precioE2448(e) {
+  if (e.tipo_precio === "recargo") return "<b>entrega en " + (e.plazo_horas || 48) + " h</b>: <b>recargo del " + pctTxt(e.porcentaje ?? PCT_E2448) + " %</b> sobre los servicios de la orden, mínimo " + eurE(e.minimo ?? condDeE2448(e.plazo_horas || 48).minimo) +
+    (e.importe != null ? " (" + (e.estado === "confirmada" ? "" : "ahora ") + "<b>" + eurE(e.importe) + "</b> sobre " + eurE(e.base) + ")" : "");
   return e.tipo_precio === "porcentaje" ? "<b>" + eurE(e.importe) + "</b> (" + Number(e.porcentaje).toLocaleString("es-ES") + " % de " + eurE(e.base) + ")" : "<b>" + eurE(e.importe) + "</b> (precio fijo)";
 }
 async function cargarE2448(o, miApertura) {
   const tarjeta = document.getElementById("tarjeta_e2448");
-  const [{ data, error }] = await Promise.all([client.from("entregas_24_48").select("*").eq("anyo", o.anyo).eq("orden", o.orden).maybeSingle(), cargarFestivos2448()]);
+  const [{ data, error }, cond] = await Promise.all([client.from("entregas_24_48").select("*").eq("anyo", o.anyo).eq("orden", o.orden).maybeSingle(),
+    client.rpc("condicion_24_48", { p_anyo: o.anyo, p_orden: o.orden }), cargarFestivos2448(), puedeFinanzasE2448()]);
   if (miApertura !== aperturaPanel) return;
+  condE2448 = cond && !cond.error ? cond.data : null;   // sin el SQL 172: 30 % y 100 / 60 €
   if (error) { hayE2448 = false; tarjeta.style.display = "none"; e2448 = null; etqE2448(); return; }   // sin el SQL 136 no sale nada
   e2448 = data; e2448Orden = o; tarjeta.style.display = "";
   pintarE2448(); etqE2448();
@@ -2239,9 +2270,11 @@ function pintarE2448(formulario) {
     const merc = (window._lineasOrden || []).filter(l => l.tipolinea !== 4);
     const sePuedeSeparar = merc.length > 1 && !(o && o.fecha_montaje);
     if (!formulario) {
-      c.innerHTML = h + '<p class="meta" style="margin:0 0 8px;">Para mercancía de exposición, que ya está en el almacén o que llega en breve. El plazo (24 h a 48 h, solo días laborables) empieza cuando le confirmamos el servicio a la tienda, después de que ella acepte el precio.</p>' +
-        '<div style="display:flex;flex-wrap:wrap;gap:8px;"><button class="secondary" onclick="pintarE2448(true)">🚚 Proponer entrega 24h–48h</button>' +
-        (sePuedeSeparar ? '<button class="secondary" onclick="pintarE2448(\'separar\')" title="Si la tienda quiere ya lo que está en el almacén y el resto del pedido va a tardar">✂ Separar líneas a una orden nueva 24h–48h</button>' : "") + '</div>';
+      c.innerHTML = h + '<p class="meta" style="margin:0 0 8px;">Para mercancía de exposición, que ya está en el almacén o que llega en breve. El plazo (solo días laborables) empieza cuando le confirmamos el servicio a la tienda, después de que ella acepte la condición, sobre los servicios de la orden' + (serviciosE2448() ? ' (ahora ' + eurE(serviciosE2448()) + ')' : '') + ': ' +
+          '<b>en 24 h</b>, ' + condTxtE2448(24) + (serviciosE2448() ? ' → ' + eurE(recargoE2448(serviciosE2448(), condDeE2448(24).pct, condDeE2448(24).minimo)) : '') +
+          '; <b>en 48 h</b>, ' + condTxtE2448(48) + (serviciosE2448() ? ' → ' + eurE(recargoE2448(serviciosE2448(), condDeE2448(48).pct, condDeE2448(48).minimo)) : '') + '.</p>' +
+        '<div style="display:flex;flex-wrap:wrap;gap:8px;"><button class="secondary" onclick="pintarE2448(true)">🚚 Proponer entrega urgente (24 h o 48 h)</button>' +
+        (sePuedeSeparar ? '<button class="secondary" onclick="pintarE2448(\'separar\')" title="Si la tienda quiere ya lo que está en el almacén y el resto del pedido va a tardar">✂ Separar líneas a una orden nueva urgente</button>' : "") + '</div>';
       return;
     }
     const separar = formulario === "separar";
@@ -2251,60 +2284,61 @@ function pintarE2448(formulario) {
         merc.map(l => '<label style="display:flex;gap:8px;align-items:flex-start;padding:3px 0;cursor:pointer;"><input type="checkbox" value="' + l.linea + '"' + ((l.recibido_at || l.recibido === "S") ? " checked" : "") + '>' +
           '<span>' + (l.cantidad ?? 1) + ' × ' + escMont(l.descripcion || "") + ' <span class="meta">' + ((l.recibido_at || l.recibido === "S") ? "· ✅ recibida" + (l.ubicacion ? " (" + escMont(l.ubicacion) + ")" : "") : "· ⏳ sin recibir") + '</span></span></label>').join("") + '</div>' : "") +
       '<div class="form-grid">' +
-      '<div class="campo"><label>Precio especial</label><select id="e2448_tipo" onchange="recalcE2448()"><option value="fijo">Importe fijo (€)</option><option value="porcentaje">Porcentaje sobre un importe</option></select></div>' +
-      '<div class="campo e2448-fijo"><label>Importe (€)</label><input id="e2448_fijo" type="number" step="0.01" min="0" oninput="recalcE2448()"></div>' +
-      '<div class="campo e2448-pct"><label>Sobre el importe de (€)</label><input id="e2448_base" type="number" step="0.01" min="0" oninput="recalcE2448()"></div>' +
-      '<div class="campo e2448-pct"><label>Porcentaje (%)</label><input id="e2448_pct" type="number" step="0.01" min="0" oninput="recalcE2448()"></div>' +
-      '<div class="campo"><label>Se cobra a la tienda</label><div class="dato" id="e2448_total">-</div></div>' +
+      '<div class="campo" style="grid-column:1/-1;"><div class="e2448-pend gris" style="margin:0">💶 <b>Condición del servicio</b> (de la tarifa de la tienda): un recargo sobre todas las líneas de importes de la orden, ' +
+        'en una línea aparte «RECARGO ENTREGA 24H / 48H», redondeado al euro; si no llega al mínimo, se cobra el mínimo. <b>24 h</b>: ' + condTxtE2448(24) + '. <b>48 h</b>: ' + condTxtE2448(48) + '. ' +
+        'Se pone al confirmar y se recalcula solo si después cambian los servicios.' +
+        (puedeFinE2448 ? '' : ' Solo Arturo o José pueden poner otro porcentaje u otro mínimo.') + '</div></div>' +
+      '<div class="campo"><label>Plazo</label><select id="e2448_plazo" onchange="plazoCambiaE2448(' + (separar ? 'true' : 'false') + ')"><option value="24">En 24 horas</option><option value="48">En 48 horas</option></select></div>' +
+      '<div class="campo"><label>Recargo (%)' + (puedeFinE2448 ? '' : ' 🔒') + '</label><input id="e2448_pct" type="number" step="0.01" min="0" oninput="recalcE2448(' + (separar ? 'true' : '') + ')"' + (puedeFinE2448 ? '' : ' disabled') + '></div>' +
+      '<div class="campo"><label>Mínimo (€)' + (puedeFinE2448 ? '' : ' 🔒') + '</label><input id="e2448_min" type="number" step="0.01" min="0" oninput="recalcE2448(' + (separar ? 'true' : '') + ')"' + (puedeFinE2448 ? '' : ' disabled') + '></div>' +
+      '<div class="campo"><label>' + (separar ? 'Servicios de la orden nueva' : 'Servicios de la orden ahora') + '</label><div class="dato" id="e2448_base_txt">-</div></div>' +
+      '<div class="campo"><label>Recargo que se cobra a la tienda</label><div class="dato" id="e2448_total">-</div></div>' +
       '<div class="campo"><label>La mercancía</label><select id="e2448_merc"><option value="">—</option>' + Object.entries(E2448_MERC).map(([k, t]) => '<option value="' + k + '">' + t + '</option>').join("") + '</select></div>' +
       '<div class="campo" style="grid-column:1/-1;"><label>Notas' + (formulario === "responder" ? " (internas, la tienda no las ve)" : "") + '</label><input id="e2448_notas" placeholder="Opcional"></div>' +
       (formulario === "responder" ? '<div class="campo" style="grid-column:1/-1;"><label>Mensaje para la tienda (opcional, lo ve en su pantalla)</label><input id="e2448_msg_tienda" placeholder="Por ejemplo: lo podemos llevar el jueves por la mañana"></div>' : "") + '</div>' +
       '<div style="display:flex;gap:8px;margin-top:8px;">' + (separar ? '<button onclick="separarE2448()">✂ Separar y crear la orden nueva</button>'
-        : formulario === "responder" ? '<button onclick="responderSolicitudE2448(true)">✅ Responder SÍ a la tienda con este precio</button>'
+        : formulario === "responder" ? '<button onclick="responderSolicitudE2448(true)">✅ Responder SÍ a la tienda con esta condición</button>'
         : '<button onclick="guardarPropuestaE2448()">💾 Guardar propuesta</button>') +
       '<button class="secondary" onclick="pintarE2448()">Cancelar</button></div>';
-    document.getElementById("e2448_tipo").value = v.tipo_precio || "fijo";
-    document.getElementById("e2448_fijo").value = v.tipo_precio === "fijo" ? v.importe : "";
-    document.getElementById("e2448_pct").value = v.porcentaje ?? "";
+    const plz = v.plazo_horas || (e && e.plazo_horas) || 48;
+    document.getElementById("e2448_plazo").value = String(plz);
+    document.getElementById("e2448_pct").value = v.tipo_precio === "recargo" && v.porcentaje != null ? Number(v.porcentaje) : condDeE2448(plz).pct;
+    document.getElementById("e2448_min").value = v.tipo_precio === "recargo" && v.minimo != null ? Number(v.minimo) : condDeE2448(plz).minimo;
     document.getElementById("e2448_merc").value = v.mercancia || "";
     document.getElementById("e2448_notas").value = v.notas || "";
-    const base = document.getElementById("e2448_base");
-    if (v.base != null) base.value = v.base;
-    else {   // por defecto, el importe de la línea de importes principal de la orden (el valor del servicio)
-      const l4 = (window._lineasOrden || []).find(l => l.tipolinea === 4 && l.descripcion !== LINEA_E2448 && Number(l.importe));
-      if (l4) base.value = Number(l4.importe).toFixed(2);
-    }
-    recalcE2448();
+    recalcE2448(separar);
     return;
   }
-  let h = '<div style="display:flex;flex-wrap:wrap;gap:6px 18px;margin-bottom:8px;"><span>Precio: ' + precioE2448(e) + '</span>' +
+  let h = '<div style="display:flex;flex-wrap:wrap;gap:6px 18px;margin-bottom:8px;"><span>' + (e.tipo_precio === "recargo" ? "Condición: " : "Precio: ") + precioE2448(e) + '</span>' +
     (e.mercancia ? '<span>' + E2448_MERC[e.mercancia] + '</span>' : "") + (e.notas ? '<span class="meta">' + escMont(e.notas) + '</span>' : "") + '</div>';
   const paso = (ok, t) => '<div style="padding:2px 0;' + (ok ? "" : "color:var(--muted)") + '">' + (ok ? "✅ " : "⬜ ") + t + '</div>';
-  h += paso(true, "Precio puesto el " + fhE(e.propuesta_at));
+  h += paso(true, (e.tipo_precio === "recargo" ? "Condición puesta" : "Precio puesto") + " el " + fhE(e.propuesta_at));
   if (e.solicitada_at) h = '<div class="meta" style="margin-bottom:4px">🙋 La pidió la tienda' + (e.solicitada_quien ? " (" + escMont(e.solicitada_quien) + ")" : "") + ' el ' + fhE(e.solicitada_at) + (e.solicitada_nota ? ": «" + escMont(e.solicitada_nota) + "»" : "") + '</div>' + h;
   const enPantalla = !!e.solicitada_at && !!e.respondida_at;   // respuesta a su solicitud: la tienda lo ve en su pantalla y en la campana
   h += paso(!!e.enviada_at || enPantalla || !!e.aceptada_at, e.enviada_at ? "Precio enviado a la tienda por " + (e.enviada_canal === "email" ? "correo" : "WhatsApp") + (e.enviada_a ? " (" + escMont(e.enviada_a) + ")" : "") + " el " + fhE(e.enviada_at)
-    : enPantalla ? "Precio comunicado a la tienda en su pantalla (aviso en su campana 🔔) el " + fhE(e.respondida_at) + (e.respuesta_oficina ? ": «" + escMont(e.respuesta_oficina) + "»" : "") : "Enviar el precio a la tienda (WhatsApp o correo)");
+    : enPantalla ? (e.tipo_precio === "recargo" ? "Condición" : "Precio") + " comunicada a la tienda en su pantalla (aviso en su campana 🔔) el " + fhE(e.respondida_at) + (e.respuesta_oficina ? ": «" + escMont(e.respuesta_oficina) + "»" : "") : "Enviar el precio a la tienda (WhatsApp o correo)");
   if (e.estado === "propuesta" && (e.enviada_at || enPantalla))
     h += '<div class="e2448-pend">⏳ <b>Pendiente de respuesta de la tienda</b> desde hace ' + haceE(e.enviada_at || e.respondida_at) + '. ' + (enPantalla ? "Puede aceptarlo ella misma desde su pantalla; si te contesta por otro lado, apúntalo abajo." : "Cuando conteste, apúntalo abajo: «✅ La tienda acepta el precio» o «✗ No lo acepta».") + '</div>';
   else if (e.estado === "propuesta")
     h += '<div class="e2448-pend gris">📤 Falta <b>enviarle el precio a la tienda</b>: pulsa «📤 Enviar el precio a la tienda».</div>';
-  h += paso(!!e.aceptada_at, e.aceptada_at ? "La tienda acepta el precio" + (e.aceptada_quien ? " (" + escMont(e.aceptada_quien) + ")" : "") + " · " + (e.aceptada_canal === "web" ? "desde su pantalla" : escMont(e.aceptada_canal || "")) + " · " + fhE(e.aceptada_at) : "La tienda acepta el precio");
+  h += paso(!!e.aceptada_at, e.aceptada_at ? "La tienda acepta " + (e.tipo_precio === "recargo" ? "la condición" : "el precio") + (e.aceptada_quien ? " (" + escMont(e.aceptada_quien) + ")" : "") + " · " + (e.aceptada_canal === "web" ? "desde su pantalla" : escMont(e.aceptada_canal || "")) + " · " + fhE(e.aceptada_at) : "La tienda acepta " + (e.tipo_precio === "recargo" ? "la condición" : "el precio"));
   h += paso(!!e.confirmada_at, e.confirmada_at ? "Servicio confirmado a la tienda el " + fhE(e.confirmada_at) + " → entregar entre el <b>" + fhE(e.limite_desde) + "</b> y el <b>" + fhE(e.limite_hasta) + "</b>" : "Confirmamos el servicio a la tienda (empieza el plazo)");
   if (e.estado === "confirmada") { const p = plazoE2448(e, o); h += '<div style="margin-top:6px;font-weight:700;color:' + p.color + '">' + p.txt + '</div>'; }
   h += '<div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:10px;align-items:flex-end;">';
   if (e.estado === "propuesta") {
-    h += '<button onclick="abrirEnvioE2448()">📤 ' + (e.enviada_at ? "Volver a enviar" : "Enviar el precio a la tienda") + '</button><span style="flex-basis:100%;height:0"></span>' +
+    h += '<button onclick="abrirEnvioE2448()">📤 ' + (e.enviada_at ? "Volver a enviar" : e.tipo_precio === "recargo" ? "Enviar la condición a la tienda" : "Enviar el precio a la tienda") + '</button><span style="flex-basis:100%;height:0"></span>' +
       '<div class="campo" style="margin:0"><label>Quién de la tienda</label><input id="e2448_quien" placeholder="Nombre" style="width:160px"></div>' +
       '<div class="campo" style="margin:0"><label>Por dónde</label><select id="e2448_canal"><option value="llamada">Llamada</option><option value="whatsapp">WhatsApp</option><option value="email">Email</option><option value="presencial">En persona</option></select></div>' +
-      '<button onclick="aceptarE2448()">✅ La tienda acepta el precio</button>' +
+      '<button onclick="aceptarE2448()">✅ La tienda acepta ' + (e.tipo_precio === "recargo" ? "la condición" : "el precio") + '</button>' +
       '<button class="secondary" onclick="cancelarE2448(true)">✗ No lo acepta</button>' +
-      '<button class="secondary" onclick="pintarE2448(true)">✎ Cambiar precio</button>';
+      '<button class="secondary" onclick="pintarE2448(true)">✎ Cambiar</button>';
   } else if (e.estado === "aceptada") {
     h += '<button onclick="confirmarE2448()">🚚 Confirmar el servicio a la tienda</button>';
   }
   h += '<button class="secondary ph-del" onclick="cancelarE2448(false)">Anular</button></div>';
-  if (e.estado === "confirmada") h += '<div class="meta" style="font-size:11px;margin-top:6px;">En la pestaña Líneas está la línea de importes «SERVICIO ENTREGA 24-48H» con el precio: se factura con el resto de la orden y en la factura sale dentro de esta orden, junto al montaje. Al anular, se quita (si aún no está facturada).</div>';
+  if (e.estado === "confirmada") h += '<div class="meta" style="font-size:11px;margin-top:6px;">' + (e.tipo_precio === "recargo"
+    ? 'En la pestaña Líneas está la línea «RECARGO ENTREGA ' + (e.plazo_horas || 48) + 'H (' + pctTxt(e.porcentaje) + ' %)» (o «(mínimo …)» si el porcentaje no llega al mínimo): la calcula sola la base de datos y se recalcula si se añaden o cambian servicios (si ya está facturada, la diferencia sale en una línea de «ajuste»). Se factura con el resto de la orden. Al anular, se quita (si aún no está facturada).'
+    : 'En la pestaña Líneas está la línea de importes «SERVICIO ENTREGA 24-48H» con el precio: se factura con el resto de la orden y en la factura sale dentro de esta orden, junto al montaje. Al anular, se quita (si aún no está facturada).') + '</div>';
   c.innerHTML = h;
   etqE2448();
   const canal = document.getElementById("e2448_canal");
@@ -2320,17 +2354,18 @@ function etqE2448() {
     ? '<span class="ph-badge" style="background:#fef3c7;color:#92400e;border:1px solid #f59e0b" title="Precio de la entrega 24h–48h enviado a la tienda el ' + fhE(e.enviada_at) + '">⏳ 24h–48h: esperando respuesta de la tienda</span>'
     : e.estado === "propuesta" ? '<span class="ph-badge" style="background:#e0e7ff;color:#3730a3">🚚 24h–48h: precio sin enviar</span>'
     : e.estado === "aceptada" ? '<span class="ph-badge" style="background:#dbeafe;color:#1e40af">🚚 24h–48h aceptada: falta confirmar</span>'
-    : '<span class="ph-badge" style="background:#1d4ed8;color:#fff">🚚 Entrega 24h–48h</span>';
+    : '<span class="ph-badge" style="background:#1d4ed8;color:#fff">🚚 Entrega en ' + (e.plazo_horas || 48) + ' h</span>';
 }
 /* 🙋 La tienda la SOLICITA (SQL 163, 07-12-2026): la oficina ve su nota y la CARGA de los 2 próximos días laborables (lo que tendría que
    entregarse en el plazo) y responde ✅ Sí (con el precio → la tienda lo acepta en su pantalla) o ✖ No (con el motivo). */
 function pintarSolicitudE2448() {
   const c = document.getElementById("e2448_cuerpo"), e = e2448;
-  c.innerHTML = '<div class="e2448-sol">🙋 <b>La tienda solicita la entrega en 24–48 h</b>' + (e.solicitada_quien ? ' (' + escMont(e.solicitada_quien) + ')' : "") + ' · ' + fhE(e.solicitada_at) + ' · hace ' + haceE(e.solicitada_at) +
+  const plz = e.plazo_horas || 48, cd = condDeE2448(plz);
+  c.innerHTML = '<div class="e2448-sol">🙋 <b>La tienda solicita la entrega urgente en ' + plz + ' horas</b>' + (e.solicitada_quien ? ' (' + escMont(e.solicitada_quien) + ')' : "") + ' · ' + fhE(e.solicitada_at) + ' · hace ' + haceE(e.solicitada_at) +
       (e.solicitada_nota ? '<div style="margin-top:4px">«' + escMont(e.solicitada_nota) + '»</div>' : "") +
-      '<div class="meta" style="margin-top:4px">La tienda sabe que tiene un coste adicional. Mira la carga de estos días y contesta: si dices que sí, pon el precio y ella lo acepta (o no) desde su pantalla.</div></div>' +
+      '<div class="meta" style="margin-top:4px">La tienda sabe que tiene un coste adicional (' + condTxtE2448(plz) + ' sobre los servicios de la orden' + (serviciosE2448() ? ': ahora ' + eurE(recargoE2448(serviciosE2448(), cd.pct, cd.minimo)) : '') + '). Mira la carga de estos días y contesta: si dices que sí (puedes cambiar el plazo), ella acepta (o no) la condición desde su pantalla.</div></div>' +
     '<div id="e2448_carga" class="e2448-carga"><span class="meta">Mirando la carga de los próximos días…</span></div>' +
-    '<div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:10px;"><button onclick="pintarE2448(\'responder\')">✅ Sí, podemos: poner el precio</button>' +
+    '<div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:10px;"><button onclick="pintarE2448(\'responder\')">✅ Sí, podemos</button>' +
     '<button class="secondary" onclick="responderSolicitudE2448(false)">✖ No podemos</button></div>';
   etqE2448(); cargarCargaE2448();
 }
@@ -2366,12 +2401,13 @@ async function cargarCargaE2448() {
 async function responderSolicitudE2448(si) {
   const o = pedidoActivo; let p = { p_anyo: o.anyo, p_orden: o.orden, p_si: si };
   if (si) {
-    const pct = document.getElementById("e2448_tipo").value === "porcentaje", importe = importeE2448();
-    if (importe == null || importe <= 0) { alert(pct ? "Escribe el importe y el porcentaje." : "Escribe el precio del servicio."); return; }
-    Object.assign(p, { p_texto: document.getElementById("e2448_msg_tienda").value.trim() || null, p_tipo_precio: pct ? "porcentaje" : "fijo", p_importe: importe,
-      p_base: pct ? parseFloat(document.getElementById("e2448_base").value) : null, p_porcentaje: pct ? parseFloat(document.getElementById("e2448_pct").value) : null,
+    const pct = pctE2448(); if (pct == null) return;
+    const min = minE2448(); if (min == null) return;
+    const plz = +document.getElementById("e2448_plazo").value;
+    Object.assign(p, { p_texto: document.getElementById("e2448_msg_tienda").value.trim() || null, p_tipo_precio: "recargo",
+      p_porcentaje: puedeFinE2448 ? pct : null, p_minimo: puedeFinE2448 ? min : null, p_plazo: plz,
       p_mercancia: document.getElementById("e2448_merc").value || null, p_notas: document.getElementById("e2448_notas").value.trim() || null });
-    if (!confirm("¿Responder SÍ a la tienda con un precio de " + eurE(importe) + "?\n\nLe llega un aviso y lo acepta (o no) desde su pantalla. El plazo empieza cuando tú lo confirmes después.")) return;
+    if (!confirm("¿Responder SÍ a la tienda: entrega en " + plz + " h con un recargo del " + pctTxt(pct) + " % sobre los servicios de la orden, mínimo " + eurE(min) + " (ahora " + eurE(recargoE2448(serviciosE2448(), pct, min)) + ")?\n\nLe llega un aviso y lo acepta (o no) desde su pantalla. El plazo empieza cuando tú lo confirmes después.")) return;
   } else {
     const t = prompt("Responder NO a la tienda. ¿Por qué? (lo verá la tienda)", "Ahora mismo tenemos la agenda completa");
     if (t === null) return; p.p_texto = t.trim() || null;
@@ -2412,15 +2448,22 @@ async function abrirEnvioE2448() {
   const saludo = de.nombre ? "Hola " + de.nombre.split(" ")[0] + "," : ti.persona_contacto ? "Hola " + ti.persona_contacto.split(" ")[0] + "," : "Hola,";
   const ref = [o.num_pedido ? "pedido " + o.num_pedido : "", o.nombre_cli ? "cliente " + o.nombre_cli : ""].filter(Boolean).join(", ");
   const precio = eurE(e.importe) + (e.tipo_precio === "porcentaje" ? " (" + Number(e.porcentaje).toLocaleString("es-ES") + " % de " + eurE(e.base) + ")" : "");
-  const msg = saludo + "\n\nLe proponemos el servicio de ENTREGA EN 24-48 HORAS para " + (ref || "su pedido") + " (nuestra orden " + o.anyo + "/" + o.orden + ").\n\n" +
-    "Precio especial: " + precio + ", IVA no incluido.\n" +
-    "Plazo: lo entregamos entre 24 y 48 horas laborables (sin fines de semana ni festivos) desde que le confirmemos el servicio.\n" +
+  const plz = e.plazo_horas || 48;
+  const msg = saludo + "\n\nLe proponemos el servicio de ENTREGA URGENTE EN " + plz + " HORAS para " + (ref || "su pedido") + " (nuestra orden " + o.anyo + "/" + o.orden + ").\n\n" +
+    (e.tipo_precio === "recargo"
+      ? "Condiciones del servicio: tiene un recargo del " + pctTxt(e.porcentaje) + " % sobre la tarifa que tiene aplicable, es decir, sobre todos los servicios de esta orden (líneas de importe), redondeado al euro, " +
+        "con un mínimo de " + eurE(e.minimo) + " (si el " + pctTxt(e.porcentaje) + " % no llega, se cobra el mínimo). " +
+        "Va en una línea aparte en la factura" + (e.importe != null ? "; con los servicios que tiene ahora (" + eurE(e.base) + ") son " + eurE(e.importe) : "") + ", IVA no incluido. " +
+        "Si después se añade algún servicio a la orden, también lleva el recargo.\n"
+      : "Precio especial: " + precio + ", IVA no incluido.\n") +
+    (plz === 24 ? "Plazo: lo entregamos en 24 horas laborables (sin fines de semana ni festivos) desde que le confirmemos el servicio.\n"
+      : "Plazo: lo entregamos entre 24 y 48 horas laborables (sin fines de semana ni festivos) desde que le confirmemos el servicio.\n") +
     (e.mercancia && e.mercancia !== "otra" ? "Mercancía: " + E2448_MERC[e.mercancia] + ".\n" : "") +
     "\n¿Nos confirma si le interesa? Basta con responder a este mensaje.\n\nGracias,\nALMMA almacén y montaje";
   let v = document.getElementById("e2448_envio");
   if (!v) { v = document.createElement("div"); v.id = "e2448_envio"; document.body.appendChild(v); }
   v.innerHTML = '<div class="e2448-env"><button class="secondary" style="float:right" onclick="cerrarEnvioE2448()">✕</button>' +
-    '<h3 style="margin-top:0">📤 Enviar el precio a la tienda</h3>' +
+    '<h3 style="margin-top:0">📤 Enviar ' + (e.tipo_precio === "recargo" ? "la condición" : "el precio") + ' a la tienda</h3>' +
     '<div class="meta" style="margin-bottom:10px">Orden ' + o.anyo + '/' + o.orden + ' · ' + escMont(nt) + ' · ' + eurE(e.importe) + '</div>' +
     '<div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px">' +
       '<label class="e2448-op"><input type="radio" name="e2448_por" value="whatsapp" checked onchange="destinosE2448()"> 🟢 WhatsApp</label>' +
@@ -2457,37 +2500,49 @@ async function enviarE2448() {
     else e2448 = data;
   } else e2448 = { ...e2448, enviada_at: ahora, enviada_canal: por, enviada_a: a };   // sin el SQL 162: solo en pantalla (y en Llamadas)
   await client.from("llamadas_orden").insert({ anyo: o.anyo, orden: o.orden, canal: por, creado_por: staffUserId,
-    notas: "📤 Entrega 24h-48h: precio de " + eurE(e2448.importe) + " enviado a la tienda (" + a + "). Pendiente de su respuesta." });
+    notas: "📤 Entrega 24h-48h: " + (e2448.tipo_precio === "recargo" ? "condición (recargo del " + pctTxt(e2448.porcentaje) + " % sobre los servicios, ahora " + eurE(e2448.importe) + ")" : "precio de " + eurE(e2448.importe)) + " enviada a la tienda (" + a + "). Pendiente de su respuesta." });
   cerrarEnvioE2448(); pintarE2448(); cargarLlamadas(); cargarAvisoE2448();
 }
-function recalcE2448() {
-  const pct = document.getElementById("e2448_tipo").value === "porcentaje";
-  document.querySelectorAll(".e2448-fijo").forEach(x => x.style.display = pct ? "none" : "");
-  document.querySelectorAll(".e2448-pct").forEach(x => x.style.display = pct ? "" : "none");
-  const t = importeE2448();
-  document.getElementById("e2448_total").textContent = t == null ? "-" : eurE(t);
+function recalcE2448(separar) {
+  const pct = pctE2448(true), min = minE2448(true), base = separar ? 0 : serviciosE2448();
+  document.getElementById("e2448_base_txt").textContent = separar ? "Lo que tenga la orden nueva (empieza con «Montaje» vacío)" : eurE(base);
+  const calc = pct == null ? null : Math.round(Math.round(base * pct) / 100 + 1e-9);
+  document.getElementById("e2448_total").textContent = separar ? pctTxt(pct ?? PCT_E2448) + " % de sus servicios, mínimo " + eurE(min) : pct == null ? "-"
+    : eurE(recargoE2448(base, pct, min)) + (min != null && calc < min ? " (el " + pctTxt(pct) + " % serían " + eurE(calc) + ": no llega al mínimo)" : " (redondeado al euro)");
 }
-function importeE2448() {
-  const num = id => parseFloat(String(document.getElementById(id).value).replace(",", "."));
-  if (document.getElementById("e2448_tipo").value === "porcentaje") {
-    const b = num("e2448_base"), p = num("e2448_pct");
-    return isNaN(b) || isNaN(p) ? null : Math.round(b * p) / 100;
-  }
-  const f = num("e2448_fijo"); return isNaN(f) ? null : Math.round(f * 100) / 100;
+// al cambiar el plazo, el % y el mínimo pasan a los de la tarifa para ese plazo
+function plazoCambiaE2448(separar) {
+  const c = condDeE2448(+document.getElementById("e2448_plazo").value);
+  document.getElementById("e2448_pct").value = c.pct; document.getElementById("e2448_min").value = c.minimo;
+  recalcE2448(separar);
+}
+// % del recargo y mínimo: los de la tarifa si no se pueden cambiar; Arturo y José pueden poner otros
+function pctE2448(callado) {
+  const p = parseFloat(String(document.getElementById("e2448_pct").value).replace(",", "."));
+  if (!puedeFinE2448) return Number(condDeE2448(+document.getElementById("e2448_plazo").value).pct);
+  if (isNaN(p) || p < 0) { if (!callado) alert("Escribe el porcentaje del recargo."); return null; }
+  return Math.round(p * 100) / 100;
+}
+function minE2448(callado) {
+  const p = parseFloat(String(document.getElementById("e2448_min").value).replace(",", "."));
+  if (!puedeFinE2448) return Number(condDeE2448(+document.getElementById("e2448_plazo").value).minimo);
+  if (isNaN(p) || p < 0) { if (!callado) alert("Escribe el mínimo."); return null; }
+  return Math.round(p * 100) / 100;
 }
 async function guardarPropuestaE2448() {
-  const pct = document.getElementById("e2448_tipo").value === "porcentaje", importe = importeE2448();
-  if (importe == null || importe <= 0) { alert(pct ? "Escribe el importe y el porcentaje." : "Escribe el importe del servicio."); return; }
+  const pct = pctE2448(); if (pct == null) return;
+  const min = minE2448(); if (min == null) return;
+  // la base de datos calcula la estimación (servicios de ahora y recargo) con la regla del SQL 171/172;
+  // sin permiso de finanzas se manda vacío y la base de datos pone el % y el mínimo de la tarifa de la tienda
   const fila = {
-    anyo: pedidoActivo.anyo, orden: pedidoActivo.orden, estado: "propuesta", tipo_precio: pct ? "porcentaje" : "fijo",
-    base: pct ? parseFloat(document.getElementById("e2448_base").value) : null, porcentaje: pct ? parseFloat(document.getElementById("e2448_pct").value) : null,
-    importe, mercancia: document.getElementById("e2448_merc").value || null, notas: document.getElementById("e2448_notas").value.trim() || null,
+    anyo: pedidoActivo.anyo, orden: pedidoActivo.orden, estado: "propuesta", tipo_precio: "recargo", plazo_horas: +document.getElementById("e2448_plazo").value,
+    base: null, porcentaje: puedeFinE2448 ? pct : null, minimo: puedeFinE2448 ? min : null, importe: null, mercancia: document.getElementById("e2448_merc").value || null, notas: document.getElementById("e2448_notas").value.trim() || null,
     propuesta_at: new Date().toISOString(), propuesta_por: staffUserId, aceptada_at: null, aceptada_quien: null, aceptada_canal: null,
     confirmada_at: null, confirmada_por: null, limite_desde: null, limite_hasta: null, linea: null, cerrada_at: null, cerrada_motivo: null,
   };
-  // precio nuevo = hay que volver a enviárselo a la tienda
+  // condición nueva = hay que volver a enviársela a la tienda
   if (await comprobarEnvioE2448()) Object.assign(fila, { enviada_at: null, enviada_por: null, enviada_canal: null, enviada_a: null });
-  // si la pidió la tienda, ve el precio nuevo en su pantalla (SQL 163)
+  // si la pidió la tienda, ve la condición en su pantalla (SQL 163)
   if (e2448 && e2448.solicitada_at) Object.assign(fila, { respondida_at: new Date().toISOString(), respondida_por: staffUserId });
   const { data, error } = await client.from("entregas_24_48").upsert(fila).select().single();
   if (error) { alert("No se ha podido guardar: " + error.message); return; }
@@ -2499,13 +2554,13 @@ async function separarE2448() {
   const total = document.querySelectorAll("#e2448_lineas input").length;
   if (!lineas.length) { alert("Marca las líneas que se entregan ya."); return; }
   if (lineas.length === total) { alert("Has marcado todas las líneas: no hace falta separar. Pulsa «Cancelar» y usa «🚚 Proponer entrega 24h–48h» en esta misma orden."); return; }
-  const pct = document.getElementById("e2448_tipo").value === "porcentaje", importe = importeE2448();
-  if (importe == null || importe <= 0) { alert(pct ? "Escribe el importe y el porcentaje." : "Escribe el importe del servicio."); return; }
-  if (!confirm("Se crea una orden nueva del mismo cliente con " + lineas.length + " línea" + (lineas.length > 1 ? "s" : "") + " (se quitan de esta orden) y la propuesta de entrega 24h–48h de " + eurE(importe) + ".\n\n¿Seguir?")) return;
+  const pct = pctE2448(); if (pct == null) return;
+  const plz = +document.getElementById("e2448_plazo").value;
+  if (!confirm("Se crea una orden nueva del mismo cliente con " + lineas.length + " línea" + (lineas.length > 1 ? "s" : "") + " (se quitan de esta orden) y la propuesta de entrega en " + plz + " h con un recargo del " + pctTxt(pct) + " % sobre sus servicios (con el mínimo de la tarifa).\n\n¿Seguir?")) return;
   const { data, error } = await client.rpc("separar_entrega_24_48", {
-    p_anyo: pedidoActivo.anyo, p_orden: pedidoActivo.orden, p_lineas: lineas, p_tipo_precio: pct ? "porcentaje" : "fijo",
-    p_base: pct ? parseFloat(document.getElementById("e2448_base").value) : null, p_porcentaje: pct ? parseFloat(document.getElementById("e2448_pct").value) : null,
-    p_importe: importe, p_mercancia: document.getElementById("e2448_merc").value || null, p_notas: document.getElementById("e2448_notas").value.trim() || null });
+    p_anyo: pedidoActivo.anyo, p_orden: pedidoActivo.orden, p_lineas: lineas, p_tipo_precio: "recargo", p_plazo: plz,
+    p_base: null, p_porcentaje: puedeFinE2448 ? pct : null,
+    p_importe: null, p_mercancia: document.getElementById("e2448_merc").value || null, p_notas: document.getElementById("e2448_notas").value.trim() || null });
   if (error) { alert("No se ha podido separar: " + error.message); return; }
   const nueva = Array.isArray(data) ? data[0] : data;
   cargarAvisoE2448();
@@ -2518,17 +2573,19 @@ async function aceptarE2448() {
     .eq("anyo", pedidoActivo.anyo).eq("orden", pedidoActivo.orden).eq("estado", "propuesta").select().single();
   if (error) { alert("No se ha podido guardar: " + error.message); return; }
   await client.from("llamadas_orden").insert({ anyo: pedidoActivo.anyo, orden: pedidoActivo.orden, canal, creado_por: staffUserId,
-    notas: "🚚 Entrega 24h-48h: la tienda" + (quien ? " (" + quien + ")" : "") + " acepta el precio de " + eurE(data.importe) + "." });
+    notas: "🚚 Entrega 24h-48h: la tienda" + (quien ? " (" + quien + ")" : "") + " acepta " + (data.tipo_precio === "recargo" ? "el recargo del " + pctTxt(data.porcentaje) + " % sobre los servicios (ahora " + eurE(data.importe) + ")" : "el precio de " + eurE(data.importe)) + "." });
   e2448 = data; pintarE2448(); cargarLlamadas(); cargarAvisoE2448();
 }
 async function confirmarE2448() {
-  if (!confirm("¿Confirmar a la tienda la entrega 24h–48h?\n\nEmpieza el plazo AHORA: hay que entregar en 48 h laborables como mucho (no cuentan fines de semana ni festivos).\nSe añade a la orden la línea «SERVICIO ENTREGA 24-48H» de " + eurE(e2448.importe) + ".")) return;
+  if (!confirm("¿Confirmar a la tienda la entrega 24h–48h?\n\nEmpieza el plazo AHORA: hay que entregar en 48 h laborables como mucho (no cuentan fines de semana ni festivos).\n" + (e2448.tipo_precio === "recargo"
+    ? "Se añade a la orden la línea «RECARGO ENTREGA 24-48H (" + pctTxt(e2448.porcentaje) + " %)»: " + eurE(recargoE2448(serviciosE2448(), Number(e2448.porcentaje))) + " sobre " + eurE(serviciosE2448()) + " de servicios. Si después cambian los servicios, se recalcula sola."
+    : "Se añade a la orden la línea «SERVICIO ENTREGA 24-48H» de " + eurE(e2448.importe) + "."))) return;
   const { data, error } = await client.rpc("confirmar_entrega_24_48", { p_anyo: pedidoActivo.anyo, p_orden: pedidoActivo.orden });
   if (error) { alert("No se ha podido confirmar: " + error.message); return; }
   e2448 = data; pintarE2448(); cargarLineas(); cargarLlamadas(); cargarAvisoE2448();
 }
 async function cancelarE2448(rechazada) {
-  const motivo = prompt(rechazada ? "La tienda no acepta el precio. ¿Algún comentario? (opcional)" : "¿Anular la entrega 24h–48h?" + (e2448.linea ? " Se quitará la línea «SERVICIO ENTREGA 24-48H» de la orden." : "") + "\nMotivo (opcional):", "");
+  const motivo = prompt(rechazada ? "La tienda no acepta la condición. ¿Algún comentario? (opcional)" : "¿Anular la entrega 24h–48h?" + (e2448.estado === "confirmada" ? (e2448.tipo_precio === "recargo" ? " Se quitará el recargo de la orden." : " Se quitará la línea «SERVICIO ENTREGA 24-48H» de la orden.") : "") + "\nMotivo (opcional):", "");
   if (motivo === null) return;
   const { data, error } = await client.rpc("cancelar_entrega_24_48", { p_anyo: pedidoActivo.anyo, p_orden: pedidoActivo.orden, p_motivo: motivo, p_rechazada: !!rechazada });
   if (error) { alert("No se ha podido anular: " + error.message); return; }
@@ -2572,6 +2629,161 @@ async function cargarAvisoE2448() {
   }).join("");
   box.style.display = "block";
 }
+/* 📅 RESERVA DE FECHA SIN MERCANCÍA (SQL 173, 08-12-2026, Arturo): la tienda pide un día (mañana o tarde) desde su pantalla o lo apunta la oficina;
+   la oficina acepta eligiendo el equipo (la orden queda agendada ese día) y se crea una orden de cobro vinculada con los 20 € de la tarifa (X04),
+   que entra en la siguiente factura desde el día siguiente. Anular el mismo día de la reserva: nada; con antelación: solo los 20 €;
+   con menos de 2 días laborables o si la mercancía no llega: 120 € más (X05). El día laborable antes, si falta mercancía, sale el aviso. */
+let reserva = null, reservaOrden = null, reservaInfo = null, equiposReserva = null;
+const FRANJA_R = { manana: "por la mañana", tarde: "por la tarde" };
+const fechaR = f => f ? new Date(f + "T12:00").toLocaleDateString("es-ES", { weekday: "long", day: "numeric", month: "long" }) : "";
+const diaR = r => fechaR(r.fecha) + " " + (FRANJA_R[r.franja] || "(mañana o tarde)");
+async function cargarReserva(o, miApertura) {
+  const t = document.getElementById("tarjeta_reserva");
+  const [{ data, error }, lst] = await Promise.all([client.rpc("reserva_fecha_tienda", { p_anyo: o.anyo, p_orden: o.orden }),
+    equiposReserva ? { data: equiposReserva } : client.from("equipos_montaje").select("id, nombre").eq("activo", true).order("orden")]);
+  if (miApertura !== aperturaPanel) return;
+  if (error || !data) { t.style.display = "none"; reserva = null; return; }   // sin el SQL 173 no sale
+  equiposReserva = lst.data || [];
+  reservaInfo = data; reserva = data.reserva; reservaOrden = o;
+  // en una orden montada, sin reserva, no hace falta el recuadro
+  if (!reserva && !data.se_puede_pedir) { t.style.display = "none"; return; }
+  t.style.display = ""; pintarReserva();
+}
+function pintarReserva(formulario) {
+  const c = document.getElementById("reserva_cuerpo"), r = reserva, i = reservaInfo, o = reservaOrden;
+  const precios = 'Cuesta <b>' + eurE(i.precio_reserva) + '</b> (orden de cobro aparte, en la siguiente factura). Anularla el mismo día en que se reserva: nada. Con 2 días laborables o más de antelación: solo la reserva. ' +
+    'Con menos, o si la mercancía no llega a tiempo: <b>' + eurE(i.precio_anulacion) + ' más</b>.';
+  const eqOpts = (equiposReserva || []).map(q => '<option value="' + q.id + '">' + escMont(q.nombre) + '</option>').join("");
+  const manana = (() => { const d = new Date(); d.setDate(d.getDate() + 1); return diaISO(d); })();
+  const formF = (pref, conEquipo) => '<div class="form-grid">' +
+    '<div class="campo"><label>Día</label><input type="date" id="' + pref + '_fecha" min="' + manana + '"></div>' +
+    '<div class="campo"><label>Franja</label><select id="' + pref + '_franja"><option value="">Mañana o tarde</option><option value="manana">Por la mañana</option><option value="tarde">Por la tarde</option></select></div>' +
+    (conEquipo ? '<div class="campo"><label>Equipo</label><select id="' + pref + '_eq">' + eqOpts + '</select></div>' : '') + '</div>';
+  if (formulario === "nueva") {
+    c.innerHTML = '<p class="meta" style="margin:0 0 8px;">La tienda quiere asegurar un día aunque la mercancía aún no haya llegado. ' + precios + '</p>' + formF("rs", false) +
+      '<div class="campo"><label>Nota</label><input id="rs_nota" placeholder="Por ejemplo: lo ha pedido por teléfono"></div>' +
+      '<div style="display:flex;gap:8px;margin-top:8px;"><button onclick="pedirReserva()">📅 Apuntar la petición</button><button class="secondary" onclick="pintarReserva()">Cancelar</button></div>';
+    return;
+  }
+  if (formulario === "si" || formulario === "mover") {
+    c.innerHTML = '<p class="meta" style="margin:0 0 8px;">' + (formulario === "si" ? 'Al aceptar, la orden queda <b>agendada</b> ese día para el equipo (sale ocupada en Planificar) y se crea la orden de cobro con ' + eurE(i.precio_reserva) + '.'
+      : 'Mover la fecha no cobra nada. La orden queda agendada el día nuevo.') + '</p>' + formF("rr", true) +
+      '<div class="campo"><label>' + (formulario === "si" ? 'Mensaje para la tienda (opcional)' : 'Motivo (opcional)') + '</label><input id="rr_txt"></div>' +
+      '<div style="display:flex;gap:8px;margin-top:8px;"><button onclick="' + (formulario === "si" ? "responderReserva(true)" : "moverReserva()") + '">' + (formulario === "si" ? "✅ Reservar este día" : "📆 Mover a este día") + '</button>' +
+      '<button class="secondary" onclick="pintarReserva()">Cancelar</button></div>';
+    document.getElementById("rr_fecha").value = r.fecha; document.getElementById("rr_franja").value = r.franja || "";
+    if (r.equipo_id) document.getElementById("rr_eq").value = r.equipo_id;
+    return;
+  }
+  let h = "";
+  if (!r || !["solicitada", "reservada"].includes(r.estado)) {
+    if (r) h += '<div class="meta" style="margin-bottom:8px;">La última reserva (' + diaR(r) + ') ' + ({ denegada: "se contestó que no", anulada: "se anuló", no_llego: "se cerró porque la mercancía no llegó" }[r.estado] || r.estado) +
+      (r.cerrada_at ? ' el ' + fhE(r.cerrada_at) : "") + (r.cerrada_motivo ? ': ' + escMont(r.cerrada_motivo) : "") + (Number(r.cargo) ? ' · cobrado ' + eurE(r.cargo) + (r.cobro ? ' (orden ' + r.cobro + ')' : '') : ' · sin cargo') + '.</div>';
+    if (i.se_puede_pedir) h += '<p class="meta" style="margin:0 0 8px;">Para asegurar un día de montaje aunque la mercancía aún no haya llegado. ' + precios + '</p><button class="secondary" onclick="pintarReserva(\'nueva\')">📅 Reservar una fecha</button>';
+    c.innerHTML = h; return;
+  }
+  if (r.estado === "solicitada") {
+    c.innerHTML = '<div class="e2448-sol">🙋 <b>Piden reservar el ' + diaR(r) + '</b>' + (r.solicitada_quien ? ' (' + escMont(r.solicitada_quien) + ')' : "") + ' · ' + fhE(r.solicitada_at) +
+      (r.solicitada_nota ? '<div style="margin-top:4px">«' + escMont(r.solicitada_nota) + '»</div>' : "") + '<div class="meta" style="margin-top:4px">' + precios + '</div></div>' +
+      '<div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:10px;"><button onclick="pintarReserva(\'si\')">✅ Sí, reservar</button>' +
+      '<button class="secondary" onclick="responderReserva(false)">✖ No podemos</button><a href="planificar.html" target="_blank" class="meta" style="align-self:center">📍 Ver la carga en Planificar</a></div>';
+    return;
+  }
+  // reservada
+  const falta = (window._lineasOrden || []).some(l => l.tipolinea === 1 && !l.recibido_at && l.recibido !== "S");
+  h = '<div style="font-weight:700;color:#155e75;margin-bottom:4px">📅 Fecha reservada: ' + diaR(r) + '</div>' +
+    '<div class="meta">Reservada el ' + fhE(r.reservada_at) + (r.cobro ? ' · cobro en la orden <a href="#" onclick="irAOrden(' + r.cobro.replace("/", ",") + ');return false">' + r.cobro + '</a> (' + eurE(r.cargo) + ')' : "") +
+    (r.laborables_hasta != null ? ' · quedan ' + r.laborables_hasta + ' día' + (r.laborables_hasta === 1 ? "" : "s") + ' laborable' + (r.laborables_hasta === 1 ? "" : "s") : "") + '</div>' +
+    (falta ? '<div class="e2448-pend" style="margin-top:6px">⏳ <b>Aún falta mercancía.</b> Si el día laborable anterior no ha llegado, cobra los ' + eurE(i.precio_anulacion) + ' («📦 No ha llegado») o mueve la fecha.</div>'
+      : '<div class="meta" style="margin-top:6px;color:#15803d">✅ La mercancía ya está en el almacén.</div>') +
+    '<div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:10px;"><button class="secondary" onclick="pintarReserva(\'mover\')">📆 Mover la fecha</button>' +
+    (falta ? '<button class="secondary" onclick="noLlegoReserva()">📦 No ha llegado: cobrar ' + eurE(i.precio_anulacion) + '</button>' : "") +
+    '<button class="secondary ph-del" onclick="anularReserva()">Anular la reserva</button></div>';
+  c.innerHTML = h;
+}
+async function pedirReserva() {
+  const f = document.getElementById("rs_fecha").value; if (!f) { alert("Elige el día."); return; }
+  const { error } = await client.rpc("solicitar_reserva_fecha", { p_anyo: reservaOrden.anyo, p_orden: reservaOrden.orden, p_fecha: f,
+    p_franja: document.getElementById("rs_franja").value || null, p_nota: document.getElementById("rs_nota").value.trim() || null });
+  if (error) { alert("No se ha podido apuntar: " + error.message); return; }
+  await cargarReserva(reservaOrden, aperturaPanel); cargarLlamadas(); cargarAvisoReservas();
+  if (reserva && reserva.estado === "solicitada") pintarReserva("si");   // la oficina la acepta a continuación
+}
+async function responderReserva(si) {
+  const p = { p_id: reserva.id, p_si: si };
+  if (si) {
+    const f = document.getElementById("rr_fecha").value; if (!f) { alert("Elige el día."); return; }
+    Object.assign(p, { p_fecha: f, p_franja: document.getElementById("rr_franja").value || null, p_equipo: document.getElementById("rr_eq").value || null,
+      p_texto: document.getElementById("rr_txt").value.trim() || null });
+    if (!p.p_equipo) { alert("Elige el equipo."); return; }
+    if (!confirm("¿Reservar el " + fechaR(f) + " para esta orden?\n\nLa orden queda agendada ese día y se crea la orden de cobro con " + eurE(reservaInfo.precio_reserva) + ". La tienda recibe un aviso.")) return;
+  } else {
+    const t = prompt("Responder NO a la tienda. ¿Por qué? (lo verá la tienda)", "Ese día ya está completo"); if (t === null) return; p.p_texto = t.trim() || null;
+  }
+  const { error } = await client.rpc("responder_reserva_fecha", p);
+  if (error) { alert("No se ha podido guardar: " + error.message); return; }
+  trasCambioReserva();
+}
+async function moverReserva() {
+  const f = document.getElementById("rr_fecha").value; if (!f) { alert("Elige el día."); return; }
+  const { error } = await client.rpc("mover_reserva_fecha", { p_id: reserva.id, p_fecha: f, p_franja: document.getElementById("rr_franja").value || null,
+    p_equipo: document.getElementById("rr_eq").value, p_motivo: document.getElementById("rr_txt").value.trim() || null });
+  if (error) { alert("No se ha podido mover: " + error.message); return; }
+  trasCambioReserva();
+}
+async function anularReserva() {
+  const { data: c } = await client.rpc("coste_anular_reserva", { p_id: reserva.id });
+  const caso = c && c.caso;
+  let sinCargo = false;
+  if (caso === "tarde") {
+    sinCargo = !confirm("Quedan menos de 2 días laborables: anularla cuesta " + eurE(c.importe) + " más (además de la reserva).\n\nAceptar = anular COBRANDO los " + eurE(c.importe) + ".\nCancelar = no cobrarlos (te preguntará si anular sin cargo).");
+    if (sinCargo && !confirm("¿Anular la reserva SIN cobrar los " + eurE(c.importe) + "?")) return;
+  }
+  const t = prompt((caso === "mismo_dia" ? "Se reservó hoy: anularla no cuesta nada (se borra la orden de cobro).\n\n" : caso === "con_antelacion" ? "Con antelación: solo se cobra la reserva.\n\n" : "") + "Motivo de la anulación:", "");
+  if (t === null) return;
+  const { error } = await client.rpc("anular_reserva_fecha", { p_id: reserva.id, p_motivo: t.trim() || null, p_sin_cargo: sinCargo });
+  if (error) { alert("No se ha podido anular: " + error.message); return; }
+  trasCambioReserva();
+}
+async function noLlegoReserva() {
+  if (!confirm("La mercancía no ha llegado a tiempo: se quita la fecha de la orden (vuelve a «Sin agendar») y se cobran " + eurE(reservaInfo.precio_anulacion) + " más en la orden de cobro.\n\n¿Seguir?")) return;
+  const { error } = await client.rpc("reserva_no_llego", { p_id: reserva.id, p_motivo: null });
+  if (error) { alert("No se ha podido guardar: " + error.message); return; }
+  trasCambioReserva();
+}
+async function trasCambioReserva() {
+  const o = reservaOrden;
+  await cargarReserva(o, aperturaPanel); cargarLlamadas(); cargarAvisoReservas();
+  // la orden cambia de fecha y estado: se refresca la cabecera
+  const { data } = await client.from("ordenes").select("*").eq("anyo", o.anyo).eq("orden", o.orden).maybeSingle();
+  // (si no, «💾 Grabar cambios» volvería a poner la fecha, la franja, el estado y el equipo de antes)
+  if (!data || !pedidoActivo || pedidoActivo.anyo !== o.anyo || pedidoActivo.orden !== o.orden) return;
+  Object.assign(pedidoActivo, data);
+  document.getElementById("ch_fecha_prev_montaje").value = fechaInput(data.fecha_prev_montaje);
+  marcarFechaVacia("ch_fecha_prev_montaje");
+  document.getElementById("ch_horamont").value = data.horamont || "";
+  document.getElementById("ch_estado").value = data.estado;
+  pintarResumenOrden(pedidoActivo);
+  pintarMontadores(pedidoActivo);
+}
+// desplegable de arriba: reservas pedidas, reservadas y las que tienen el aviso de mercancía
+async function cargarAvisoReservas() {
+  const box = document.getElementById("aviso_reservas");
+  const { data, error } = await client.rpc("reservas_fecha_oficina");
+  const vivas = (data || []).filter(r => ["solicitada", "reservada"].includes(r.estado) && !r.fecha_montaje);
+  if (error || !vivas.length) { box.style.display = "none"; return; }
+  const pedidas = vivas.filter(r => r.estado === "solicitada").length, avisos = vivas.filter(r => r.aviso).length;
+  document.getElementById("aviso_reservas_t").textContent = "📅 Reservas de fecha (" + vivas.length + ")" + (pedidas ? " · 🙋 " + pedidas + " por responder" : "") + (avisos ? " · 📦 " + avisos + " con mercancía sin llegar" : "");
+  if ((pedidas || avisos) && !box.dataset.abiertoSolo) { box.open = true; box.dataset.abiertoSolo = "1"; }
+  box.style.borderColor = avisos ? "#dc2626" : "#0891b2";
+  document.getElementById("aviso_reservas_l").innerHTML = vivas.map(r => '<div style="padding:3px 0"><a href="#" onclick="irAOrden(' + r.anyo + ',' + r.orden + ');return false"><b>' + r.anyo + '/' + r.orden + '</b></a> — ' +
+    escMont(r.nombre_cli || "") + (r.localidad_cli ? ' · ' + escMont(r.localidad_cli) : "") + ' · ' + diaR(r) + (r.equipo ? ' · ' + escMont(r.equipo) : "") + ' · ' +
+    (r.estado === "solicitada" ? '<b style="color:#6d28d9">🙋 ' + escMont(r.solicitada_quien || "La tienda") + ' la pide: responde</b>'
+      : r.aviso ? '<b style="color:#dc2626">📦 Falta mercancía y es mañana o antes: cobra o mueve la fecha</b>'
+      : r.falta_mercancia ? '<span class="meta">⏳ Falta mercancía (aviso el ' + fechaR(r.dia_aviso) + ')</span>' : '<span style="color:#15803d">✅ Mercancía en el almacén</span>') + '</div>').join("");
+  box.style.display = "block";
+}
+
 function escMont(s) { return String(s ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#39;"); }
 
 async function pintarMontadores(o) {

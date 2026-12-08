@@ -411,7 +411,7 @@ async function cargarPendientes() {
   if (error) { g("aviso_p").textContent = "Error: " + error.message; return; }
   pend = (data || []).map((l, i) => ({ anyo: l.anyo, orden: l.orden, num_pedido: l.num_pedido, nombre_cli: l.nombre_cli, fecha_montaje: l.fecha_montaje, tienda_id: l.tienda_id,
     linea: l.linea, descripcion: l.descripcion, importe: Number(l.importe_cobrar), importe_base: l.importe, porcentaje: l.porcentaje,
-    cobrado: l.importe_cobrado, forma_cobro: l.tipo_cobro, estado: l.estado, marcada: false, idx: i }));
+    cobrado: l.importe_cobrado, forma_cobro: l.tipo_cobro, estado: l.estado, reserva: !!l.reserva, marcada: false, idx: i }));
   pintarPendientes();
   console.log(`pendientes: ${pend.length} líneas en ${Math.round(performance.now() - t0)} ms`);
 }
@@ -423,7 +423,8 @@ function visiblesPend() {
   const d = g("fp_desde").value, h = g("fp_hasta").value;
   const ok = new Set(tiendasLista.filter(t => palabras.every(p => sinAcentos(t.codigo + " " + t.nombre).includes(p))).map(t => t.id));
   return pend.filter(l => ok.has(l.tienda_id)
-    && (!d || (l.fecha_montaje || "").slice(0, 10) >= d) && (!h || (l.fecha_montaje || "").slice(0, 10) <= h));
+    // las reservas de fecha (SQL 173) no tienen montaje: entran en la siguiente factura, sin mirar el periodo
+    && (l.reserva || ((!d || (l.fecha_montaje || "").slice(0, 10) >= d) && (!h || (l.fecha_montaje || "").slice(0, 10) <= h))));
 }
 function pintarPendientes() {
   const vis = visiblesPend();
@@ -441,7 +442,7 @@ function pintarPendientes() {
       <td colspan="5">${t.codigo} · ${esc(t.nombre)} <span class="meta">${ls.length} líneas</span></td><td style="text-align:right;">${euros(sub)}</td></tr>`;
     ls.forEach(l => { const i = l.idx;
       h += `<tr class="lin-t4"><td><input type="checkbox" ${l.marcada ? "checked" : ""} onchange="marcarLinea(${i}, this.checked)"></td>
-        <td><a href="pedidos.html?anyo=${l.anyo}&orden=${l.orden}" target="_blank" style="color:var(--primary);font-weight:600;">${l.anyo}/${l.orden}</a> <span class="meta">línea ${l.linea}</span>${l.estado === "incidencia" ? ' <span style="background:#fee2e2;color:#991b1b;border-radius:10px;padding:1px 7px;font-size:11px;font-weight:700;">⚠ INCIDENCIA (sin terminar)</span>' : l.estado === "terminado_incidencia" ? ' <span style="background:#ffedd5;color:#9a3412;border-radius:10px;padding:1px 7px;font-size:11px;font-weight:700;">⚠ terminado con incidencia</span>' : ""}</td>
+        <td><a href="pedidos.html?anyo=${l.anyo}&orden=${l.orden}" target="_blank" style="color:var(--primary);font-weight:600;">${l.anyo}/${l.orden}</a> <span class="meta">línea ${l.linea}</span>${l.reserva ? ' <span style="background:#cffafe;color:#155e75;border-radius:10px;padding:1px 7px;font-size:11px;font-weight:700;" title="Reserva de fecha sin mercancía: entra en la siguiente factura, sin mirar el periodo">📅 RESERVA DE FECHA</span>' : ""}${l.estado === "incidencia" ?' <span style="background:#fee2e2;color:#991b1b;border-radius:10px;padding:1px 7px;font-size:11px;font-weight:700;">⚠ INCIDENCIA (sin terminar)</span>' : l.estado === "terminado_incidencia" ? ' <span style="background:#ffedd5;color:#9a3412;border-radius:10px;padding:1px 7px;font-size:11px;font-weight:700;">⚠ terminado con incidencia</span>' : ""}</td>
         <td>${esc(l.num_pedido)}</td><td>${esc(l.nombre_cli)}</td><td>${fechaES(l.fecha_montaje)}</td><td>${esc(l.descripcion)}</td>
         <td style="text-align:right;font-weight:600;">${euros(l.importe)}</td></tr>`; });
   });
