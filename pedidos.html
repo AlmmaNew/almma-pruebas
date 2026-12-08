@@ -2273,7 +2273,8 @@ function pintarE2448(formulario) {
       c.innerHTML = h + '<p class="meta" style="margin:0 0 8px;">Para mercancía de exposición, que ya está en el almacén o que llega en breve. El plazo (solo días laborables) empieza cuando le confirmamos el servicio a la tienda, después de que ella acepte la condición, sobre los servicios de la orden' + (serviciosE2448() ? ' (ahora ' + eurE(serviciosE2448()) + ')' : '') + ': ' +
           '<b>en 24 h</b>, ' + condTxtE2448(24) + (serviciosE2448() ? ' → ' + eurE(recargoE2448(serviciosE2448(), condDeE2448(24).pct, condDeE2448(24).minimo)) : '') +
           '; <b>en 48 h</b>, ' + condTxtE2448(48) + (serviciosE2448() ? ' → ' + eurE(recargoE2448(serviciosE2448(), condDeE2448(48).pct, condDeE2448(48).minimo)) : '') + '.</p>' +
-        '<div style="display:flex;flex-wrap:wrap;gap:8px;"><button class="secondary" onclick="pintarE2448(true)">🚚 Proponer entrega urgente (24 h o 48 h)</button>' +
+        (serviciosE2448() > 0 ? '' : '<div class="e2448-pend gris" style="margin:0 0 8px">⚠ <b>Esta orden no tiene importe de venta</b>: pon primero el importe en las líneas de importes. Sin él no se puede ofrecer la entrega urgente.</div>') +
+        '<div style="display:flex;flex-wrap:wrap;gap:8px;">' + (serviciosE2448() > 0 ? '<button class="secondary" onclick="pintarE2448(true)">🚚 Proponer entrega urgente (24 h o 48 h)</button>' : '') +
         (sePuedeSeparar ? '<button class="secondary" onclick="pintarE2448(\'separar\')" title="Si la tienda quiere ya lo que está en el almacén y el resto del pedido va a tardar">✂ Separar líneas a una orden nueva urgente</button>' : "") + '</div>';
       return;
     }
@@ -2297,7 +2298,7 @@ function pintarE2448(formulario) {
       '<div class="campo" style="grid-column:1/-1;"><label>Notas' + (formulario === "responder" ? " (internas, la tienda no las ve)" : "") + '</label><input id="e2448_notas" placeholder="Opcional"></div>' +
       (formulario === "responder" ? '<div class="campo" style="grid-column:1/-1;"><label>Mensaje para la tienda (opcional, lo ve en su pantalla)</label><input id="e2448_msg_tienda" placeholder="Por ejemplo: lo podemos llevar el jueves por la mañana"></div>' : "") + '</div>' +
       '<div style="display:flex;gap:8px;margin-top:8px;">' + (separar ? '<button onclick="separarE2448()">✂ Separar y crear la orden nueva</button>'
-        : formulario === "responder" ? '<button onclick="responderSolicitudE2448(true)">✅ Responder SÍ a la tienda con esta condición</button>'
+        : formulario === "responder" ? '<button onclick="responderSolicitudE2448(true)">✅ Responder SÍ y confirmar la entrega</button>'
         : '<button onclick="guardarPropuestaE2448()">💾 Guardar propuesta</button>') +
       '<button class="secondary" onclick="pintarE2448()">Cancelar</button></div>';
     const plz = v.plazo_horas || (e && e.plazo_horas) || 48;
@@ -2306,6 +2307,10 @@ function pintarE2448(formulario) {
     document.getElementById("e2448_min").value = v.tipo_precio === "recargo" && v.minimo != null ? Number(v.minimo) : condDeE2448(plz).minimo;
     document.getElementById("e2448_merc").value = v.mercancia || "";
     document.getElementById("e2448_notas").value = v.notas || "";
+    if (formulario === "responder") {   // SQL 177 (Arturo): el «Sí» va con el plazo que pidió la tienda y la condición de su tarifa, que ya aceptó
+      ["e2448_plazo", "e2448_pct", "e2448_min"].forEach(id => document.getElementById(id).disabled = true);
+      document.getElementById("e2448_pct").value = condDeE2448(plz).pct; document.getElementById("e2448_min").value = condDeE2448(plz).minimo;
+    }
     recalcE2448(separar);
     return;
   }
@@ -2365,7 +2370,8 @@ function pintarSolicitudE2448() {
       (e.solicitada_nota ? '<div style="margin-top:4px">«' + escMont(e.solicitada_nota) + '»</div>' : "") +
       '<div class="meta" style="margin-top:4px">La tienda sabe que tiene un coste adicional (' + condTxtE2448(plz) + ' sobre los servicios de la orden' + (serviciosE2448() ? ': ahora ' + eurE(recargoE2448(serviciosE2448(), cd.pct, cd.minimo)) : '') + '). Mira la carga de estos días y contesta: si dices que sí (puedes cambiar el plazo), ella acepta (o no) la condición desde su pantalla.</div></div>' +
     '<div id="e2448_carga" class="e2448-carga"><span class="meta">Mirando la carga de los próximos días…</span></div>' +
-    '<div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:10px;"><button onclick="pintarE2448(\'responder\')">✅ Sí, podemos</button>' +
+    (serviciosE2448() > 0 ? '' : '<div class="e2448-pend gris" style="margin-top:8px">⚠ <b>Esta orden no tiene importe de venta</b>: pon primero el importe en las líneas de importes para poder responder que sí.</div>') +
+    '<div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:10px;">' + (serviciosE2448() > 0 ? '<button onclick="pintarE2448(\'responder\')">✅ Sí, podemos</button>' : '') +
     '<button class="secondary" onclick="responderSolicitudE2448(false)">✖ No podemos</button></div>';
   etqE2448(); cargarCargaE2448();
 }
@@ -2407,7 +2413,10 @@ async function responderSolicitudE2448(si) {
     Object.assign(p, { p_texto: document.getElementById("e2448_msg_tienda").value.trim() || null, p_tipo_precio: "recargo",
       p_porcentaje: puedeFinE2448 ? pct : null, p_minimo: puedeFinE2448 ? min : null, p_plazo: plz,
       p_mercancia: document.getElementById("e2448_merc").value || null, p_notas: document.getElementById("e2448_notas").value.trim() || null });
-    if (!confirm("¿Responder SÍ a la tienda: entrega en " + plz + " h con un recargo del " + pctTxt(pct) + " % sobre los servicios de la orden, mínimo " + eurE(min) + " (ahora " + eurE(recargoE2448(serviciosE2448(), pct, min)) + ")?\n\nLe llega un aviso y lo acepta (o no) desde su pantalla. El plazo empieza cuando tú lo confirmes después.")) return;
+    // SQL 177 (Arturo, 08-12-2026): la tienda ya aceptó la condición al pedirla → el «Sí» la CONFIRMA en el acto
+    // (línea del recargo y plazo en marcha) y a la tienda solo le llega el aviso de que está aceptada.
+    if (!confirm("¿Responder SÍ a la tienda: entrega en " + plz + " h (el plazo que pidió) con un recargo del " + pctTxt(pct) + " % sobre los servicios de la orden, mínimo " + eurE(min) + " (ahora " + eurE(recargoE2448(serviciosE2448(), pct, min)) + ")?\n\n" +
+      "La tienda ya aceptó la condición al pedirla: queda CONFIRMADA ya, se añade la línea del recargo a la orden, empieza el plazo y la tienda recibe el aviso de que está aceptada.\nSi no podéis en ese plazo, responde NO.")) return;
   } else {
     const t = prompt("Responder NO a la tienda. ¿Por qué? (lo verá la tienda)", "Ahora mismo tenemos la agenda completa");
     if (t === null) return; p.p_texto = t.trim() || null;
@@ -2415,6 +2424,7 @@ async function responderSolicitudE2448(si) {
   const { data, error } = await client.rpc("responder_solicitud_24_48", p);
   if (error) { alert("No se ha podido responder: " + error.message); return; }
   e2448 = data; pintarE2448(); etqE2448(); cargarLlamadas(); cargarAvisoE2448();
+  if (data && data.estado === "confirmada") { cargarLineas(); cargarReserva(pedidoActivo, aperturaPanel); }   // SQL 176: ya lleva la línea del recargo; 178: ya no se puede reservar fecha
 }
 function haceE(v) {
   const m = Math.max(0, Math.round((Date.now() - new Date(v)) / 6e4));
@@ -2577,19 +2587,21 @@ async function aceptarE2448() {
   e2448 = data; pintarE2448(); cargarLlamadas(); cargarAvisoE2448();
 }
 async function confirmarE2448() {
-  if (!confirm("¿Confirmar a la tienda la entrega 24h–48h?\n\nEmpieza el plazo AHORA: hay que entregar en 48 h laborables como mucho (no cuentan fines de semana ni festivos).\n" + (e2448.tipo_precio === "recargo"
-    ? "Se añade a la orden la línea «RECARGO ENTREGA 24-48H (" + pctTxt(e2448.porcentaje) + " %)»: " + eurE(recargoE2448(serviciosE2448(), Number(e2448.porcentaje))) + " sobre " + eurE(serviciosE2448()) + " de servicios. Si después cambian los servicios, se recalcula sola."
+  if (e2448.tipo_precio === "recargo" && !(serviciosE2448() > 0)) { alert("Esta orden no tiene importe de venta: pon primero el importe en las líneas de importes antes de confirmar la entrega urgente."); return; }
+  const plzC = e2448.plazo_horas || 48;
+  if (!confirm("¿Confirmar a la tienda la entrega en " + plzC + " horas?\n\nEmpieza el plazo AHORA: hay que entregar en " + plzC + " h laborables como mucho (no cuentan fines de semana ni festivos).\n" + (e2448.tipo_precio === "recargo"
+    ? "Se añade a la orden la línea del recargo: " + eurE(recargoE2448(serviciosE2448(), Number(e2448.porcentaje), Number(e2448.minimo || 0))) + " sobre " + eurE(serviciosE2448()) + " de servicios. Si después cambian los servicios, se recalcula sola."
     : "Se añade a la orden la línea «SERVICIO ENTREGA 24-48H» de " + eurE(e2448.importe) + "."))) return;
   const { data, error } = await client.rpc("confirmar_entrega_24_48", { p_anyo: pedidoActivo.anyo, p_orden: pedidoActivo.orden });
   if (error) { alert("No se ha podido confirmar: " + error.message); return; }
-  e2448 = data; pintarE2448(); cargarLineas(); cargarLlamadas(); cargarAvisoE2448();
+  e2448 = data; pintarE2448(); cargarLineas(); cargarLlamadas(); cargarAvisoE2448(); cargarReserva(pedidoActivo, aperturaPanel);
 }
 async function cancelarE2448(rechazada) {
   const motivo = prompt(rechazada ? "La tienda no acepta la condición. ¿Algún comentario? (opcional)" : "¿Anular la entrega 24h–48h?" + (e2448.estado === "confirmada" ? (e2448.tipo_precio === "recargo" ? " Se quitará el recargo de la orden." : " Se quitará la línea «SERVICIO ENTREGA 24-48H» de la orden.") : "") + "\nMotivo (opcional):", "");
   if (motivo === null) return;
   const { data, error } = await client.rpc("cancelar_entrega_24_48", { p_anyo: pedidoActivo.anyo, p_orden: pedidoActivo.orden, p_motivo: motivo, p_rechazada: !!rechazada });
   if (error) { alert("No se ha podido anular: " + error.message); return; }
-  e2448 = data; pintarE2448(); cargarLineas(); cargarLlamadas(); cargarAvisoE2448();
+  e2448 = data; pintarE2448(); cargarLineas(); cargarLlamadas(); cargarAvisoE2448(); cargarReserva(pedidoActivo, aperturaPanel);
 }
 /* Aviso encima de los filtros: entregas 24h–48h en marcha (solicitudes de las tiendas, propuestas sin respuesta, aceptadas sin confirmar y confirmadas sin montar). */
 async function cargarAvisoE2448() {
@@ -3060,6 +3072,9 @@ async function cargarLineas() {
   window._albPorLinea = albPorLinea;
 
   window._lineasOrden = lineas || [];
+  // el recuadro de la entrega urgente depende del importe de las líneas (SQL 175): repintarlo si no hay un formulario abierto
+  if (typeof e2448Orden !== "undefined" && e2448Orden && pedidoActivo && e2448Orden.anyo === pedidoActivo.anyo && e2448Orden.orden === pedidoActivo.orden
+      && document.getElementById("e2448_cuerpo") && !document.getElementById("e2448_plazo")) pintarE2448();
   const tbody = document.getElementById("tabla_lineas");
   tbody.innerHTML = "<tr><th></th><th>Tipo</th><th>Artículo</th><th>Cant.</th><th>Importe</th><th>%</th><th>A cobrar</th><th>Ubicación</th><th>Bultos</th><th>Peso kg</th><th>Albarán prov.</th><th>Recibido</th><th></th></tr>" +
     (lineas || []).map(l => {
