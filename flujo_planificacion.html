@@ -1,0 +1,174 @@
+<!doctype html><html lang="es"><head><meta charset="utf-8"><title>ALMMA - Planificación de montajes</title><meta name="viewport" content="width=device-width,initial-scale=1">
+<!-- Diagrama de la planificación de montajes y la cita con el cliente (09-12-2026, petición de Arturo). Página fija, sin base de datos. -->
+<link rel="stylesheet" href="flujos.css"><script src="volver.js" defer></script>
+</head><body><main>
+<p class="barra noprint"><a href="inicio.html">&larr; Volver al inicio</a> · <a href="flujos.html">🗺 Mapa de diagramas</a> · <a href="ayuda.html">❓ Ayuda</a> · <a href="#" onclick="window.print();return false">🖨 Imprimir / guardar PDF</a></p>
+<h1>📍 Planificación de montajes</h1>
+<p class="intro">Desde que la mercancía está en el almacén hasta el día del montaje: cómo se elige día y equipo, cómo se cita al cliente y qué pasa si dice que no, cambia o hay que anular. A la derecha, cómo queda <b>la orden</b>.</p>
+
+<div class="cinta">
+  <h3>Estados de la cita</h3>
+  <div class="linea">
+    <span class="mer m1">📋 Sin agendar</span><span class="f">→</span>
+    <span class="mer m2">✏️ Propuesta</span><span class="f">→</span>
+    <span class="mer m3">📲 Avisada</span><span class="f">→</span>
+    <span class="mer m5">✅ Confirmada</span><span class="f">→</span>
+    <span class="mer m8">🔧 Montada</span>
+  </div>
+  <div class="lados">Y además: <span class="mer m7">📆 No le va bien</span> <span class="mer m6">✖ Anulada</span> <span class="mer m4">⚡ Urgente</span></div>
+</div>
+
+<!-- 1 -->
+<div class="paso" style="--m:#475569">
+  <div class="num">1</div>
+  <div class="caja">
+    <span class="quien q-oficina">🏢 Oficina</span>
+    <h2><span class="mer m1">📋 Sin agendar</span></h2>
+    <p>En <b>Planificar montajes</b>, a la izquierda, salen las órdenes <b>con toda la mercancía recibida</b> y sin montaje, agrupadas por <b>comarca y población</b> (Valencia capital en 5 zonas: Centro, Norte, Este, Sur y Oeste). También las <b>incidencias</b> con todo recibido.</p>
+    <ul>
+      <li>Arriba, aparte: <b>⚡ Urgentes</b> y <b>🚚 Entregas 24h–48h</b> (salen aunque falte mercancía).</li>
+      <li><b>🗺 Minimapa</b> y <b>Mapa de zonas</b> para ver dónde cae cada una; «¿En qué zona está?» busca por código postal, población o calle.</li>
+      <li>Lo que nunca se va a montar: <b>🚫 Sacar de la lista</b> (no toca la orden; se puede devolver).</li>
+    </ul>
+    <div class="pantallas"><a href="planificar.html">📍 Planificar montajes</a></div>
+  </div>
+  <div class="resul"><small>La orden</small><span class="est e-total">Recepcionada</span></div>
+</div>
+<div class="flecha"><div>▼</div></div>
+
+<!-- 2 -->
+<div class="paso" style="--m:#a16207">
+  <div class="num">2</div>
+  <div class="caja">
+    <span class="quien q-oficina">🏢 Oficina</span>
+    <h2><span class="mer m2">✏️ Propuesta</span>: se elige día, franja y equipo</h2>
+    <p>A la derecha está la tabla <b>día → equipo → zona</b> con lo que ya tiene cada equipo. Para cada orden se ve <b>cuánto tarda</b> (suma de sus artículos, o un tiempo total puesto a mano ✋) y la página avisa si el día queda <b>completo</b> (amarillo) o con <b>sobrecarga</b> (rojo).</p>
+    <ul>
+      <li><b>Una a una</b>: proponer día, franja y equipo.</li>
+      <li><b>🧭 Lista de ruta</b> desde el mapa: se juntan varias, se ordenan por cercanía y se proponen todas.</li>
+      <li><b>🗓 Propuesta de rutas</b>: la app reparte sola por zonas: <b>muy grandes</b> todo el día, <b>grandes</b> por la mañana, <b>repartos</b> por la tarde, con los km por carretera. Se retoca (mover, cambiar de equipo, añadir) y se proponen las marcadas.</li>
+      <li>No se proponen días <b>festivos</b> ni con montadores <b>de vacaciones</b> (avisa si se fuerza).</li>
+    </ul>
+    <p>La propuesta <b>todavía no cambia la orden</b>: no tiene fecha hasta que se confirme.</p>
+    <div class="pantallas"><a href="planificar.html">📍 Planificar montajes</a><a href="ausencias.html">🏖 Ausencias y festivos</a></div>
+  </div>
+  <div class="resul"><small>La orden</small><span class="est e-total">Sin cambios</span></div>
+</div>
+<div class="flecha"><div>▼</div></div>
+
+<!-- 3 -->
+<div class="paso" style="--m:#c2410c">
+  <div class="num">3</div>
+  <div class="caja">
+    <span class="quien q-oficina">🏢 Oficina</span>
+    <h2><span class="mer m3">📲 Avisada</span>: WhatsApp al cliente</h2>
+    <p>En la pestaña <b>Avisar y confirmar</b>, cada propuesta tiene su botón de WhatsApp: el mensaje sale escrito con el día, la franja, la tienda y un <b>enlace</b> para que el cliente conteste. Se envía <b>uno a uno</b> o con <b>📲 Avisar las marcadas</b> (abre uno detrás de otro). Queda apuntado en Llamadas.</p>
+    <div class="pantallas"><a href="planificar.html">📍 Avisar y confirmar</a></div>
+  </div>
+  <div class="resul"><small>La orden</small><span class="est e-total">Sin cambios</span></div>
+</div>
+<div class="flecha"><div>▼</div></div>
+
+<!-- 4 -->
+<div class="paso" style="--m:#db2777">
+  <div class="num">4</div>
+  <div class="caja">
+    <span class="quien q-cliente">🙋 Cliente final</span><span class="quien q-oficina">🏢 Oficina</span>
+    <h2>El cliente contesta en el enlace</h2>
+    <div class="cadena"><span class="p">✅ «Sí, me va bien»</span><span class="f">→ se confirma sola (paso 5)</span></div>
+    <div class="cadena"><span class="p">📆 «No me va bien»</span><span class="f">→ dice qué días y si mañana o tarde → la oficina propone otra (vuelve al paso 2)</span></div>
+    <div class="cadena"><span class="p">💬 «Avisar de algo»</span><span class="f">→ nota para la oficina (ascensor, aparcar…); no cambia el sí o el no</span></div>
+    <ul>
+      <li>Las respuestas salen en <b>🔔 respuestas nuevas</b> (tarjeta morada) en Planificar y en <b>📞 Contacto con clientes</b>.</li>
+      <li>Si el cliente contesta por teléfono, la oficina pulsa <b>✅ Confirmar</b> o <b>✖ No le va bien</b> ella misma.</li>
+      <li>La <b>🗓 Propuesta de rutas</b> respeta lo que pidió («🙋 Pidió: martes por la tarde»).</li>
+    </ul>
+    <div class="pantallas"><a href="contactos.html">📞 Contacto con clientes</a><a href="cita.html?demo=1">👀 Ver la página del cliente (prueba)</a></div>
+  </div>
+  <div class="resul"><small>La orden</small><span class="est e-total">Sin cambios</span></div>
+</div>
+<div class="flecha"><div>▼</div></div>
+
+<!-- 5 -->
+<div class="paso" style="--m:#15803d">
+  <div class="num">5</div>
+  <div class="caja">
+    <span class="quien q-oficina">🏢 Oficina</span><span class="quien q-cliente">🙋 Cliente final</span>
+    <h2><span class="mer m5">✅ Confirmada</span></h2>
+    <p>Al confirmarse, la orden recibe <b>fecha prevista, franja</b> (p. ej. «16:00-18:00») y <b>montadores</b>. La oficina le manda el <b>📲 WhatsApp de confirmación</b> (con dirección y lo que el cliente pidió tener en cuenta).</p>
+    <ul>
+      <li>Desde ahora la <b>tienda</b> y el <b>montador</b> ven la cita (antes, no).</li>
+      <li>El cliente <b>ya no puede cambiar la fecha</b> desde el enlace: tiene que llamar a la oficina.</li>
+    </ul>
+    <div class="pantallas"><a href="planificar.html">📍 Planificar</a><a href="pedidos.html">📋 Órdenes</a></div>
+  </div>
+  <div class="resul"><small>La orden</small><span class="est e-agendado">Agendada</span></div>
+</div>
+<div class="flecha"><div>▼</div></div>
+
+<!-- 6 -->
+<div class="paso" style="--m:#1d4ed8">
+  <div class="num">6</div>
+  <div class="caja">
+    <span class="quien q-oficina">🏢 Oficina</span>
+    <h2>🔔 El día antes: recordatorio y hoja de ruta</h2>
+    <ul>
+      <li><b>🔔 Recordatorios de mañana</b>: WhatsApp a cada cliente del día siguiente laborable, uno tras otro (sin móvil: llamar y anotarlo). Desde las <b>17:00</b>, si faltan, el botón de Planificar sale en rojo en el Inicio.</li>
+      <li><b>Rutas</b>: camión de cada equipo y <b>hoja de ruta</b> en PDF (orden de paradas, bultos, peso, cuadro de observaciones). Sale también en DeCA.</li>
+    </ul>
+    <div class="pantallas"><a href="planificar.html?vista=rec">🔔 Recordatorios</a><a href="rutas.html">🗺️ Rutas</a><a href="deca.html">🛠️ DeCA</a></div>
+  </div>
+  <div class="resul"><small>La orden</small><span class="est e-agendado">Agendada</span></div>
+</div>
+<div class="flecha"><div>▼</div></div>
+
+<!-- 7 -->
+<div class="paso" style="--m:#0f766e">
+  <div class="num">7</div>
+  <div class="caja">
+    <span class="quien q-montador">🔧 Montador</span><span class="quien q-cliente">🙋 Cliente final</span>
+    <h2><span class="mer m8">🔧 Montada</span></h2>
+    <p>El montador hace el montaje desde <b>Mi día</b>, sube fotos y el cliente firma. La firma pone la <b>fecha y hora reales</b> del montaje. Con esas horas la app <b>aprende cuánto tarda cada artículo</b> y afina los tiempos de las siguientes planificaciones.</p>
+    <div class="pantallas"><a href="mi-dia.html">📱 Mi día</a></div>
+  </div>
+  <div class="resul"><small>La orden</small><span class="est e-completado">Completada</span><small>→ <a href="flujo_facturacion.html">🧾 a facturar</a></small></div>
+</div>
+
+<h2 class="sec">Ramificaciones</h2>
+<div class="rama">
+  <div class="caja" style="--m:#6d28d9">
+    <h2><span class="mer m7">📆 Hay que cambiar el día</span></h2>
+    <p>Si una cita <b>confirmada</b> se cambia, se crea una <b>propuesta nueva</b>; la fecha vieja sigue valiendo hasta que se confirme la nueva.</p>
+    <span class="vuelta">↺ vuelve al paso 2</span>
+  </div>
+  <div class="caja" style="--m:#b91c1c">
+    <h2><span class="mer m6">✖ Anular / devolver a Sin agendar</span></h2>
+    <p>Si la orden ya tenía fecha, la página pregunta: <b>quitarle también la fecha</b> (vuelve a <span class="est e-total">Recepcionada</span>, a «Sin agendar») o <b>mantener la fecha</b> que tenía.</p>
+    <span class="vuelta">↺ vuelve al paso 1</span>
+  </div>
+  <div class="caja" style="--m:#1d4ed8">
+    <h2><span class="mer m4">⚡ Urgente</span></h2>
+    <p>Marcada desde la ficha o desde Planificar. Sale arriba y <b>📅 Buscar día</b> propone el <b>primer día posible</b> con hueco (o día y hora a mano), la mete en la ruta y abre el WhatsApp al cliente.</p>
+    <span class="vuelta">→ salta al paso 3</span>
+  </div>
+  <div class="caja" style="--m:#0369a1">
+    <h2>🚚 Entrega urgente 24 h / 48 h</h2>
+    <p>Servicio con recargo que pide la tienda. Confirmada, sale en su recuadro azul con el <b>plazo</b> (horas laborables que quedan). Si no se puede hacer por causa ajena a ALMMA, se cobran 120 €.</p>
+    <div class="pantallas"><a href="flujo.html">🔀 Ver en el diagrama de la orden</a></div>
+  </div>
+  <div class="caja" style="--m:#7c3aed">
+    <h2>📅 Reserva de fecha sin mercancía</h2>
+    <p>La tienda reserva un día antes de que llegue la mercancía: al aceptarla, la orden queda <span class="est e-agendado">Agendada</span> con su equipo aunque no esté recibida. Si el día antes falta mercancía, se mueve la fecha o se quita (120 €).</p>
+  </div>
+  <div class="caja" style="--m:#dc2626">
+    <h2>⚠️ Incidencias</h2>
+    <p>Una incidencia de <b>servicio</b>, o de <b>mercancía</b> cuando ya se ha recibido, entra en «Sin agendar» como una orden más, marcada «⚠ Incidencia». Al confirmarle la cita sigue en estado <span class="est e-incidencia">Incidencia</span>.</p>
+    <div class="pantallas"><a href="flujo_incidencias.html">⚠️ Diagrama de incidencias</a></div>
+  </div>
+</div>
+
+<nav class="otros noprint">
+  <a href="flujos.html">🗺 Mapa de diagramas</a><a href="flujo.html">🔀 La orden</a><a href="flujo_mercancia.html">📦 Mercancía</a>
+  <a class="aqui" href="flujo_planificacion.html">📍 Planificación</a><a href="flujo_incidencias.html">⚠️ Incidencias</a><a href="flujo_facturacion.html">🧾 Facturación y cobro</a>
+</nav>
+</main><div style="position:fixed;left:0;right:0;bottom:0;z-index:2147483647;background:#ea580c;color:#fff;font:700 12px/1.6 sans-serif;text-align:center;pointer-events:none;opacity:.92">BASE DE PRUEBAS · datos inventados · aquí se puede probar sin miedo</div></body></html>

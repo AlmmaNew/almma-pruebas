@@ -66,7 +66,7 @@ details.mas{margin-top:8px} details.mas summary{cursor:pointer;color:#1e3a8a;fon
 }
 </style><script src="volver.js" defer></script>
 </head><body><main>
-<p class="barra noprint"><a href="inicio.html">&larr; Volver al inicio</a> · <a href="ayuda.html">❓ Ayuda</a> · <a href="#" onclick="window.print();return false">🖨 Imprimir / guardar PDF</a></p>
+<p class="barra noprint"><a href="inicio.html">&larr; Volver al inicio</a> · <a href="flujos.html">🗺 Mapa de diagramas</a> · <a href="flujo_mercancia.html">📦 Camino de la mercancía</a> · <a href="ayuda.html">❓ Ayuda</a> · <a href="#" onclick="window.print();return false">🖨 Imprimir / guardar PDF</a></p>
 <h1>🔀 Diagrama de flujo de una orden</h1>
 <p class="intro">El camino de un pedido en ALMMA, desde que la tienda lo hace hasta que se cobra: <b>quién</b> hace cada paso, <b>en qué pantalla</b> y <b>cómo queda la orden</b> después (con los mismos colores que en Órdenes). Pulsa el nombre de una pantalla para abrirla.</p>
 
@@ -102,7 +102,7 @@ details.mas{margin-top:8px} details.mas summary{cursor:pointer;color:#1e3a8a;fon
     </ul>
     <div class="pantallas"><a href="mis-pedidos.html">➕ Nuevo pedido (tienda)</a><a href="pedidos.html">📋 Órdenes (oficina)</a></div>
     <details class="mas"><summary>Opciones con coste extra que puede pedir la tienda</summary>
-      <div class="desvio" style="--d:#1d4ed8;--db:#eff6ff"><b class="t">🚚 Entrega urgente 24 h / 48 h:</b> la tienda la pide desde la orden; la oficina responde <b>Sí</b> (queda confirmada y se añade la línea del recargo: 24 h = 50 %, mínimo 100 €; 48 h = 30 %, mínimo 60 €) o <b>No</b>. Solo si la orden tiene importe.</div>
+      <div class="desvio" style="--d:#1d4ed8;--db:#eff6ff"><b class="t">🚚 Entrega urgente 24 h / 48 h:</b> la tienda la pide desde la orden; la oficina responde <b>Sí</b> (queda confirmada y se añade la línea del recargo: 24 h = 50 %, mínimo 100 €; 48 h = 30 %, mínimo 60 €) o <b>No</b>. Si la orden no tiene importe, la tienda lo escribe al pedirla y se avisa a la oficina. Si no se puede hacer porque la mercancía no está o por otro motivo ajeno a ALMMA, se cobran solo 120 € en lugar del recargo.</div>
       <div class="desvio" style="--d:#7c3aed;--db:#f5f3ff"><b class="t">📅 Reserva de fecha:</b> la tienda reserva un día aunque no haya llegado la mercancía (20 €). Al aceptarla la oficina, la orden queda <b>Agendada</b>. Anular tarde o que no llegue la mercancía: 120 € más.</div>
     </details>
   </div>
@@ -122,7 +122,7 @@ details.mas{margin-top:8px} details.mas summary{cursor:pointer;color:#1e3a8a;fon
       <li>En <b>Punteo</b> se repasa qué falta por llegar.</li>
       <li>La orden cambia de estado <b>sola</b> según lo recibido.</li>
     </ul>
-    <div class="pantallas"><a href="entrada_albaranes.html">📄 Entrada por albarán</a><a href="recepcion.html">📦 Consulta almacén</a><a href="punteo.html">✅ Punteo</a></div>
+    <div class="pantallas"><a href="entrada_albaranes.html">📄 Entrada por albarán</a><a href="recepcion.html">📦 Consulta almacén</a><a href="punteo.html">✅ Punteo</a><a href="flujo_mercancia.html" style="background:#fff7ed;border-color:#fdba74">📦 Ver el camino de la mercancía paso a paso</a></div>
   </div>
   <div class="resul"><small>Con parte de la mercancía</small><span class="est e-parcial">Recepción parcial</span><small>Con toda la mercancía</small><span class="est e-total">Recepcionada</span></div>
 </div>
@@ -206,6 +206,7 @@ details.mas{margin-top:8px} details.mas summary{cursor:pointer;color:#1e3a8a;fon
   <div class="pantallas"><a href="revisar_ordenes.html">🧹 Revisar órdenes antiguas</a></div></div>
 
 <div class="fin">💬 En cualquier momento, la tienda y la oficina hablan por el <b>chat de la orden</b>, y la <b>🔔 campana</b> avisa de lo nuevo (respuestas de clientes, solicitudes de la tienda, valoraciones bajas…). Para el detalle de cada pantalla, mira la <a href="ayuda.html">❓ Ayuda</a>.</div>
+<p class="noprint" style="margin-top:22px;font-size:14px">Otros diagramas: <a href="flujos.html">🗺 Mapa de diagramas</a> · <a href="flujo.html">🔀 La orden</a> · <a href="flujo_mercancia.html">📦 Mercancía</a> · <a href="flujo_planificacion.html">📍 Planificación</a> · <a href="flujo_incidencias.html">⚠️ Incidencias</a> · <a href="flujo_facturacion.html">🧾 Facturación y cobro</a></p>
 </main>
 <script>
 // Filtro por quién: apaga los pasos en los que no interviene esa persona

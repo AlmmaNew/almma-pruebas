@@ -1,0 +1,217 @@
+<!doctype html><html lang="es"><head><meta charset="utf-8"><title>ALMMA - Camino de la mercancía</title><meta name="viewport" content="width=device-width,initial-scale=1">
+<!-- Diagrama del camino de la mercancía con todos sus estados (09-12-2026, petición de Arturo). Página fija, sin base de datos (como flujo.html y las ayudas). -->
+<style>
+:root{--tienda:#7c3aed;--oficina:#2563eb;--almacen:#ea580c;--montador:#0f766e;--cliente:#db2777;--fabricante:#854d0e;--borde:#e2e4eb;--muted:#6b7280}
+*{box-sizing:border-box}
+body{font-family:-apple-system,Segoe UI,Roboto,Arial,sans-serif;margin:0;background:#f5f6fa;color:#1f2937;line-height:1.45}
+main{max-width:980px;margin:0 auto;padding:22px 18px 60px}
+h1{color:#1e3a8a;margin:6px 0 4px;font-size:24px}
+.intro{color:#374151;margin:0 0 16px}
+.barra{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:0 0 18px} .barra a{color:#1e3a8a}
+.quien{display:inline-block;font-size:12px;font-weight:700;color:#fff;border-radius:999px;padding:2px 9px;margin:0 4px 4px 0;white-space:nowrap}
+.q-tienda{background:var(--tienda)} .q-oficina{background:var(--oficina)} .q-almacen{background:var(--almacen)}
+.q-montador{background:var(--montador)} .q-cliente{background:var(--cliente)} .q-fabricante{background:var(--fabricante)}
+/* estados de la ORDEN (mismos colores que en Órdenes) */
+.est{display:inline-block;font-size:12.5px;font-weight:700;border-radius:6px;padding:3px 9px;border-left:5px solid;white-space:nowrap;color:#1f2937}
+.e-en_proceso{background:#fff;border-color:#94a3b8;border-top:1px solid #e5e7eb;border-right:1px solid #e5e7eb;border-bottom:1px solid #e5e7eb}
+.e-parcial{background:#fef9c3;border-color:#eab308} .e-total{background:#ffedd5;border-color:#f97316}
+.e-agendado{background:#dbeafe;border-color:#2563eb} .e-completado{background:#bbf7d0;border-color:#15803d}
+.e-conincid{background:#bbf7d0;border-color:#dc2626} .e-incidencia{background:#fee2e2;border-color:#dc2626}
+/* estados de la MERCANCÍA (cada línea) */
+.mer{display:inline-flex;align-items:center;gap:5px;font-size:13px;font-weight:700;border-radius:999px;padding:4px 11px;border:2px solid var(--m);background:var(--mb);color:var(--m);white-space:nowrap}
+.m1{--m:#475569;--mb:#f1f5f9} .m2{--m:#a16207;--mb:#fefce8} .m3{--m:#c2410c;--mb:#fff7ed} .m4{--m:#1d4ed8;--mb:#eff6ff}
+.m5{--m:#15803d;--mb:#f0fdf4} .m6{--m:#b91c1c;--mb:#fef2f2} .m7{--m:#6d28d9;--mb:#f5f3ff}
+/* cinta de estados arriba */
+.cinta{background:#fff;border:1px solid var(--borde);border-radius:12px;padding:14px;margin:0 0 20px}
+.cinta h3{margin:0 0 10px;font-size:15px;color:#1e3a8a}
+.cinta .linea{display:flex;flex-wrap:wrap;align-items:center;gap:6px}
+.cinta .f{color:#94a3b8;font-weight:800}
+.cinta .lados{margin-top:10px;display:flex;flex-wrap:wrap;gap:6px 14px;font-size:13px;color:var(--muted);align-items:center}
+/* el diagrama */
+.paso{display:grid;grid-template-columns:54px 1fr 200px;gap:14px;align-items:start}
+.num{width:46px;height:46px;border-radius:50%;background:var(--m,#1e3a8a);color:#fff;font-weight:800;font-size:20px;display:flex;align-items:center;justify-content:center;margin-top:10px;box-shadow:0 4px 10px -6px rgba(30,58,138,.6)}
+.caja{background:#fff;border:1px solid var(--borde);border-left:6px solid var(--m,#1e3a8a);border-radius:12px;padding:12px 14px;box-shadow:0 6px 14px -12px rgba(30,41,59,.45)}
+.caja h2{font-size:18px;margin:4px 0 6px;color:#111827}
+.caja p{margin:4px 0} .caja ul{margin:6px 0 4px;padding-left:20px} .caja li{margin:2px 0}
+.pantallas{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.pantallas a{font-size:13px;text-decoration:none;color:#1e3a8a;background:#eef2ff;border:1px solid #c7d2fe;border-radius:8px;padding:4px 9px}
+.pantallas a:hover{background:#e0e7ff}
+.resul{margin-top:12px;display:flex;flex-direction:column;gap:6px;align-items:flex-start}
+.resul small{color:var(--muted);font-size:12px}
+.flecha{display:grid;grid-template-columns:54px 1fr 200px;gap:14px}
+.flecha div{width:46px;text-align:center;color:#94a3b8;font-size:26px;line-height:34px}
+.flecha div::before{content:"";display:block;width:3px;height:14px;background:#cbd5e1;margin:0 auto -6px}
+.desvio{margin-top:10px;border:2px dashed var(--d,#dc2626);background:var(--db,#fff7f7);border-radius:10px;padding:8px 11px;font-size:14px}
+.desvio b.t{color:var(--d,#b91c1c)}
+details.mas{margin-top:8px} details.mas summary{cursor:pointer;color:#1e3a8a;font-size:14px;font-weight:600}
+h2.sec{color:#1e3a8a;font-size:19px;margin:30px 0 12px;border-bottom:2px solid #c7d2fe;padding-bottom:4px}
+.rama{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:14px}
+.rama .caja h2{font-size:16px}
+.vuelta{display:inline-block;margin-top:6px;font-size:13px;font-weight:700;color:#1e3a8a;background:#eef2ff;border-radius:6px;padding:2px 8px}
+.tabla{width:100%;border-collapse:collapse;background:#fff;border:1px solid var(--borde);border-radius:12px;overflow:hidden;font-size:14px}
+.tabla th,.tabla td{border-bottom:1px solid var(--borde);padding:8px 10px;text-align:left;vertical-align:top} .tabla th{background:#f1f5f9;color:#1e3a8a}
+.fin{margin-top:22px;background:#ecfdf5;border-left:4px solid #059669;padding:10px 14px;border-radius:8px}
+@media (max-width:720px){
+  .paso,.flecha{grid-template-columns:40px 1fr}
+  .num{width:36px;height:36px;font-size:16px} .flecha div{width:36px}
+  .resul{grid-column:2;margin-top:0;flex-direction:row;flex-wrap:wrap;align-items:center}
+  .flecha div:last-child{display:none}
+  .tabla{font-size:13px}
+}
+@media print{ body{background:#fff} .noprint{display:none!important} main{padding:0} .paso,.rama .caja{break-inside:avoid} }
+</style><script src="volver.js" defer></script>
+</head><body><main>
+<p class="barra noprint"><a href="inicio.html">&larr; Volver al inicio</a> · <a href="flujos.html">🗺 Mapa de diagramas</a> · <a href="flujo.html">🔀 Diagrama de la orden</a> · <a href="ayuda.html">❓ Ayuda</a> · <a href="#" onclick="window.print();return false">🖨 Imprimir / guardar PDF</a></p>
+<h1>📦 Camino de la mercancía</h1>
+<p class="intro">Lo que le pasa a cada artículo desde que la tienda lo pide al fabricante hasta que queda montado en casa del cliente, y también cuando hay que reponerlo o devolverlo. Cada <b>línea de mercancía</b> de la orden va por su cuenta: una orden puede tener unas líneas recibidas y otras sin llegar. A la derecha de cada paso, cómo queda <b>la orden</b> (mismos colores que en Órdenes).</p>
+
+<div class="cinta">
+  <h3>Estados de la mercancía (cada línea)</h3>
+  <div class="linea">
+    <span class="mer m1">⏳ Pedida, sin llegar</span><span class="f">→</span>
+    <span class="mer m2">📄 Albarán por confirmar</span><span class="f">→</span>
+    <span class="mer m3">✅ Recibida en el almacén</span><span class="f">→</span>
+    <span class="mer m4">🚚 En ruta</span><span class="f">→</span>
+    <span class="mer m5">🏠 En casa del cliente</span>
+  </div>
+  <div class="lados">Y si algo sale mal: <span class="mer m6">🔁 Por reponer (incidencia)</span> <span class="mer m7">↩️ En el almacén de cambios</span></div>
+</div>
+
+<!-- 1 -->
+<div class="paso" style="--m:#475569">
+  <div class="num">1</div>
+  <div class="caja">
+    <span class="quien q-tienda">🏬 Tienda</span><span class="quien q-fabricante">🏭 Fabricante</span>
+    <h2><span class="mer m1">⏳ Pedida, sin llegar</span></h2>
+    <p>La tienda hace el pedido en ALMMA con sus artículos y lo pide al fabricante. Cada artículo es una <b>línea de mercancía</b> de la orden, todavía <b>sin recibir</b>.</p>
+    <ul>
+      <li>En <b>Punteo</b> se ve, línea a línea, qué falta por llegar y de qué fabricante (para reclamarlo).</li>
+      <li>Al registrar un albarán, abajo sale «<b>En la orden pero no en este albarán</b>»: lo que aún falta de ese fabricante.</li>
+    </ul>
+    <div class="pantallas"><a href="punteo.html">✅ Punteo</a><a href="pedidos.html">📋 Órdenes</a></div>
+  </div>
+  <div class="resul"><small>La orden</small><span class="est e-en_proceso">En proceso</span></div>
+</div>
+<div class="flecha"><div>▼</div></div>
+
+<!-- 2 -->
+<div class="paso" style="--m:#a16207">
+  <div class="num">2</div>
+  <div class="caja">
+    <span class="quien q-fabricante">🏭 Fabricante</span><span class="quien q-almacen">📦 Almacén</span>
+    <h2><span class="mer m2">📄 Albarán por confirmar</span></h2>
+    <p>Llega el camión. El almacén cuenta los bultos y hace <b>foto al albarán</b> en <b>Entrada por albarán</b>. La app lo lee y propone a qué orden y a qué línea va cada cosa. Mientras nadie lo confirma, la mercancía <b>sigue sin estar recibida</b>.</p>
+    <ul>
+      <li><b>Dejar para después</b>: se queda en «Albaranes por confirmar».</li>
+      <li><b>Descartar lectura</b>: sale de la lista (se puede recuperar en 🗑 Ver descartados).</li>
+    </ul>
+    <details class="mas"><summary>Casos especiales al casar el albarán</summary>
+      <ul>
+        <li><b>Trae algo que no estaba en el pedido</b> → «➕ Añadir como línea nueva».</li>
+        <li><b>Un mueble en varias piezas o cajas</b> (sofá en módulos, composición de comedor) → varias líneas del albarán a <b>una sola</b> línea de la orden; los bultos se suman.</li>
+        <li><b>Portes, bolsas de herrajes…</b> → «No va a ninguna».</li>
+        <li><b>Un albarán con mercancía de varios clientes</b> → «repartir las líneas», cada una a su orden.</li>
+        <li><b>No hay orden</b> → «➕ Orden nueva».</li>
+        <li><b>Es para una orden ya montada</b> (reposición) → «⚠ Crear incidencia de esta orden» (ver más abajo, 🔁 Por reponer).</li>
+      </ul>
+    </details>
+    <div class="pantallas"><a href="entrada_albaranes.html">📄 Entrada por albarán</a></div>
+  </div>
+  <div class="resul"><small>La orden</small><span class="est e-en_proceso">Sin cambios</span></div>
+</div>
+<div class="flecha"><div>▼</div></div>
+
+<!-- 3 -->
+<div class="paso" style="--m:#c2410c">
+  <div class="num">3</div>
+  <div class="caja">
+    <span class="quien q-almacen">📦 Almacén</span>
+    <h2><span class="mer m3">✅ Recibida en el almacén</span></h2>
+    <p>Al pulsar <b>✔ Todo correcto: registrar entrada</b> (o «Marcar recibida» en <b>Consulta almacén</b> si no hay albarán), la línea queda <b>recibida</b> con su fecha, <b>bultos</b>, <b>albarán</b> y <b>ubicación</b> en la nave (estantería, carro, altillo…). La orden cambia de estado <b>sola</b>.</p>
+    <ul>
+      <li>La tienda lo ve en su pestaña <b>Recibidos</b> y la campana 🔔 le avisa.</li>
+      <li>En <b>Consulta almacén → Albaranes por tienda</b> se le pueden mandar los albaranes en PDF.</li>
+      <li>Las líneas de <b>servicios</b> (montaje, portes…) no son mercancía: cuentan siempre como recibidas.</li>
+    </ul>
+    <div class="pantallas"><a href="entrada_albaranes.html">📄 Entrada por albarán</a><a href="recepcion.html">📦 Consulta almacén</a></div>
+  </div>
+  <div class="resul"><small>Si falta alguna línea</small><span class="est e-parcial">Recepción parcial</span><small>Con todas las líneas</small><span class="est e-total">Recepcionada</span><small>→ sale en 📍 Planificar</small></div>
+</div>
+<div class="flecha"><div>▼</div></div>
+
+<!-- 4 -->
+<div class="paso" style="--m:#1d4ed8">
+  <div class="num">4</div>
+  <div class="caja">
+    <span class="quien q-oficina">🏢 Oficina</span><span class="quien q-almacen">📦 Almacén</span><span class="quien q-montador">🔧 Montador</span>
+    <h2><span class="mer m4">🚚 En ruta</span></h2>
+    <p>Con la cita confirmada, la oficina prepara el día en <b>Rutas</b>: la <b>hoja de ruta</b> dice, por orden, qué artículos, cuántos <b>bultos</b> (en rojo) y el <b>peso total</b> del camión. El almacén carga el camión desde la ubicación de cada línea. El <b>albarán de salida</b> acompaña la entrega.</p>
+    <div class="pantallas"><a href="rutas.html">🗺️ Rutas</a><a href="planificar.html">📍 Planificar</a></div>
+  </div>
+  <div class="resul"><small>La orden</small><span class="est e-agendado">Agendada</span></div>
+</div>
+<div class="flecha"><div>▼</div></div>
+
+<!-- 5 -->
+<div class="paso" style="--m:#15803d">
+  <div class="num">5</div>
+  <div class="caja">
+    <span class="quien q-montador">🔧 Montador</span><span class="quien q-cliente">🙋 Cliente final</span>
+    <h2><span class="mer m5">🏠 En casa del cliente</span></h2>
+    <p>El montador entrega y monta, hace <b>fotos</b> y el cliente <b>firma</b> en <b>Mi día</b>. La firma pone la fecha de montaje: la mercancía ya no está en la nave.</p>
+    <ul><li>El albarán de entrega con la firma queda en la orden (y va con la factura si se pide «PDF con albaranes»).</li></ul>
+    <div class="pantallas"><a href="mi-dia.html">📱 Mi día</a><a href="galeria.html">📷 Galería de fotos</a></div>
+  </div>
+  <div class="resul"><small>La orden</small><span class="est e-completado">Completada</span></div>
+</div>
+
+<h2 class="sec">Cuando algo sale mal</h2>
+<div class="rama">
+  <div class="caja" style="--m:#b91c1c">
+    <span class="quien q-tienda">🏬 Tienda</span><span class="quien q-oficina">🏢 Oficina</span><span class="quien q-almacen">📦 Almacén</span>
+    <h2><span class="mer m6">🔁 Por reponer (incidencia)</span></h2>
+    <p>Algo llega roto, falta una pieza o hay que volver a casa del cliente. Se abre una <b>orden de incidencia</b> enlazada a la original (desde la ficha, desde la pantalla de la tienda o al registrar el albarán de la reposición).</p>
+    <ul>
+      <li><b>📦 Mercancía pendiente de recibir</b>: las líneas nacen <b>sin recibir</b> → la mercancía <b>vuelve al paso 1</b> hasta que el fabricante la reponga y se registre su albarán.</li>
+      <li><b>🔧 Un servicio a realizar</b>: la mercancía ya está; las líneas nacen <b>recibidas</b> (si ya estaba montada, con la ubicación «En casa del cliente») → va directa a 📍 Planificar.</li>
+      <li>Si la reposición llega por albarán, se puede <b>añadir a la incidencia</b> que ya esté abierta, aunque sea de otro fabricante.</li>
+    </ul>
+    <p>La orden original queda <span class="est e-conincid">⚠ Completada con incidencia</span>; la nueva, <span class="est e-incidencia">Incidencia</span>.</p>
+    <span class="vuelta">↺ vuelve al paso 1 o al 4</span>
+    <div class="pantallas"><a href="incidencias.html">⚠️ Incidencias</a><a href="entrada_albaranes.html">📄 Entrada por albarán</a></div>
+  </div>
+  <div class="caja" style="--m:#6d28d9">
+    <span class="quien q-almacen">📦 Almacén</span><span class="quien q-tienda">🏬 Tienda</span>
+    <h2><span class="mer m7">↩️ En el almacén de cambios</span></h2>
+    <p>Mercancía <b>devuelta</b> o que se <b>cambia</b>. Se apunta en <b>Devoluciones</b> con su fecha, albarán, pedido del fabricante, orden de origen, bultos y peso.</p>
+    <ul>
+      <li><b>➕ Entrada de devolución</b>: entra en el stock de cambios, con su ubicación.</li>
+      <li><b>📦 Stock de cambios</b>: lo que hay ahora (entró, salió, stock).</li>
+      <li><b>Dar salida</b> / <b>➖ Salida manual</b>: sale del almacén (vuelve al fabricante, se entrega…).</li>
+    </ul>
+    <div class="pantallas"><a href="devoluciones.html">↩️ Devoluciones</a></div>
+  </div>
+</div>
+
+<h2 class="sec">Otros caminos</h2>
+<div class="rama">
+  <div class="desvio" style="--d:#1d4ed8;--db:#eff6ff;margin:0"><b class="t">🚚 Entrega urgente 24 h / 48 h:</b> para mercancía de exposición, que ya está en el almacén o que llega en breve. Si solo una parte está, <b>✂ Separar líneas</b> mueve esas líneas (con su recepción y ubicación) a una orden nueva urgente; el resto se queda esperando. Si no se puede hacer porque la mercancía no está, se cobran 120 € en lugar del recargo.</div>
+  <div class="desvio" style="--d:#7c3aed;--db:#f5f3ff;margin:0"><b class="t">📅 Reserva de fecha sin mercancía:</b> la tienda reserva un día antes de que llegue. Si el día laborable anterior la mercancía sigue sin llegar, la oficina lo ve en rojo: se mueve la fecha o se quita y se cobran 120 €.</div>
+  <div class="desvio" style="--d:#6b7280;--db:#f8fafc;margin:0"><b class="t">🧩 Pedido que se completa después:</b> si la tienda manda otro pedido del mismo cliente con la orden abierta, se pueden <b>añadir sus artículos</b> a esa orden (sin recibir). Lo ya recibido no lo puede cambiar la tienda. Si la orden estaba recepcionada, vuelve a <span class="est e-parcial">Recepción parcial</span>.</div>
+</div>
+
+<h2 class="sec">Resumen: estado de la mercancía → estado de la orden</h2>
+<table class="tabla">
+  <tr><th>La mercancía de la orden…</th><th>La orden queda</th></tr>
+  <tr><td>Nada recibido todavía (aunque haya un albarán por confirmar)</td><td><span class="est e-en_proceso">En proceso</span></td></tr>
+  <tr><td>Parte recibida, parte sin llegar</td><td><span class="est e-parcial">Recepción parcial</span></td></tr>
+  <tr><td>Todo recibido en el almacén</td><td><span class="est e-total">Recepcionada</span></td></tr>
+  <tr><td>Recibida y con cita confirmada (en ruta ese día)</td><td><span class="est e-agendado">Agendada</span></td></tr>
+  <tr><td>Entregada y montada (firma del cliente)</td><td><span class="est e-completado">Completada</span></td></tr>
+  <tr><td>Montada, pero luego hubo que reponer o arreglar algo</td><td><span class="est e-conincid">⚠ Completada con incidencia</span> (y una orden nueva <span class="est e-incidencia">Incidencia</span>)</td></tr>
+</table>
+<p style="font-size:13px;color:var(--muted)">Recibir mercancía nunca hace retroceder una orden ya montada o con incidencia: solo sube el estado de las órdenes que esperan mercancía.</p>
+
+<div class="fin">💡 Para seguir una orden concreta, ábrela en <a href="pedidos.html">📋 Órdenes</a>: en la pestaña <b>Líneas</b> se ve cada artículo con su recepción, ubicación y bultos. El camino completo de la orden (cita, montaje, factura) está en el <a href="flujo.html">🔀 Diagrama de la orden</a>.</div>
+<p class="noprint" style="margin-top:22px;font-size:14px">Otros diagramas: <a href="flujos.html">🗺 Mapa de diagramas</a> · <a href="flujo.html">🔀 La orden</a> · <a href="flujo_mercancia.html">📦 Mercancía</a> · <a href="flujo_planificacion.html">📍 Planificación</a> · <a href="flujo_incidencias.html">⚠️ Incidencias</a> · <a href="flujo_facturacion.html">🧾 Facturación y cobro</a></p>
+</main><div style="position:fixed;left:0;right:0;bottom:0;z-index:2147483647;background:#ea580c;color:#fff;font:700 12px/1.6 sans-serif;text-align:center;pointer-events:none;opacity:.92">BASE DE PRUEBAS · datos inventados · aquí se puede probar sin miedo</div></body></html>

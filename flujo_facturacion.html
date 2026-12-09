@@ -1,0 +1,124 @@
+<!doctype html><html lang="es"><head><meta charset="utf-8"><title>ALMMA - Facturación y cobro</title><meta name="viewport" content="width=device-width,initial-scale=1">
+<!-- Diagrama de facturación y cobro (09-12-2026, petición de Arturo). Página fija, sin base de datos. -->
+<link rel="stylesheet" href="flujos.css"><script src="volver.js" defer></script>
+</head><body><main>
+<p class="barra noprint"><a href="inicio.html">&larr; Volver al inicio</a> · <a href="flujos.html">🗺 Mapa de diagramas</a> · <a href="ayuda.html">❓ Ayuda</a> · <a href="#" onclick="window.print();return false">🖨 Imprimir / guardar PDF</a></p>
+<h1>🧾 Facturación y cobro</h1>
+<p class="intro">Desde que una orden queda montada hasta que la tienda paga. Se factura a las <b>tiendas</b>, solo las <b>líneas de importes</b> (montaje, almacén, servicios…), y <b>línea a línea</b>: una orden puede ir en varias facturas.</p>
+
+<div class="cinta">
+  <h3>Estados de lo que se factura</h3>
+  <div class="linea">
+    <span class="mer m1">⏳ Pendiente de facturar</span><span class="f">→</span>
+    <span class="mer m2">📝 Borrador</span><span class="f">→</span>
+    <span class="mer m4">✅ Contabilizada (con nº)</span><span class="f">→</span>
+    <span class="mer m3">💶 Pendiente de cobro</span><span class="f">→</span>
+    <span class="mer m5">✔ Cobrada</span>
+  </div>
+  <div class="lados">Aparte: <span class="mer m7">📄 Proforma (serie 5)</span> <span class="mer m6">↩ Rectificativa</span></div>
+</div>
+
+<!-- 1 -->
+<div class="paso" style="--m:#475569">
+  <div class="num">1</div>
+  <div class="caja">
+    <span class="quien q-montador">🔧 Montador</span><span class="quien q-factura">🧾 Facturación</span>
+    <h2><span class="mer m1">⏳ Pendiente de facturar</span></h2>
+    <p>Con la firma del cliente la orden queda <b>Completada</b> y sus líneas de importes aparecen en la pestaña <b>Pendientes</b> de Facturación, por tienda. Por defecto se ven los montajes del <b>día</b>; también del mes, del mes anterior, todo lo pendiente o fechas libres.</p>
+    <ul>
+      <li>También salen las órdenes <b>con incidencia</b> o en incidencia (con un aviso).</li>
+      <li>Las <b>reservas de fecha</b> (20 €, o 140 € si se anularon tarde) salen desde el día siguiente, sin mirar el periodo.</li>
+      <li>Ritmo habitual: Tempur, Dimaflex y Menut <b>una vez al mes</b>; el resto, <b>cada semana</b>.</li>
+    </ul>
+    <div class="pantallas"><a href="facturas.html">🧾 Facturación</a></div>
+  </div>
+  <div class="resul"><small>La orden</small><span class="est e-completado">Completada</span><small>Pendiente de facturar</small></div>
+</div>
+<div class="flecha"><div>▼</div></div>
+
+<!-- 2 -->
+<div class="paso" style="--m:#a16207">
+  <div class="num">2</div>
+  <div class="caja">
+    <span class="quien q-factura">🧾 Facturación</span>
+    <h2><span class="mer m2">📝 Borrador</span></h2>
+    <p>Se marcan las líneas, se elige la <b>serie</b> y se pulsa <b>Crear borrador</b>. El borrador <b>no tiene número</b> (la numeración tiene que ir seguida, sin huecos) y sus líneas quedan reservadas: ya no salen en Pendientes. Se puede <b>imprimir</b> (sale con la marca BORRADOR) para revisarlo.</p>
+    <ul>
+      <li><b>Cancelar</b> el borrador: sus líneas vuelven a Pendientes.</li>
+      <li><b>Conceptos propios</b>: factura a una tienda con líneas escritas a mano, sin orden detrás. Sigue el mismo camino.</li>
+    </ul>
+    <div class="pantallas"><a href="facturas.html">🧾 Facturación → Borradores</a></div>
+  </div>
+  <div class="resul"><small>Las líneas</small><span class="mer m2">reservadas</span></div>
+</div>
+<div class="flecha"><div>▼</div></div>
+
+<!-- 3 -->
+<div class="paso" style="--m:#1d4ed8">
+  <div class="num">3</div>
+  <div class="caja">
+    <span class="quien q-factura">🧾 Facturación</span><span class="quien q-tienda">🏬 Tienda</span>
+    <h2><span class="mer m4">✅ Contabilizada</span></h2>
+    <p><b>Contabilizar</b> le da el <b>número definitivo</b> (p. ej. <b>1-2026/118</b>) y la fecha de hoy. Las líneas quedan facturadas; cuando a una orden no le queda nada por facturar, queda <b>✔ Facturada</b> (su nº de factura sale en la ficha).</p>
+    <ul>
+      <li>Se imprime una o varias, una por hoja (a doble cara sin mezclar facturas), o <b>PDF con albaranes</b>: detrás de cada factura, los albaranes firmados de sus órdenes.</li>
+      <li>Lleva un <b>QR</b> para consultarla en internet sin contraseña.</li>
+      <li>El <b>administrador de la tienda</b> la ve en su pestaña <b>Facturas</b>.</li>
+    </ul>
+    <div class="pantallas"><a href="facturas.html">🧾 Facturación → Emitidas</a></div>
+  </div>
+  <div class="resul"><small>La orden</small><span class="est e-completado">Completada · ✔ Facturada</span></div>
+</div>
+<div class="flecha"><div>▼</div></div>
+
+<!-- 4 -->
+<div class="paso" style="--m:#c2410c">
+  <div class="num">4</div>
+  <div class="caja">
+    <span class="quien q-factura">🧾 Arturo y José</span><span class="quien q-tienda">🏬 Tienda</span>
+    <h2><span class="mer m3">💶 Pendiente de cobro</span></h2>
+    <p>En <b>Contabilidad → Pendientes de cobro</b> se ve lo que debe cada cliente. Con <b>📄 PDF para el cliente</b> o <b>🟢 Enviar por WhatsApp</b> se le manda la lista de sus facturas pendientes con el IBAN de cada emisor.</p>
+    <div class="pantallas"><a href="contabilidad.html">📒 Contabilidad</a></div>
+  </div>
+  <div class="resul"><small>Solo con permiso de finanzas</small></div>
+</div>
+<div class="flecha"><div>▼</div></div>
+
+<!-- 5 -->
+<div class="paso" style="--m:#15803d">
+  <div class="num">5</div>
+  <div class="caja">
+    <span class="quien q-factura">🧾 Arturo y José</span>
+    <h2><span class="mer m5">✔ Cobrada</span></h2>
+    <p><b>Registrar cobro</b>: fecha, forma de pago y las facturas que paga. Si un pago cubre varias facturas, se reparte empezando por las más antiguas. Si el pago <b>no cuadra</b>, la página avisa en rojo antes de grabar: si es menos, la última queda pendiente en parte; si es más, el exceso se apunta en la última (queda «cobrada de más»).</p>
+    <div class="pantallas"><a href="contabilidad.html">📒 Contabilidad → Cobros</a></div>
+  </div>
+  <div class="resul"><small>Entra en</small><span class="mer m5">Liquidación, IVA y modelos</span></div>
+</div>
+
+<h2 class="sec">Ramificaciones</h2>
+<div class="rama">
+  <div class="caja" style="--m:#6d28d9">
+    <h2><span class="mer m7">📄 Proforma (serie 5)</span></h2>
+    <p>Sin IVA ni cabecera. <b>No pasa por borrador</b>: se emite directamente, también con conceptos propios. Sí marca las líneas como facturadas. Queda fuera de los modelos de IVA y del libro mayor.</p>
+  </div>
+  <div class="caja" style="--m:#b91c1c">
+    <h2><span class="mer m6">✏️ Una factura emitida está mal</span></h2>
+    <ul>
+      <li><b>Corregir importes</b>: cambia el importe de sus líneas y recalcula base, IVA, retención, total y Contabilidad.</li>
+      <li><b>➕ Añadir líneas</b>: suma líneas (de una orden pendiente o un servicio nuevo).</li>
+      <li><b>Rectificativa</b> (importes en negativo; puede dejar las órdenes otra vez pendientes) o <b>Adicional</b>, enlazadas a la original.</li>
+    </ul>
+    <p style="font-size:13px;color:var(--muted)">Corregir y añadir solo se pueden mientras no esté activo Veri*Factu.</p>
+  </div>
+  <div class="caja" style="--m:#475569">
+    <h2>🏢 A quién va cada factura</h2>
+    <p>Se factura a las tiendas. La <b>serie</b> dice quién emite: 1 y 2 Arturo, 3 José (empresa aparte, con su NIF), 5 proformas. Los datos del emisor salen de cada serie.</p>
+  </div>
+</div>
+
+<nav class="otros noprint">
+  <a href="flujos.html">🗺 Mapa de diagramas</a><a href="flujo.html">🔀 La orden</a><a href="flujo_mercancia.html">📦 Mercancía</a>
+  <a href="flujo_planificacion.html">📍 Planificación</a><a href="flujo_incidencias.html">⚠️ Incidencias</a><a class="aqui" href="flujo_facturacion.html">🧾 Facturación y cobro</a>
+</nav>
+</main><div style="position:fixed;left:0;right:0;bottom:0;z-index:2147483647;background:#ea580c;color:#fff;font:700 12px/1.6 sans-serif;text-align:center;pointer-events:none;opacity:.92">BASE DE PRUEBAS · datos inventados · aquí se puede probar sin miedo</div></body></html>

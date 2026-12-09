@@ -1,0 +1,108 @@
+<!doctype html><html lang="es"><head><meta charset="utf-8"><title>ALMMA - Incidencias</title><meta name="viewport" content="width=device-width,initial-scale=1">
+<!-- Diagrama de las incidencias (09-12-2026, petición de Arturo). Página fija, sin base de datos. -->
+<link rel="stylesheet" href="flujos.css"><script src="volver.js" defer></script>
+</head><body><main>
+<p class="barra noprint"><a href="inicio.html">&larr; Volver al inicio</a> · <a href="flujos.html">🗺 Mapa de diagramas</a> · <a href="ayuda.html">❓ Ayuda</a> · <a href="#" onclick="window.print();return false">🖨 Imprimir / guardar PDF</a></p>
+<h1>⚠️ Incidencias</h1>
+<p class="intro">Qué pasa cuando algo sale mal en un pedido ya montado (o al montarlo): una pieza rota, algo que falta, hay que volver a casa del cliente… Quién puede avisar, cómo se crea la <b>orden de incidencia</b> y por dónde sigue.</p>
+
+<div class="cinta">
+  <h3>Cómo quedan las dos órdenes</h3>
+  <div class="linea">
+    <span class="est e-completado">Completada</span><span class="f">→ se abre una incidencia →</span>
+    <span class="est e-conincid">⚠ Completada con incidencia</span><span class="f">+ orden nueva</span>
+    <span class="est e-incidencia">Incidencia</span><span class="f">→ se monta →</span><span class="est e-completado">Completada</span>
+  </div>
+  <div class="lados">La orden original <b>no cambia de estado</b> ni deja de facturarse: solo queda marcada con ⚠. Las dos quedan enlazadas en <b>🕘 Historial</b> («Viene de» / «Continúa en»).</div>
+</div>
+
+<!-- 1 -->
+<div class="paso" style="--m:#b91c1c">
+  <div class="num">1</div>
+  <div class="caja">
+    <span class="quien q-montador">🔧 Montador</span><span class="quien q-tienda">🏬 Tienda</span><span class="quien q-oficina">🏢 Oficina</span><span class="quien q-almacen">📦 Almacén</span>
+    <h2>Alguien avisa del problema</h2>
+    <ul>
+      <li><b>🔧 El montador</b>, en <b>Mi día → ⚠ Problema</b>, con fotos o vídeo (también sin cobertura). Queda en <b>Gestión de Incidencias</b> y marca la orden con ⚠.</li>
+      <li><b>🏬 La tienda</b>, en su pedido ya montado: «⚠ ¿Algún problema con esta entrega?» → crea ella la orden de incidencia (paso 2).</li>
+      <li><b>🏢 La oficina</b>, en la ficha: <b>Traspasar a Incidencias</b>.</li>
+      <li><b>📦 El almacén</b>, cuando llega la reposición del fabricante: en Entrada por albarán, «⚠ Crear incidencia de esta orden».</li>
+    </ul>
+    <div class="pantallas"><a href="mi-dia.html">📱 Mi día</a><a href="incidencias.html">⚠️ Gestión de Incidencias</a><a href="pedidos.html">📋 Órdenes</a><a href="entrada_albaranes.html">📄 Entrada por albarán</a></div>
+  </div>
+  <div class="resul"><small>La orden original</small><span class="est e-conincid">⚠ Completada con incidencia</span></div>
+</div>
+<div class="flecha"><div>▼</div></div>
+
+<!-- 2 -->
+<div class="paso" style="--m:#dc2626">
+  <div class="num">2</div>
+  <div class="caja">
+    <span class="quien q-tienda">🏬 Tienda</span><span class="quien q-oficina">🏢 Oficina</span>
+    <h2>Se crea la orden de incidencia</h2>
+    <p>Una orden <b>nueva</b> con el mismo cliente, dirección, teléfonos, tienda y montadores, enlazada a la original, con lo que ha pasado escrito en <b>«Qué ha pasado»</b>. Si ese pedido ya tiene una incidencia abierta, <b>no se duplica</b>: se añade a la que hay. Hay que decir qué toca hacer:</p>
+    <div class="cadena"><span class="p">🔧 Un servicio a realizar</span><span class="f">→ la mercancía ya está: líneas <b>recibidas</b> («En casa del cliente») → paso 3B</span></div>
+    <div class="cadena"><span class="p">📦 Mercancía pendiente de recibir</span><span class="f">→ hay que esperar piezas: líneas <b>sin recibir</b> → paso 3A</span></div>
+    <ul>
+      <li>La <b>tienda</b> ve el texto y pulsa <b>✔ Es correcto</b> o <b>✎ Modificar</b> (cambiar el texto, añadir artículos). Todo queda en el <b>Registro</b> (quién y cuándo) y llega a la oficina en el recuadro rojo de cambios de la tienda.</li>
+    </ul>
+    <div class="pantallas"><a href="pedidos.html">📋 Ficha de la orden</a><a href="orden_tienda.html">🏬 Pantalla de la tienda</a></div>
+  </div>
+  <div class="resul"><small>La orden nueva</small><span class="est e-incidencia">Incidencia</span></div>
+</div>
+<div class="flecha"><div>▼</div></div>
+
+<h2 class="sec">Dos caminos según lo que haga falta</h2>
+<div class="rama">
+  <div class="caja" style="--m:#c2410c">
+    <span class="quien q-fabricante">🏭 Fabricante</span><span class="quien q-almacen">📦 Almacén</span>
+    <h2>3A · 📦 Esperar la mercancía</h2>
+    <p>Se pide la pieza al fabricante. Cuando llega, el almacén registra su albarán en la incidencia (o «➕ Añadir a la incidencia» si ya había una abierta; puede juntar reposiciones de <b>varios fabricantes</b>). Con todo recibido, pasa a Planificar.</p>
+    <span class="vuelta">→ como el <a href="flujo_mercancia.html">📦 camino de la mercancía</a>, y luego 4</span>
+  </div>
+  <div class="caja" style="--m:#0f766e">
+    <span class="quien q-oficina">🏢 Oficina</span>
+    <h2>3B · 🔧 Ir a arreglarlo</h2>
+    <p>No hay que esperar nada: la incidencia sale <b>enseguida</b> en «Sin agendar» de Planificar, marcada «⚠ Incidencia».</p>
+    <span class="vuelta">→ directo al paso 4</span>
+  </div>
+</div>
+<div class="flecha"><div>▼</div></div>
+
+<!-- 4 -->
+<div class="paso" style="--m:#1d4ed8">
+  <div class="num">4</div>
+  <div class="caja">
+    <span class="quien q-oficina">🏢 Oficina</span><span class="quien q-cliente">🙋 Cliente final</span>
+    <h2>Se planifica y se cita al cliente</h2>
+    <p>Igual que un montaje normal: propuesta, WhatsApp, respuesta del cliente y confirmación. Al confirmar, la orden recibe fecha y equipo pero <b>sigue en estado Incidencia</b>.</p>
+    <div class="pantallas"><a href="planificar.html">📍 Planificar montajes</a><a href="flujo_planificacion.html">📍 Diagrama de planificación</a></div>
+  </div>
+  <div class="resul"><small>La orden nueva</small><span class="est e-incidencia">Incidencia</span><small>con fecha</small></div>
+</div>
+<div class="flecha"><div>▼</div></div>
+
+<!-- 5 -->
+<div class="paso" style="--m:#15803d">
+  <div class="num">5</div>
+  <div class="caja">
+    <span class="quien q-montador">🔧 Montador</span><span class="quien q-cliente">🙋 Cliente final</span>
+    <h2>Se arregla y el cliente firma</h2>
+    <p>El montador lo resuelve, sube fotos y recoge la firma en <b>Mi día</b>. La orden de incidencia queda <b>completada</b>. Si lleva importes (por ejemplo, un servicio que paga la tienda o el fabricante), se factura como cualquier orden.</p>
+    <div class="pantallas"><a href="mi-dia.html">📱 Mi día</a><a href="flujo_facturacion.html">🧾 Facturación</a></div>
+  </div>
+  <div class="resul"><small>La orden nueva</small><span class="est e-completado">Completada</span></div>
+</div>
+
+<h2 class="sec">A tener en cuenta</h2>
+<div class="rama">
+  <div class="desvio" style="--d:#b45309;--db:#fffbeb;margin:0"><b class="t">Gestión de Incidencias</b> (pantalla aparte) lleva la lista de los problemas avisados, con su estado <b>abierta → en proceso → resuelta</b>. Resolverla ahí <b>no cambia la orden</b>: el estado de la orden se cambia a mano si hace falta.</div>
+  <div class="desvio" style="--d:#6b7280;--db:#f8fafc;margin:0"><b class="t">Se pueden facturar</b> las órdenes completadas, completadas con incidencia y en incidencia: en Pendientes salen con un aviso.</div>
+  <div class="desvio" style="--d:#0f766e;--db:#f0fdfa;margin:0"><b class="t">Abrir una incidencia nunca hace retroceder</b> una orden montada: sigue Completada (con ⚠) y recibir mercancía tampoco la devuelve a Planificar.</div>
+</div>
+
+<nav class="otros noprint">
+  <a href="flujos.html">🗺 Mapa de diagramas</a><a href="flujo.html">🔀 La orden</a><a href="flujo_mercancia.html">📦 Mercancía</a>
+  <a href="flujo_planificacion.html">📍 Planificación</a><a class="aqui" href="flujo_incidencias.html">⚠️ Incidencias</a><a href="flujo_facturacion.html">🧾 Facturación y cobro</a>
+</nav>
+</main><div style="position:fixed;left:0;right:0;bottom:0;z-index:2147483647;background:#ea580c;color:#fff;font:700 12px/1.6 sans-serif;text-align:center;pointer-events:none;opacity:.92">BASE DE PRUEBAS · datos inventados · aquí se puede probar sin miedo</div></body></html>

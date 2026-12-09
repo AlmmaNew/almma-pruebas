@@ -1,0 +1,123 @@
+<!doctype html><html lang="es"><head><meta charset="utf-8"><title>ALMMA - Mapa de diagramas</title><meta name="viewport" content="width=device-width,initial-scale=1">
+<!-- Mapa general que une todos los diagramas de flujo con sus ramificaciones (09-12-2026, petición de Arturo). Página fija, sin base de datos. -->
+<link rel="stylesheet" href="flujos.css"><script src="volver.js" defer></script>
+<style>
+.mapa{background:#fff;border:1px solid var(--borde);border-radius:14px;padding:10px;overflow-x:auto;margin:0 0 10px}
+.mapa svg{display:block;width:100%;min-width:760px;height:auto}
+.mapa a .n{cursor:pointer;transition:filter .15s} .mapa a:hover .n{filter:brightness(.95) drop-shadow(0 3px 6px rgba(30,41,59,.25))}
+.mapa text{font-family:-apple-system,Segoe UI,Roboto,Arial,sans-serif}
+.pista{font-size:13px;color:var(--muted);margin:0 0 20px}
+.tarjetas{display:grid;grid-template-columns:repeat(auto-fill,minmax(270px,1fr));gap:12px}
+.tarjetas a{display:block;background:#fff;border:1px solid var(--borde);border-left:6px solid var(--c);border-radius:12px;padding:12px 14px;text-decoration:none;color:#1f2937}
+.tarjetas a:hover{background:#f8fafc;border-color:var(--c)}
+.tarjetas b{display:block;font-size:16px;color:var(--c);margin-bottom:3px} .tarjetas span{font-size:13.5px;color:#4b5563}
+</style>
+</head><body><main>
+<p class="barra noprint"><a href="inicio.html">&larr; Volver al inicio</a> · <a href="ayuda.html">❓ Ayuda</a> · <a href="#" onclick="window.print();return false">🖨 Imprimir / guardar PDF</a></p>
+<h1>🗺 Mapa de diagramas</h1>
+<p class="intro">Todo ALMMA de un vistazo: el camino normal de un pedido (fila de arriba) y de dónde salen las ramificaciones. <b>Pulsa cualquier recuadro</b> para abrir su diagrama con el detalle paso a paso.</p>
+
+<div class="mapa">
+<svg viewBox="0 0 960 520" role="img" aria-label="Mapa de los diagramas de flujo de ALMMA">
+  <defs>
+    <marker id="fl" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#64748b"/></marker>
+    <marker id="flr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#dc2626"/></marker>
+    <marker id="flv" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#7c3aed"/></marker>
+  </defs>
+
+  <!-- barra de arriba: la orden entera -->
+  <a href="flujo.html"><g class="n"><rect x="20" y="12" width="920" height="42" rx="10" fill="#1e3a8a"/>
+    <text x="480" y="39" text-anchor="middle" fill="#fff" font-size="16" font-weight="700">🔀 La orden de principio a fin (diagrama general)</text></g></a>
+
+  <!-- líneas del camino normal -->
+  <g stroke="#64748b" stroke-width="2.5" fill="none" marker-end="url(#fl)">
+    <path d="M180,148 H207"/><path d="M370,148 H397"/><path d="M560,148 H587"/><path d="M750,148 H777"/>
+  </g>
+  <!-- ramas -->
+  <g stroke="#64748b" stroke-width="2" fill="none" stroke-dasharray="6 5" marker-end="url(#fl)">
+    <path d="M100,196 V267"/>                      <!-- pedido → reserva -->
+    <path d="M28,196 V408 H33"/>                   <!-- pedido → urgente -->
+    <path d="M290,196 V267"/>                      <!-- mercancía → devoluciones -->
+    <path d="M860,196 V267"/>                      <!-- facturación → cobro -->
+    <path d="M788,196 V408 H793"/>                 <!-- facturación → correcciones -->
+  </g>
+  <!-- reserva y urgente van a Planificar -->
+  <g stroke="#7c3aed" stroke-width="2" fill="none" stroke-dasharray="6 5">
+    <path d="M180,300 H196 V228 H430 V199" marker-end="url(#flv)"/>
+    <path d="M180,408 H196 V300"/>
+  </g>
+  <text x="316" y="222" font-size="11.5" fill="#6d28d9" font-weight="700">a Planificar</text>
+  <!-- urgente marcado → planificar -->
+  <path d="M480,368 V199" stroke="#64748b" stroke-width="2" fill="none" stroke-dasharray="6 5" marker-end="url(#fl)"/>
+  <!-- montaje → incidencia, e incidencia → vuelta atrás -->
+  <path d="M670,196 V267" stroke="#dc2626" stroke-width="2.5" fill="none" marker-end="url(#flr)"/>
+  <path d="M630,348 V468 H385 V182 H373" stroke="#dc2626" stroke-width="2" fill="none" stroke-dasharray="6 5" marker-end="url(#flr)"/>
+  <path d="M590,300 H540 V199" stroke="#dc2626" stroke-width="2" fill="none" stroke-dasharray="6 5" marker-end="url(#flr)"/>
+  <text x="396" y="486" font-size="11.5" fill="#b91c1c" font-weight="700">📦 falta mercancía → vuelve al almacén</text>
+  <text x="556" y="250" font-size="11.5" fill="#b91c1c" font-weight="700" transform="rotate(-90 556 250)" text-anchor="middle">🔧 servicio</text>
+
+  <!-- fila del camino normal -->
+  <a href="flujo.html"><g class="n"><rect x="20" y="100" width="160" height="96" rx="12" fill="#f5f3ff" stroke="#7c3aed" stroke-width="2.5"/>
+    <text x="100" y="138" text-anchor="middle" font-size="17" font-weight="800" fill="#5b21b6">🏬 Pedido</text>
+    <text x="100" y="160" text-anchor="middle" font-size="12" fill="#4b5563">La tienda lo hace</text>
+    <text x="100" y="178" text-anchor="middle" font-size="12" fill="#4b5563">En proceso</text></g></a>
+  <a href="flujo_mercancia.html"><g class="n"><rect x="210" y="100" width="160" height="96" rx="12" fill="#fff7ed" stroke="#ea580c" stroke-width="2.5"/>
+    <text x="290" y="138" text-anchor="middle" font-size="17" font-weight="800" fill="#c2410c">📦 Mercancía</text>
+    <text x="290" y="160" text-anchor="middle" font-size="12" fill="#4b5563">Albarán · almacén</text>
+    <text x="290" y="178" text-anchor="middle" font-size="12" fill="#4b5563">Parcial → Recepcionada</text></g></a>
+  <a href="flujo_planificacion.html"><g class="n"><rect x="400" y="100" width="160" height="96" rx="12" fill="#eff6ff" stroke="#2563eb" stroke-width="2.5"/>
+    <text x="480" y="138" text-anchor="middle" font-size="17" font-weight="800" fill="#1d4ed8">📍 Planificación</text>
+    <text x="480" y="160" text-anchor="middle" font-size="12" fill="#4b5563">Cita con el cliente</text>
+    <text x="480" y="178" text-anchor="middle" font-size="12" fill="#4b5563">→ Agendada</text></g></a>
+  <a href="flujo_planificacion.html"><g class="n"><rect x="590" y="100" width="160" height="96" rx="12" fill="#f0fdfa" stroke="#0f766e" stroke-width="2.5"/>
+    <text x="670" y="138" text-anchor="middle" font-size="17" font-weight="800" fill="#0f766e">🔧 Montaje</text>
+    <text x="670" y="160" text-anchor="middle" font-size="12" fill="#4b5563">Ruta · Mi día · firma</text>
+    <text x="670" y="178" text-anchor="middle" font-size="12" fill="#4b5563">→ Completada</text></g></a>
+  <a href="flujo_facturacion.html"><g class="n"><rect x="780" y="100" width="160" height="96" rx="12" fill="#f8fafc" stroke="#475569" stroke-width="2.5"/>
+    <text x="860" y="138" text-anchor="middle" font-size="17" font-weight="800" fill="#334155">🧾 Facturación</text>
+    <text x="860" y="160" text-anchor="middle" font-size="12" fill="#4b5563">Borrador → nº</text>
+    <text x="860" y="178" text-anchor="middle" font-size="12" fill="#4b5563">→ Facturada</text></g></a>
+
+  <!-- ramificaciones -->
+  <a href="flujo.html"><g class="n"><rect x="35" y="270" width="145" height="64" rx="10" fill="#fff" stroke="#7c3aed" stroke-width="2" stroke-dasharray="6 4"/>
+    <text x="107" y="297" text-anchor="middle" font-size="13.5" font-weight="700" fill="#6d28d9">📅 Reserva de fecha</text>
+    <text x="107" y="317" text-anchor="middle" font-size="11.5" fill="#4b5563">sin mercancía · 20 €</text></g></a>
+  <a href="flujo.html"><g class="n"><rect x="35" y="376" width="145" height="64" rx="10" fill="#fff" stroke="#1d4ed8" stroke-width="2" stroke-dasharray="6 4"/>
+    <text x="107" y="403" text-anchor="middle" font-size="13.5" font-weight="700" fill="#1d4ed8">🚚 Urgente 24/48 h</text>
+    <text x="107" y="423" text-anchor="middle" font-size="11.5" fill="#4b5563">con recargo</text></g></a>
+  <a href="flujo_mercancia.html"><g class="n"><rect x="210" y="270" width="160" height="64" rx="10" fill="#fff" stroke="#6d28d9" stroke-width="2" stroke-dasharray="6 4"/>
+    <text x="290" y="297" text-anchor="middle" font-size="13.5" font-weight="700" fill="#6d28d9">↩️ Devoluciones</text>
+    <text x="290" y="317" text-anchor="middle" font-size="11.5" fill="#4b5563">almacén de cambios</text></g></a>
+  <a href="flujo_planificacion.html"><g class="n"><rect x="400" y="370" width="160" height="64" rx="10" fill="#fff" stroke="#1d4ed8" stroke-width="2" stroke-dasharray="6 4"/>
+    <text x="480" y="397" text-anchor="middle" font-size="13.5" font-weight="700" fill="#1d4ed8">⚡ Urgente / cambios</text>
+    <text x="480" y="417" text-anchor="middle" font-size="11.5" fill="#4b5563">otro día · anular · sacar</text></g></a>
+  <a href="flujo_incidencias.html"><g class="n"><rect x="590" y="270" width="160" height="78" rx="10" fill="#fef2f2" stroke="#dc2626" stroke-width="2.5"/>
+    <text x="670" y="298" text-anchor="middle" font-size="15" font-weight="800" fill="#b91c1c">⚠️ Incidencias</text>
+    <text x="670" y="318" text-anchor="middle" font-size="11.5" fill="#4b5563">algo roto, falta, volver</text>
+    <text x="670" y="336" text-anchor="middle" font-size="11.5" fill="#4b5563">orden nueva enlazada</text></g></a>
+  <a href="flujo_facturacion.html"><g class="n"><rect x="795" y="270" width="145" height="64" rx="10" fill="#fff" stroke="#15803d" stroke-width="2" stroke-dasharray="6 4"/>
+    <text x="867" y="297" text-anchor="middle" font-size="13.5" font-weight="700" fill="#15803d">💶 Cobro</text>
+    <text x="867" y="317" text-anchor="middle" font-size="11.5" fill="#4b5563">pendientes · cobrada</text></g></a>
+  <a href="flujo_facturacion.html"><g class="n"><rect x="795" y="376" width="145" height="64" rx="10" fill="#fff" stroke="#b91c1c" stroke-width="2" stroke-dasharray="6 4"/>
+    <text x="867" y="403" text-anchor="middle" font-size="13.5" font-weight="700" fill="#b91c1c">✏️ Correcciones</text>
+    <text x="867" y="423" text-anchor="middle" font-size="11.5" fill="#4b5563">rectificativa · proforma</text></g></a>
+
+  <!-- leyenda -->
+  <g font-size="12" fill="#4b5563">
+    <path d="M20,503 H60" stroke="#64748b" stroke-width="2.5" marker-end="url(#fl)"/><text x="68" y="507">camino normal</text>
+    <path d="M180,503 H220" stroke="#64748b" stroke-width="2" stroke-dasharray="6 5" marker-end="url(#fl)"/><text x="228" y="507">ramificación</text>
+    <path d="M330,503 H370" stroke="#dc2626" stroke-width="2" stroke-dasharray="6 5" marker-end="url(#flr)"/><text x="378" y="507">vuelve atrás</text>
+  </g>
+</svg>
+</div>
+<p class="pista noprint">En el móvil, desliza el mapa hacia los lados para verlo entero.</p>
+
+<h2 class="sec">Todos los diagramas</h2>
+<div class="tarjetas">
+  <a href="flujo.html" style="--c:#1e3a8a"><b>🔀 La orden de principio a fin</b><span>Los 6 pasos de un pedido: quién hace cada uno, en qué pantalla y cómo queda la orden. Filtro por persona.</span></a>
+  <a href="flujo_mercancia.html" style="--c:#c2410c"><b>📦 Camino de la mercancía</b><span>Pedida, albarán por confirmar, recibida, en ruta, en casa del cliente; reposiciones y devoluciones.</span></a>
+  <a href="flujo_planificacion.html" style="--c:#1d4ed8"><b>📍 Planificación de montajes</b><span>Sin agendar, propuesta, WhatsApp, respuesta del cliente, confirmada, recordatorio y montaje. Cambios, anulaciones y urgentes.</span></a>
+  <a href="flujo_incidencias.html" style="--c:#b91c1c"><b>⚠️ Incidencias</b><span>Quién avisa, la orden de incidencia, esperar mercancía o ir a arreglarlo, y cómo quedan las dos órdenes.</span></a>
+  <a href="flujo_facturacion.html" style="--c:#334155"><b>🧾 Facturación y cobro</b><span>Pendientes, borrador, contabilizada, pendiente de cobro y cobrada. Proformas y correcciones.</span></a>
+</div>
+</main><div style="position:fixed;left:0;right:0;bottom:0;z-index:2147483647;background:#ea580c;color:#fff;font:700 12px/1.6 sans-serif;text-align:center;pointer-events:none;opacity:.92">BASE DE PRUEBAS · datos inventados · aquí se puede probar sin miedo</div></body></html>

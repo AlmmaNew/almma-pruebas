@@ -1,0 +1,66 @@
+/* Estilo común de los diagramas de flujo (09-12-2026): flujos.html (mapa), flujo_planificacion, flujo_incidencias, flujo_facturacion.
+   flujo.html y flujo_mercancia.html llevan el mismo estilo dentro de la página. */
+:root{--tienda:#7c3aed;--oficina:#2563eb;--almacen:#ea580c;--montador:#0f766e;--cliente:#db2777;--fabricante:#854d0e;--factura:#475569;--borde:#e2e4eb;--muted:#6b7280}
+*{box-sizing:border-box}
+body{font-family:-apple-system,Segoe UI,Roboto,Arial,sans-serif;margin:0;background:#f5f6fa;color:#1f2937;line-height:1.45}
+main{max-width:980px;margin:0 auto;padding:22px 18px 60px}
+h1{color:#1e3a8a;margin:6px 0 4px;font-size:24px}
+.intro{color:#374151;margin:0 0 16px}
+.barra{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:0 0 18px} .barra a{color:#1e3a8a}
+.quien{display:inline-block;font-size:12px;font-weight:700;color:#fff;border-radius:999px;padding:2px 9px;margin:0 4px 4px 0;white-space:nowrap}
+.q-tienda{background:var(--tienda)} .q-oficina{background:var(--oficina)} .q-almacen{background:var(--almacen)}
+.q-montador{background:var(--montador)} .q-cliente{background:var(--cliente)} .q-fabricante{background:var(--fabricante)} .q-factura{background:var(--factura)}
+/* estados de la orden (mismos colores que en Órdenes) */
+.est{display:inline-block;font-size:12.5px;font-weight:700;border-radius:6px;padding:3px 9px;border-left:5px solid;white-space:nowrap;color:#1f2937}
+.e-en_proceso{background:#fff;border-color:#94a3b8;border-top:1px solid #e5e7eb;border-right:1px solid #e5e7eb;border-bottom:1px solid #e5e7eb}
+.e-parcial{background:#fef9c3;border-color:#eab308} .e-total{background:#ffedd5;border-color:#f97316}
+.e-agendado{background:#dbeafe;border-color:#2563eb} .e-completado{background:#bbf7d0;border-color:#15803d}
+.e-conincid{background:#bbf7d0;border-color:#dc2626} .e-incidencia{background:#fee2e2;border-color:#dc2626}
+.e-anulada{background:#e5e7eb;border-color:#6b7280;color:#475569}
+/* estados propios de cada diagrama (cita, incidencia, factura…): píldora con color --m */
+.mer{display:inline-flex;align-items:center;gap:5px;font-size:13px;font-weight:700;border-radius:999px;padding:4px 11px;border:2px solid var(--m);background:var(--mb);color:var(--m);white-space:nowrap}
+.m1{--m:#475569;--mb:#f1f5f9} .m2{--m:#a16207;--mb:#fefce8} .m3{--m:#c2410c;--mb:#fff7ed} .m4{--m:#1d4ed8;--mb:#eff6ff}
+.m5{--m:#15803d;--mb:#f0fdf4} .m6{--m:#b91c1c;--mb:#fef2f2} .m7{--m:#6d28d9;--mb:#f5f3ff} .m8{--m:#0f766e;--mb:#f0fdfa}
+.cinta{background:#fff;border:1px solid var(--borde);border-radius:12px;padding:14px;margin:0 0 20px}
+.cinta h3{margin:0 0 10px;font-size:15px;color:#1e3a8a}
+.cinta .linea{display:flex;flex-wrap:wrap;align-items:center;gap:6px}
+.cinta .f{color:#94a3b8;font-weight:800}
+.cinta .lados{margin-top:10px;display:flex;flex-wrap:wrap;gap:6px 14px;font-size:13px;color:var(--muted);align-items:center}
+.paso{display:grid;grid-template-columns:54px 1fr 200px;gap:14px;align-items:start}
+.num{width:46px;height:46px;border-radius:50%;background:var(--m,#1e3a8a);color:#fff;font-weight:800;font-size:20px;display:flex;align-items:center;justify-content:center;margin-top:10px;box-shadow:0 4px 10px -6px rgba(30,58,138,.6)}
+.caja{background:#fff;border:1px solid var(--borde);border-left:6px solid var(--m,#1e3a8a);border-radius:12px;padding:12px 14px;box-shadow:0 6px 14px -12px rgba(30,41,59,.45)}
+.caja h2{font-size:18px;margin:4px 0 6px;color:#111827}
+.caja p{margin:4px 0} .caja ul{margin:6px 0 4px;padding-left:20px} .caja li{margin:2px 0}
+.pantallas{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.pantallas a{font-size:13px;text-decoration:none;color:#1e3a8a;background:#eef2ff;border:1px solid #c7d2fe;border-radius:8px;padding:4px 9px}
+.pantallas a:hover{background:#e0e7ff}
+.resul{margin-top:12px;display:flex;flex-direction:column;gap:6px;align-items:flex-start}
+.resul small{color:var(--muted);font-size:12px}
+.flecha{display:grid;grid-template-columns:54px 1fr 200px;gap:14px}
+.flecha div{width:46px;text-align:center;color:#94a3b8;font-size:26px;line-height:34px}
+.flecha div::before{content:"";display:block;width:3px;height:14px;background:#cbd5e1;margin:0 auto -6px}
+.desvio{margin-top:10px;border:2px dashed var(--d,#dc2626);background:var(--db,#fff7f7);border-radius:10px;padding:8px 11px;font-size:14px}
+.desvio b.t{color:var(--d,#b91c1c)}
+details.mas{margin-top:8px} details.mas summary{cursor:pointer;color:#1e3a8a;font-size:14px;font-weight:600}
+.cadena{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin:8px 0 4px}
+.cadena span.p{background:#f1f5f9;border:1px solid #cbd5e1;border-radius:8px;padding:4px 9px;font-size:13px;font-weight:600}
+.cadena span.f{color:#94a3b8;font-weight:700}
+h2.sec{color:#1e3a8a;font-size:19px;margin:30px 0 12px;border-bottom:2px solid #c7d2fe;padding-bottom:4px}
+.rama{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:14px}
+.rama .caja h2{font-size:16px}
+.vuelta{display:inline-block;margin-top:6px;font-size:13px;font-weight:700;color:#1e3a8a;background:#eef2ff;border-radius:6px;padding:2px 8px}
+.tabla{width:100%;border-collapse:collapse;background:#fff;border:1px solid var(--borde);border-radius:12px;overflow:hidden;font-size:14px}
+.tabla th,.tabla td{border-bottom:1px solid var(--borde);padding:8px 10px;text-align:left;vertical-align:top} .tabla th{background:#f1f5f9;color:#1e3a8a}
+.fin{margin-top:22px;background:#ecfdf5;border-left:4px solid #059669;padding:10px 14px;border-radius:8px}
+/* otros diagramas al pie de cada página */
+.otros{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:8px;margin-top:22px}
+.otros a{display:block;background:#fff;border:1px solid var(--borde);border-radius:10px;padding:9px 11px;text-decoration:none;color:#1e3a8a;font-weight:700;font-size:14px}
+.otros a:hover{border-color:#1e3a8a;background:#f5f8ff} .otros a.aqui{background:#1e3a8a;color:#fff;pointer-events:none}
+@media (max-width:720px){
+  .paso,.flecha{grid-template-columns:40px 1fr}
+  .num{width:36px;height:36px;font-size:16px} .flecha div{width:36px}
+  .resul{grid-column:2;margin-top:0;flex-direction:row;flex-wrap:wrap;align-items:center}
+  .flecha div:last-child{display:none}
+  .tabla{font-size:13px}
+}
+@media print{ body{background:#fff} .noprint{display:none!important} main{padding:0} .paso,.rama .caja{break-inside:avoid} }

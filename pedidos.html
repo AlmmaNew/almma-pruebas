@@ -2131,7 +2131,7 @@ async function cargarAvisoCambiosTienda(){
   if (error || !data || !data.length) { box.style.display = "none"; return; }   // sin el SQL 147, la tabla no existe: no sale nada
   const por = {}; data.forEach(x => (por[x.anyo + "/" + x.orden] ||= []).push(x));
   const claves = Object.keys(por);
-  document.getElementById("aviso_cambios_tienda_t").textContent = "⚠ Cambios de la tienda en " + (claves.length === 1 ? "una orden" : claves.length + " órdenes") + " (citas agendadas o incidencias): revísalos";
+  document.getElementById("aviso_cambios_tienda_t").textContent = "⚠ Cambios de la tienda en " + (claves.length === 1 ? "una orden" : claves.length + " órdenes") + " (citas agendadas, incidencias o importes): revísalos";
   document.getElementById("aviso_cambios_tienda_l").innerHTML = claves.map(k => {
     const [a, n] = k.split("/");
     return '<div style="padding:5px 0;border-top:1px solid #fecaca"><a href="pedidos.html?anyo=' + a + '&orden=' + n + '" style="color:#991b1b"><b>' + k + "</b></a>" +
@@ -2205,7 +2205,7 @@ let e2448 = null, e2448Orden = null, hayE2448 = true, festivos2448 = null, puede
 const LINEA_E2448 = "SERVICIO ENTREGA 24-48H", PCT_E2448 = 30;
 const esRecargoE2448 = l => /^RECARGO ENTREGA (24|48)/.test(l.descripcion || "");
 // suma de los servicios de la orden (líneas de importes, sin el recargo) y recargo redondeado al euro (,50 sube), con el mínimo (SQL 172)
-const serviciosE2448 = () => Math.round((window._lineasOrden || []).filter(l => l.tipolinea === 4 && !esRecargoE2448(l)).reduce((s, l) => s + Number(l.importe_cobrar || 0), 0) * 100) / 100;
+const serviciosE2448 = () => Math.round((window._lineasOrden || []).filter(l => l.tipolinea === 4 && !esRecargoE2448(l) && !l.cargo_24_48 && !/^ENTREGA URGENTE (24|48)H NO REALIZADA/.test(l.descripcion || "")).reduce((s, l) => s + Number(l.importe_cobrar || 0), 0) * 100) / 100;
 const recargoE2448 = (base, pct, min) => Math.max(Math.round(Math.round(base * pct) / 100 + 1e-9), Number(min || 0));
 // condición de la tarifa de la tienda: X02 (24 h) y X03 (48 h) → % y mínimo (SQL 172, condicion_24_48)
 let condE2448 = null;
@@ -2266,6 +2266,8 @@ function pintarE2448(formulario) {
   if (formulario || !abierta) {
     let h = "";
     if (e && e.estado === "denegada" && !formulario) h += '<div class="meta" style="margin-bottom:8px;">La última solicitud de la tienda (' + fhE(e.solicitada_at) + ') se contestó que <b>no</b> el ' + fhE(e.respondida_at) + (e.respuesta_oficina ? ": " + escMont(e.respuesta_oficina) : "") + '.</div>';
+    else if (e && e.no_realizada_at && !formulario) h += '<div class="e2448-pend gris" style="margin:0 0 8px">✖ <b>La entrega urgente no se pudo hacer</b> (' + fhE(e.no_realizada_at) + '): ' + escMont(e.cerrada_motivo || "") + '. ' +
+      (Number(e.no_realizada_cargo) > 0 ? 'Se quitó el recargo y se cobran <b>' + eurE(e.no_realizada_cargo) + '</b> (línea ' + (e.cargo_linea || "") + ' de la pestaña Líneas).' : 'Sin coste para la tienda.') + '</div>';
     else if (e && !abierta && !formulario) h += '<div class="meta" style="margin-bottom:8px;">La última propuesta (' + precioE2448(e) + ') quedó <b>' + (e.estado === "rechazada" ? "rechazada por la tienda" : "anulada") + '</b> el ' + fhE(e.cerrada_at) + (e.cerrada_motivo ? ": " + escMont(e.cerrada_motivo) : "") + '.</div>';
     const merc = (window._lineasOrden || []).filter(l => l.tipolinea !== 4);
     const sePuedeSeparar = merc.length > 1 && !(o && o.fecha_montaje);
@@ -2340,7 +2342,10 @@ function pintarE2448(formulario) {
   } else if (e.estado === "aceptada") {
     h += '<button onclick="confirmarE2448()">🚚 Confirmar el servicio a la tienda</button>';
   }
-  h += '<button class="secondary ph-del" onclick="cancelarE2448(false)">Anular</button></div>';
+  if (["aceptada", "confirmada"].includes(e.estado) && !(o && o.fecha_montaje))
+    h += '<button class="secondary" onclick="formNoRealizadaE2448()" title="La entrega urgente no se ha podido hacer">✖ No se pudo hacer</button>';
+  h += '<button class="secondary ph-del" onclick="cancelarE2448(false)">Anular</button></div><div id="e2448_noreal"></div>';
+  if (e.importe_tienda) h += '<div class="e2448-pend" style="margin-top:8px">💶 La orden no tenía importe y la <b>tienda puso ' + eurE(e.importe_tienda) + '</b> al pedirla (línea «IMPORTE INDICADO POR LA TIENDA»). Revísalo en la pestaña Líneas.</div>';
   if (e.estado === "confirmada") h += '<div class="meta" style="font-size:11px;margin-top:6px;">' + (e.tipo_precio === "recargo"
     ? 'En la pestaña Líneas está la línea «RECARGO ENTREGA ' + (e.plazo_horas || 48) + 'H (' + pctTxt(e.porcentaje) + ' %)» (o «(mínimo …)» si el porcentaje no llega al mínimo): la calcula sola la base de datos y se recalcula si se añaden o cambian servicios (si ya está facturada, la diferencia sale en una línea de «ajuste»). Se factura con el resto de la orden. Al anular, se quita (si aún no está facturada).'
     : 'En la pestaña Líneas está la línea de importes «SERVICIO ENTREGA 24-48H» con el precio: se factura con el resto de la orden y en la factura sale dentro de esta orden, junto al montaje. Al anular, se quita (si aún no está facturada).') + '</div>';
@@ -2368,6 +2373,7 @@ function pintarSolicitudE2448() {
   const plz = e.plazo_horas || 48, cd = condDeE2448(plz);
   c.innerHTML = '<div class="e2448-sol">🙋 <b>La tienda solicita la entrega urgente en ' + plz + ' horas</b>' + (e.solicitada_quien ? ' (' + escMont(e.solicitada_quien) + ')' : "") + ' · ' + fhE(e.solicitada_at) + ' · hace ' + haceE(e.solicitada_at) +
       (e.solicitada_nota ? '<div style="margin-top:4px">«' + escMont(e.solicitada_nota) + '»</div>' : "") +
+      (e.importe_tienda ? '<div style="margin-top:4px;color:#92400e">💶 La orden no tenía importe y <b>la tienda ha puesto ' + eurE(e.importe_tienda) + '</b> (línea «IMPORTE INDICADO POR LA TIENDA»). Revísalo en la pestaña Líneas; si lo cambias, el recargo se recalcula solo.</div>' : "") +
       '<div class="meta" style="margin-top:4px">La tienda sabe que tiene un coste adicional (' + condTxtE2448(plz) + ' sobre los servicios de la orden' + (serviciosE2448() ? ': ahora ' + eurE(recargoE2448(serviciosE2448(), cd.pct, cd.minimo)) : '') + '). Mira la carga de estos días y contesta: si dices que sí (puedes cambiar el plazo), ella acepta (o no) la condición desde su pantalla.</div></div>' +
     '<div id="e2448_carga" class="e2448-carga"><span class="meta">Mirando la carga de los próximos días…</span></div>' +
     (serviciosE2448() > 0 ? '' : '<div class="e2448-pend gris" style="margin-top:8px">⚠ <b>Esta orden no tiene importe de venta</b>: pon primero el importe en las líneas de importes para poder responder que sí.</div>') +
@@ -2601,6 +2607,28 @@ async function cancelarE2448(rechazada) {
   if (motivo === null) return;
   const { data, error } = await client.rpc("cancelar_entrega_24_48", { p_anyo: pedidoActivo.anyo, p_orden: pedidoActivo.orden, p_motivo: motivo, p_rechazada: !!rechazada });
   if (error) { alert("No se ha podido anular: " + error.message); return; }
+  e2448 = data; pintarE2448(); cargarLineas(); cargarLlamadas(); cargarAvisoE2448(); cargarReserva(pedidoActivo, aperturaPanel);
+}
+/* ✖ No se pudo hacer (SQL 179, Arturo 09-12-2026): si fue por la mercancía o por otra causa ajena a ALMMA se cobran SOLO 120 € (X05 de la tarifa)
+   en lugar del recargo; si fue culpa de ALMMA, nada. La orden sigue para montarla en el plazo normal. */
+function formNoRealizadaE2448() {
+  const op = (v, t, d) => '<label style="display:flex;gap:8px;align-items:flex-start;padding:4px 0;cursor:pointer;"><input type="radio" name="e2448_causa" value="' + v + '"><span><b>' + t + '</b><br><span class="meta">' + d + '</span></span></label>';
+  document.getElementById("e2448_noreal").innerHTML = '<div class="e2448-pend gris" style="margin-top:10px">' +
+    '<div style="font-weight:700;margin-bottom:4px">¿Por qué no se ha podido hacer?</div>' +
+    op("mercancia", "📦 La mercancía no estaba", "Se quita el recargo y se cobran 120 € a la tienda.") +
+    op("ajena", "🙋 Otro motivo ajeno a ALMMA", "Cliente ausente, no deja entrar, la tienda lo cambia… Se quita el recargo y se cobran 120 €.") +
+    op("almma", "🏢 Problema de ALMMA", "Avería, falta de personal… Se quita el recargo y no se cobra nada.") +
+    '<input id="e2448_noreal_mot" placeholder="Qué ha pasado (opcional; lo ve la tienda)" style="width:100%;margin:6px 0">' +
+    '<div style="display:flex;gap:8px"><button onclick="guardarNoRealizadaE2448()">💾 Guardar</button><button class="secondary" onclick="document.getElementById(\'e2448_noreal\').innerHTML=\'\'">Cancelar</button></div></div>';
+}
+async function guardarNoRealizadaE2448() {
+  const c = (document.querySelector('input[name="e2448_causa"]:checked') || {}).value;
+  if (!c) { alert("Elige por qué no se ha podido hacer."); return; }
+  if (!confirm(c === "almma" ? "Se quitará el recargo de la entrega urgente y NO se cobrará nada a la tienda. ¿Seguir?"
+    : "Se quitará el recargo de la entrega urgente y se cobrarán 120 € a la tienda (línea nueva en esta orden). Le llegará un aviso. ¿Seguir?")) return;
+  const { data, error } = await client.rpc("entrega_24_48_no_realizada", { p_anyo: pedidoActivo.anyo, p_orden: pedidoActivo.orden, p_causa: c,
+    p_motivo: document.getElementById("e2448_noreal_mot").value.trim() || null });
+  if (error) { alert("No se ha podido guardar: " + error.message); return; }
   e2448 = data; pintarE2448(); cargarLineas(); cargarLlamadas(); cargarAvisoE2448(); cargarReserva(pedidoActivo, aperturaPanel);
 }
 /* Aviso encima de los filtros: entregas 24h–48h en marcha (solicitudes de las tiendas, propuestas sin respuesta, aceptadas sin confirmar y confirmadas sin montar). */

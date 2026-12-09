@@ -181,6 +181,12 @@ const NOTA48 = 'IVA no incluido; no contempla servicios adicionales';
 const COND48 = h => num48(cond48(h).pct) + ' % de los servicios, mínimo ' + eur48(cond48(h).minimo);   // solo si no se puede calcular el total
 const totalCond48 = h => { const b = E48 && E48.cond && E48.cond.base, i = cond48(h).importe; return b != null && i != null ? Number(b) + Number(i) : null; };
 const COSTE48 = h => totalCond48(h) != null ? '<b>' + eur48(totalCond48(h)) + '</b>' : '<b>' + COND48(h) + '</b>';
+// SQL 179 (09-12-2026, Arturo): si la orden no tiene importe, la tienda lo escribe al pedir la urgente (se avisa a la oficina).
+// Coste con ese importe: importe + máx(redondeo(importe × %), mínimo), como en la base de datos.
+const sinImporte48 = () => !!(E48 && E48.cond && E48.cond.base != null && Number(E48.cond.base) <= 0);
+const impTienda48 = () => { const v = parseFloat(String((document.getElementById("e48_imp") || {}).value || "").replace(",", ".")); return v > 0 ? Math.round(v * 100) / 100 : 0; };
+const costeImp48 = (h, imp) => imp + Math.max(Math.round(imp * cond48(h).pct / 100), Number(cond48(h).minimo));
+const COSTEF48 = h => !sinImporte48() ? COSTE48(h) : impTienda48() ? '<b>' + eur48(costeImp48(h, impTienda48())) + '</b>' : '<span class="muted">escribe el importe</span>';
 async function cargarE2448Tienda(o) {
   const box = document.getElementById("e2448_cont");
   const cerrada = !!o.cierre_motivo, montada = ["completado", "terminado_incidencia"].includes(o.estado) || !!o.fecha_montaje;
@@ -203,11 +209,15 @@ function pintarE2448Tienda(formulario) {
   if (!vivo) {
     if (e && e.estado === "denegada") h += '<div class="e48-no">✖ La última vez ALMMA no pudo hacerla' + (e.respuesta_oficina ? ': ' + esc(e.respuesta_oficina) : "") + ' (' + fh(e.respondida_at) + ').</div>';
     if (e && e.estado === "rechazada") h += '<div class="muted" style="margin-top:6px">La última propuesta (' + precio + ') no se aceptó (' + fh(e.cerrada_at) + ').</div>';
-    if (e && e.estado === "cancelada") h += '<div class="muted" style="margin-top:6px">La última entrega urgente se anuló (' + fh(e.cerrada_at) + ').</div>';
-    // Arturo (08-12-2026): sin importe de venta no se ofrece (el SQL 175 tampoco deja pedirla)
-    const sinImporte = E48.cond && E48.cond.base != null && Number(E48.cond.base) <= 0;
-    if (sinImporte) {
-      h += '<div class="muted" style="margin:6px 0 0">Esta orden aún no tiene el importe de venta, así que no podemos darte el precio de la entrega urgente. Cuando esté puesto, podrás pedirla aquí.</div>';
+    if (e && e.estado === "cancelada" && e.no_realizada_at) h += '<div class="e48-no">✖ La última entrega urgente no se pudo hacer (' + fh(e.no_realizada_at) + '): ' +
+      (e.no_realizada_causa === "mercancia" ? "la mercancía no estaba disponible" : e.no_realizada_causa === "ajena" ? "por un motivo ajeno a ALMMA" : "por un problema nuestro") + '. ' +
+      (Number(e.no_realizada_cargo) > 0 ? 'No se cobra el recargo de la urgencia; se cobran <b>' + eur48(e.no_realizada_cargo) + '</b> (IVA no incluido).' : 'Sin ningún coste para la tienda.') + '</div>';
+    else if (e && e.estado === "cancelada") h += '<div class="muted" style="margin-top:6px">La última entrega urgente se anuló (' + fh(e.cerrada_at) + ').</div>';
+    // Sin importe de venta (SQL 179, Arturo 09-12-2026): la tienda puede escribir el importe al pedirla; se avisa a la oficina
+    const sinImporte = sinImporte48();
+    if (sinImporte && !formulario) {
+      h += '<div class="muted" style="margin:6px 0 10px">Esta orden aún no tiene el importe de venta. Si necesitas la entrega urgente, puedes <b>escribir tú el importe</b> de los servicios (montaje…) al pedirla: se lo comunicaremos a la oficina para que lo revise.</div>' +
+        '<button class="az" onclick="pintarE2448Tienda(true)">🚚 Solicitar entrega urgente</button>';
     } else if (!formulario) {
       h += '<div class="muted" style="margin:6px 0 10px">Lo que costaría esta orden:' +
         '<br>· <b>Entrega en 24 horas</b>: ' + COSTE48(24) +
@@ -215,9 +225,12 @@ function pintarE2448Tienda(formulario) {
         '<br>' + NOTA48.charAt(0).toUpperCase() + NOTA48.slice(1) + '. Solo se cobra si ALMMA te la confirma.</div>' +
         '<button class="az" onclick="pintarE2448Tienda(true)">🚚 Solicitar entrega urgente</button>';
     } else {
+      if (sinImporte) h += '<div style="font-weight:600;margin:10px 0 4px">Importe de los servicios de esta orden (sin IVA)</div>' +
+        '<input id="e48_imp" type="text" inputmode="decimal" placeholder="Por ejemplo: 85,00" oninput="okTxt48()" style="width:160px;padding:8px;border:1px solid #93c5fd;border-radius:6px;font:inherit;font-size:15px"> €' +
+        '<div class="muted" style="font-size:13px;margin-top:4px">La orden no tenía importe: lo que escribas se añade a la orden y se avisa a la oficina para que lo revise.</div>';
       h += '<div style="font-weight:600;margin:10px 0 4px">¿En cuánto tiempo?</div>' +
-        '<label class="op"><input type="radio" name="e48_plazo" value="24" onchange="okTxt48()"> <span><b>En 24 horas</b> · ' + COSTE48(24) + '</span></label>' +
-        '<label class="op" style="margin-top:6px"><input type="radio" name="e48_plazo" value="48" checked onchange="okTxt48()"> <span><b>En 48 horas</b> · ' + COSTE48(48) + '</span></label>' +
+        '<label class="op"><input type="radio" name="e48_plazo" value="24" onchange="okTxt48()"> <span><b>En 24 horas</b> · <span id="e48_c24">' + COSTEF48(24) + '</span></span></label>' +
+        '<label class="op" style="margin-top:6px"><input type="radio" name="e48_plazo" value="48" checked onchange="okTxt48()"> <span><b>En 48 horas</b> · <span id="e48_c48">' + COSTEF48(48) + '</span></span></label>' +
         '<div style="margin-top:8px"><label class="op"><input type="checkbox" id="e48_ok"> <span id="e48_ok_txt"></span></label>' +
         '<div style="font-weight:600;margin:10px 0 4px">¿Algo que debamos saber? (opcional)</div><textarea id="e48_nota" rows="2" placeholder="Por ejemplo: el cliente se va de viaje el viernes; la mercancía es de exposición…" style="width:100%;padding:8px;border:1px solid #93c5fd;border-radius:6px;font:inherit;font-size:14px"></textarea>' +
         '<div style="margin-top:10px;display:flex;gap:8px;flex-wrap:wrap"><button class="az" id="e48_btn" onclick="solicitarE2448Tienda()">🚚 Enviar la solicitud a ALMMA</button><button onclick="pintarE2448Tienda()">Cancelar</button></div></div>';
@@ -239,15 +252,19 @@ function pintarE2448Tienda(formulario) {
 }
 function okTxt48() {
   const p = document.querySelector('input[name="e48_plazo"]:checked'), t = document.getElementById("e48_ok_txt"); if (!p || !t) return;
-  t.innerHTML = 'Entiendo que la entrega en ' + p.value + ' horas cuesta ' + COSTE48(p.value) + ' por esta orden (' + NOTA48 + '). Si ALMMA dice que sí, queda confirmada.';
+  ["24", "48"].forEach(h => { const c = document.getElementById("e48_c" + h); if (c) c.innerHTML = COSTEF48(h); });
+  t.innerHTML = 'Entiendo que la entrega en ' + p.value + ' horas cuesta ' + COSTEF48(p.value) + ' por esta orden (' + NOTA48 + '). Si ALMMA dice que sí, queda confirmada.' +
+    ' Solo si no se puede hacer porque la mercancía no está o por otro motivo ajeno a ALMMA, se cobran ' + eur48(120) + ' en lugar de lo anterior.';
 }
 async function solicitarE2448Tienda() {
   const plz = +(document.querySelector('input[name="e48_plazo"]:checked') || {}).value || 48;
+  const imp = sinImporte48() ? impTienda48() : null;
+  if (sinImporte48() && !imp) { alert("Escribe el importe de los servicios de esta orden (sin IVA)."); document.getElementById("e48_imp").focus(); return; }
   if (!document.getElementById("e48_ok").checked) { alert("Marca la casilla: la entrega urgente tiene un coste adicional."); return; }
   const b = document.getElementById("e48_btn"); b.disabled = true; b.textContent = "Enviando…";
-  const { data, error } = await client.rpc("solicitar_entrega_24_48", { p_anyo: E48.o.anyo, p_orden: E48.o.orden, p_nota: document.getElementById("e48_nota").value.trim() || null, p_plazo: plz });
+  const { data, error } = await client.rpc("solicitar_entrega_24_48", { p_anyo: E48.o.anyo, p_orden: E48.o.orden, p_nota: document.getElementById("e48_nota").value.trim() || null, p_plazo: plz, p_importe: imp });
   if (error) { alert("No se ha podido enviar: " + error.message); b.disabled = false; b.textContent = "🚚 Enviar la solicitud a ALMMA"; return; }
-  E48.e = data; pintarE2448Tienda();
+  if (imp) await cargarE2448Tienda(E48.o); else { E48.e = data; pintarE2448Tienda(); }   // con importe nuevo, recalcular el coste
   alert("Solicitud enviada. ALMMA te responderá; te llegará un aviso en la campana 🔔.");
 }
 async function responderPrecioE2448(acepta) {
