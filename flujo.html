@@ -1,0 +1,219 @@
+<!doctype html><html lang="es"><head><meta charset="utf-8"><title>ALMMA - Diagrama de flujo</title><meta name="viewport" content="width=device-width,initial-scale=1">
+<!-- Diagrama de flujo de una orden (09-12-2026, petición de Arturo). Página fija, sin base de datos: como las ayudas, no pide sesión. -->
+<style>
+:root{--tienda:#7c3aed;--oficina:#2563eb;--almacen:#ea580c;--montador:#0f766e;--cliente:#db2777;--factura:#475569;--borde:#e2e4eb;--muted:#6b7280}
+*{box-sizing:border-box}
+body{font-family:-apple-system,Segoe UI,Roboto,Arial,sans-serif;margin:0;background:#f5f6fa;color:#1f2937;line-height:1.45}
+main{max-width:980px;margin:0 auto;padding:22px 18px 60px}
+h1{color:#1e3a8a;margin:6px 0 4px;font-size:24px}
+.intro{color:#374151;margin:0 0 16px}
+.barra{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:0 0 18px}
+.barra a{color:#1e3a8a}
+.filtro{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 18px}
+.filtro button{border:1px solid var(--borde);background:#fff;border-radius:999px;padding:7px 13px;font-size:14px;cursor:pointer}
+.filtro button.on{background:#1e3a8a;color:#fff;border-color:#1e3a8a}
+/* quién hace cada paso */
+.quien{display:inline-block;font-size:12px;font-weight:700;color:#fff;border-radius:999px;padding:2px 9px;margin:0 4px 4px 0;white-space:nowrap}
+.q-tienda{background:var(--tienda)} .q-oficina{background:var(--oficina)} .q-almacen{background:var(--almacen)}
+.q-montador{background:var(--montador)} .q-cliente{background:var(--cliente)} .q-factura{background:var(--factura)}
+/* estados de la orden: mismos colores que en Órdenes */
+.est{display:inline-block;font-size:12.5px;font-weight:700;border-radius:6px;padding:3px 9px;border-left:5px solid;white-space:nowrap;color:#1f2937}
+.e-en_proceso{background:#fff;border-color:#94a3b8;border-top:1px solid #e5e7eb;border-right:1px solid #e5e7eb;border-bottom:1px solid #e5e7eb}
+.e-parcial{background:#fef9c3;border-color:#eab308} .e-total{background:#ffedd5;border-color:#f97316}
+.e-agendado{background:#dbeafe;border-color:#2563eb} .e-completado{background:#bbf7d0;border-color:#15803d}
+.e-conincid{background:#bbf7d0;border-color:#dc2626} .e-incidencia{background:#fee2e2;border-color:#dc2626}
+.e-anulada{background:#e5e7eb;border-color:#6b7280;color:#475569}
+/* el diagrama */
+.flujo{position:relative}
+.paso{display:grid;grid-template-columns:54px 1fr 190px;gap:14px;align-items:start}
+.num{width:46px;height:46px;border-radius:50%;background:#1e3a8a;color:#fff;font-weight:800;font-size:20px;display:flex;align-items:center;justify-content:center;margin-top:10px;box-shadow:0 4px 10px -6px rgba(30,58,138,.6)}
+.caja{background:#fff;border:1px solid var(--borde);border-left:6px solid var(--c,#1e3a8a);border-radius:12px;padding:12px 14px;box-shadow:0 6px 14px -12px rgba(30,41,59,.45)}
+.caja h2{font-size:18px;margin:2px 0 6px;color:#111827}
+.caja p{margin:4px 0}
+.caja ul{margin:6px 0 4px;padding-left:20px} .caja li{margin:2px 0}
+.pantallas{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.pantallas a{font-size:13px;text-decoration:none;color:#1e3a8a;background:#eef2ff;border:1px solid #c7d2fe;border-radius:8px;padding:4px 9px}
+.pantallas a:hover{background:#e0e7ff}
+.resul{margin-top:12px;display:flex;flex-direction:column;gap:6px;align-items:flex-start}
+.resul small{color:var(--muted);font-size:12px}
+.flecha{display:grid;grid-template-columns:54px 1fr 190px;gap:14px}
+.flecha div{width:46px;text-align:center;color:#94a3b8;font-size:26px;line-height:34px}
+.flecha div::before{content:"";display:block;width:3px;height:14px;background:#cbd5e1;margin:0 auto -6px}
+/* desvíos (lo que se sale del camino normal) */
+.desvio{margin-top:10px;border:2px dashed var(--d,#dc2626);background:var(--db,#fff7f7);border-radius:10px;padding:8px 11px;font-size:14px}
+.desvio b.t{color:var(--d,#b91c1c)}
+details.mas{margin-top:8px} details.mas summary{cursor:pointer;color:#1e3a8a;font-size:14px;font-weight:600}
+/* la cita: mini-diagrama en línea */
+.cadena{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin:8px 0 4px}
+.cadena span.p{background:#f1f5f9;border:1px solid #cbd5e1;border-radius:8px;padding:4px 9px;font-size:13px;font-weight:600}
+.cadena span.f{color:#94a3b8;font-weight:700}
+.leyenda{background:#fff;border:1px solid var(--borde);border-radius:12px;padding:12px 14px;margin:0 0 20px}
+.leyenda h3{margin:0 0 8px;font-size:15px;color:#1e3a8a}
+.leyenda .fila{display:flex;flex-wrap:wrap;gap:6px 10px;align-items:center;margin:4px 0}
+.paso.apagado .caja,.paso.apagado .resul{opacity:.28} .paso.apagado .num{opacity:.35}
+.fin{margin-top:22px;background:#ecfdf5;border-left:4px solid #059669;padding:10px 14px;border-radius:8px}
+@media (max-width:720px){
+  .paso,.flecha{grid-template-columns:40px 1fr}
+  .num{width:36px;height:36px;font-size:16px}
+  .flecha div{width:36px}
+  .resul{grid-column:2;margin-top:0;flex-direction:row;flex-wrap:wrap;align-items:center}
+  .flecha div:last-child{display:none}
+}
+@media print{
+  body{background:#fff} .noprint{display:none!important} main{padding:0}
+  .paso{break-inside:avoid} .paso.apagado .caja,.paso.apagado .resul,.paso.apagado .num{opacity:1}
+  details.mas>*{display:block}
+}
+</style><script src="volver.js" defer></script>
+</head><body><main>
+<p class="barra noprint"><a href="inicio.html">&larr; Volver al inicio</a> · <a href="ayuda.html">❓ Ayuda</a> · <a href="#" onclick="window.print();return false">🖨 Imprimir / guardar PDF</a></p>
+<h1>🔀 Diagrama de flujo de una orden</h1>
+<p class="intro">El camino de un pedido en ALMMA, desde que la tienda lo hace hasta que se cobra: <b>quién</b> hace cada paso, <b>en qué pantalla</b> y <b>cómo queda la orden</b> después (con los mismos colores que en Órdenes). Pulsa el nombre de una pantalla para abrirla.</p>
+
+<div class="leyenda">
+  <h3>Quién hace cada cosa</h3>
+  <div class="fila"><span class="quien q-tienda">🏬 Tienda</span><span class="quien q-oficina">🏢 Oficina</span><span class="quien q-almacen">📦 Almacén</span><span class="quien q-cliente">🙋 Cliente final</span><span class="quien q-montador">🔧 Montador</span><span class="quien q-factura">🧾 Facturación</span></div>
+  <h3 style="margin-top:12px">Estados de la orden</h3>
+  <div class="fila"><span class="est e-en_proceso">En proceso</span><span class="est e-parcial">Recepción parcial</span><span class="est e-total">Recepcionada</span><span class="est e-agendado">Agendada</span><span class="est e-completado">Completada</span><span class="est e-conincid">⚠ Completada con incidencia</span><span class="est e-incidencia">Incidencia</span><span class="est e-anulada">🚫 Cerrada por anulación</span></div>
+</div>
+
+<div class="filtro noprint" id="filtro">
+  <button class="on" data-q="">Todo</button>
+  <button data-q="tienda">🏬 Tienda</button>
+  <button data-q="oficina">🏢 Oficina</button>
+  <button data-q="almacen">📦 Almacén</button>
+  <button data-q="cliente">🙋 Cliente</button>
+  <button data-q="montador">🔧 Montador</button>
+  <button data-q="factura">🧾 Facturación</button>
+</div>
+
+<div class="flujo">
+
+<!-- 1 -->
+<div class="paso" data-q="tienda oficina">
+  <div class="num">1</div>
+  <div class="caja" style="--c:var(--tienda)">
+    <span class="quien q-tienda">🏬 Tienda</span><span class="quien q-oficina">🏢 Oficina</span>
+    <h2>Se hace el pedido</h2>
+    <p>La <b>tienda</b> crea el pedido con los datos del cliente y sus artículos (puede subir el PDF o la foto del pedido). También lo puede dar de alta la <b>oficina</b>.</p>
+    <ul>
+      <li>Si el cliente ya tiene una orden abierta, se ofrece <b>completar esa orden</b> en vez de crear otra.</li>
+      <li>Bajo la dirección sale la <b>distancia</b> desde la tienda (aviso rojo si pasa de 30 km).</li>
+    </ul>
+    <div class="pantallas"><a href="mis-pedidos.html">➕ Nuevo pedido (tienda)</a><a href="pedidos.html">📋 Órdenes (oficina)</a></div>
+    <details class="mas"><summary>Opciones con coste extra que puede pedir la tienda</summary>
+      <div class="desvio" style="--d:#1d4ed8;--db:#eff6ff"><b class="t">🚚 Entrega urgente 24 h / 48 h:</b> la tienda la pide desde la orden; la oficina responde <b>Sí</b> (queda confirmada y se añade la línea del recargo: 24 h = 50 %, mínimo 100 €; 48 h = 30 %, mínimo 60 €) o <b>No</b>. Solo si la orden tiene importe.</div>
+      <div class="desvio" style="--d:#7c3aed;--db:#f5f3ff"><b class="t">📅 Reserva de fecha:</b> la tienda reserva un día aunque no haya llegado la mercancía (20 €). Al aceptarla la oficina, la orden queda <b>Agendada</b>. Anular tarde o que no llegue la mercancía: 120 € más.</div>
+    </details>
+  </div>
+  <div class="resul"><small>La orden queda</small><span class="est e-en_proceso">En proceso</span></div>
+</div>
+<div class="flecha"><div>▼</div></div>
+
+<!-- 2 -->
+<div class="paso" data-q="almacen">
+  <div class="num">2</div>
+  <div class="caja" style="--c:var(--almacen)">
+    <span class="quien q-almacen">📦 Almacén</span>
+    <h2>Llega la mercancía</h2>
+    <p>El almacén registra lo que entra. Lo normal es <b>por albarán</b>: se hace foto al albarán, la app lo lee y propone a qué orden va cada cosa; se revisa y se registra con sus bultos y ubicación.</p>
+    <ul>
+      <li>Sin albarán, se da entrada a mano en <b>Consulta almacén</b>.</li>
+      <li>En <b>Punteo</b> se repasa qué falta por llegar.</li>
+      <li>La orden cambia de estado <b>sola</b> según lo recibido.</li>
+    </ul>
+    <div class="pantallas"><a href="entrada_albaranes.html">📄 Entrada por albarán</a><a href="recepcion.html">📦 Consulta almacén</a><a href="punteo.html">✅ Punteo</a></div>
+  </div>
+  <div class="resul"><small>Con parte de la mercancía</small><span class="est e-parcial">Recepción parcial</span><small>Con toda la mercancía</small><span class="est e-total">Recepcionada</span></div>
+</div>
+<div class="flecha"><div>▼</div></div>
+
+<!-- 3 -->
+<div class="paso" data-q="oficina cliente">
+  <div class="num">3</div>
+  <div class="caja" style="--c:var(--oficina)">
+    <span class="quien q-oficina">🏢 Oficina</span><span class="quien q-cliente">🙋 Cliente final</span>
+    <h2>Se planifica y se cita al cliente</h2>
+    <p>En <b>Planificar montajes</b> salen las órdenes recepcionadas, agrupadas por zona. La oficina propone día, franja y equipo (o usa la <b>🗓 Propuesta de rutas</b>) y avisa al cliente por WhatsApp con un enlace.</p>
+    <div class="cadena"><span class="p">Propuesta</span><span class="f">→</span><span class="p">📲 Avisada (WhatsApp)</span><span class="f">→</span><span class="p">🙋 El cliente responde</span><span class="f">→</span><span class="p">✅ Confirmada</span></div>
+    <ul>
+      <li>En el enlace el cliente dice <b>«Sí, me va bien»</b> (se confirma sola), <b>«No me va bien»</b> (decide la oficina) o <b>avisa de algo</b> (ascensor, aparcar…).</li>
+      <li>Una vez confirmada, el cliente <b>ya no puede cambiar la fecha</b> desde el enlace: tiene que llamar.</li>
+      <li>Las <b>⚡ urgentes</b> salen arriba y se les busca el primer día posible.</li>
+      <li>El día antes: <b>🔔 Recordatorios de mañana</b> por WhatsApp.</li>
+    </ul>
+    <div class="pantallas"><a href="planificar.html">📍 Planificar montajes</a><a href="contactos.html">📞 Contacto con clientes</a><a href="planificar.html?vista=rec">🔔 Recordatorios</a></div>
+  </div>
+  <div class="resul"><small>Al confirmar la cita</small><span class="est e-agendado">Agendada</span></div>
+</div>
+<div class="flecha"><div>▼</div></div>
+
+<!-- 4 -->
+<div class="paso" data-q="oficina">
+  <div class="num">4</div>
+  <div class="caja" style="--c:var(--oficina)">
+    <span class="quien q-oficina">🏢 Oficina</span>
+    <h2>Se prepara la ruta del día</h2>
+    <p>En <b>Rutas</b> se ve cada equipo y día, se elige el camión y se imprime la <b>hoja de ruta</b> (con bultos, peso y un cuadro de observaciones por orden). La hoja sale también en DeCA.</p>
+    <div class="pantallas"><a href="rutas.html">🗺️ Rutas</a><a href="deca.html">🛠️ DeCA</a></div>
+  </div>
+  <div class="resul"><small>Sigue</small><span class="est e-agendado">Agendada</span></div>
+</div>
+<div class="flecha"><div>▼</div></div>
+
+<!-- 5 -->
+<div class="paso" data-q="montador cliente">
+  <div class="num">5</div>
+  <div class="caja" style="--c:var(--montador)">
+    <span class="quien q-montador">🔧 Montador</span><span class="quien q-cliente">🙋 Cliente final</span>
+    <h2>Entrega y montaje en casa del cliente</h2>
+    <p>El montador ve sus montajes en <b>Mi día</b>: dirección, artículos e instrucciones de montaje. Sube <b>fotos o vídeos</b>, apunta los <b>servicios adicionales</b> (agujeros, cortes…) y el cliente <b>firma</b> en el móvil. Funciona también sin cobertura.</p>
+    <ul>
+      <li>La firma pone la <b>fecha de montaje</b> y deja la orden pendiente de facturar.</li>
+      <li>Después se le puede mandar al cliente el enlace de <b>⭐ valoración</b>.</li>
+    </ul>
+    <div class="pantallas"><a href="mi-dia.html">📱 Mi día</a><a href="galeria.html">📷 Galería de fotos</a><a href="instrucciones.html">📘 Instrucciones</a><a href="valoraciones.html">⭐ Valoraciones</a></div>
+    <div class="desvio"><b class="t">⚠ ¿Algo ha salido mal?</b> (pieza rota, falta algo, hay que volver…): la tienda o la oficina abren una <b>orden de incidencia</b> enlazada a esta. Puede ser
+      <b>🔧 un servicio a realizar</b> (vuelve directamente al paso 3, Planificar) o <b>📦 mercancía pendiente de recibir</b> (vuelve al paso 2, Almacén).
+      La orden original queda <span class="est e-conincid">⚠ Completada con incidencia</span>; la nueva, <span class="est e-incidencia">Incidencia</span>.
+      <div class="pantallas"><a href="incidencias.html">⚠️ Incidencias</a></div></div>
+  </div>
+  <div class="resul"><small>Con la firma del cliente</small><span class="est e-completado">Completada</span></div>
+</div>
+<div class="flecha"><div>▼</div></div>
+
+<!-- 6 -->
+<div class="paso" data-q="factura">
+  <div class="num">6</div>
+  <div class="caja" style="--c:var(--factura)">
+    <span class="quien q-factura">🧾 Facturación</span>
+    <h2>Se factura a la tienda</h2>
+    <p>Las órdenes montadas salen en <b>Pendientes</b> de Facturación (solo las líneas de importes). Se crea un <b>borrador</b>, se revisa e imprime, y al <b>Contabilizar</b> recibe su número definitivo (con QR de consulta).</p>
+    <div class="cadena"><span class="p">Pendientes</span><span class="f">→</span><span class="p">📝 Borrador</span><span class="f">→</span><span class="p">✅ Contabilizada (nº)</span><span class="f">→</span><span class="p">💶 Cobrada</span></div>
+    <ul>
+      <li>Ritmo habitual: Tempur, Dimaflex y Menut <b>una vez al mes</b>; el resto, <b>cada semana</b>.</li>
+      <li>Las proformas (serie 5) se emiten directamente, sin borrador ni IVA.</li>
+      <li>Los cobros se apuntan en Contabilidad (solo Arturo y José).</li>
+    </ul>
+    <div class="pantallas"><a href="facturas.html">🧾 Facturación</a><a href="contabilidad.html">📒 Contabilidad</a></div>
+  </div>
+  <div class="resul"><small>La orden queda</small><span class="est e-completado">Completada · ✔ Facturada</span></div>
+</div>
+
+</div>
+
+<div class="desvio" style="--d:#6b7280;--db:#f8fafc;margin-top:22px"><b class="t">🚫 Órdenes que nunca se van a montar:</b> no se borran. Se <b>sacan de la lista</b> de Planificar o se <b>cierran por anulación</b> (anulada, sustituida, montada con otra orden…): quedan <span class="est e-anulada">🚫 Cerrada por anulación</span> y se pueden reabrir.
+  <div class="pantallas"><a href="revisar_ordenes.html">🧹 Revisar órdenes antiguas</a></div></div>
+
+<div class="fin">💬 En cualquier momento, la tienda y la oficina hablan por el <b>chat de la orden</b>, y la <b>🔔 campana</b> avisa de lo nuevo (respuestas de clientes, solicitudes de la tienda, valoraciones bajas…). Para el detalle de cada pantalla, mira la <a href="ayuda.html">❓ Ayuda</a>.</div>
+</main>
+<script>
+// Filtro por quién: apaga los pasos en los que no interviene esa persona
+document.getElementById("filtro").addEventListener("click", e => {
+  const b = e.target.closest("button"); if (!b) return;
+  document.querySelectorAll("#filtro button").forEach(x => x.classList.toggle("on", x === b));
+  const q = b.dataset.q;
+  document.querySelectorAll(".paso").forEach(p => p.classList.toggle("apagado", !!q && !p.dataset.q.split(" ").includes(q)));
+});
+</script>
+<div style="position:fixed;left:0;right:0;bottom:0;z-index:2147483647;background:#ea580c;color:#fff;font:700 12px/1.6 sans-serif;text-align:center;pointer-events:none;opacity:.92">BASE DE PRUEBAS · datos inventados · aquí se puede probar sin miedo</div></body></html>
