@@ -461,7 +461,7 @@ const UNID = { "€/h": " / hora", "€/ud": " / unidad", "€/km": " / km", "�
 // texto del precio de un artículo en el PDF (lo que vale es la web: tarifa_precios)
 function precioTxt(c, p, desc) {
   const pct = p.porcentaje == null ? 100 : +p.porcentaje;
-  if (c.unidad === "% servicios") return pct.toLocaleString("es-ES", { maximumFractionDigits: 2 }) + " % sobre los servicios de la orden" + (p.importe != null ? " (mínimo " + e2(p.importe) + ")" : "");
+  if (c.unidad === "% servicios") return "el % de montaje sube un " + pct.toLocaleString("es-ES", { maximumFractionDigits: 2 }) + " %" + (p.importe != null ? " + " + e2(p.importe) + " de urgencia" : "");
   if (c.unidad === "% PVP" || (p.importe == null && pct !== 100)) return (pct.toLocaleString("es-ES", { minimumFractionDigits: Number.isInteger(pct) ? 0 : 2, maximumFractionDigits: 2 })) + " % sobre el PVP" + (p.importe != null && +p.importe ? " + " + e2(p.importe) : "");
   const consultar = /a pactar/i.test(desc) ? "A pactar" : "A consultar";
   if (p.importe == null) return consultar;

@@ -178,15 +178,18 @@ const cond48 = h => (E48 && E48.cond && E48.cond["h" + h]) || { pct: PCT48, mini
 // Arturo (08-12-2026): a la tienda solo se le enseña lo que COSTARÍA ESTA ORDEN en 24 h y en 48 h (servicios + urgencia),
 // avisando de que no contempla servicios adicionales. Nada de porcentajes ni líneas de importe.
 const NOTA48 = 'IVA no incluido; no contempla servicios adicionales';
-const COND48 = h => num48(cond48(h).pct) + ' % de los servicios, mínimo ' + eur48(cond48(h).minimo);   // solo si no se puede calcular el total
+const COND48 = h => 'montaje +' + num48(cond48(h).pct) + ' % y ' + eur48(cond48(h).minimo) + ' de urgencia';   // solo si no se puede calcular el total
 const totalCond48 = h => { const b = E48 && E48.cond && E48.cond.base, i = cond48(h).importe; return b != null && i != null ? Number(b) + Number(i) : null; };
 const COSTE48 = h => totalCond48(h) != null ? '<b>' + eur48(totalCond48(h)) + '</b>' : '<b>' + COND48(h) + '</b>';
 // SQL 179 (09-12-2026, Arturo): si la orden no tiene importe, la tienda lo escribe al pedir la urgente (se avisa a la oficina).
-// Coste con ese importe: importe + máx(redondeo(importe × %), mínimo), como en la base de datos.
+// SQL 180 (09-12-2026, Arturo): lo que escribe es el PRECIO DEL PEDIDO (PVP). Servicio = máx(PVP × % de montaje de su tarifa, mínimo de montaje);
+// urgencia = máx(PVP × % × (1 + 30 % / 50 %), servicio) − servicio, redondeado al euro, + importe de urgencia (60 / 100 €). Igual que condicion_24_48(…, p_pvp).
 const sinImporte48 = () => !!(E48 && E48.cond && E48.cond.base != null && Number(E48.cond.base) <= 0);
 const impTienda48 = () => { const v = parseFloat(String((document.getElementById("e48_imp") || {}).value || "").replace(",", ".")); return v > 0 ? Math.round(v * 100) / 100 : 0; };
-const costeImp48 = (h, imp) => imp + Math.max(Math.round(imp * cond48(h).pct / 100), Number(cond48(h).minimo));
-const COSTEF48 = h => !sinImporte48() ? COSTE48(h) : impTienda48() ? '<b>' + eur48(costeImp48(h, impTienda48())) + '</b>' : '<span class="muted">escribe el importe</span>';
+const mPct48 = () => E48 && E48.cond && E48.cond.montaje_pct != null ? Number(E48.cond.montaje_pct) : null;
+const costeImp48 = (h, imp) => { const m = mPct48(), b = imp * m / 100, serv = Math.max(Math.round(b * 100) / 100, Number(E48.cond.montaje_minimo || 0));
+  return serv + Math.round(Math.max(b * (1 + Number(cond48(h).pct) / 100), serv) - serv + 1e-9) + Number(cond48(h).minimo); };
+const COSTEF48 = h => !sinImporte48() ? COSTE48(h) : impTienda48() ? '<b>' + eur48(costeImp48(h, impTienda48())) + '</b>' : '<span class="muted">escribe el precio del pedido</span>';
 async function cargarE2448Tienda(o) {
   const box = document.getElementById("e2448_cont");
   const cerrada = !!o.cierre_motivo, montada = ["completado", "terminado_incidencia"].includes(o.estado) || !!o.fecha_montaje;
@@ -214,9 +217,11 @@ function pintarE2448Tienda(formulario) {
       (Number(e.no_realizada_cargo) > 0 ? 'No se cobra el recargo de la urgencia; se cobran <b>' + eur48(e.no_realizada_cargo) + '</b> (IVA no incluido).' : 'Sin ningún coste para la tienda.') + '</div>';
     else if (e && e.estado === "cancelada") h += '<div class="muted" style="margin-top:6px">La última entrega urgente se anuló (' + fh(e.cerrada_at) + ').</div>';
     // Sin importe de venta (SQL 179, Arturo 09-12-2026): la tienda puede escribir el importe al pedirla; se avisa a la oficina
-    const sinImporte = sinImporte48();
-    if (sinImporte && !formulario) {
-      h += '<div class="muted" style="margin:6px 0 10px">Esta orden aún no tiene el importe de venta. Si necesitas la entrega urgente, puedes <b>escribir tú el importe</b> de los servicios (montaje…) al pedirla: se lo comunicaremos a la oficina para que lo revise.</div>' +
+    const sinImporte = sinImporte48(), sinPvp = sinImporte && mPct48() == null;
+    if (sinPvp) {
+      h += '<div class="muted" style="margin:6px 0 10px">Esta orden aún no tiene el importe de venta. Si necesitas la entrega urgente, pide a la oficina que ponga el importe de esta orden (por el chat o por teléfono).</div>';
+    } else if (sinImporte && !formulario) {
+      h += '<div class="muted" style="margin:6px 0 10px">Esta orden aún no tiene el importe de venta. Si necesitas la entrega urgente, puedes <b>escribir tú el precio del pedido</b> (lo que paga el cliente por los muebles) al pedirla: con él se calcula el montaje según tu tarifa y se lo comunicaremos a la oficina para que lo revise.</div>' +
         '<button class="az" onclick="pintarE2448Tienda(true)">🚚 Solicitar entrega urgente</button>';
     } else if (!formulario) {
       h += '<div class="muted" style="margin:6px 0 10px">Lo que costaría esta orden:' +
@@ -225,9 +230,9 @@ function pintarE2448Tienda(formulario) {
         '<br>' + NOTA48.charAt(0).toUpperCase() + NOTA48.slice(1) + '. Solo se cobra si ALMMA te la confirma.</div>' +
         '<button class="az" onclick="pintarE2448Tienda(true)">🚚 Solicitar entrega urgente</button>';
     } else {
-      if (sinImporte) h += '<div style="font-weight:600;margin:10px 0 4px">Importe de los servicios de esta orden (sin IVA)</div>' +
-        '<input id="e48_imp" type="text" inputmode="decimal" placeholder="Por ejemplo: 85,00" oninput="okTxt48()" style="width:160px;padding:8px;border:1px solid #93c5fd;border-radius:6px;font:inherit;font-size:15px"> €' +
-        '<div class="muted" style="font-size:13px;margin-top:4px">La orden no tenía importe: lo que escribas se añade a la orden y se avisa a la oficina para que lo revise.</div>';
+      if (sinImporte) h += '<div style="font-weight:600;margin:10px 0 4px">Precio del pedido (lo que paga el cliente por los muebles)</div>' +
+        '<input id="e48_imp" type="text" inputmode="decimal" placeholder="Por ejemplo: 1.000,00" oninput="okTxt48()" style="width:160px;padding:8px;border:1px solid #93c5fd;border-radius:6px;font:inherit;font-size:15px"> €' +
+        '<div class="muted" style="font-size:13px;margin-top:4px">La orden no tenía importe: se añade la línea de montaje de tu tarifa con ese precio y se avisa a la oficina para que lo revise.</div>';
       h += '<div style="font-weight:600;margin:10px 0 4px">¿En cuánto tiempo?</div>' +
         '<label class="op"><input type="radio" name="e48_plazo" value="24" onchange="okTxt48()"> <span><b>En 24 horas</b> · <span id="e48_c24">' + COSTEF48(24) + '</span></span></label>' +
         '<label class="op" style="margin-top:6px"><input type="radio" name="e48_plazo" value="48" checked onchange="okTxt48()"> <span><b>En 48 horas</b> · <span id="e48_c48">' + COSTEF48(48) + '</span></span></label>' +
@@ -259,7 +264,7 @@ function okTxt48() {
 async function solicitarE2448Tienda() {
   const plz = +(document.querySelector('input[name="e48_plazo"]:checked') || {}).value || 48;
   const imp = sinImporte48() ? impTienda48() : null;
-  if (sinImporte48() && !imp) { alert("Escribe el importe de los servicios de esta orden (sin IVA)."); document.getElementById("e48_imp").focus(); return; }
+  if (sinImporte48() && !imp) { alert("Escribe el precio del pedido."); document.getElementById("e48_imp").focus(); return; }
   if (!document.getElementById("e48_ok").checked) { alert("Marca la casilla: la entrega urgente tiene un coste adicional."); return; }
   const b = document.getElementById("e48_btn"); b.disabled = true; b.textContent = "Enviando…";
   const { data, error } = await client.rpc("solicitar_entrega_24_48", { p_anyo: E48.o.anyo, p_orden: E48.o.orden, p_nota: document.getElementById("e48_nota").value.trim() || null, p_plazo: plz, p_importe: imp });
