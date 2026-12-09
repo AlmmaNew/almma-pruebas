@@ -142,6 +142,7 @@ async function init() {
   // Ayuda y perfil: con «Personal y ajustes» en la oficina; en la tienda, su propio grupo
   const cuenta = [B("❓", "Ayuda / Help", "Guías de uso paso a paso", esStaff ? "ayuda.html" : "ayuda_tienda.html"),
                   B("👤", "Mi perfil", "Mi nombre, teléfono, contraseña y email", "perfil.html")];
+  if (esStaff) cuenta.splice(1, 0, B("🔀", "Diagrama de flujo", "El camino de un pedido: quién hace qué y en qué pantalla", "flujo.html"));
   if (esStaff) grupos[grupos.length - 1].botones.push(...cuenta); else grupos.push(G("👤 Mi cuenta", "#475569", cuenta));
   pintarGrupos(grupos.filter(g => g.botones.length));
   cargarBuzon();
