@@ -403,7 +403,7 @@ async function cargarEnvio(forzar) {
   $("env_sin_sql").style.display = HAY164 ? "none" : "block";
   const [ti, en, se] = await Promise.all([
     todoT(() => client.from("tiendas").select("id, codigo, nombre, nombre_comercial, email, email_administracion, direccion, cp, localidad").order("nombre")),
-    client.from("tarifas_envios").select("tienda_id, tarifa_id, enviado_at, canal, destino").eq("campanya", CAMPANYA).order("enviado_at", { ascending: false }),
+    client.from("tarifas_envios").select("id, tienda_id, tarifa_id, enviado_at, canal, destino").eq("campanya", CAMPANYA).order("enviado_at", { ascending: false }),
     client.from("series").select("*").eq("codigo", 1).maybeSingle()]);
   ENV.tiendas = ti; ENV.envios = en.error ? [] : (en.data || []); ENV.serie = se.data || null; ENV.cargado = true;
   pintarEnvio(); pintarPdfTarifas();
@@ -438,7 +438,8 @@ function pintarEnvio() {
       <td>${est}</td>
       <td style="white-space:nowrap"><button class="mini secondary" title="Ver el PDF" onclick="verPdfTienda('${id}')">📄</button> <button class="mini secondary" title="Descargar el PDF (para adjuntarlo)" onclick="bajarPdfTienda('${id}')">⬇</button>
         <button class="mini" onclick="enviarTienda('${id}')" ${r.ems.length ? "" : "disabled"}>✉️ Enviar</button>
-        ${r.ult ? "" : `<button class="mini secondary" title="Ya se le ha enviado por otro medio" onclick="apuntarEnviada('${id}')">✔ Apuntar</button>`}</td></tr>`;
+        ${r.ult ? `<button class="mini secondary" title="No se llegó a enviar: quitar la marca y dejarla pendiente" onclick="anularEnvio('${id}')">✖ Anular envío</button>`
+          : `<button class="mini secondary" title="Ya se le ha enviado por otro medio" onclick="apuntarEnviada('${id}')">✔ Apuntar</button>`}</td></tr>`;
   }).join("") + "</table>" + (lista.length ? "" : '<p class="aviso">No hay tiendas con ese filtro.</p>');
 }
 function marcarEnvioTodas() { filasEnvio().filter(r => !r.ult && r.ems.length).forEach(r => envMarcadas.add(r.t.id)); pintarEnvio(); }
@@ -560,9 +561,19 @@ async function prepararEnvio(id) {
 }
 async function apuntarEnvio(id, canal, destino, ruta, tarifa) {
   const fila = { tienda_id: id, tarifa_id: tarifa || null, campanya: CAMPANYA, canal, destino: destino || null, archivo: ruta || null };
-  const { error } = await client.from("tarifas_envios").insert(fila);
+  const { data, error } = await client.from("tarifas_envios").insert(fila).select("id, enviado_at").single();
   if (error) { alert("Se ha abierto el correo, pero no se ha podido apuntar el envío: " + error.message + (HAY164 ? "" : "\n(Falta el SQL 164.)")); return; }
-  ENV.envios.unshift({ ...fila, enviado_at: new Date().toISOString() }); envMarcadas.delete(id);
+  ENV.envios.unshift({ ...fila, ...data }); envMarcadas.delete(id);
+}
+// Quita el último envío apuntado de la tienda (p. ej. se abrió el correo pero no se mandó). Si había otro antes, se queda ese.
+async function anularEnvio(id) {
+  const r = filaDe(id); if (!r || !r.ult) return;
+  if (!confirm("¿Anular el envío a " + (r.t.nombre_comercial || r.t.nombre) + " del " + fCorta(r.ult.enviado_at) + "?\n\nSe quita la marca de enviada y vuelve a quedar pendiente. No se puede deshacer el correo si ya salió.")) return;
+  const q = r.ult.id ? client.from("tarifas_envios").delete().eq("id", r.ult.id)
+    : client.from("tarifas_envios").delete().eq("tienda_id", id).eq("campanya", CAMPANYA).eq("enviado_at", r.ult.enviado_at);
+  const { error } = await q;
+  if (error) { alert("No se pudo anular el envío: " + error.message); return; }
+  ENV.envios = ENV.envios.filter(e => e !== r.ult); pintarEnvio();
 }
 async function enviarTienda(id, enCola) {
   try {
