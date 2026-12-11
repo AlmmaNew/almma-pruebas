@@ -35,6 +35,11 @@ a.boton .ico{font-size:22px;width:30px;text-align:center;flex:none;}
 a.boton b{display:block;font-size:15px;color:#1e3a8a;} a.boton span{display:block;font-size:12.5px;color:var(--muted);line-height:1.3;}
 a.boton.oculto,.grupo.oculto{display:none;}
 #nada_bus{display:none;color:var(--muted);padding:10px 2px;}
+/* Buscador (11-12-2026): apartados de dentro de las pantallas (pestañas, catálogos…) */
+#res_bus{display:none;margin-bottom:18px;background:#fffbeb;border:1px solid #fde68a;border-radius:12px;padding:12px 10px 8px;}
+#res_bus .tit{font-size:13px;font-weight:700;color:#92400e;text-transform:uppercase;letter-spacing:.04em;margin:0 6px 8px;} #res_bus .tit small{text-transform:none;font-weight:500;letter-spacing:0;color:var(--muted);}
+#res_bus .fila{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:2px 12px;}
+a.boton.primero{background:#eff6ff;outline:2px solid #93c5fd;}
 /* buzón de instrucciones: fabricante → modelos */
 #buzon{display:none;margin-top:30px;background:var(--card);border:1px solid #99f6e4;border-radius:12px;padding:18px;}
 #buzon .cab{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-bottom:12px;} #buzon h2{font-size:18px;margin:0;flex:1 1 220px;color:#115e59;}
@@ -51,9 +56,10 @@ a.boton.oculto,.grupo.oculto{display:none;}
 <body>
 <header><div class="logo">ALMMA</div><div class="quien" id="quien"></div><button onclick="logout()">Salir</button></header>
 <main><div id="alertas_dir"></div>
-<div class="cabini"><h1>¿Qué quieres hacer?</h1><input type="search" id="buscar" placeholder="🔍 Buscar pantalla…" autocomplete="off"></div>
+<div class="cabini"><h1>¿Qué quieres hacer?</h1><input type="search" id="buscar" placeholder="🔍 Buscar: tarifas, festivos, camiones…" autocomplete="off" enterkeyhint="go"></div>
 <div id="favs"><div class="tit">⭐ Lo que más usas</div><div class="fila" id="favs_fila"></div></div>
-<div id="botones"></div><div id="nada_bus">No hay ninguna pantalla con ese nombre.</div>
+<div id="res_bus"><div class="tit">🔎 Dentro de las pantallas <small>(Intro abre el resaltado en azul)</small></div><div class="fila" id="res_fila"></div></div>
+<div id="botones"></div><div id="nada_bus">No hay nada con ese nombre. Prueba con otra palabra (por ejemplo «factura», «montador» o «festivo»).</div>
 <section id="buzon"><div class="cab"><h2>📘 Buzón de instrucciones</h2><a href="instrucciones.html?nuevo=1">⬆ Subir instrucciones</a><a class="sec" href="instrucciones.html">Ver todas</a></div>
 <input type="search" id="bz_q" placeholder="Buscar fabricante o modelo…" autocomplete="off"><div id="bz_lista"></div></section></main>
 <script>
@@ -70,6 +76,7 @@ async function init() {
 
   let grupos = [];
   let esStaff = false;
+  let aps = [];   // apartados de dentro de las pantallas, para el buscador
   const { data: st } = await client.from("staff").select("nombre, es_admin, es_montador, solo_deca, solo_montajes").eq("user_id", user.id).maybeSingle();
   if (st) {
     esStaff = true;
@@ -117,6 +124,7 @@ async function init() {
         st.es_admin && B("🔐", "Administración", "Cuentas y permisos", "admin.html"),
       ]),
     ];
+    aps = apartadosOficina(st, finanzas);
   } else {
     const { data: dep } = await client.from("dependientes").select("es_admin_tienda, nombre").eq("user_id", user.id).maybeSingle();
     if (!dep) { await client.auth.signOut(); location.href = "login.html"; return; }
@@ -138,20 +146,88 @@ async function init() {
       B("🧾", "Facturas", "Facturas emitidas a la tienda", "tienda.html#facturas"),
       B("👥", "Mi equipo", "Teléfonos, emails y dependientes", "tienda.html#equipo"),
     ]));
+    aps = apartadosTienda(adm);
+    document.getElementById("buscar").placeholder = "🔍 Buscar: facturas, urgente, logo…";
   }
   // Ayuda y perfil: con «Personal y ajustes» en la oficina; en la tienda, su propio grupo
   const cuenta = [B("❓", "Ayuda / Help", "Guías de uso paso a paso", esStaff ? "ayuda.html" : "ayuda_tienda.html"),
                   B("👤", "Mi perfil", "Mi nombre, teléfono, contraseña y email", "perfil.html")];
   if (esStaff) cuenta.splice(1, 0, B("🗺", "Diagramas de flujo", "Pedido, mercancía, planificación, incidencias y facturación, paso a paso", "flujos.html"));
   if (esStaff) grupos[grupos.length - 1].botones.push(...cuenta); else grupos.push(G("👤 Mi cuenta", "#475569", cuenta));
-  pintarGrupos(grupos.filter(g => g.botones.length));
+  pintarGrupos(grupos.filter(g => g.botones.length), aps);
   cargarBuzon();
   if (st && st.es_admin) avisoAusencias(user.id);
   if (esStaff) avisoRecordatorios();
 }
 
-const htmlBoton = b => '<a class="boton" href="' + b.href + '" data-t="' + escB(normBusqDato(b.t + " " + b.d)) + '"><div class="ico">' + b.ico + '</div><div><b>' + b.t + '</b><span>' + b.d + '</span></div></a>';
-function pintarGrupos(grupos) {
+/* ---------- Buscador (11-12-2026, petición de Arturo: «quiero buscar tarifas y que me abra donde están») ----------
+   Además de los botones de Inicio, busca APARTADOS de dentro de las pantallas (pestañas, catálogos, vistas) y los abre
+   directamente (tarifas.html?tab=…, sistema.html?cat=…, admin.html?tab=…, contabilidad.html?tab=…, facturas.html?tab=…).
+   Cada apartado lleva palabras clave (sinónimos) para encontrarlo aunque no se escriba su nombre exacto.
+   Mismos permisos que los botones: lo de finanzas y lo de Administración solo sale a quien puede entrar. */
+const A = (ico, t, d, href, claves) => ({ ico, t, d, href, claves: claves || "" });
+function apartadosOficina(st, finanzas) {
+  return [
+    A("💶", "Tarifas", "Precios de cada tarifa, tarifa de cada tienda y PDF", "tarifas.html", "tarifa precios pvp porcentaje montaje servicios"),
+    A("💶", "Precios de cada tarifa", "Tarifas", "tarifas.html?tab=precios", "tarifa precio importe porcentaje conceptos"),
+    A("🏬", "Tarifa de cada tienda", "Tarifas", "tarifas.html?tab=tiendas", "tarifa asignada tienda cliente"),
+    A("📊", "Qué artículos se consumen", "Tarifas · estadística", "tarifas.html?tab=estad", "estadistica consumo articulos tarifa"),
+    A("📅", "Fecha de inicio de las tarifas", "Tarifas", "tarifas.html?tab=ajustes", "tarifa inicio desde ajustes"),
+    finanzas && A("📧", "Enviar tarifas 2027 a las tiendas", "Tarifas", "tarifas.html?tab=envio", "tarifa email correo enviar pdf 2027"),
+    A("⚠️", "Incidencias", "Gestión de incidencias: abiertas, en proceso y resueltas", "incidencias.html", "incidencia problema reclamacion rotura reponer queja"),
+    A("🔔", "Recordatorios de mañana", "Planificar · WhatsApp a los clientes del día siguiente", "planificar.html?vista=rec", "recordatorio cita whatsapp manana aviso cliente"),
+    A("⚡", "Urgentes y entregas 24h–48h", "Planificar", "planificar.html", "urgente 24 48 entrega rapida"),
+    A("🗺", "Mapa de zonas y propuesta de rutas", "Planificar", "planificar.html", "mapa zona comarca ruta propuesta equipos citas agendar"),
+    A("👥", "Equipos de montaje", "Planificar", "planificar.html", "equipo montadores grupo"),
+    A("📄", "Hoja de ruta", "Rutas", "rutas.html", "hoja ruta pdf camion montadores semana listado"),
+    A("🚚", "Entrega urgente y reserva de fecha de una orden", "Órdenes · ficha de la orden, pestaña Pedido", "pedidos.html", "entrega urgente 24 48 reserva fecha recargo"),
+    A("🏪", "Tiendas", "Sistema", "sistema.html?cat=tiendas", "tienda cliente datos cif telefono email direccion vendedores ven todo"),
+    A("🏭", "Fabricantes", "Sistema", "sistema.html?cat=fabricantes", "fabricante proveedor marca"),
+    A("🧑‍💼", "Vendedores", "Sistema · dependientes de las tiendas", "sistema.html?cat=dependientes", "vendedor dependiente tienda"),
+    A("👷", "Montadores", "Sistema", "sistema.html?cat=montadores", "montador dni nombre completo"),
+    A("📦", "Artículos", "Sistema", "sistema.html?cat=articulos", "articulo referencia producto catalogo"),
+    A("⏳", "Pendientes de facturar", "Facturación", "facturas.html", "pendiente facturar facturacion"),
+    A("📝", "Borradores de factura", "Facturación", "facturas.html?tab=borrador", "borrador factura contabilizar"),
+    A("🧾", "Facturas emitidas", "Facturación", "facturas.html?tab=web", "factura emitida rectificativa corregir importes anadir lineas qr imprimir pdf albaranes"),
+    A("🗄", "Facturas del programa antiguo", "Facturación", "facturas.html?tab=programa_antiguo", "factura antigua anterior"),
+    A("🎉", "Festivos y puentes", "Ausencias y vacaciones", "ausencias.html", "festivo puente fiesta local calendario"),
+    A("📍", "Albaranes por tienda", "Consulta almacén", "recepcion.html", "albaran tienda pdf"),
+    A("📞", "Llamadas y WhatsApp con clientes", "Contacto con clientes", "contactos.html", "llamada telefono whatsapp cliente respuesta cita"),
+    st.es_admin && A("👤", "Usuarios y accesos", "Administración", "admin.html?tab=usuarios", "usuario cuenta acceso contrasena bloquear permisos crear alta baja"),
+    st.es_admin && A("🖥", "Control del sistema", "Administración", "admin.html?tab=control", "control sistema"),
+    st.es_admin && A("📄", "PDF de las tarifas", "Administración", "admin.html?tab=tarifas", "tarifa pdf subir cambiar"),
+    st.es_admin && A("🚛", "Camiones", "Administración", "admin.html?tab=camiones", "camion matricula furgoneta vehiculo"),
+    st.es_admin && A("🎉", "Festivos", "Administración", "admin.html?tab=festivos", "festivo puente fiesta"),
+    st.es_admin && A("📱", "Mi día de los montadores", "Administración", "admin.html?tab=miDia", "mi dia montador movil"),
+    st.es_admin && A("📜", "Condiciones de las tiendas", "Administración", "admin.html?tab=condiciones", "condiciones rgpd proteccion datos aceptacion"),
+    ...(finanzas ? [["resumen", "Resumen anual", "resumen ano"], ["mes", "Mes", "mes mensual"], ["liq", "Liquidación socios", "liquidacion socios arturo jose reparto"],
+      ["libro", "Libro de facturas", "libro facturas"], ["cobros", "Cobros", "cobro cobrado pago registrar"], ["pend", "Pendientes de cobro", "pendiente cobro deuda debe impagado"],
+      ["cli", "Por cliente", "cliente"], ["tel", "Teléfonos de clientes", "telefono movil whatsapp cliente"], ["pers", "Personal", "personal nomina trabajador adelanto"],
+      ["tar", "Tarifas de montaje (Contabilidad)", "tarifa montaje porcentaje"], ["iva", "IVA y modelos", "iva modelo 303 130 347 hacienda impuestos"], ["mayor", "Libro mayor", "libro mayor asientos cuentas"]]
+      .map(([k, t, c]) => A("📒", t, "Contabilidad", "contabilidad.html?tab=" + k, c + " contabilidad")) : []),
+    A("🔀", "Diagrama de flujo de una orden", "Diagramas de flujo", "flujo.html", "flujo pasos estado orden diagrama"),
+    A("📦", "Camino de la mercancía", "Diagramas de flujo", "flujo_mercancia.html", "flujo mercancia diagrama"),
+    A("📍", "Diagrama de la planificación", "Diagramas de flujo", "flujo_planificacion.html", "flujo planificacion cita diagrama"),
+    A("⚠️", "Diagrama de las incidencias", "Diagramas de flujo", "flujo_incidencias.html", "flujo incidencia diagrama"),
+    A("🧾", "Diagrama de la facturación", "Diagramas de flujo", "flujo_facturacion.html", "flujo factura cobro diagrama"),
+    A("❓", "Ayuda de la oficina", "Ayuda", "ayuda_staff.html", "ayuda manual guia como se hace"),
+    A("🔑", "Cambiar mi contraseña", "Mi perfil", "perfil.html", "contrasena password clave email"),
+  ].filter(Boolean);
+}
+function apartadosTienda(adm) {
+  return [
+    A("🚚", "Entrega urgente 24h–48h y reserva de fecha", "Dentro de cada pedido", adm ? "tienda.html#ordenes" : "mis-pedidos.html", "entrega urgente 24 48 reserva fecha"),
+    A("⚠️", "Avisar de un problema con una entrega", "Dentro de cada pedido montado", adm ? "tienda.html#ordenes" : "mis-pedidos.html", "incidencia problema reclamacion rotura"),
+    adm && A("🏬", "Datos y logo de la tienda", "Mi equipo", "tienda.html#equipo", "datos tienda logo cif direccion vendedores ven todo"),
+    A("❓", "Ayuda de la tienda", "Ayuda", "ayuda_tienda.html", "ayuda manual guia como se hace"),
+    A("🔑", "Cambiar mi contraseña", "Mi perfil", "perfil.html", "contrasena password clave email"),
+  ].filter(Boolean);
+}
+// palabra buscada sin plural («tarifas» → «tarifa», «camiones» → «camion»), para que encuentre el singular
+const raizBus = t => t.length > 4 ? t.replace(/(es|s)$/, "") : t;
+
+const htmlBoton = b => '<a class="boton" href="' + b.href + '" data-t="' + escB(normBusqDato(b.t + " " + b.d + " " + (b.claves || ""))) + '"><div class="ico">' + b.ico + '</div><div><b>' + b.t + '</b><span>' + b.d + '</span></div></a>';
+function pintarGrupos(grupos, aps) {
   document.getElementById("botones").innerHTML = grupos.map(g =>
     '<section class="grupo" style="--c:' + g.color + '"><h2>' + g.titulo + '</h2>' + g.botones.map(htmlBoton).join("") + '</section>').join("");
   // «Lo que más usas»: se cuenta en este navegador cada pantalla abierta desde aquí (localStorage); salen las 4 más usadas
@@ -159,19 +235,42 @@ function pintarGrupos(grupos) {
   const todos = grupos.flatMap(g => g.botones);
   const top = todos.filter(b => usos[b.href] >= 2).sort((a, b) => usos[b.href] - usos[a.href]).slice(0, 4);
   if (top.length) { document.getElementById("favs_fila").innerHTML = top.map(htmlBoton).join(""); document.getElementById("favs").style.display = "block"; }
-  document.querySelectorAll("a.boton").forEach(a => a.addEventListener("click", () => {
-    const h = a.getAttribute("href"); usos[h] = (usos[h] || 0) + 1; localStorage.setItem("almma_inicio_usos", JSON.stringify(usos));
-  }));
-  // Buscador: filtra por nombre y descripción, sin tildes
-  document.getElementById("buscar").addEventListener("input", e => {
-    const toks = normBusq(e.target.value).split(" ").filter(Boolean); let hay = 0;
+  const contarUso = a => { const h = a.getAttribute("href"); usos[h] = (usos[h] || 0) + 1; localStorage.setItem("almma_inicio_usos", JSON.stringify(usos)); };
+  document.querySelectorAll("a.boton").forEach(a => a.addEventListener("click", () => contarUso(a)));
+  // Buscador: filtra los botones y enseña arriba los apartados de dentro de las pantallas que coinciden (sin tildes ni plurales)
+  const inp = document.getElementById("buscar"), res = document.getElementById("res_bus"), resFila = document.getElementById("res_fila");
+  // El que abre Intro: lo que tiene la palabra en el NOMBRE (botón antes que apartado); si nada, el primer botón y luego el primer apartado
+  let toksAct = [];
+  const primero = () => {
+    const cands = [...document.querySelectorAll("#botones a.boton:not(.oculto), #res_fila a.boton")];
+    const enNombre = cands.find(a => toksAct.every(t => normBusqDato(a.querySelector("b").textContent).includes(t)));
+    return enNombre || cands[0] || null;
+  };
+  inp.addEventListener("input", () => {
+    const toks = normBusq(inp.value).split(" ").filter(Boolean).map(raizBus); let hay = 0; toksAct = toks;
+    const casa = txt => toks.every(t => txt.includes(t));
     document.getElementById("favs").style.display = toks.length || !top.length ? "none" : "block";
     document.querySelectorAll("#botones .grupo").forEach(s => {
       let n = 0;
-      s.querySelectorAll("a.boton").forEach(a => { const ok = toks.every(t => a.dataset.t.includes(t)); a.classList.toggle("oculto", !ok); n += ok; });
+      s.querySelectorAll("a.boton").forEach(a => { const ok = casa(a.dataset.t); a.classList.toggle("oculto", !ok); n += ok; });
       s.classList.toggle("oculto", !n); hay += n;
     });
+    const enTit = x => toks.every(t => normBusqDato(x.t).includes(t));   // los que lo llevan en el nombre, delante
+    const encontrados = toks.length ? aps.filter(x => casa(normBusqDato(x.t + " " + x.d + " " + x.claves)))
+      .sort((a, b) => enTit(b) - enTit(a)).slice(0, 12) : [];
+    resFila.innerHTML = encontrados.map(htmlBoton).join("");
+    resFila.querySelectorAll("a.boton").forEach(a => a.addEventListener("click", () => contarUso(a)));
+    res.style.display = encontrados.length ? "block" : "none";
+    hay += encontrados.length;
+    document.querySelectorAll("a.boton.primero").forEach(a => a.classList.remove("primero"));
+    const p = toks.length && primero(); if (p) p.classList.add("primero");
     document.getElementById("nada_bus").style.display = hay ? "none" : "block";
+  });
+  // Intro: abre el primer resultado (el que sale resaltado)
+  inp.addEventListener("keydown", e => {
+    if (e.key !== "Enter" || !inp.value.trim()) return;
+    const p = primero(); if (!p) return;
+    e.preventDefault(); contarUso(p); location.href = p.getAttribute("href");
   });
 }
 /* 🔔 Recordatorios de la cita del día siguiente (recordatorios.js): si quedan por enviar, se dice en el botón de Planificar (en rojo desde las 17:00) */

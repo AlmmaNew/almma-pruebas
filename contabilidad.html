@@ -136,7 +136,8 @@ async function dbIns(tab,rows){const {data,error}=await client.from(tab).insert(
 async function dbUpd(tab,id,obj){const {error}=await client.from(tab).update(obj).eq('id',id);if(error)throw error;}
 async function dbDel(tab,id){const {error}=await client.from(tab).delete().eq('id',id);if(error)throw error;}
 async function logout(){await client.auth.signOut();location.href='login.html';}
-const V={tab:'resumen',mes:Math.max(1,Math.min(MES_ACT,12)),lib:{q:'',cli:'',serie:'',trim:'',est:'',sort:'fecha',dir:-1},pend:{cli:''},pers:{t:''},iva:{tit:'Arturo'},my:{tit:'Arturo',vista:'mayor',cta:'572'},cob:{q:'',mes:''},cl:{sort:'total',dir:-1}};
+const TAB_URL=new URLSearchParams(location.search).get('tab');   // contabilidad.html?tab=cobros (buscador de Inicio)
+const V={tab:TABS.some(t=>t[0]===TAB_URL)?TAB_URL:'resumen',mes:Math.max(1,Math.min(MES_ACT,12)),lib:{q:'',cli:'',serie:'',trim:'',est:'',sort:'fecha',dir:-1},pend:{cli:''},pers:{t:''},iva:{tit:'Arturo'},my:{tit:'Arturo',vista:'mayor',cta:'572'},cob:{q:'',mes:''},cl:{sort:'total',dir:-1}};
 
 /* ---------- utilidades ---------- */
 const r2=x=>Math.round((x+Number.EPSILON)*100)/100;

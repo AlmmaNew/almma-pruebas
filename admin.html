@@ -203,6 +203,9 @@ async function iniciar(){
   montadores = r.data || [];
   miMontador = (montadores.find(m => m.staff_user_id === user.id) || {}).id || null;
   cargarResumen(); cargarUsuarios(); cargarControl(); cargarTarifas(); cargarCamiones(); cargarFestivos(); cargarMiDia(); cargarCondiciones();
+  // admin.html?tab=festivos (buscador de Inicio): abre esa pestaña
+  const pt = new URLSearchParams(location.search).get("tab");
+  const bt = pt && document.querySelector('.tab[data-t="' + pt + '"]'); if (bt) bt.click();
 }
 
 /* ---------- Cuándo ve cada montador sus montajes (SQL 115) ---------- */
