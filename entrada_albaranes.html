@@ -211,6 +211,7 @@ function bultosEf(i){const m=val(i,'bultos_mano'),a=val(i,'bultos_impresos');
   if(m!=null&&m!==''&&Number(m)>0)return {n:Number(m),src:'mano'};
   if(a!=null&&a!==''&&Number(a)>0)return {n:Number(a),src:'albaran'};return {n:0,src:'orden'};}
 function estado(i){const s=ST[i],d=DOCS[i];if(s.descartada)return ['Descartado','c-hecho'];if(s.hecho)return ['Hecho','c-hecho'];
+  if(d.yaReg)return ['⚠ Ya registrado','c-no'];
   if(!s.ords.length){const t=d.top.length&&bloq(ORDM[d.top[0].id]);return t?['Orden montada','c-rev']:(d.cls==='dudoso'?CLS['dudoso']:d.cls==='sin orden'?CLS['sin orden']:CLS['revisar']);}
   if(d.cls==='dudoso'||d.cls==='sin orden')return CLS['revisar'];return CLS[d.cls];}
 const gDe=(i,t,x)=>ST[i].grupos.findIndex(g=>g[t].includes(x));
@@ -300,6 +301,7 @@ function cardOrden(i,id){const o=ordenObj(id,i),d=DOCS[i];const c=d.top.find(t=>
 
 function pintaPanel(){
   const d=DOCS[cur],s=ST[cur];let h=chipsHermanos(d)+barraVarios(d);autoPeso(cur);
+  if(d.yaReg&&!s.hecho)h+=`<div class="avisos" style="background:#fef2f2;border-color:#fecaca;color:#7f1d1d;margin-bottom:10px"><b>⚠ Este albarán ya está registrado</b> (mismo fabricante y número), el ${esc(fCortaYa(d.yaReg.fecha))}${d.yaReg.ordenes.length?' en la orden '+esc(d.yaReg.ordenes.join(', ')):''}. Seguramente es una foto repetida.<div style="margin-top:6px"><button onclick="quitarYaRegistrado()">🗑 Quitar de la lista (ya registrado)</button></div></div>`;
   h+=`<div class="sec"><h4><span class="num">1</span>Datos leídos del albarán <span style="font-weight:400;color:var(--muted);font-size:12px">(se pueden corregir)</span></h4><div class="grid">`;
   CAMPOS.forEach(([k,t])=>{const v=val(cur,k);h+=`<div class="campo ${dudoso(cur,k)?'dud':''} ${s.vals[k]!==undefined?'edit':''}"><label>${t}</label><input value="${esc(v)}" placeholder="${k==='bultos_mano'?'no pone xB a mano':'no se ha podido leer'}" onchange="ST[cur].vals['${k}']=this.value;pinta()"></div>`;});
   h+=`</div>`;
@@ -618,6 +620,31 @@ function docDesdeFila(f,url,dups){
     d.reparto={ok:false,cl:d.clientes.map(c=>({nombre:c.nombre,ref:c.ref||'',ubicacion:c.ubicacion||'',bultos:c.bultos_mano||''})),asig};}
   d.top=candidatas(d);d.cls=clasifica(d.top);return d;
 }
+/* ¿Este albarán ya está registrado? Mismo número (sin espacios ni signos) y mismo fabricante (alguna palabra de 4+ letras en común)
+   que una lectura CONFIRMADA. Pone d.yaReg = {fecha, ordenes}: chip «⚠ Ya registrado» en la lista y botón para quitarlo. */
+const normNum=x=>String(x||'').toUpperCase().replace(/[^A-Z0-9]/g,'');
+const PAL_GEN=new Set(['MUEBLES','MOBLES','MUEBLE','DESCANSO','EQUIPOS','TALLERES','SISTEMAS','COOP','SCOOP','SOCIEDAD','GARCIA','EUROPEAN','FURNITURE']);
+const palFab=x=>new Set(String(x||'').toUpperCase().normalize('NFD').replace(/[̀-ͯ]/g,'').split(/[^A-Z0-9]+/).filter(p=>p.length>=4&&!PAL_GEN.has(p)));
+function mismoFab(a,b){if(!a||!b)return false;const pa=palFab(a),pb=palFab(b);for(const p of pa)if(pb.has(p))return true;return false;}
+async function marcarYaRegistrados(){
+  const docs=DOCS.filter((d,i)=>d.id&&!ST[i].hecho&&normNum(d.num_albaran));if(!docs.length)return;
+  const nums=[...new Set(docs.map(d=>String(d.num_albaran).trim()))];
+  const r=await client.from("albaranes_lecturas").select("id,num_albaran,fabricante,confirmado_en").eq("estado","confirmada").in("num_albaran",nums);
+  if(r.error||!r.data||!r.data.length)return;
+  const ids=[],enc=[];
+  docs.forEach(d=>{const c=r.data.filter(x=>x.id!==d.id&&normNum(x.num_albaran)===normNum(d.num_albaran)&&mismoFab(x.fabricante,d.fabricante));
+    if(c.length){c.sort((a,b)=>String(b.confirmado_en).localeCompare(String(a.confirmado_en)));d.yaReg={fecha:c[0].confirmado_en,id:c[0].id,ordenes:[]};enc.push(d);ids.push(c[0].id);}});
+  if(!ids.length)return;
+  const g=await client.from("albaranes_lecturas_grupos").select("lectura_id,anyo,orden").in("lectura_id",ids);
+  (g.data||[]).forEach(x=>enc.forEach(d=>{const k=x.anyo+'/'+x.orden;if(d.yaReg.id===x.lectura_id&&!d.yaReg.ordenes.includes(k))d.yaReg.ordenes.push(k);}));
+}
+async function quitarYaRegistrado(){const d=DOCS[cur];if(!d.yaReg)return;
+  if(!confirm('Este albarán ya se registró el '+fCortaYa(d.yaReg.fecha)+(d.yaReg.ordenes.length?' (orden '+d.yaReg.ordenes.join(', ')+')':'')+'.\n\n¿Quitarlo de la lista? No toca ninguna orden; se puede recuperar en «🗑 Ver descartados».'))return;
+  const uid=(await client.auth.getUser()).data.user.id;
+  const r=await client.from("albaranes_lecturas").update({estado:'descartada',descartado_por:uid,descartado_en:new Date().toISOString(),nota_interna:((d.nota_interna||'')+' [ya registrado]').trim()}).eq("id",d.id);
+  if(r.error)return toast('No se pudo quitar: '+r.error.message);
+  ST[cur].descartada=true;ST[cur].hecho=true;toast('Quitado de la lista: ya estaba registrado.');siguiente();}
+const fCortaYa=ts=>ts?new Date(ts).toLocaleDateString('es-ES',{day:'2-digit',month:'2-digit',year:'numeric'}):'antes';
 async function cargarPendientes(){
   const r=await client.from("albaranes_lecturas").select("id,archivo,modelo,lectura,nota_interna,revisado").eq("estado","pendiente").order("creado_en",{ascending:false}).limit(60);
   if(r.error){toast('No se pudieron cargar los pendientes: '+r.error.message);return;}
@@ -673,6 +700,7 @@ async function subir(files){
       pintaLista();
     }catch(e){toast(nombre+': '+e.message);}
   }
+  try{await marcarYaRegistrados();}catch(_){}
   estTxt('');b.style.opacity=1;if(primero>=0)ir(primero);else pinta();
 }
 /* documentos (PDF) de cada orden, para verlos junto al albarán */
@@ -761,7 +789,7 @@ async function iniciar(){
   const st=await client.from('staff').select('user_id').eq('user_id',ses.session.user.id).maybeSingle();
   if(!st.data){document.body.innerHTML='<div style="padding:30px;max-width:560px;font-family:sans-serif"><p><b>Esta pantalla es solo para personal de oficina.</b></p><p>Has entrado como <b>'+esc(ses.session.user.email||'')+'</b>'+(st.error?' (error al comprobarlo: '+esc(st.error.message)+')':', y esa cuenta no está en el personal de oficina')+'.</p><p><button onclick="client.auth.signOut().then(()=>location.href=\'login.html\')" style="padding:8px 14px">Cerrar sesión y entrar con otra cuenta</button></p></div>';return;}
   document.getElementById('lista').innerHTML='<h3>Cargando…</h3>';
-  try{await cargarOrdenes();await cargarPendientes();}catch(e){toast('Error al cargar: '+e.message);}
+  try{await cargarOrdenes();await cargarPendientes();await marcarYaRegistrados();}catch(e){toast('Error al cargar: '+e.message);}
   if(DOCS.length)pinta();else pintaLista();
 }
 
@@ -839,6 +867,7 @@ async function recuperar(id){
   const sg=await client.storage.from("albaranes").createSignedUrl(r.data.archivo,3600);
   await cargarOrdenes();
   const d=docDesdeFila(r.data,sg.data&&sg.data.signedUrl);DOCS.push(d);initDoc(DOCS.length-1);
+  try{await marcarYaRegistrados();}catch(_){}
   cierraModal();ir(DOCS.length-1);toast('Albarán recuperado: vuelve a estar pendiente.');
 }
 
