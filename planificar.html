@@ -525,16 +525,19 @@ async function cargarTiempos(){
 }
 async function cargarGeo(){ const data = await todo(() => client.from("geo_lugares").select("*")); geo = Object.fromEntries(data.map(g => [g.clave, g])); }
 
-const ORD_SEL = "anyo, orden, nombre_cli, domicilio_cli, localidad_cli, telefono_cli, telefono2_cli, tienda_id, estado, con_incidencia, fecha_recepcion, fecha_prev_montaje, horamont, bultos, linorden(tipolinea, proveedor, descripcion, cantidad, recibido, recibido_at), ordenes_montadores(montador_id)";
+const ORD_SEL = "anyo, orden, nombre_cli, domicilio_cli, localidad_cli, telefono_cli, telefono2_cli, tienda_id, estado, con_incidencia, fecha_creacion, fecha_recepcion, fecha_prev_montaje, horamont, bultos, linorden(tipolinea, proveedor, descripcion, cantidad, recibido, recibido_at), ordenes_montadores(montador_id)";
 // mercancía de la orden toda recibida (o ninguna que recibir); las de incidencia copian sus líneas ya recibidas (SQL 130)
 const todoRecibido = r => (r.linorden || []).filter(l => l.tipolinea === 1).every(l => l.recibido_at || l.recibido === "S");
 function normOrden(r){
   const lin = r.linorden || [];
   const rec = [r.fecha_recepcion, ...lin.map(l => l.recibido_at)].filter(Boolean).map(x => String(x).slice(0,10)).sort();
+  // sin mercancía que recibir (solo servicios) y sin fecha de recepción: cuenta desde que se creó (11-12-2026, orden 28 de pruebas no salía)
+  if (!rec.length && !lin.some(l => l.tipolinea === 1) && r.fecha_creacion) rec.push(String(r.fecha_creacion).slice(0,10));
   return {
     anyo: r.anyo, orden: r.orden, n: r.anyo + "/" + r.orden, cli: r.nombre_cli || "", dir: r.domicilio_cli || "", loc: (r.localidad_cli || "").trim(),
     tel: r.telefono_cli || "", tel2: r.telefono2_cli || "", tiendaId: r.tienda_id, estado: r.estado, conInc: !!r.con_incidencia, bultos: r.bultos,
-    inc: r.estado === "incidencia",
+    // incidencia: estado 'incidencia' o, desde el SQL 181, recepcionada con la marca de incidencia (sin montar)
+    inc: r.estado === "incidencia" || (!!r.con_incidencia && ["recepcionado_total", "agendado"].includes(r.estado)),
     ultRec: rec.length ? rec[rec.length-1] : null,
     fprev: r.fecha_prev_montaje ? String(r.fecha_prev_montaje).slice(0,10) : null, hora: r.horamont || "",
     mont: (r.ordenes_montadores || []).map(a => a.montador_id),
