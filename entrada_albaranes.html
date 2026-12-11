@@ -210,7 +210,7 @@ const dudoso=(i,k)=>{if(k==='bultos_mano')return false;if(ST[i].vals[k]!==undefi
 function bultosEf(i){const m=val(i,'bultos_mano'),a=val(i,'bultos_impresos');
   if(m!=null&&m!==''&&Number(m)>0)return {n:Number(m),src:'mano'};
   if(a!=null&&a!==''&&Number(a)>0)return {n:Number(a),src:'albaran'};return {n:0,src:'orden'};}
-function estado(i){const s=ST[i],d=DOCS[i];if(s.descartada)return ['Descartado','c-hecho'];if(s.hecho)return ['Hecho','c-hecho'];
+function estado(i){const s=ST[i],d=DOCS[i];if(s.descartada)return ['Quitado','c-hecho'];if(s.hecho)return ['Hecho','c-hecho'];
   if(d.yaReg)return ['⚠ Ya registrado','c-no'];
   if(d.yaRec&&!s.ords.length)return [d.yaRec.mont?'⚠ Ya recibida y montada':'⚠ Ya recibida','c-no'];
   if(!s.ords.length){const t=d.top.length&&bloq(ORDM[d.top[0].id]);return t?['Orden montada','c-rev']:(d.cls==='dudoso'?CLS['dudoso']:d.cls==='sin orden'?CLS['sin orden']:CLS['revisar']);}
@@ -219,7 +219,7 @@ const gDe=(i,t,x)=>ST[i].grupos.findIndex(g=>g[t].includes(x));
 
 function pintaLista(){
   const act=DOCS.filter((d,i)=>!ST[i].hecho).length;
-  let h='<h3>Albaranes por confirmar ('+act+')</h3><div class="resumen">Sube fotos arriba a la derecha. Los ya confirmados salen en gris.<div style="margin-top:6px"><button class="sec2 peq" onclick="verDescartados()">🗑 Ver descartados</button></div></div>';
+  let h='<h3>Albaranes por confirmar ('+act+')</h3><div class="resumen">Sube fotos arriba a la derecha. Los ya confirmados salen en gris.<div style="margin-top:6px"><button class="sec2 peq" onclick="verDescartados()">🗑 Ver quitados de la lista</button></div></div>';
   DOCS.forEach((d,i)=>{const [t,c]=estado(i);
     h+=`<button class="doc ${i==cur?'act':''}" onclick="ir(${i})"><div class="n">${esc((d.fabricante||'¿?').slice(0,34))}</div><div class="s">${esc(String(d.num_albaran||'—').slice(0,22))} · ${esc(d.fecha_albaran||'')}</div><div class="s">${esc(d.nota||'')}</div><div style="margin-top:4px"><span class="chip ${c}">${t}</span></div></button>`;});
   if(ALIAS_L.length)h+=`<div class="resumen" style="border-top:1px solid var(--border)"><b>Equivalencias de fabricante anotadas (${ALIAS_L.length})</b>${ALIAS_L.map((a,k)=>`<div style="margin-top:6px;font-size:12px">«${esc(a.lf)}» = «${esc(a.df.slice(0,24))}» <button class="sec2 peq" onclick="desmarca(${k})">↩ Deshacer</button></div>`).join('')}</div>`;
@@ -303,7 +303,7 @@ function cardOrden(i,id){const o=ordenObj(id,i),d=DOCS[i];const c=d.top.find(t=>
 function pintaPanel(){
   const d=DOCS[cur],s=ST[cur];let h=chipsHermanos(d)+barraVarios(d);autoPeso(cur);
   if(d.yaReg&&!s.hecho)h+=`<div class="avisos" style="background:#fef2f2;border-color:#fecaca;color:#7f1d1d;margin-bottom:10px"><b>⚠ Este albarán ya está registrado</b> (mismo fabricante y número), el ${esc(fCortaYa(d.yaReg.fecha))}${d.yaReg.ordenes.length?' en la orden '+esc(d.yaReg.ordenes.join(', ')):''}. Seguramente es una foto repetida.<div style="margin-top:6px"><button onclick="quitarYaRegistrado()">🗑 Quitar de la lista (ya registrado)</button></div></div>`;
-  else if(d.yaRec&&!s.hecho)h+=`<div class="avisos" style="background:#fef2f2;border-color:#fecaca;color:#7f1d1d;margin-bottom:10px"><b>⚠ La orden ${esc(d.yaRec.orden)} ya tiene recibida toda la mercancía de este fabricante${d.yaRec.mont?' y está montada':''}.</b> Este albarán seguramente ya se registró por otro lado (Consulta almacén o a mano).${d.yaRec.mont?' Si es una reposición o un arreglo, no lo quites: crea la incidencia más abajo.':''}<div style="margin-top:6px"><button onclick="quitarYaRegistrado()">🗑 Quitar de la lista (ya recibido)</button></div></div>`;
+  else if(d.yaRec&&!s.hecho)h+=`<div class="avisos" style="background:#fef2f2;border-color:#fecaca;color:#7f1d1d;margin-bottom:10px"><b>${d.yaRec.fm?`⚠ La orden ${esc(d.yaRec.orden)} se montó el ${fCortaYa(d.yaRec.fm)}, después de la fecha de este albarán (${fCortaYa(d.yaRec.fAlb)}).</b> Su mercancía ya se entregó; seguramente este albarán ya se usó.`:`⚠ La orden ${esc(d.yaRec.orden)} ya tiene recibida toda la mercancía de este fabricante${d.yaRec.mont?' y está montada':''}.</b> Este albarán seguramente ya se registró por otro lado (Consulta almacén o a mano).`}${d.yaRec.mont?' Si es una reposición o un arreglo, no lo quites: crea la incidencia más abajo.':''}<div style="margin-top:6px"><button onclick="quitarYaRegistrado()">🗑 Quitar de la lista (ya recibido)</button></div></div>`;
   h+=`<div class="sec"><h4><span class="num">1</span>Datos leídos del albarán <span style="font-weight:400;color:var(--muted);font-size:12px">(se pueden corregir)</span></h4><div class="grid">`;
   CAMPOS.forEach(([k,t])=>{const v=val(cur,k);h+=`<div class="campo ${dudoso(cur,k)?'dud':''} ${s.vals[k]!==undefined?'edit':''}"><label>${t}</label><input value="${esc(v)}" placeholder="${k==='bultos_mano'?'no pone xB a mano':'no se ha podido leer'}" onchange="ST[cur].vals['${k}']=this.value;pinta()"></div>`;});
   h+=`</div>`;
@@ -350,7 +350,7 @@ function pintaPanel(){
   const nuevas=s.extra.length;
   let puede=s.ords.length&&s.grupos.length&&!(s.ords.includes('NUEVA')&&!s.nueva.tienda),why='';
   if(!s.ords.length)why='Falta elegir o crear la orden.';else if(!s.grupos.length)why='Falta casar al menos una línea.';else if(!puede)why='Falta elegir la tienda de la orden nueva.';
-  const f=`<div class="pie"><div class="info">${s.hecho?'✔ Entrada ya registrada.':(puede?`Se registrará: ${s.grupos.length} grupo(s), ${bultosEf(cur).n||s.grupos.reduce((a,g)=>a+(g.b||0),0)} bultos, recibido ${esc(val(cur,'fecha_sello_recibido')||'hoy')}, ubicación «${esc(val(cur,'ubicacion')||'—')}»${nuevas?` · ${nuevas} línea(s) nueva(s) en la orden`:''}${sinCasar?` · <b style="color:var(--warn)">${sinCasar} línea(s) sin casar</b>`:''}`:why)}</div><button class="sec2" onclick="siguiente()">Dejar para después</button><button class="sec2" onclick="descartar()" ${s.hecho?'disabled':''}>Descartar lectura</button><button onclick="confirma()" ${puede&&!s.hecho?'':'disabled'}>✔ Todo correcto: registrar entrada</button></div>`;
+  const f=`<div class="pie"><div class="info">${s.hecho?'✔ Entrada ya registrada.':(puede?`Se registrará: ${s.grupos.length} grupo(s), ${bultosEf(cur).n||s.grupos.reduce((a,g)=>a+(g.b||0),0)} bultos, recibido ${esc(val(cur,'fecha_sello_recibido')||'hoy')}, ubicación «${esc(val(cur,'ubicacion')||'—')}»${nuevas?` · ${nuevas} línea(s) nueva(s) en la orden`:''}${sinCasar?` · <b style="color:var(--warn)">${sinCasar} línea(s) sin casar</b>`:''}`:why)}</div><button class="sec2" onclick="siguiente()">Dejar para después</button><button class="sec2" onclick="descartar()" ${s.hecho?'disabled':''}>🗑 Quitar de la lista</button><button onclick="confirma()" ${puede&&!s.hecho?'':'disabled'}>✔ Todo correcto: registrar entrada</button></div>`;
   document.getElementById('pbody').innerHTML=h;document.getElementById('pfoot').innerHTML=f;
   if(s.buscar)pintaRes();}
 function pinta(){pintaLista();pintaVisor();pintaPanel();}
@@ -606,7 +606,13 @@ function candidatas(L){
   return out.sort((a,b)=>b.score-a.score).slice(0,4);
 }
 /* ¿La orden que le corresponde (casa sola) ya tiene recibida toda la mercancía de este fabricante? (se recibió por otro lado: Consulta almacén, a mano…) */
-function yaRecibida(d){const t=d.top[0];if(!t||d.cls!=='casa solo')return null;const o=ORDM[t.id];if(!o||!o.l.length)return null;
+const isoDma=s=>{const m=/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/.exec((s||'').trim());return m?m[3]+'-'+m[2].padStart(2,'0')+'-'+m[1].padStart(2,'0'):'';};
+function yaRecibida(d){const t=d.top[0];if(!t)return null;const o=ORDM[t.id];if(!o)return null;
+  // 1) montada DESPUÉS de la fecha del albarán (sello RECIBIDO o, si no hay, fecha del albarán): esa mercancía ya se entregó aunque la línea no se marcara recibida
+  const fAlb=isoDma(d.fecha_sello_recibido)||isoDma(d.fecha_albaran);
+  if(o.fm&&fAlb&&o.fm>=fAlb&&t.score>=40)return {orden:o.a+'/'+o.i,mont:true,fm:o.fm,fAlb};
+  // 2) casa sola y toda la mercancía de ese fabricante ya recibida (por Consulta almacén o a mano)
+  if(d.cls!=='casa solo'||!o.l.length)return null;
   const p=palFab(d.fabricante);let ls=o.l.filter(l=>l[3]&&[...palFab(l[3])].some(x=>p.has(x)));if(!ls.length)ls=o.l;
   if(ls.some(l=>l[2]!=='S'))return null;return {orden:o.a+'/'+o.i,mont:o.e==='completado'||!!o.fm};}
 function clasifica(top){const b=top[0],s2=top[1];
@@ -645,10 +651,10 @@ async function marcarYaRegistrados(){
   (g.data||[]).forEach(x=>enc.forEach(d=>{const k=x.anyo+'/'+x.orden;if(d.yaReg.id===x.lectura_id&&!d.yaReg.ordenes.includes(k))d.yaReg.ordenes.push(k);}));
 }
 async function quitarYaRegistrado(){const d=DOCS[cur];if(!d.yaReg&&!d.yaRec)return;
-  const que=d.yaReg?'Este albarán ya se registró el '+fCortaYa(d.yaReg.fecha)+(d.yaReg.ordenes.length?' (orden '+d.yaReg.ordenes.join(', ')+')':'')+'.':'La orden '+d.yaRec.orden+' ya tiene toda esta mercancía recibida.';
-  if(!confirm(que+'\n\n¿Quitarlo de la lista? No toca ninguna orden; se puede recuperar en «🗑 Ver descartados».'))return;
+  const que=d.yaReg?'Este albarán ya se registró el '+fCortaYa(d.yaReg.fecha)+(d.yaReg.ordenes.length?' (orden '+d.yaReg.ordenes.join(', ')+')':'')+'.':'La orden '+d.yaRec.orden+(d.yaRec.fm?' se montó el '+fCortaYa(d.yaRec.fm)+', después de la fecha de este albarán.':' ya tiene toda esta mercancía recibida.');
+  if(!confirm(que+'\n\n¿Quitarlo de la lista? No toca ninguna orden; se puede recuperar en «🗑 Ver quitados de la lista».'))return;
   const uid=(await client.auth.getUser()).data.user.id;
-  const r=await client.from("albaranes_lecturas").update({estado:'descartada',descartado_por:uid,descartado_en:new Date().toISOString(),nota_interna:((d.nota_interna||'')+' [ya registrado]').trim()}).eq("id",d.id);
+  const r=await client.from("albaranes_lecturas").update({estado:'descartada',descartado_por:uid,descartado_en:new Date().toISOString(),nota_interna:((d.nota_interna||'')+' [ya hecho]').trim()}).eq("id",d.id);
   if(r.error)return toast('No se pudo quitar: '+r.error.message);
   ST[cur].descartada=true;ST[cur].hecho=true;toast('Quitado de la lista: ya estaba registrado.');siguiente();}
 const fCortaYa=ts=>ts?new Date(ts).toLocaleDateString('es-ES',{day:'2-digit',month:'2-digit',year:'numeric'}):'antes';
@@ -720,9 +726,16 @@ async function docsOrden(o){const k=o.a+'/'+o.i;if(DOCORD[k]!==undefined)return;
 function notaDB(i,v){DOCS[i].nota_interna=v;client.from("albaranes_lecturas").update({nota_interna:v||null}).eq("id",DOCS[i].id).then(r=>{if(r.error)toast('No se guardó la nota: '+r.error.message);});}
 async function revDB(i,v){DOCS[i].revisado=v;const u=(await client.auth.getUser()).data.user;client.from("albaranes_lecturas").update({revisado:v,revisado_por:v?u.id:null,revisado_en:v?new Date().toISOString():null}).eq("id",DOCS[i].id).then(r=>{if(r.error)toast('No se guardó: '+r.error.message);});}
 function aIso(v){const m=String(v||'').match(/(\d{1,2})[\/.\-](\d{1,2})[\/.\-](\d{2,4})/);if(!m)return null;let [,d,mo,y]=m;if(y.length===2)y='20'+y;const f=new Date(Date.UTC(+y,+mo-1,+d));return f.getUTCFullYear()==+y&&f.getUTCMonth()==+mo-1&&f.getUTCDate()==+d?y+'-'+mo.padStart(2,'0')+'-'+d.padStart(2,'0'):null;}
-async function descartar(){const d=DOCS[cur];if(!confirm(d.esHijo?'¿Descartar el albarán COMPLETO (todos sus clientes)? No toca ninguna orden.':'¿Descartar esta lectura? (No toca ninguna orden; deja de salir en la lista.)'))return;
-  const uidD=(await client.auth.getUser()).data.user.id;const r=await client.from("albaranes_lecturas").update({estado:'descartada',descartado_por:uidD,descartado_en:new Date().toISOString()}).eq("id",d.id);if(r.error)return toast('No se pudo descartar: '+r.error.message);
-  DOCS.forEach((x,i)=>{if(x===d||(d.grupoHerm&&x.grupoHerm===d.grupoHerm)){ST[i].descartada=true;ST[i].hecho=true;}});toast('Lectura descartada.');siguiente();}
+/* «🗑 Quitar de la lista»: pregunta por qué (ya hecho / no sirve) y lo apunta en la nota; no toca ninguna orden. */
+function descartar(){const d=DOCS[cur];const m=document.getElementById('modal');
+  m.innerHTML='<div class="mbox" style="max-width:460px"><h3 style="margin:0 0 6px">🗑 Quitar de la lista</h3><p class="nota" style="margin:0 0 12px">'+(d.esHijo?'Se quita el albarán COMPLETO (todos sus clientes). ':'')+'No toca ninguna orden. Se puede recuperar en «🗑 Ver quitados de la lista».</p>'
+   +'<div style="display:flex;flex-direction:column;gap:8px"><button onclick="quitarLectura(\'hecho\')">✔ Ya está hecho: lo leí y lo asocié (o se registró por otro lado)</button>'
+   +'<button class="sec2" onclick="quitarLectura(\'nosirve\')">✖ No sirve: foto repetida, mal hecha o no es un albarán</button>'
+   +'<button class="sec2 peq" onclick="cierraModal()">Cancelar</button></div></div>';m.style.display='flex';}
+async function quitarLectura(por){const d=DOCS[cur];cierraModal();
+  const uidD=(await client.auth.getUser()).data.user.id;const marca=por==='hecho'?'[ya hecho]':'[no sirve]';
+  const r=await client.from("albaranes_lecturas").update({estado:'descartada',descartado_por:uidD,descartado_en:new Date().toISOString(),nota_interna:((d.nota_interna||'')+' '+marca).trim()}).eq("id",d.id);if(r.error)return toast('No se pudo quitar: '+r.error.message);
+  DOCS.forEach((x,i)=>{if(x===d||(d.grupoHerm&&x.grupoHerm===d.grupoHerm)){ST[i].descartada=true;ST[i].hecho=true;}});toast(por==='hecho'?'Quitado de la lista: ya estaba hecho.':'Quitado de la lista.');siguiente();}
 let confirmando=false;
 async function confirma(){
   if(confirmando)return;const s=ST[cur],d=DOCS[cur];if(s.hecho)return;
@@ -823,7 +836,7 @@ function repartoHTML(i){const d=DOCS[i],R=d.reparto;
   if(ning.length)h+='<div class="orden" style="border-color:#cbd5e1;background:#f9fafb"><div class="t" style="font-size:14px">Sin cliente (se ignoran)</div>'+ning.map(k=>'<div class="lin" style="cursor:default"><span class="d"><b>'+(d.lineas[k].cant||1)+'×</b> '+esc(d.lineas[k].desc)+'</span><select style="width:170px" onchange="moverLinea('+i+','+k+',this.value)">'+opts(-1)+'</select></div>').join('')+'</div>';
   return h+'<div class="acciones"><button class="sec2 peq" onclick="addCl('+i+')">➕ Añadir otro cliente</button>'+(d.reparto.manual?'<button class="sec2 peq" onclick="cancelaReparto('+i+')">Cancelar: es un solo cliente</button>':'')+'</div></div>';}
 function repartoPie(i){const R=DOCS[i].reparto,n=R.cl.filter((c,ci)=>R.asig.includes(ci)).length;
-  return '<div class="pie"><div class="info">'+(n?'Se crearán '+n+' paso(s), uno por cliente.':'Asigna al menos una línea a un cliente.')+'</div><button class="sec2" onclick="descartar()">Descartar lectura</button><button onclick="confirmaReparto()" '+(n?'':'disabled')+'>✔ Sí, es correcto: empezar con el primer cliente</button></div>';}
+  return '<div class="pie"><div class="info">'+(n?'Se crearán '+n+' paso(s), uno por cliente.':'Asigna al menos una línea a un cliente.')+'</div><button class="sec2" onclick="descartar()">🗑 Quitar de la lista</button><button onclick="confirmaReparto()" '+(n?'':'disabled')+'>✔ Sí, es correcto: empezar con el primer cliente</button></div>';}
 function moverLinea(i,k,v){DOCS[i].reparto.asig[k]=Number(v);pintaPanel();}
 function confirmaReparto(){const d=DOCS[cur],R=d.reparto;const gid='g'+Date.now();
   const hijos=R.cl.map((c,ci)=>({c,idxs:R.asig.map((a,k)=>a===ci?k:-1).filter(k=>k>=0)})).filter(h=>h.idxs.length);
@@ -855,15 +868,15 @@ function barraVarios(d){if(d.reparto||d.esHijo||ST[DOCS.indexOf(d)].hecho||d.lin
 /* ====== DESCARTADOS: verlos y recuperarlos ====== */
 async function verDescartados(){
   const m=document.getElementById('modal');
-  m.innerHTML='<div class="mbox"><b>Cargando descartados…</b></div>';m.style.display='flex';
-  const r=await client.from("albaranes_lecturas").select("id,archivo,creado_en,lectura").eq("estado","descartada").order("creado_en",{ascending:false}).limit(60);
+  m.innerHTML='<div class="mbox"><b>Cargando…</b></div>';m.style.display='flex';
+  const r=await client.from("albaranes_lecturas").select("id,archivo,creado_en,lectura,nota_interna").eq("estado","descartada").order("creado_en",{ascending:false}).limit(60);
   if(r.error){m.innerHTML='<div class="mbox">No se pudo cargar: '+esc(r.error.message)+'<div class="acciones"><button class="sec2 peq" onclick="cierraModal()">Cerrar</button></div></div>';return;}
   const rows=r.data||[];
   const sg=rows.length?await client.storage.from("albaranes").createSignedUrls(rows.map(x=>x.archivo),3600):{data:[]};
   const url={};(sg.data||[]).forEach(x=>{url[x.path]=x.signedUrl;});
-  m.innerHTML='<div class="mbox"><div style="display:flex;justify-content:space-between;align-items:center"><h3 style="margin:0">Albaranes descartados ('+rows.length+')</h3><button class="sec2 peq" onclick="cierraModal()">✕ Cerrar</button></div><p class="nota" style="margin:6px 0 10px">Se muestran los últimos 60. «Recuperar» lo devuelve a la lista de pendientes.</p>'+
-    (rows.length?'<table class="tb"><tr><th></th><th>Fabricante</th><th>Albarán</th><th>Cliente</th><th>Descartado</th><th></th></tr>'+rows.map(x=>{const L=x.lectura||{};
-      return '<tr><td>'+(url[x.archivo]?'<a href="'+esc(url[x.archivo])+'" target="_blank"><img src="'+esc(url[x.archivo])+'" style="width:54px;height:54px;object-fit:cover;border-radius:4px"></a>':'')+'</td><td>'+esc(L.fabricante||'—')+'</td><td>'+esc(L.num_albaran||'—')+'<div class="mini" style="font-size:11px;color:var(--muted)">'+esc(L.fecha_albaran||'')+'</div></td><td>'+esc(L.cliente_final||(L.refs||[])[0]||'')+'</td><td>'+esc((x.creado_en||'').slice(0,10).split('-').reverse().join('/'))+'</td><td><button class="peq" onclick="recuperar(\''+x.id+'\')">Recuperar</button></td></tr>';}).join('')+'</table>':'<p>No hay ningún albarán descartado.</p>')+'</div>';
+  m.innerHTML='<div class="mbox"><div style="display:flex;justify-content:space-between;align-items:center"><h3 style="margin:0">Quitados de la lista ('+rows.length+')</h3><button class="sec2 peq" onclick="cierraModal()">✕ Cerrar</button></div><p class="nota" style="margin:6px 0 10px">Se muestran los últimos 60. «Recuperar» lo devuelve a la lista de pendientes.</p>'+
+    (rows.length?'<table class="tb"><tr><th></th><th>Fabricante</th><th>Albarán</th><th>Cliente</th><th>Quitado</th><th>Por qué</th><th></th></tr>'+rows.map(x=>{const L=x.lectura||{};
+      return '<tr><td>'+(url[x.archivo]?'<a href="'+esc(url[x.archivo])+'" target="_blank"><img src="'+esc(url[x.archivo])+'" style="width:54px;height:54px;object-fit:cover;border-radius:4px"></a>':'')+'</td><td>'+esc(L.fabricante||'—')+'</td><td>'+esc(L.num_albaran||'—')+'<div class="mini" style="font-size:11px;color:var(--muted)">'+esc(L.fecha_albaran||'')+'</div></td><td>'+esc(L.cliente_final||(L.refs||[])[0]||'')+'</td><td>'+esc((x.creado_en||'').slice(0,10).split('-').reverse().join('/'))+'</td><td>'+(/\[(ya hecho|ya registrado|184\] repetida)/.test(x.nota_interna||'')?'✔ Ya hecho':/\[no sirve\]/.test(x.nota_interna||'')?'✖ No sirve':'—')+'</td><td><button class="peq" onclick="recuperar(\''+x.id+'\')">Recuperar</button></td></tr>';}).join('')+'</table>':'<p>No hay ningún albarán descartado.</p>')+'</div>';
 }
 function cierraModal(){document.getElementById('modal').style.display='none';}
 async function recuperar(id){
