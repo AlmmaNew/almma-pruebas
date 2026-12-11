@@ -219,6 +219,7 @@ function apartadosTienda(adm) {
     A("🚚", "Entrega urgente 24h–48h y reserva de fecha", "Dentro de cada pedido", adm ? "tienda.html#ordenes" : "mis-pedidos.html", "entrega urgente 24 48 reserva fecha"),
     A("⚠️", "Avisar de un problema con una entrega", "Dentro de cada pedido montado", adm ? "tienda.html#ordenes" : "mis-pedidos.html", "incidencia problema reclamacion rotura"),
     adm && A("🏬", "Datos y logo de la tienda", "Mi equipo", "tienda.html#equipo", "datos tienda logo cif direccion vendedores ven todo"),
+    adm && A("🧾", "Personalizar el albarán", "Mi equipo → Datos de la tienda", "tienda.html#equipo", "albaran entrega personalizar icono texto legal proteccion datos eslogan pie"),
     A("❓", "Ayuda de la tienda", "Ayuda", "ayuda_tienda.html", "ayuda manual guia como se hace"),
     A("🔑", "Cambiar mi contraseña", "Mi perfil", "perfil.html", "contrasena password clave email"),
   ].filter(Boolean);

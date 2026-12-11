@@ -22,6 +22,11 @@
 .hoja.alb .firma .sub{color:var(--muted);font-size:11px;margin-top:2px;}
 .hoja.alb .firma img{display:block;max-height:22mm;max-width:100%;object-fit:contain;margin-top:2px;}
 .hoja.alb .nota{margin-top:10px;font-size:11px;color:var(--muted);}
+.hoja.alb .tienda .lema{margin-top:4px;font-size:12px;color:var(--muted);white-space:pre-line;}
+.hoja.alb .pie-tienda{margin-top:10px;padding-top:8px;border-top:1px solid #e6eaf2;break-inside:avoid;}
+.hoja.alb .pie-tienda .iconos{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-bottom:6px;}
+.hoja.alb .pie-tienda .iconos img{max-height:12mm;max-width:30mm;object-fit:contain;}
+.hoja.alb .pie-tienda .legal{font-size:9px;line-height:1.35;color:var(--muted);white-space:pre-line;}
 `;
   const st = document.createElement("style"); st.textContent = css; document.head.appendChild(st);
 
@@ -52,10 +57,23 @@
     return [...grupos.values()];
   };
 
-  // o = orden, t = tienda (con _logo opcional), lins = líneas, entrega = fila de `entregas` (o null), firmaImg = data URL (o null)
+  // Logo y personalización del albarán de una tienda (SQL 107 y 183). Si alguna tabla no existe aún, sale sin ello.
+  window.personalizacionAlbaran = async function (client, tiendaId) {
+    if (!tiendaId) return {};
+    const [lg, al] = await Promise.all([
+      client.from("tiendas_logo").select("logo").eq("tienda_id", tiendaId).maybeSingle(),
+      client.from("tiendas_albaran").select("texto_cabecera, texto_legal, iconos").eq("tienda_id", tiendaId).maybeSingle(),
+    ]);
+    return { _logo: lg.data && lg.data.logo, _alb: al.data || null };
+  };
+
+  // o = orden, t = tienda (con _logo y _alb opcionales), lins = líneas, entrega = fila de `entregas` (o null), firmaImg = data URL (o null)
   // opciones.agrupar = true -> las líneas iguales se juntan en una
   window.hojaAlbaran = function (o, t, lins, entrega, firmaImg, opciones) {
     if (opciones && opciones.agrupar) lins = window.agruparLineasAlbaran(lins);
+    // personalización de la tienda (SQL 183): texto bajo sus datos, iconos y texto legal al pie
+    const alb = t._alb || {};
+    const iconos = (Array.isArray(alb.iconos) ? alb.iconos : []).filter(i => /^data:image\/(png|jpeg|webp);base64,/.test(String(i)));
     const filas = lins.map(l => `<tr>
       <td>${esc(l.descripcion || l.articulo || "")}${l.articulo && l.descripcion ? `<div style="color:var(--muted);font-size:11px;">Ref. ${esc(l.articulo)}</div>` : ""}</td>
       <td class="num">${l.cantidad ?? ""}</td></tr>`).join("");
@@ -71,7 +89,8 @@
       <div class="tienda">${t._logo && String(t._logo).startsWith("data:image/") ? `<img class="logo" src="${t._logo}" alt="">` : ""}<strong>${esc(t.nombre_comercial || t.nombre || "")}</strong>
         ${t.nombre_comercial && t.nombre && t.nombre !== t.nombre_comercial ? `<br>${esc(t.nombre)}` : ""}
         ${t.cif ? `<br>CIF: ${esc(t.cif)}` : ""}${t.direccion ? `<br>${esc(t.direccion)}` : ""}${loc ? `<br>${loc}` : ""}
-        ${t.telefono ? `<br>Tel.: ${esc(t.telefono)}` : ""}${t.email ? `<br>${esc(t.email)}` : ""}</div>
+        ${t.telefono ? `<br>Tel.: ${esc(t.telefono)}` : ""}${t.email ? `<br>${esc(t.email)}` : ""}
+        ${alb.texto_cabecera ? `<div class="lema">${esc(alb.texto_cabecera)}</div>` : ""}</div>
       <div class="titulo"><div class="tipo">ALBARÁN DE ENTREGA</div>
         <div class="num">Orden ${o.anyo}/${o.orden}</div>
         <div style="color:var(--muted);margin-top:2px;">Fecha: ${fechaDoc ? fechaES(fechaDoc) : "<b>SIN AGENDAR</b>"}</div></div>
@@ -90,6 +109,9 @@
     ${o.obs_albaran ? `<div class="obs"><b>Observaciones:</b> ${esc(o.obs_albaran)}</div>` : ""}
     <div class="firmas">${firmaHtml}</div>
     <div class="nota">Con su firma, el firmante confirma haber recibido la mercancía relacionada en buen estado, salvo anotación en contrario.</div>
+    ${iconos.length || alb.texto_legal ? `<div class="pie-tienda">
+      ${iconos.length ? `<div class="iconos">${iconos.map(i => `<img src="${i}" alt="">`).join("")}</div>` : ""}
+      ${alb.texto_legal ? `<div class="legal">${esc(alb.texto_legal)}</div>` : ""}</div>` : ""}
   </div>`;
   };
 })();

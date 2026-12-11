@@ -116,6 +116,13 @@ tr.fila{cursor:pointer;} tr.fila:hover td{background:#eff6ff;}
   <div class="caja"><b>Logo de la tienda</b>
     <div class="muted" style="margin:4px 0 8px">Aparece en esta pantalla y en los albaranes de entrega que imprime ALMMA con vuestra mercancía. Mejor una imagen horizontal sobre fondo blanco o transparente (PNG o JPG); se reduce sola.</div>
     <div id="lg_caja"><span class="muted">Cargando...</span></div></div>
+  <div class="caja"><b>Tu albarán de entrega</b>
+    <div class="muted" style="margin:4px 0 8px">Personaliza el albarán que firma vuestro cliente al recibir la mercancía: un texto debajo de vuestros datos (eslogan, web, horario…), hasta 6 iconos al pie (sellos de calidad, marcas, redes sociales) y vuestro texto legal (protección de datos, garantías, devoluciones…). El logo es el de arriba. El resto del albarán no cambia.</div>
+    <div id="pa_caja"><span class="muted">Cargando...</span></div></div>
+  <div id="pa_fondo" onclick="cerrarPrevAlb()" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:40"></div>
+  <div id="pa_prev" style="display:none;position:fixed;z-index:41;top:3vh;left:50%;transform:translateX(-50%);width:min(860px,96vw);height:94vh;background:#e8ebf2;border-radius:12px;box-shadow:0 20px 40px -10px rgba(0,0,0,.35);overflow:hidden;flex-direction:column">
+    <div style="display:flex;align-items:center;gap:10px;padding:10px 14px;background:#1f2430;color:#fff"><b style="flex:1">Así quedará el albarán (con un cliente de ejemplo)</b><button class="secondary" onclick="cerrarPrevAlb()">Cerrar</button></div>
+    <iframe id="pa_if" style="flex:1;border:0;width:100%;background:#e8ebf2"></iframe></div>
   <div class="caja"><b>Teléfonos de la tienda</b>
     <div class="muted" style="margin:4px 0 8px">Los ven los montadores en su móvil para poder llamaros si tienen una duda con un pedido. El móvil de cada vendedor se cambia en su ficha (botón Editar).</div>
     <div id="tt_caja"><span class="muted">Cargando...</span></div></div>
@@ -425,6 +432,93 @@ async function quitarLogo(id){
   if (error) alert("No se pudo quitar: " + error.message); else cargarLogos();
 }
 
+/* Albarán de entrega personalizado (migracion/183_albaran_personalizado_tienda.sql) */
+let persAlb = {}, iconosAlb = {}, albDisponible = true;
+async function cargarPersAlbaran(){
+  const cont = document.getElementById("pa_caja");
+  const { data, error } = await client.from("tiendas_albaran").select("tienda_id, texto_cabecera, texto_legal, iconos");
+  if (error) { albDisponible = false; cont.innerHTML = '<span class="muted">Todavía no está disponible (falta ejecutar el SQL 183).</span>'; return; }
+  persAlb = {}; (data || []).forEach(x => { persAlb[x.tienda_id] = x; });
+  const mias = misTiendas.filter(t => !tiendaSel || t.id === tiendaSel);
+  iconosAlb = {}; mias.forEach(t => { iconosAlb[t.id] = [...((persAlb[t.id] || {}).iconos || [])]; });
+  cont.innerHTML = mias.map(t => { const p = persAlb[t.id] || {};
+    return '<div style="margin-bottom:12px">' + (multi() ? '<b>' + esc(t.nombre) + '</b>' : '') +
+      '<label style="display:block;margin-top:6px">Texto debajo de vuestros datos <span class="muted">(opcional, máx. 300 letras)</span><br>' +
+      '<textarea id="pa_cab_' + t.id + '" rows="2" maxlength="300" style="width:100%" placeholder="Ej.: Tu tienda de muebles desde 1985 · www.mitienda.es · Lunes a sábado de 10 a 14 y de 17 a 20 h">' + esc(p.texto_cabecera || "") + '</textarea></label>' +
+      '<div style="margin-top:8px">Iconos al pie <span class="muted">(hasta 6; PNG, JPG o WebP; se reducen solos)</span></div>' +
+      '<div id="pa_ico_' + t.id + '" class="barra" style="margin:4px 0 0"></div>' +
+      '<label style="display:block;margin-top:8px">Texto legal <span class="muted">(opcional, máx. 3.000 letras; sale abajo en letra pequeña)</span><br>' +
+      '<textarea id="pa_leg_' + t.id + '" rows="4" maxlength="3000" style="width:100%" placeholder="Ej.: Responsable del tratamiento: … Puede ejercer sus derechos en …">' + esc(p.texto_legal || "") + '</textarea></label>' +
+      '<div class="barra" style="margin:6px 0 0"><button onclick="guardarPersAlbaran(\'' + t.id + '\')">💾 Guardar</button>' +
+      '<button class="secondary" onclick="verPrevAlb(\'' + t.id + '\')">👁 Ver cómo queda</button>' +
+      '<span class="muted" id="pa_msg_' + t.id + '"></span></div></div>'; }).join("") || '<span class="muted">Sin datos.</span>';
+  mias.forEach(t => pintarIconosAlb(t.id));
+}
+function pintarIconosAlb(id){
+  const l = iconosAlb[id] || [];
+  document.getElementById("pa_ico_" + id).innerHTML = l.map((s, i) =>
+    '<span style="display:inline-flex;align-items:center;gap:4px;border:1px solid var(--border);border-radius:6px;padding:3px 6px;background:#fff">' +
+    '<img src="' + s + '" alt="" style="max-height:34px;max-width:80px;object-fit:contain">' +
+    '<button class="secondary" title="Quitar este icono" style="padding:2px 7px" onclick="quitarIconoAlb(\'' + id + '\',' + i + ')">✕</button></span>').join("") +
+    (l.length < 6 ? '<input type="file" id="pa_f_' + id + '" accept="image/png,image/jpeg,image/webp" multiple onchange="anadirIconosAlb(\'' + id + '\')">' : '<span class="muted">Ya hay 6 iconos.</span>');
+}
+// reduce un icono a 240×120 como máximo
+function reducirIcono(file){
+  return new Promise((ok, ko) => {
+    const url = URL.createObjectURL(file), im = new Image();
+    im.onload = () => {
+      const k = Math.min(1, 240 / im.width, 120 / im.height), w = Math.max(1, Math.round(im.width * k)), h = Math.max(1, Math.round(im.height * k));
+      const c = document.createElement("canvas"); c.width = w; c.height = h;
+      const g = c.getContext("2d"); g.drawImage(im, 0, 0, w, h); URL.revokeObjectURL(url);
+      let out = c.toDataURL("image/png");
+      if (out.length > 100000) { g.globalCompositeOperation = "destination-over"; g.fillStyle = "#fff"; g.fillRect(0, 0, w, h); out = c.toDataURL("image/jpeg", 0.85); }
+      out.length > 115000 ? ko(new Error("La imagen es demasiado compleja; prueba con una más sencilla.")) : ok(out);
+    };
+    im.onerror = () => { URL.revokeObjectURL(url); ko(new Error("No se pudo leer la imagen.")); };
+    im.src = url;
+  });
+}
+async function anadirIconosAlb(id){
+  const fs = [...document.getElementById("pa_f_" + id).files];
+  try {
+    for (const f of fs) { if ((iconosAlb[id] || []).length >= 6) break; iconosAlb[id].push(await reducirIcono(f)); }
+  } catch (e) { alert("No se pudo añadir el icono: " + (e.message || e)); }
+  pintarIconosAlb(id);
+  document.getElementById("pa_msg_" + id).textContent = "Sin guardar: pulsa 💾 Guardar.";
+}
+function quitarIconoAlb(id, i){
+  iconosAlb[id].splice(i, 1); pintarIconosAlb(id);
+  document.getElementById("pa_msg_" + id).textContent = "Sin guardar: pulsa 💾 Guardar.";
+}
+async function guardarPersAlbaran(id){
+  const msg = document.getElementById("pa_msg_" + id);
+  msg.textContent = "Guardando…";
+  const { error } = await client.rpc("guardar_albaran_tienda", { p_tienda_id: id,
+    p_texto_cabecera: document.getElementById("pa_cab_" + id).value, p_texto_legal: document.getElementById("pa_leg_" + id).value, p_iconos: iconosAlb[id] || [] });
+  if (error) { msg.textContent = ""; alert("No se pudo guardar: " + error.message); return; }
+  msg.textContent = "✔ Guardado";
+  persAlb[id] = { tienda_id: id, texto_cabecera: document.getElementById("pa_cab_" + id).value.trim(), texto_legal: document.getElementById("pa_leg_" + id).value.trim(), iconos: [...(iconosAlb[id] || [])] };
+}
+// Vista previa con lo que hay escrito (aunque no esté guardado) y un cliente inventado
+async function verPrevAlb(id){
+  const { data: t } = await client.from("tiendas").select("*").eq("id", id).maybeSingle();
+  const tienda = { ...(t || misTiendas.find(x => x.id === id) || {}), _logo: logos[id] || null,
+    _alb: { texto_cabecera: document.getElementById("pa_cab_" + id).value.trim(), texto_legal: document.getElementById("pa_leg_" + id).value.trim(), iconos: iconosAlb[id] || [] } };
+  const hoy = new Date().toISOString().slice(0, 10);
+  const datos = { o: { anyo: Number(hoy.slice(0, 4)), orden: 1234, fecha_prev_montaje: hoy, nombre_cli: "CLIENTE DE EJEMPLO", domicilio_cli: "Calle Inventada, 1", localidad_cli: "Valencia", telefono_cli: "600 000 000", num_pedido: "PED-0001" },
+    t: tienda, lins: [{ articulo: "REF-1", descripcion: "Sofá de 3 plazas", cantidad: 1 }, { articulo: "REF-2", descripcion: "Mesa de centro", cantidad: 1 }] };
+  const base = location.href.replace(/[^\/]*$/, "");
+  const css = ':root{--text:#1f2430;--muted:#6b7280;--line:#cfd6e4;}*{box-sizing:border-box;}body{margin:0;background:#e8ebf2;color:var(--text);font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Arial,sans-serif;font-size:13px;}' +
+    '.hoja{width:210mm;min-height:297mm;margin:16px auto;background:#fff;padding:16mm 16mm 14mm;box-shadow:0 2px 14px rgba(0,0,0,.18);display:flex;flex-direction:column;}' +
+    '.cab{display:flex;justify-content:space-between;gap:20px;align-items:flex-start;}.titulo{text-align:right;}.titulo .tipo{font-size:22px;font-weight:800;letter-spacing:.5px;}.titulo .num{font-weight:700;margin-top:2px;}';
+  document.getElementById("pa_if").srcdoc = '<!DOCTYPE html><html><head><meta charset="UTF-8"><base href="' + esc(base) + '"><style>' + css + '</style><script src="albaran_hoja.js"><\/script></head><body><div id="h"></div><script>' +
+    'const d=' + JSON.stringify(datos).replace(/</g, "\\u003c") + ';document.getElementById("h").innerHTML=hojaAlbaran(d.o,d.t,d.lins,null,null);<\/script></body></html>';
+  ["pa_fondo", "pa_prev"].forEach(x => { const el = document.getElementById(x); if (el.parentNode !== document.body) document.body.appendChild(el); });
+  document.getElementById("pa_fondo").style.display = "block";
+  document.getElementById("pa_prev").style.display = "flex";
+}
+function cerrarPrevAlb(){ document.getElementById("pa_fondo").style.display = "none"; document.getElementById("pa_prev").style.display = "none"; }
+
 /* Teléfonos de la tienda que ve el montador en «Mi día» (migracion/74_la_tienda_mantiene_sus_telefonos.sql) */
 async function cargarTelefonos(){
   const cajaT = document.getElementById("tt_caja");
@@ -480,7 +574,7 @@ const nomTienda = id => (misTiendas.find(t => t.id === id) || {}).nombre || "";
 function pintarChips(){ document.getElementById("f_tiendas").innerHTML = misTiendas.map(t => { const on = tiendasFicha.includes(t.id); return '<button type="button" onclick="clicTienda(\'' + t.id + '\')" style="border-radius:20px;padding:7px 14px;border:1px solid ' + (on ? '#1e40af;background:#1e40af;color:#fff' : '#93c5fd;background:#eff6ff;color:#1e3a8a') + ';font-weight:600">' + (on ? "✓ " : "") + esc(t.nombre) + '</button>'; }).join(""); }
 function clicTienda(id){ tiendasFicha = tiendasFicha.includes(id) ? tiendasFicha.filter(x => x !== id) : tiendasFicha.concat(id); pintarChips(); }
 async function cargarEquipo(){
-  cargarTelefonos(); cargarEmails(); cargarLogos(); cargarVerTodo();
+  cargarTelefonos(); cargarEmails(); cargarLogos(); cargarPersAlbaran(); cargarVerTodo();
   const [r, c] = await Promise.all([client.rpc("mi_equipo"), llamar({ accion:"listar" })]);
   if (r.error) { document.getElementById("e_tabla").innerHTML = '<span class="muted">No se pudo cargar el equipo: ' + esc(r.error.message) + '. ¿Está ejecutado el SQL 84?</span>'; return; }
   equipo = r.data || [];

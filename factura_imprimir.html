@@ -198,8 +198,8 @@ async function anyadirAlbaranes(facturas, lins) {
       ]);
       if (!o) continue;
       const { data: t } = o.tienda_id ? await client.from("tiendas").select("*").eq("id", o.tienda_id).maybeSingle() : { data: null };
-      const { data: lg } = o.tienda_id ? await client.from("tiendas_logo").select("logo").eq("tienda_id", o.tienda_id).maybeSingle() : { data: null };
-      html += hojaAlbaran(o, { ...(t || {}), _logo: lg && lg.logo }, ls || [], en, await firmaEntregaDataUrl(client, en));
+      const pers = await personalizacionAlbaran(client, o.tienda_id);   // logo (SQL 107) y albarán de la tienda (SQL 183)
+      html += hojaAlbaran(o, { ...(t || {}), ...pers }, ls || [], en, await firmaEntregaDataUrl(client, en));
       total++;
     }
     // el bloque de albaranes va justo después de la hoja de su factura
