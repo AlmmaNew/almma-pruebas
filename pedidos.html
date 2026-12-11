@@ -699,7 +699,7 @@ input.bloq-tarifa{background:#e5e7eb;color:#374151;cursor:not-allowed;}
       </div>
       <div class="campo lf-8 buscador-articulo">
         <label id="label_articulo">Artículo</label>
-        <input id="ln_articulo_buscar" placeholder="Buscar por código o descripción...">
+        <input id="ln_articulo_buscar" placeholder="Buscar por código o descripción..." autocomplete="off">
         <div id="ln_articulo_sugerencias" class="sugerencias"></div>
       </div>
       <div class="campo lf-12">
@@ -708,7 +708,7 @@ input.bloq-tarifa{background:#e5e7eb;color:#374151;cursor:not-allowed;}
       </div>
       <div class="campo lf-4 buscador-articulo" id="campo_fabricante">
         <label>Fabricante</label>
-        <input id="ln_fabricante_buscar" placeholder="Buscar fabricante...">
+        <input id="ln_fabricante_buscar" placeholder="Buscar fabricante..." autocomplete="off">
         <div id="ln_fabricante_sugerencias" class="sugerencias"></div>
       </div>
       <div class="campo lf-2"><label>Cantidad</label><input id="ln_cantidad" type="number" value="1" oninput="recalcularACobrar()"></div>
@@ -3210,7 +3210,10 @@ async function marcarRecibida(linea, recibida) {
 
 let debounceArt = null;
 document.getElementById("ln_articulo_buscar").addEventListener("focus", (e) => {
-  if (document.getElementById("ln_tipo").value === "4" && tarifaLinea && !articuloSeleccionado) pintarSugerenciasTarifa(e.target.value.trim());
+  if (articuloSeleccionado) return;
+  if (document.getElementById("ln_tipo").value === "4" && tarifaLinea) { pintarSugerenciasTarifa(e.target.value.trim()); return; }
+  // casilla vacía: enseñar los artículos de la tienda de la orden
+  if (!e.target.value.trim() && tiendaDeLaOrden()) buscarArticulosLinea("", 0);
 });
 document.getElementById("ln_articulo_buscar").addEventListener("input", (e) => {
   articuloSeleccionado = null;
@@ -3219,19 +3222,33 @@ document.getElementById("ln_articulo_buscar").addEventListener("input", (e) => {
   const texto = e.target.value.trim();
   if (document.getElementById("ln_tipo").value === "4" && tarifaLinea) { pintarSugerenciasTarifa(texto); return; }
   const caja = document.getElementById("ln_articulo_sugerencias");
+  // sin texto: los de la tienda de la orden; con 1 letra, nada (sin tienda serían demasiados)
+  if (!texto && tiendaDeLaOrden()) { buscarArticulosLinea("", 0); return; }
   if (texto.length < 2) { caja.style.display = "none"; return; }
+  buscarArticulosLinea(texto, 250);
+});
+document.addEventListener("mousedown", (e) => {   // pulsar fuera cierra la lista de artículos
+  if (e.target.closest("#ln_articulo_buscar, #ln_articulo_sugerencias")) return;
+  document.getElementById("ln_articulo_sugerencias").style.display = "none";
+});
+function buscarArticulosLinea(texto, espera) {
+  clearTimeout(debounceArt);
+  const caja = document.getElementById("ln_articulo_sugerencias");
   debounceArt = setTimeout(async () => {
     const tienda = tiendaDeLaOrden();
-    let consulta = client.from("articulos").select("articulo, descripcion, importe, porcentaje")
-      .or(`articulo.ilike.${patronBusq(texto)},descripcion.ilike.${patronBusq(texto)}`).order("articulo").limit(15);
+    let consulta = client.from("articulos").select("articulo, descripcion, importe, porcentaje").order("articulo").limit(texto ? 15 : 50);
+    if (texto) consulta = consulta.or(`articulo.ilike.${patronBusq(texto)},descripcion.ilike.${patronBusq(texto)}`);
     if (tienda && tienda.codigo !== null && tienda.codigo !== undefined) consulta = consulta.eq("proveedor", tienda.codigo);
+    else if (!texto) { caja.style.display = "none"; return; }
     const { data } = await consulta;
     caja.innerHTML = (data || []).map(a =>
       `<div data-art="${escMont(a.articulo)}" data-desc="${escMont(a.descripcion || "")}" data-imp="${a.importe ?? ""}" data-por="${a.porcentaje ?? ""}">${escMont(a.articulo)} — ${escMont(a.descripcion || "")}${a.importe ? " — " + a.importe + " €" : ""}${a.porcentaje !== null && a.porcentaje !== undefined ? " · " + (Math.round(a.porcentaje * 100) / 100) + " %" : ""}</div>`
-    ).join("") || (tienda ? `<div style="padding:8px 10px;color:#6b7280;font-size:12px;">${tienda.nombre} no tiene artículos con ese texto. Se pueden dar de alta en Sistema → Artículos.</div>` : "");
+    ).join("") || (tienda ? `<div style="padding:8px 10px;color:#6b7280;font-size:12px;">${tienda.nombre} no tiene artículos${texto ? " con ese texto" : ""}. Se pueden dar de alta en Sistema → Artículos.</div>` : "");
+    // si mientras tanto se eligió uno o se cambió el texto, no se enseña
+    if (articuloSeleccionado || document.getElementById("ln_articulo_buscar").value.trim() !== texto) return;
     caja.style.display = caja.innerHTML ? "block" : "none";
-  }, 250);
-});
+  }, espera);
+}
 document.getElementById("ln_articulo_sugerencias").addEventListener("click", (e) => {
   const fila = e.target.closest("[data-art]");
   if (!fila) return;
