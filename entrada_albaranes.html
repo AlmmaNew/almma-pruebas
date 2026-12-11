@@ -212,6 +212,7 @@ function bultosEf(i){const m=val(i,'bultos_mano'),a=val(i,'bultos_impresos');
   if(a!=null&&a!==''&&Number(a)>0)return {n:Number(a),src:'albaran'};return {n:0,src:'orden'};}
 function estado(i){const s=ST[i],d=DOCS[i];if(s.descartada)return ['Descartado','c-hecho'];if(s.hecho)return ['Hecho','c-hecho'];
   if(d.yaReg)return ['⚠ Ya registrado','c-no'];
+  if(d.yaRec&&!s.ords.length)return [d.yaRec.mont?'⚠ Ya recibida y montada':'⚠ Ya recibida','c-no'];
   if(!s.ords.length){const t=d.top.length&&bloq(ORDM[d.top[0].id]);return t?['Orden montada','c-rev']:(d.cls==='dudoso'?CLS['dudoso']:d.cls==='sin orden'?CLS['sin orden']:CLS['revisar']);}
   if(d.cls==='dudoso'||d.cls==='sin orden')return CLS['revisar'];return CLS[d.cls];}
 const gDe=(i,t,x)=>ST[i].grupos.findIndex(g=>g[t].includes(x));
@@ -302,6 +303,7 @@ function cardOrden(i,id){const o=ordenObj(id,i),d=DOCS[i];const c=d.top.find(t=>
 function pintaPanel(){
   const d=DOCS[cur],s=ST[cur];let h=chipsHermanos(d)+barraVarios(d);autoPeso(cur);
   if(d.yaReg&&!s.hecho)h+=`<div class="avisos" style="background:#fef2f2;border-color:#fecaca;color:#7f1d1d;margin-bottom:10px"><b>⚠ Este albarán ya está registrado</b> (mismo fabricante y número), el ${esc(fCortaYa(d.yaReg.fecha))}${d.yaReg.ordenes.length?' en la orden '+esc(d.yaReg.ordenes.join(', ')):''}. Seguramente es una foto repetida.<div style="margin-top:6px"><button onclick="quitarYaRegistrado()">🗑 Quitar de la lista (ya registrado)</button></div></div>`;
+  else if(d.yaRec&&!s.hecho)h+=`<div class="avisos" style="background:#fef2f2;border-color:#fecaca;color:#7f1d1d;margin-bottom:10px"><b>⚠ La orden ${esc(d.yaRec.orden)} ya tiene recibida toda la mercancía de este fabricante${d.yaRec.mont?' y está montada':''}.</b> Este albarán seguramente ya se registró por otro lado (Consulta almacén o a mano).${d.yaRec.mont?' Si es una reposición o un arreglo, no lo quites: crea la incidencia más abajo.':''}<div style="margin-top:6px"><button onclick="quitarYaRegistrado()">🗑 Quitar de la lista (ya recibido)</button></div></div>`;
   h+=`<div class="sec"><h4><span class="num">1</span>Datos leídos del albarán <span style="font-weight:400;color:var(--muted);font-size:12px">(se pueden corregir)</span></h4><div class="grid">`;
   CAMPOS.forEach(([k,t])=>{const v=val(cur,k);h+=`<div class="campo ${dudoso(cur,k)?'dud':''} ${s.vals[k]!==undefined?'edit':''}"><label>${t}</label><input value="${esc(v)}" placeholder="${k==='bultos_mano'?'no pone xB a mano':'no se ha podido leer'}" onchange="ST[cur].vals['${k}']=this.value;pinta()"></div>`;});
   h+=`</div>`;
@@ -603,6 +605,10 @@ function candidatas(L){
   }
   return out.sort((a,b)=>b.score-a.score).slice(0,4);
 }
+/* ¿La orden que le corresponde (casa sola) ya tiene recibida toda la mercancía de este fabricante? (se recibió por otro lado: Consulta almacén, a mano…) */
+function yaRecibida(d){const t=d.top[0];if(!t||d.cls!=='casa solo')return null;const o=ORDM[t.id];if(!o||!o.l.length)return null;
+  const p=palFab(d.fabricante);let ls=o.l.filter(l=>l[3]&&[...palFab(l[3])].some(x=>p.has(x)));if(!ls.length)ls=o.l;
+  if(ls.some(l=>l[2]!=='S'))return null;return {orden:o.a+'/'+o.i,mont:o.e==='completado'||!!o.fm};}
 function clasifica(top){const b=top[0],s2=top[1];
   if(!b)return 'sin orden';if(b.score>=65&&(!s2||b.score-s2.score>=10))return 'casa solo';if(b.score>=40)return 'revisar';return 'dudoso';}
 function docDesdeFila(f,url,dups){
@@ -618,7 +624,7 @@ function docDesdeFila(f,url,dups){
   d.clientes=(L.clientes||[]).filter(c=>c&&c.nombre);
   if(d.clientes.length>=2){const asig=d.lineas.map(()=>-1);d.clientes.forEach((c,ci)=>(c.lineas||[]).forEach(k=>{if(k>=0&&k<asig.length)asig[k]=ci;}));
     d.reparto={ok:false,cl:d.clientes.map(c=>({nombre:c.nombre,ref:c.ref||'',ubicacion:c.ubicacion||'',bultos:c.bultos_mano||''})),asig};}
-  d.top=candidatas(d);d.cls=clasifica(d.top);return d;
+  d.top=candidatas(d);d.cls=clasifica(d.top);d.yaRec=yaRecibida(d);return d;
 }
 /* ¿Este albarán ya está registrado? Mismo número (sin espacios ni signos) y mismo fabricante (alguna palabra de 4+ letras en común)
    que una lectura CONFIRMADA. Pone d.yaReg = {fecha, ordenes}: chip «⚠ Ya registrado» en la lista y botón para quitarlo. */
@@ -638,8 +644,9 @@ async function marcarYaRegistrados(){
   const g=await client.from("albaranes_lecturas_grupos").select("lectura_id,anyo,orden").in("lectura_id",ids);
   (g.data||[]).forEach(x=>enc.forEach(d=>{const k=x.anyo+'/'+x.orden;if(d.yaReg.id===x.lectura_id&&!d.yaReg.ordenes.includes(k))d.yaReg.ordenes.push(k);}));
 }
-async function quitarYaRegistrado(){const d=DOCS[cur];if(!d.yaReg)return;
-  if(!confirm('Este albarán ya se registró el '+fCortaYa(d.yaReg.fecha)+(d.yaReg.ordenes.length?' (orden '+d.yaReg.ordenes.join(', ')+')':'')+'.\n\n¿Quitarlo de la lista? No toca ninguna orden; se puede recuperar en «🗑 Ver descartados».'))return;
+async function quitarYaRegistrado(){const d=DOCS[cur];if(!d.yaReg&&!d.yaRec)return;
+  const que=d.yaReg?'Este albarán ya se registró el '+fCortaYa(d.yaReg.fecha)+(d.yaReg.ordenes.length?' (orden '+d.yaReg.ordenes.join(', ')+')':'')+'.':'La orden '+d.yaRec.orden+' ya tiene toda esta mercancía recibida.';
+  if(!confirm(que+'\n\n¿Quitarlo de la lista? No toca ninguna orden; se puede recuperar en «🗑 Ver descartados».'))return;
   const uid=(await client.auth.getUser()).data.user.id;
   const r=await client.from("albaranes_lecturas").update({estado:'descartada',descartado_por:uid,descartado_en:new Date().toISOString(),nota_interna:((d.nota_interna||'')+' [ya registrado]').trim()}).eq("id",d.id);
   if(r.error)return toast('No se pudo quitar: '+r.error.message);
