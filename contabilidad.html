@@ -398,9 +398,9 @@ function repartoCobro(){
   const P=pendCli(W.cli).filter(f=>W.sel.has(f.num));if(!P.length)return null;
   const tot=r2(P.reduce((s,f)=>s+f.pend,0));let cobro=W.imp===''?tot:r2(+W.imp);
   if(!(cobro>0))return {P,tot,cobro:0,ap:[],err:'Importe no válido'};
-  // Se cobra empezando por la más antigua y NUNCA más de lo pendiente de cada factura (08-12-2026, Arturo):
-  // si el pago es mayor que lo marcado, el exceso NO se apunta; si es menor, la diferencia queda pendiente y se avisa.
-  let rest=cobro;const ap=P.map(f=>{const a=r2(Math.min(rest,f.pend));rest=r2(Math.max(0,rest-a));return {f,a};});
+  // Se cobra empezando por la más antigua (08-12-2026, Arturo): si el pago es MAYOR que lo marcado, el exceso se apunta
+  // en la última factura (no puede quedar sin anotar); si es MENOR, la diferencia queda pendiente en la última. En los dos casos se avisa.
+  let rest=cobro;const ap=P.map((f,k)=>{const a=r2(k===P.length-1?rest:Math.min(rest,f.pend));rest=r2(Math.max(0,rest-a));return {f,a};});
   const apuntado=r2(ap.reduce((s,x)=>s+x.a,0));
   return {P,tot,cobro,ap,apuntado,exceso:cobro>tot+0.005?r2(cobro-tot):0,falta:cobro<tot-0.005?r2(tot-cobro):0};
 }
@@ -409,12 +409,12 @@ function prevCobro(){
   const R=repartoCobro();
   if(!R){el.innerHTML='<span style="color:var(--muted)">Marca al menos una factura para ver cómo se reparte el cobro.</span>';ok.disabled=true;return;}
   if(R.err){el.innerHTML=`<span class="neg">${R.err}</span>`;ok.disabled=true;return;}
-  el.innerHTML=`<b>Reparto de ${eur(R.cobro)}</b> (pendiente de lo marcado: ${eur(R.tot)})<br>`+R.ap.map(x=>`· ${esc(fnum(x.f.num))}: `+(x.a>0.004?`${eur(x.a)} ${x.a<x.f.pend-0.005?`<span class="chip w">parcial: quedan ${eur(r2(x.f.pend-x.a))}</span>`:'<span class="chip ok">total</span>'}`:'<span class="chip w">no se cobra nada</span>')).join('<br>')+avisoCobro(R,true);
+  el.innerHTML=`<b>Reparto de ${eur(R.cobro)}</b> (pendiente de lo marcado: ${eur(R.tot)})<br>`+R.ap.map(x=>`· ${esc(fnum(x.f.num))}: `+(x.a>0.004?`${eur(x.a)} ${x.a<x.f.pend-0.005?`<span class="chip w">parcial: quedan ${eur(r2(x.f.pend-x.a))}</span>`:x.a>x.f.pend+0.005?`<span class="chip w">cobrada de más: ${eur(r2(x.a-x.f.pend))}</span>`:'<span class="chip ok">total</span>'}`:'<span class="chip w">no se cobra nada</span>')).join('<br>')+avisoCobro(R,true);
   ok.disabled=false;
 }
 // Aviso cuando el pago no coincide con lo pendiente de las facturas marcadas (html = para la ventana; si no, texto para confirm()).
 function avisoCobro(R,html){
-  if(R.exceso){const t=`El pago (${eur(R.cobro)}) es mayor que lo pendiente de las facturas marcadas (${eur(R.tot)}). Solo se apuntan ${eur(R.apuntado)}: el exceso de ${eur(R.exceso)} NO se apunta.`;
+  if(R.exceso){const u=R.ap[R.ap.length-1];const t=`El pago (${eur(R.cobro)}) es mayor que lo pendiente de las facturas marcadas (${eur(R.tot)}). El exceso de ${eur(R.exceso)} se apunta en la última, ${fnum(u.f.num)}, que queda cobrada de más (${eur(u.a)} de ${eur(u.f.pend)} pendientes).`;
     return html?`<div class="neg" style="margin-top:8px;font-weight:600">⚠ ${t}</div>`:t;}
   if(R.falta){const q=R.ap.filter(x=>x.a<x.f.pend-0.005).map(x=>`${fnum(x.f.num)} (quedan ${eur(r2(x.f.pend-x.a))})`).join(', ');
     const t=`El pago (${eur(R.cobro)}) es menor que lo pendiente de las facturas marcadas (${eur(R.tot)}): faltan ${eur(R.falta)}. Se cobran enteras las más antiguas y queda pendiente: ${q}.`;
@@ -426,7 +426,7 @@ async function confirmarCobro(){
   if((R.exceso||R.falta)&&!confirm(avisoCobro(R,false)+'\n\n¿Apuntar el cobro así?'))return;
   const ok=await guardar(async()=>{
     for(const x of R.ap){if(x.a<=0.004)continue;const fa=S.facturas.find(z=>z.cli===W.cli&&z.num===x.f.num);
-      await dbIns('cont_cobros',{factura_id:fa.id,fecha:W.fecha,importe:x.a,forma_pago:W.forma,observaciones:(x.a<x.f.pend-0.005?'Cobro parcial':'Cobro total')+(conj?' (pago conjunto)':'')});
+      await dbIns('cont_cobros',{factura_id:fa.id,fecha:W.fecha,importe:x.a,forma_pago:W.forma,observaciones:(x.a<x.f.pend-0.005?'Cobro parcial':'Cobro total')+(conj?' (pago conjunto)':'')+(x.a>x.f.pend+0.005?` (exceso de ${eur(r2(x.a-x.f.pend))})`:'')});
       await dbUpd('cont_facturas',fa.id,{forma_pago:W.forma,fecha_pago:W.fecha});}
   });
   if(ok){cerrar();render();}
