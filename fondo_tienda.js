@@ -5,28 +5,23 @@
 // No sale al imprimir ni dentro de «Mi tienda» (pantalla metida en otra). Usa el `client` de Supabase de la propia página.
 (function () {
   if (window.top !== window) return;
-  const CACHE = "almma_fondo_v2";
+  const CACHE = "almma_fondo_v3";
 
-  // logo de ALMMA dibujado (el original es una foto con fondo oscuro, que de fondo quedaría como un cuadrado gris)
-  const ALMMA = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(
-    '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 520 160">' +
-    '<rect x="318" y="22" width="118" height="116" fill="#d8c3a0"/>' +
-    '<text x="20" y="118" font-family="Georgia,\'Times New Roman\',serif" font-size="118" fill="#1aa3d6">Alm</text>' +
-    '<text x="322" y="118" font-family="Georgia,\'Times New Roman\',serif" font-size="118" fill="#3b2330">m</text>' +
-    '<text x="430" y="118" font-family="Georgia,\'Times New Roman\',serif" font-size="118" fill="#1aa3d6">a</text></svg>');
-
+  // logo de ALMMA escrito como texto (el original es una foto con fondo oscuro, que de fondo quedaría como un cuadrado gris).
+  // Una sola palabra: la caja beige va detrás de la segunda «m» con el propio texto, así no se separa («Alm ma») según la letra.
   function pintar(logo) {
     if (document.getElementById("fondo_tienda")) return;
     const st = document.createElement("style");
     st.textContent = "#fondo_tienda{position:fixed;inset:0;z-index:2147483000;pointer-events:none;mix-blend-mode:multiply;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4vh;opacity:.13}" +
-      "#fondo_tienda img{max-width:min(50vw,460px);max-height:22vh;object-fit:contain;filter:grayscale(.2)}" +
-      "#fondo_tienda img.almma{max-width:min(34vw,340px)}" +
-      "@media (max-width:700px){#fondo_tienda img{max-width:80vw;max-height:26vh}#fondo_tienda img.almma{max-width:70vw}}" +
+      "#fondo_tienda img{max-width:min(62vw,820px);max-height:34vh;object-fit:contain;filter:grayscale(.2)}" +
+      "#fondo_tienda .almma{font-family:Georgia,'Times New Roman',serif;font-size:clamp(90px,13vw,230px);line-height:1;color:#1aa3d6;white-space:nowrap;letter-spacing:.01em}" +
+      "#fondo_tienda .almma span{background:#d8c3a0;color:#3b2330;padding:0 .04em}" +
+      "@media (max-width:700px){#fondo_tienda img{max-width:86vw;max-height:30vh}#fondo_tienda .almma{font-size:22vw}}" +
       "@media print{#fondo_tienda{display:none!important}}";
     document.head.appendChild(st);
     const d = document.createElement("div"); d.id = "fondo_tienda"; d.setAttribute("aria-hidden", "true");
     if (logo) { const i = document.createElement("img"); i.src = logo; i.alt = ""; d.appendChild(i); }
-    const a = document.createElement("img"); a.src = ALMMA; a.alt = ""; a.className = "almma"; d.appendChild(a);
+    const a = document.createElement("div"); a.className = "almma"; a.innerHTML = "Alm<span>m</span>a"; d.appendChild(a);
     document.body.appendChild(d);
   }
 
@@ -41,10 +36,12 @@
     } catch (e) {}
     const guarda = (ver, logo) => { try { sessionStorage.setItem(CACHE, JSON.stringify({ u: user.id, ver, logo: logo || null })); } catch (e) {} if (ver) pintar(logo); };
     // oficina, montadores y DeCA: solo el logo de ALMMA
-    const { data: st } = await cli.from("staff").select("solo_montajes, solo_deca").eq("user_id", user.id).maybeSingle();
+    const { data: st, error: e1 } = await cli.from("staff").select("user_id").eq("user_id", user.id).maybeSingle();
+    if (e1) return;   // sin respuesta clara no se apunta nada: se vuelve a mirar en la siguiente pantalla
     if (st) return guarda(true, null);
     // tienda: su logo + el de ALMMA
-    const { data: dep } = await cli.from("dependientes").select("tienda_id").eq("user_id", user.id).maybeSingle();
+    const { data: dep, error: e2 } = await cli.from("dependientes").select("tienda_id").eq("user_id", user.id).maybeSingle();
+    if (e2) return;
     if (!dep || !dep.tienda_id) return guarda(false, null);
     let logo = null;
     try { const r = await cli.from("tiendas_logo").select("logo").eq("tienda_id", dep.tienda_id).maybeSingle(); logo = (r.data && r.data.logo) || null; } catch (e) {}

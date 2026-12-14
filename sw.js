@@ -4,8 +4,8 @@
 // guarda la propia pantalla en el móvil; esto solo cubre el "programa".
 // Estrategia: primero intenta la red (para recibir mejoras) pero con un límite de 4 segundos;
 // si no hay cobertura o va muy lenta, usa lo guardado.
-const V = "almma-mi-dia-v8";   // v8: fondo_tienda.js (logo de ALMMA de fondo)
-const PROPIOS = ["mi-dia.html", "subir_archivos.js", "reducir_video.js", "mediabunny.min.js", "instrucciones_orden.js", "calendario.js", "sesion.js", "fondo_tienda.js", "manifest.webmanifest", "icon-192.png", "icon-512.png", "apple-touch-icon.png"];
+const V = "almma-mi-dia-v9";   // v9: fondo_tienda.js?v=3 (logo de ALMMA en una palabra)
+const PROPIOS = ["mi-dia.html", "subir_archivos.js", "reducir_video.js", "mediabunny.min.js", "instrucciones_orden.js", "calendario.js", "sesion.js", "fondo_tienda.js?v=3", "manifest.webmanifest", "icon-192.png", "icon-512.png", "apple-touch-icon.png"];
 const LIBRERIAS = ["cdn.jsdelivr.net"];
 
 self.addEventListener("install", e => {
