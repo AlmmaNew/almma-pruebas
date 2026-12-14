@@ -114,6 +114,7 @@ const CONDICIONES_CSS = `
    no devuelve hasta que acepta. Si NO acepta, cierra la sesión. Si la comprobación falla (p. ej. todavía no
    se ha ejecutado el SQL 76), deja pasar para no bloquear la web. */
 async function exigirCondiciones(cliente) {
+  if (window.ALMMA_VISTA) return;   // «Ver como una tienda» (modo vista): no se pide ni se acepta nada
   let ya;
   try {
     // Solo el administrador de la tienda acepta (en nombre de la tienda). Vendedores y personal de ALMMA no ven la ventana.

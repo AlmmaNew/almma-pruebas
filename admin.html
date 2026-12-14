@@ -77,6 +77,7 @@ tr.eq td{background:#eff6ff;border-top:2px solid #93c5fd;}
   <button class="tab" data-t="festivos">Festivos</button>
   <button class="tab" data-t="miDia">Mi día (montadores)</button>
   <button class="tab" data-t="condiciones">Condiciones</button>
+  <button class="tab" data-t="vista" id="tab_vista" style="display:none">👁 Ver como una tienda</button>
 </div>
 
 <div class="panel activa" id="p_resumen">
@@ -154,6 +155,19 @@ tr.eq td{background:#eff6ff;border-top:2px solid #93c5fd;}
   <div id="co_tabla"><span class="muted">Cargando...</span></div>
 </div>
 
+<div class="panel" id="p_vista">
+  <p class="muted" style="margin-top:0">Abre la web <b>tal como la ve una cuenta de tienda</b> (administrador o vendedor), sin su contraseña, en una pestaña aparte.
+  Es <b>solo para mirar</b>: en esa pestaña no se guarda nada (ni pedidos, ni mensajes, ni «leído» en el chat). Tu sesión sigue abierta en esta pestaña.
+  Cada vez que se abre queda apuntado quién miró a quién.</p>
+  <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:flex-end;margin-bottom:10px">
+    <div><label class="muted" style="display:block;font-size:12px">Tienda o persona</label><input id="vi_q" placeholder="escribe para buscar…" oninput="pintarVista()" style="width:280px"></div>
+    <label class="muted" style="font-size:13px"><input type="checkbox" id="vi_ant" onchange="pintarVista()"> Incluir tiendas antiguas</label>
+  </div>
+  <div id="vi_tabla"><span class="muted">Cargando...</span></div>
+  <h3 style="font-size:14px;margin:18px 0 6px">Últimas vistas</h3>
+  <div id="vi_log"><span class="muted">—</span></div>
+</div>
+
 <div class="panel" id="p_miDia">
   <p class="muted" style="margin-top:0">Cuándo ve cada montador sus montajes en «Mi día». Por defecto: <b>el mismo día a las 07:30</b>. Si marcas «Ve el día antes», los ve el día laborable anterior (el viernes para el lunes) a la hora que elijas. Los montajes de días pasados siempre los ven.</p>
   <div id="md_tabla"><span class="muted">Cargando...</span></div>
@@ -197,7 +211,7 @@ async function iniciar(){
   const { data: st } = await client.from("staff").select("nombre, solo_deca, solo_montajes, es_admin, es_montador").eq("user_id", user.id).maybeSingle();
   if (!st || st.solo_deca || st.solo_montajes) { location.href = "login.html"; return; }
   document.getElementById("quien").textContent = st.nombre || user.email;
-  if (st.es_admin) document.getElementById("btn_admin").style.display = "";
+  if (st.es_admin) { document.getElementById("btn_admin").style.display = ""; document.getElementById("tab_vista").style.display = ""; cargarVista(); }
   if (st.es_montador) document.getElementById("btn_modo_mont").style.display = "";
   const r = await client.from("montadores").select("id, nombre, activo, especial, staff_user_id").eq("activo", true).order("especial").order("nombre");
   montadores = r.data || [];
@@ -206,6 +220,52 @@ async function iniciar(){
   // admin.html?tab=festivos (buscador de Inicio): abre esa pestaña
   const pt = new URLSearchParams(location.search).get("tab");
   const bt = pt && document.querySelector('.tab[data-t="' + pt + '"]'); if (bt) bt.click();
+}
+
+/* ---------- 👁 Ver como una tienda (SQL 188, función «simular-tienda», modo vista de sesion.js) ---------- */
+let VI = { cuentas: [], act: null };
+async function cargarVista(){
+  const [d, ti, act] = await Promise.all([
+    client.from("dependientes").select("user_id, nombre, es_admin_tienda, baja_at, tienda_id").not("user_id", "is", null).is("baja_at", null),
+    client.from("tiendas").select("id, nombre, nombre_comercial, localidad"),
+    typeof idsTiendasActivas === "function" ? idsTiendasActivas(client) : null]);
+  const TI = new Map((ti.data || []).map(t => [t.id, t]));
+  VI.cuentas = (d.data || []).map(x => { const t = TI.get(x.tienda_id); return { ...x, tnom: t ? (t.nombre_comercial || t.nombre) : "", tloc: t?.localidad || "" }; })
+    .sort((a, b) => a.tnom.localeCompare(b.tnom) || (b.es_admin_tienda - a.es_admin_tienda) || (a.nombre || "").localeCompare(b.nombre || ""));
+  VI.act = act; pintarVista(); cargarVistaLog();
+}
+function pintarVista(){
+  const el = document.getElementById("vi_tabla"); if (!el) return;
+  const q = (typeof normBusq === "function" ? normBusq : s => s.toLowerCase())(document.getElementById("vi_q").value.trim());
+  const ant = document.getElementById("vi_ant").checked;
+  const nb = s => (typeof normBusqDato === "function" ? normBusqDato(s) : String(s).toLowerCase());
+  const L = VI.cuentas.filter(c => (ant || !VI.act || VI.act.has(c.tienda_id) || q) && (!q || nb(c.tnom + " " + (c.nombre || "") + " " + c.tloc).includes(q))).slice(0, 200);
+  el.innerHTML = L.length ? '<table><tr><th>Tienda</th><th>Persona</th><th>Tipo</th><th></th></tr>' + L.map(c =>
+    `<tr><td><b>${esc(c.tnom)}</b> <span class="muted">${esc(c.tloc)}</span></td><td>${esc(c.nombre || "")}</td><td>${c.es_admin_tienda ? "Administrador" : "Vendedor"}</td>
+     <td><button class="secondary" style="padding:4px 10px;font-size:12px" onclick="abrirVista('${c.user_id}')">👁 Ver como ${esc((c.nombre || "").split(" ")[0])}</button></td></tr>`).join("") + "</table>"
+    : '<span class="muted">No hay cuentas de tienda con ese filtro.</span>';
+}
+async function abrirVista(uid){
+  const c = VI.cuentas.find(x => x.user_id === uid); if (!c) return;
+  const id = "almma_vista_" + Math.random().toString(36).slice(2);
+  const w = window.open("about:blank", id);   // se abre ya (si no, el navegador lo bloquea por no venir de un clic)
+  if (!w) { alert("El navegador ha bloqueado la pestaña nueva: permite las ventanas emergentes de esta web y vuelve a pulsar."); return; }
+  if (w) w.document.write('<p style="font:15px sans-serif;padding:20px">Abriendo la vista de ' + esc(c.tnom) + "…</p>");
+  const { data, error } = await client.functions.invoke("simular-tienda", { body: { user_id: uid } });
+  if (error || !data || !data.ok) { if (w) w.close(); let m = data && data.error; try { m = m || (await error.context.json()).error; } catch (e) {} alert("No se pudo abrir la vista: " + (m || (error && error.message) || "error")); return; }
+  localStorage.setItem("almma_vista_entrega", JSON.stringify({ id, t: Date.now(), session: data.session, nombre: c.nombre, tienda: c.tnom }));
+  w.location.href = "inicio.html";
+  cargarVistaLog();
+}
+async function cargarVistaLog(){
+  const el = document.getElementById("vi_log");
+  const { data, error } = await client.from("simulaciones_tienda").select("admin_id, nombre, tienda_id, creado_at").order("creado_at", { ascending: false }).limit(15);
+  if (error) { el.innerHTML = '<span class="muted">Falta ejecutar el SQL 188 en Supabase.</span>'; return; }
+  const st = await client.from("staff").select("user_id, nombre").in("user_id", [...new Set((data || []).map(x => x.admin_id))]);
+  const quien = new Map((st.data || []).map(s => [s.user_id, s.nombre])), tienda = new Map(VI.cuentas.map(c => [c.tienda_id, c.tnom]));
+  el.innerHTML = (data || []).length ? '<table><tr><th>Cuándo</th><th>Quién miró</th><th>Como</th><th>Tienda</th></tr>' + data.map(x =>
+    `<tr><td>${new Date(x.creado_at).toLocaleString("es-ES", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" })}</td><td>${esc(quien.get(x.admin_id) || "")}</td><td>${esc(x.nombre || "")}</td><td>${esc(tienda.get(x.tienda_id) || "")}</td></tr>`).join("") + "</table>"
+    : '<span class="muted">Todavía nadie.</span>';
 }
 
 /* ---------- Cuándo ve cada montador sus montajes (SQL 115) ---------- */

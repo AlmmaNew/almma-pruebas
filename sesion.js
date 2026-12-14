@@ -10,8 +10,81 @@
   const pagina = location.pathname.split("/").pop() || "";
   if (pagina === "factura_imprimir.html" && new URLSearchParams(location.search).get("t")) return;   // factura por QR: sin sesión a propósito
 
+  // ---------- MODO VISTA («Ver como una tienda», Administración, SQL 188) ----------
+  // La pestaña que abre Administración trae la sesión de la tienda en un «paquete» de localStorage con su mismo window.name;
+  // aquí se pasa a sessionStorage (solo esta pestaña) y la librería de Supabase la usa allí: la sesión del superusuario no se toca.
+  // En modo vista NO se guarda nada: se cortan las escrituras a la base de datos, las subidas y las funciones.
+  const VISTA = "almma_vista";
+  try {
+    const paq = JSON.parse(localStorage.getItem("almma_vista_entrega") || "null");
+    if (paq && window.name && paq.id === window.name && Date.now() - paq.t < 120000) {
+      sessionStorage.setItem(CLAVE, JSON.stringify(paq.session));
+      sessionStorage.setItem(VISTA, JSON.stringify({ nombre: paq.nombre, tienda: paq.tienda }));
+      localStorage.removeItem("almma_vista_entrega");
+    }
+  } catch (e) {}
+  let vista = null;
+  try { vista = JSON.parse(sessionStorage.getItem(VISTA) || "null"); } catch (e) {}
+  window.ALMMA_VISTA = vista;
+  const almacen = vista ? sessionStorage : localStorage;   // dónde está la sesión de ESTA pestaña
+  if (vista && window.supabase && window.supabase.createClient) {
+    const crear = window.supabase.createClient;
+    window.supabase.createClient = function (u, k, o) {
+      o = Object.assign({}, o); o.auth = Object.assign({}, o.auth, { storage: sessionStorage, storageKey: CLAVE });
+      return crear.call(this, u, k, o);
+    };
+  }
+  // funciones que solo LEEN (las demás se cortan en modo vista)
+  const SOLO_LEER = /^(mi_|mis_|soy_|is_|es_|puede_|current_|nombres_|ordenes_con_chat_sin_leer$|condicion_24_48$|condiciones_aceptadas$|coste_anular_reserva$|reserva_fecha_tienda$|entrega_24_48_tienda$|incidencia_abierta_de$|fabricantes_para_instrucciones$|facturas_pendientes$|factura_publica$|tarifa_de_tienda$|precio_tarifa_tienda$|tiendas_activas$)/;
+  function cortar(url, metodo) {
+    if (metodo === "GET" || metodo === "HEAD") return false;
+    if (/\/auth\/v1\/(token|logout)\b/.test(url)) return false;                         // renovar o cerrar la sesión (la de esta pestaña)
+    if (/\/storage\/v1\/object\/(sign|list)\//.test(url)) return false;                 // ver fotos y archivos
+    const rpc = url.match(/\/rest\/v1\/rpc\/([a-z_0-9]+)/i);
+    if (rpc) return !SOLO_LEER.test(rpc[1]);
+    return true;   // insertar, cambiar o borrar en tablas, subir archivos, funciones del servidor
+  }
+  function avisoVista() {
+    let w = window; try { if (window.top !== window && window.top.location.origin === location.origin) w = window.top; } catch (e) {}
+    const d = w.document, id = "almma_vista_aviso";
+    if (d.getElementById(id)) return;
+    const el = d.createElement("div"); el.id = id;
+    el.style.cssText = "position:fixed;left:50%;top:60px;transform:translateX(-50%);z-index:2147483647;background:#6d28d9;color:#fff;padding:10px 18px;border-radius:10px;font:600 14px sans-serif;box-shadow:0 6px 20px rgba(0,0,0,.3)";
+    el.textContent = "👁 Modo vista: esto no se guarda (solo se puede mirar).";
+    d.body.appendChild(el); setTimeout(() => el.remove(), 3500);
+  }
+  function franjaVista() {
+    if (window.top !== window) return;   // dentro de «Mi tienda» ya la pone la pantalla de fuera
+    const f = document.createElement("div");
+    f.style.cssText = "position:sticky;top:0;z-index:2147483646;background:#6d28d9;color:#fff;font:600 13px/1.4 sans-serif;padding:7px 14px;display:flex;gap:12px;align-items:center;flex-wrap:wrap";
+    f.innerHTML = "<span>👁 Estás viendo la web como <b></b> · solo mirar: no se guarda nada</span>";
+    f.querySelector("b").textContent = (vista.nombre || "") + (vista.tienda ? " (" + vista.tienda + ")" : "");
+    const b = document.createElement("button");
+    b.textContent = "✕ Salir de la vista";
+    b.style.cssText = "margin-left:auto;background:#fff;color:#6d28d9;border:none;border-radius:6px;padding:4px 12px;font-weight:700;cursor:pointer";
+    b.onclick = salirVista;
+    f.appendChild(b);
+    document.body.insertBefore(f, document.body.firstChild);
+  }
+  async function salirVista() {
+    try {   // cierra SOLO esta sesión de la tienda (no las suyas)
+      const s = JSON.parse(sessionStorage.getItem(CLAVE) || "null");
+      if (s && s.access_token) await fetchOriginalVista("https://" + SERVIDOR + "/auth/v1/logout?scope=local", { method: "POST", headers: { Authorization: "Bearer " + s.access_token, apikey: CLAVE_PUBLICA() } });
+    } catch (e) {}
+    sessionStorage.removeItem(CLAVE); sessionStorage.removeItem(VISTA);
+    window.close();
+    setTimeout(() => location.replace("admin.html?tab=vista"), 300);
+  }
+  let clavePublica = "";
+  const CLAVE_PUBLICA = () => clavePublica;
+  const fetchOriginalVista = window.fetch;
+  if (vista) {
+    if (document.body) franjaVista(); else document.addEventListener("DOMContentLoaded", franjaVista);
+  }
+
   let yendo = false;
   function irAlLogin() {
+    if (vista) { sessionStorage.removeItem(VISTA); sessionStorage.removeItem(CLAVE); alert("La vista de la tienda se ha cerrado. Vuelve a abrirla desde Administración."); window.close(); return; }
     if (yendo) return;
     yendo = true;
     let w = window;   // dentro de «Mi tienda» (pantalla metida en otra) se cambia la de fuera
@@ -31,10 +104,23 @@
     window.fetch = function (entrada, opciones) {
       try {
         const url = typeof entrada === "string" ? entrada : (entrada && entrada.url) || String(entrada || "");
-        if (url.indexOf(SERVIDOR) >= 0 && url.indexOf("/auth/v1/") < 0) {
+        if (url.indexOf(SERVIDOR) >= 0) {
           const h = new Headers((opciones && opciones.headers) || (entrada && entrada.headers) || undefined);
           const clave = h.get("apikey"), autorizacion = h.get("Authorization");
-          if (clave && autorizacion === "Bearer " + clave) irAlLogin();
+          if (clave) clavePublica = clave;
+          const metodo = String((opciones && opciones.method) || (entrada && entrada.method) || "GET").toUpperCase();
+          // «Salir» de una pantalla en modo vista: cerrar SOLO esta sesión (nunca las de la tienda) y salir de la vista
+          if (vista && /\/auth\/v1\/logout\b/.test(url) && !/scope=local/.test(url)) {
+            const r = fetchOriginal.call(this, url.replace(/([?&])scope=[a-z]+/, "$1scope=local").replace(/logout(?!\?)/, "logout?scope=local"), opciones);
+            sessionStorage.removeItem(VISTA);
+            setTimeout(() => { window.close(); location.replace("admin.html?tab=vista"); }, 300);
+            return r;
+          }
+          if (vista && cortar(url, metodo)) {
+            avisoVista();
+            return Promise.resolve(new Response(JSON.stringify({ message: "Modo vista: no se guarda nada", code: "VISTA" }), { status: 403, headers: { "Content-Type": "application/json" } }));
+          }
+          if (url.indexOf("/auth/v1/") < 0 && clave && autorizacion === "Bearer " + clave) irAlLogin();
         }
       } catch (e) { /* nunca estorbar a la petición */ }
       return fetchOriginal.apply(this, arguments);
@@ -42,17 +128,18 @@
   }
 
   // 2) Se cierra la sesión en otra pestaña o ventana de ALMMA.
-  window.addEventListener("storage", e => {
+  //    (En modo vista la sesión es solo de esta pestaña: lo que pase en las demás no le afecta.)
+  if (!vista) window.addEventListener("storage", e => {
     if ((e.key === CLAVE || e.key === null) && !localStorage.getItem(CLAVE)) irAlLogin();
   });
 
   // 3) Al volver a la pestaña, si había sesión al abrirla y ya no está.
   let habia = false;
-  try { habia = !!localStorage.getItem(CLAVE); } catch (e) {}
+  try { habia = !!almacen.getItem(CLAVE); } catch (e) {}
   document.addEventListener("visibilitychange", () => {
     if (document.visibilityState !== "visible") return;
     try {
-      if (localStorage.getItem(CLAVE)) habia = true;
+      if (almacen.getItem(CLAVE)) habia = true;
       else if (habia) irAlLogin();
     } catch (e) {}
   });
