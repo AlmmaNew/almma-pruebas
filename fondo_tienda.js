@@ -2,6 +2,7 @@
 // Fondo «de escritorio» en las pantallas de las TIENDAS: el logo de ALMMA y el de la tienda (Mi equipo → Datos de la tienda,
 // tabla tiendas_logo), muy suaves y fijos. Va POR ENCIMA de todo como una marca de agua transparente (detrás quedaba tapado por
 // las tablas blancas); no estorba: no recoge clics y se mezcla con «multiply» para no aclarar el texto. Tiendas: su logo + el de ALMMA; oficina, montadores y DeCA: solo el de ALMMA. Opacidad 13 %.
+// El logo de la tienda se ESTIRA hasta su recuadro (se guarda reducido a 400×200 y si no quedaba más pequeño que el de ALMMA).
 // No sale al imprimir ni dentro de «Mi tienda» (pantalla metida en otra). Usa el `client` de Supabase de la propia página.
 (function () {
   if (window.top !== window) return;
@@ -13,10 +14,10 @@
     if (document.getElementById("fondo_tienda")) return;
     const st = document.createElement("style");
     st.textContent = "#fondo_tienda{position:fixed;inset:0;z-index:2147483000;pointer-events:none;mix-blend-mode:multiply;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4vh;opacity:.13}" +
-      "#fondo_tienda img{max-width:min(62vw,820px);max-height:34vh;object-fit:contain;filter:grayscale(.2)}" +
+      "#fondo_tienda img{width:min(60vw,760px);height:min(36vh,380px);object-fit:contain;filter:grayscale(.2)}" +
       "#fondo_tienda .almma{font-family:Georgia,'Times New Roman',serif;font-size:clamp(90px,13vw,230px);line-height:1;color:#1aa3d6;white-space:nowrap;letter-spacing:.01em}" +
       "#fondo_tienda .almma span{background:#d8c3a0;color:#3b2330;padding:0 .04em}" +
-      "@media (max-width:700px){#fondo_tienda img{max-width:86vw;max-height:30vh}#fondo_tienda .almma{font-size:22vw}}" +
+      "@media (max-width:700px){#fondo_tienda img{width:88vw;height:30vh}#fondo_tienda .almma{font-size:22vw}}" +
       "@media print{#fondo_tienda{display:none!important}}";
     document.head.appendChild(st);
     const d = document.createElement("div"); d.id = "fondo_tienda"; d.setAttribute("aria-hidden", "true");
