@@ -70,7 +70,6 @@ const CAMPOS = [
   { sec: "3. Remates" },
   { id: "tlat", tipo: "metros", cod: "K08", resto: "K09", txt: "Tapetas laterales", ayuda: "metros" },
   { id: "tsup", tipo: "metros", cod: "K08", resto: "K09", txt: "Tapetas superiores", ayuda: "metros" },
-  { id: "parquet", tipo: "metros", cod: "K10", txt: "Parquet", ayuda: "metros" },
   { sec: "4. Recepción, entrega y desplazamiento" },
   { id: "entrega", tipo: "entrega", txt: "Recepción y entrega de la cocina" },
   { id: "km", cod: "K19", txt: "Kilometraje", ayuda: "km (ida)" },
@@ -167,7 +166,7 @@ function lineas() {
         add(c.cod, c.txt + sumas, ent, ent + " m");
         add(c.resto, c.txt + ": " + (cm % 100) + " cm más (tramos de 10 cm)", tramos, tramos + " × 10 cm");
         sub = L.slice(n0).reduce((s, x) => s + x.total, 0);
-      } else {   // sin artículo de 10 cm (parquet): el metro se cobra en proporción, por tramos de 10 cm
+      } else {   // sin artículo de 10 cm: el metro se cobra en proporción, por tramos de 10 cm
         const n0 = L.length; add(c.cod, c.txt + sumas, Math.ceil(cm / 10) / 10, mTxt(Math.ceil(cm / 10) * 10)); sub = L.slice(n0).reduce((s, x) => s + x.total, 0);
       }
     } else if (c.tipo === "entrega") {

@@ -104,6 +104,7 @@ async function init() {
         B("📄", "Entrada por albarán", "Leer albaranes con IA y registrar la entrada", "entrada_albaranes.html"),
         B("📦", "Consulta almacén", "Consultar y dar entrada a mano (sin albarán)", "recepcion.html"),
         B("↩️", "Devoluciones", "Almacén de cambios y su stock", "devoluciones.html"),
+        B("🏬", "Stock de las tiendas", "Artículos a la venta de cada tienda y avisos de mínimo", "stock.html"),
         B("✅", "Punteo", "Repaso de lo que falta por llegar", "punteo.html"),
       ]),
       G("📷 Clientes y montaje", "#0f766e", [
@@ -176,6 +177,7 @@ function apartadosOficina(st, finanzas) {
     A("📊", "Qué artículos se consumen", "Tarifas · estadística", "tarifas.html?tab=estad", "estadistica consumo articulos tarifa"),
     A("📅", "Fecha de inicio de las tarifas", "Tarifas", "tarifas.html?tab=ajustes", "tarifa inicio desde ajustes"),
     finanzas && A("📧", "Enviar tarifas 2027 a las tiendas", "Tarifas", "tarifas.html?tab=envio", "tarifa email correo enviar pdf 2027"),
+    A("🏬", "Stock de las tiendas", "Unidades, mínimos, entradas y salidas de cada tienda", "stock.html", "stock existencias inventario unidades minimo articulos tienda recuento entrada salida"),
     A("🍳", "Presupuesto de cocina", "Calculadora con la tarifa de cocinas", "presupuesto_cocina.html", "presupuesto cocina cocinas calculadora metros muebles bajos altos campana electrodomesticos"),
     finanzas && A("✉️", "Correos a las tiendas", "Carta de subida de precios, archivos, envío a varias tiendas", "correos.html", "correo email mail carta enviar masivo tiendas subida precios aumento 2027 adjunto"),
     A("⚠️", "Incidencias", "Gestión de incidencias: abiertas, en proceso y resueltas", "incidencias.html", "incidencia problema reclamacion rotura reponer queja"),

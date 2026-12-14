@@ -1,0 +1,239 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ALMMA - Stock de las tiendas</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="sesion.js"></script>
+<script src="tiendas_activas.js"></script>
+<script src="busqueda.js"></script>
+<style>
+:root{--primary:#2563eb;--bg:#f5f6fa;--card:#fff;--border:#e2e4eb;--text:#1f2430;--muted:#6b7280;}
+*{box-sizing:border-box;}
+body{margin:0;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Arial,sans-serif;background:var(--bg);color:var(--text);}
+button{background:var(--primary);color:#fff;border:none;padding:8px 16px;border-radius:6px;cursor:pointer;font-size:14px;}
+button:hover{opacity:.9;} button:disabled{opacity:.45;cursor:default;}
+button.secondary{background:#fff;color:var(--text);border:1px solid var(--border);}
+button.mini{padding:4px 9px;font-size:12px;}
+button.ent{background:#15803d;} button.sal{background:#b91c1c;}
+input,select,textarea{padding:7px 9px;border:1px solid var(--border);border-radius:6px;font-size:14px;font-family:inherit;}
+#toolbar{display:flex;gap:8px;padding:10px 16px;background:var(--card);border-bottom:1px solid var(--border);flex-wrap:wrap;align-items:center;}
+#toolbar h1{font-size:17px;margin:0 8px 0 0;}
+main{padding:14px 24px 60px;max-width:1400px;}
+.filtros{background:#fff;border:1px solid var(--border);border-radius:10px;padding:12px 14px;margin-bottom:12px;display:flex;gap:10px;flex-wrap:wrap;align-items:flex-end;}
+.filtros label,.form label{display:block;font-size:11px;color:var(--muted);margin-bottom:4px;font-weight:600;}
+.peq{font-size:12px;color:var(--muted);}
+.tarjetas{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:12px;}
+.tarj{background:#fff;border:1px solid var(--border);border-radius:10px;padding:10px 14px;min-width:150px;cursor:pointer;}
+.tarj b{display:block;font-size:22px;} .tarj.rojo{border-color:#fca5a5;background:#fef2f2;color:#991b1b;} .tarj.gris{background:#f8fafc;}
+.tarj.sel{outline:2px solid var(--primary);}
+table{border-collapse:collapse;width:100%;background:#fff;border:1px solid var(--border);font-size:13px;}
+th,td{padding:7px 9px;border-bottom:1px solid var(--border);text-align:left;vertical-align:middle;}
+th{background:#eff6ff;color:#1e3a8a;font-size:12px;position:sticky;top:0;}
+td.n{text-align:right;white-space:nowrap;}
+.uds{font-size:17px;font-weight:700;display:inline-block;min-width:44px;text-align:center;border-radius:6px;padding:1px 6px;}
+.uds.bajo{background:#fee2e2;color:#b91c1c;} .uds.cero{background:#e5e7eb;color:#6b7280;} .uds.ok{background:#dcfce7;color:#166534;}
+tr.baja td{color:#9ca3af;}
+#ventana{position:fixed;inset:0;background:rgba(15,23,42,.45);display:none;align-items:center;justify-content:center;z-index:50;}
+#ventana>div{background:#fff;border-radius:12px;padding:18px 20px;max-width:620px;width:94%;max-height:90vh;overflow:auto;box-shadow:0 10px 30px rgba(0,0,0,.25);}
+.form{display:grid;grid-template-columns:1fr 1fr;gap:10px;} .form .ancho{grid-column:1/-1;} .form input,.form select,.form textarea{width:100%;}
+.aviso{background:#fff7ed;border:1px solid #fdba74;color:#9a3412;padding:8px 12px;border-radius:8px;font-size:13px;margin:8px 0;}
+.mov-e{color:#15803d;font-weight:700;} .mov-s{color:#b91c1c;font-weight:700;} .mov-a{color:#1d4ed8;font-weight:700;}
+</style>
+<link rel="stylesheet" href="estilo_oficina.css">
+<script src="volver.js" defer></script>
+</head>
+<body>
+<div id="toolbar"><h1>📦 Stock de las tiendas</h1><button class="secondary" onclick="location.href='inicio.html'">🏠 Inicio</button></div>
+<main id="main"><p class="peq">Cargando…</p></main>
+<div id="ventana"><div id="ventana_in"></div></div>
+
+<script>
+const client = supabase.createClient(
+  "https://gdwrbhcklpemxseudchu.supabase.co",
+  "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Imdkd3JiaGNrbHBlbXhzZXVkY2h1Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTYyMzAzNjYsImV4cCI6MjExMTgwNjM2Nn0.p-TuVZbvDFs4WcYtzMXnzBIxidwH5fNpW_K76vjhBJ0"
+);
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const eur = n => n == null ? "" : Number(n).toLocaleString("es-ES", { minimumFractionDigits: 2, maximumFractionDigits: 2, useGrouping: "always" }) + " €";
+const fCorta = ts => new Date(ts).toLocaleString("es-ES", { day: "2-digit", month: "2-digit", year: "2-digit", hour: "2-digit", minute: "2-digit" });
+const nomT = t => t ? (t.nombre_comercial || t.nombre || "") : "";
+const MOTIVOS = { entrada: ["Pedido recibido", "Devolución de un cliente", "Traspaso de otra tienda", "Alta del artículo"], salida: ["Venta", "Rotura o defecto", "Exposición", "Traspaso a otra tienda", "Devolución al fabricante"], ajuste: ["Recuento de inventario"] };
+const GUARDA = "almma_stock_tienda";
+
+let TIENDAS = [], ACT = null, ART = [], STAFF = new Map();
+const V = { tienda: localStorage.getItem(GUARDA) || "", q: "", ver: "activos", cat: "" };
+
+async function init() {
+  const { data: { user } } = await client.auth.getUser();
+  if (!user) { location.href = "login.html?volver=stock.html"; return; }
+  const es = await client.rpc("is_staff");
+  if (es.error || es.data !== true) { $("main").innerHTML = "<p>De momento, esta pantalla es solo para la oficina.</p>"; return; }
+  const [ti, act, st] = await Promise.all([
+    client.from("tiendas").select("id, codigo, nombre, nombre_comercial, localidad").order("nombre"),
+    idsTiendasActivas(client),
+    client.from("staff").select("user_id, nombre")]);
+  TIENDAS = ti.data || []; ACT = act; (st.data || []).forEach(s => STAFF.set(s.user_id, s.nombre));
+  const prueba = await client.from("stock_articulos").select("id").limit(1);
+  if (prueba.error) { $("main").innerHTML = '<div class="aviso">Falta preparar la base de datos para esta pantalla (SQL 187). Avisa a Arturo.</div>'; return; }
+  await cargar();
+}
+async function cargar() {
+  let r = [], d = 0;
+  for (;;) {
+    let q = client.from("stock_articulos").select("*").order("descripcion").range(d, d + 999);
+    if (V.tienda) q = q.eq("tienda_id", V.tienda);
+    const { data, error } = await q; if (error) { alert("No se pudo cargar el stock: " + error.message); return; }
+    r = r.concat(data || []); if (!data || data.length < 1000) break; d += 1000;
+  }
+  ART = r; pintar();
+}
+
+/* ---------------- pantalla ---------------- */
+const estado = a => !a.activo ? "baja" : a.unidades <= 0 ? "cero" : a.unidades <= a.minimo ? "bajo" : "ok";
+function pintar() {
+  const conStock = new Set(ART.map(a => a.tienda_id));
+  const lista = TIENDAS.filter(t => !ACT || ACT.has(t.id) || conStock.has(t.id) || t.id === V.tienda);
+  const cats = [...new Set(ART.map(a => (a.categoria || "").trim()).filter(Boolean))].sort((a, b) => a.localeCompare(b));
+  const act = ART.filter(a => a.activo), bajo = act.filter(a => estado(a) === "bajo").length, cero = act.filter(a => estado(a) === "cero").length;
+  const uds = act.reduce((s, a) => s + a.unidades, 0), valor = act.reduce((s, a) => s + (a.pvp ? a.pvp * Math.max(a.unidades, 0) : 0), 0);
+  $("main").innerHTML = `
+  <div class="filtros">
+    <div><label>Tienda</label><select id="tienda" onchange="V.tienda=this.value;localStorage.setItem(GUARDA,this.value);cargar()">
+      <option value="">— Todas las tiendas —</option>${lista.map(t => `<option value="${t.id}" ${t.id === V.tienda ? "selected" : ""}>${esc(nomT(t))}${t.localidad ? " · " + esc(t.localidad) : ""}</option>`).join("")}</select></div>
+    <div><label>Buscar</label><input id="q" placeholder="referencia, descripción, ubicación…" value="${esc(V.q)}" oninput="V.q=this.value;pintarTabla()"></div>
+    <div><label>Categoría</label><select onchange="V.cat=this.value;pintarTabla()"><option value="">Todas</option>${cats.map(c => `<option ${c === V.cat ? "selected" : ""}>${esc(c)}</option>`).join("")}</select></div>
+    <div style="flex:1"></div>
+    <button class="ent" onclick="abrirArticulo()" ${V.tienda ? "" : 'title="Elige antes una tienda"'}>➕ Artículo nuevo</button>
+    <button class="secondary" onclick="verMovimientos()">📜 Últimos movimientos</button>
+    <button class="secondary" onclick="exportar()">⬇ Excel</button>
+  </div>
+  <div class="tarjetas">
+    <div class="tarj ${V.ver === "activos" ? "sel" : ""}" onclick="V.ver='activos';pintar()"><span class="peq">Artículos</span><b>${act.length}</b><span class="peq">${uds} unidades${valor ? " · " + eur(valor) + " a PVP" : ""}</span></div>
+    <div class="tarj ${bajo ? "rojo" : ""} ${V.ver === "bajo" ? "sel" : ""}" onclick="V.ver='bajo';pintar()"><span class="peq">⚠ Quedan pocas</span><b>${bajo}</b><span class="peq">en el mínimo o por debajo</span></div>
+    <div class="tarj gris ${V.ver === "cero" ? "sel" : ""}" onclick="V.ver='cero';pintar()"><span class="peq">Sin unidades</span><b>${cero}</b><span class="peq">agotados</span></div>
+    <div class="tarj gris ${V.ver === "baja" ? "sel" : ""}" onclick="V.ver='baja';pintar()"><span class="peq">Dados de baja</span><b>${ART.length - act.length}</b><span class="peq">ya no se venden</span></div>
+  </div>
+  <div id="tabla"></div>`;
+  pintarTabla();
+}
+function visibles() {
+  const q = normBusq(V.q.trim());
+  return ART.filter(a => {
+    const e = estado(a);
+    if (V.ver === "activos" ? !a.activo : V.ver === "bajo" ? e !== "bajo" : V.ver === "cero" ? e !== "cero" : a.activo) return false;
+    if (V.cat && (a.categoria || "").trim() !== V.cat) return false;
+    return !q || normBusqDato([a.referencia, a.descripcion, a.categoria, a.ubicacion, V.tienda ? "" : nomT(TIENDAS.find(t => t.id === a.tienda_id))].join(" ")).includes(q);
+  });
+}
+function pintarTabla() {
+  const L = visibles(), todas = !V.tienda;
+  $("tabla").innerHTML = L.length ? `<div style="overflow-x:auto"><table><tr>${todas ? "<th>Tienda</th>" : ""}<th>Referencia</th><th>Descripción</th><th>Categoría</th><th>Ubicación</th><th class="n">Unidades</th><th class="n">Mínimo</th><th class="n">PVP</th><th></th></tr>
+    ${L.map(a => { const e = estado(a); return `<tr class="${a.activo ? "" : "baja"}">${todas ? `<td>${esc(nomT(TIENDAS.find(t => t.id === a.tienda_id)))}</td>` : ""}
+      <td>${esc(a.referencia || "")}</td><td><b>${esc(a.descripcion)}</b>${a.notas ? '<div class="peq">' + esc(a.notas) + "</div>" : ""}</td><td>${esc(a.categoria || "")}</td><td>${esc(a.ubicacion || "")}</td>
+      <td class="n"><span class="uds ${e === "baja" ? "cero" : e}" title="${e === "bajo" ? "Quedan pocas (mínimo " + a.minimo + ")" : e === "cero" ? "Agotado" : ""}">${a.unidades}</span></td><td class="n">${a.minimo || ""}</td><td class="n">${eur(a.pvp)}</td>
+      <td style="white-space:nowrap">${a.activo ? `<button class="mini ent" onclick="abrirMov('${a.id}','entrada')" title="Entran unidades">➕ Entrada</button> <button class="mini sal" onclick="abrirMov('${a.id}','salida')" title="Salen unidades (venta, rotura…)">➖ Salida</button> <button class="mini secondary" onclick="abrirMov('${a.id}','ajuste')" title="He contado las unidades que hay">🔢 Recuento</button> ` : ""}<button class="mini secondary" onclick="abrirArticulo('${a.id}')" title="Cambiar datos">✎</button> <button class="mini secondary" onclick="verMovimientos('${a.id}')" title="Historial">📜</button></td></tr>`; }).join("")}
+    </table></div>` : `<p class="peq" style="padding:10px">${ART.length ? "No hay artículos con ese filtro." : V.tienda ? "Esta tienda todavía no tiene artículos. Pulsa «➕ Artículo nuevo»." : "Todavía no hay artículos. Elige una tienda y pulsa «➕ Artículo nuevo»."}</p>`;
+}
+
+/* ---------------- ventanas ---------------- */
+function ventana(html) { $("ventana_in").innerHTML = html; $("ventana").style.display = "flex"; }
+function cerrar() { $("ventana").style.display = "none"; }
+$("ventana").addEventListener("click", e => { if (e.target.id === "ventana") cerrar(); });
+document.addEventListener("keydown", e => { if (e.key === "Escape") cerrar(); });
+
+function abrirArticulo(id) {
+  const a = id ? ART.find(x => x.id === id) : null;
+  if (!a && !V.tienda) { alert("Elige antes la tienda arriba."); return; }
+  const t = TIENDAS.find(x => x.id === (a ? a.tienda_id : V.tienda));
+  const cats = [...new Set(ART.map(x => (x.categoria || "").trim()).filter(Boolean))];
+  ventana(`<h3 style="margin:0 0 4px">${a ? "✎ Cambiar artículo" : "➕ Artículo nuevo"}</h3><div class="peq" style="margin-bottom:12px">Tienda: <b>${esc(nomT(t))}</b></div>
+   <div class="form">
+    <div><label>Referencia</label><input id="a_ref" value="${esc(a?.referencia || "")}"></div>
+    <div><label>Categoría</label><input id="a_cat" list="dl_cat" value="${esc(a?.categoria || "")}" placeholder="p. ej. Sillas, Colchones"><datalist id="dl_cat">${cats.map(c => `<option value="${esc(c)}">`).join("")}</datalist></div>
+    <div class="ancho"><label>Descripción *</label><input id="a_desc" value="${esc(a?.descripcion || "")}"></div>
+    <div><label>Ubicación en la tienda</label><input id="a_ubi" value="${esc(a?.ubicacion || "")}" placeholder="p. ej. Almacén, Exposición"></div>
+    <div><label>PVP (opcional)</label><input id="a_pvp" inputmode="decimal" value="${a?.pvp != null ? String(a.pvp).replace(".", ",") : ""}"></div>
+    <div><label>Mínimo (avisa al llegar)</label><input id="a_min" inputmode="numeric" value="${a ? a.minimo : 1}"></div>
+    ${a ? `<div><label>Unidades</label><div style="padding:8px 0"><b>${a.unidades}</b> <span class="peq">(cambian con Entrada, Salida o Recuento)</span></div></div>` : `<div><label>Unidades que hay ahora</label><input id="a_uds" inputmode="numeric" value="0"></div>`}
+    <div class="ancho"><label>Notas</label><input id="a_notas" value="${esc(a?.notas || "")}"></div>
+    ${a ? `<div class="ancho"><label style="display:flex;gap:6px;align-items:center;font-size:13px;color:var(--text);font-weight:normal"><input type="checkbox" id="a_activo" style="width:auto" ${a.activo ? "" : "checked"}> Dado de baja (ya no se vende; deja de contar, pero se guarda su historial)</label></div>` : ""}
+   </div>
+   <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:14px"><button class="secondary" onclick="cerrar()">Cancelar</button><button onclick="guardarArticulo(${a ? `'${a.id}'` : "null"})">💾 Guardar</button></div>`);
+  setTimeout(() => $(a ? "a_desc" : "a_ref").focus(), 50);
+}
+const entero = v => { const n = parseInt(String(v).trim(), 10); return isFinite(n) ? n : NaN; };
+async function guardarArticulo(id) {
+  const desc = $("a_desc").value.trim(); if (!desc) { alert("Escribe la descripción."); return; }
+  const min = entero($("a_min").value || "0"); if (!(min >= 0)) { alert("El mínimo tiene que ser un número entero (0 o más)."); return; }
+  const pvpTxt = $("a_pvp").value.trim(), pvp = pvpTxt ? parseFloat(pvpTxt.replace(/\./g, "").replace(",", ".")) : null;
+  if (pvpTxt && !isFinite(pvp)) { alert("El PVP no es un número."); return; }
+  const fila = { referencia: $("a_ref").value.trim() || null, descripcion: desc, categoria: $("a_cat").value.trim() || null, ubicacion: $("a_ubi").value.trim() || null, pvp, minimo: min, notas: $("a_notas").value.trim() || null };
+  if (id) {
+    fila.activo = !$("a_activo").checked;
+    const { error } = await client.from("stock_articulos").update(fila).eq("id", id);
+    if (error) { alert(msgError(error)); return; }
+  } else {
+    const uds = entero($("a_uds").value || "0"); if (!(uds >= 0)) { alert("Las unidades tienen que ser un número entero (0 o más)."); return; }
+    const { data, error } = await client.from("stock_articulos").insert({ ...fila, tienda_id: V.tienda }).select("id").single();
+    if (error) { alert(msgError(error)); return; }
+    if (uds > 0) { const m = await client.from("stock_movimientos").insert({ articulo_id: data.id, tipo: "entrada", cantidad: uds, motivo: "Alta del artículo" }); if (m.error) alert("El artículo se ha creado, pero no se han podido apuntar las unidades: " + m.error.message); }
+  }
+  cerrar(); await cargar();
+}
+const msgError = e => /stock_articulos_ref_uk|duplicate/i.test(e.message) ? "Esa tienda ya tiene un artículo con esa referencia." : "No se ha podido guardar: " + e.message;
+
+function abrirMov(id, tipo) {
+  const a = ART.find(x => x.id === id);
+  const tit = { entrada: "➕ Entrada", salida: "➖ Salida", ajuste: "🔢 Recuento" }[tipo];
+  ventana(`<h3 style="margin:0 0 4px">${tit}: ${esc(a.descripcion)}</h3><div class="peq" style="margin-bottom:12px">${esc(a.referencia || "")} · ahora hay <b>${a.unidades}</b> unidades</div>
+   <div class="form">
+    <div><label>${tipo === "ajuste" ? "Unidades que hay (contadas)" : tipo === "entrada" ? "Unidades que entran" : "Unidades que salen"}</label><input id="m_cant" inputmode="numeric" oninput="preMov('${id}','${tipo}')" ${tipo === "ajuste" ? `value="${a.unidades}"` : ""}></div>
+    <div><label>Motivo</label><input id="m_mot" list="dl_mot" value="${MOTIVOS[tipo][0]}"><datalist id="dl_mot">${MOTIVOS[tipo].map(m => `<option value="${m}">`).join("")}</datalist></div>
+    <div class="ancho" id="m_pre" style="font-size:14px"></div>
+   </div>
+   <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:14px"><button class="secondary" onclick="cerrar()">Cancelar</button><button id="m_ok" class="${tipo === "entrada" ? "ent" : tipo === "salida" ? "sal" : ""}" onclick="guardarMov('${id}','${tipo}')">Apuntar</button></div>`);
+  setTimeout(() => { $("m_cant").focus(); $("m_cant").select(); preMov(id, tipo); }, 50);
+  $("m_cant").addEventListener("keydown", e => { if (e.key === "Enter") guardarMov(id, tipo); });
+}
+function preMov(id, tipo) {
+  const a = ART.find(x => x.id === id), c = entero($("m_cant").value);
+  if (!(c >= 0)) { $("m_pre").innerHTML = ""; return; }
+  const d = tipo === "entrada" ? a.unidades + c : tipo === "salida" ? a.unidades - c : c;
+  $("m_pre").innerHTML = d < 0 ? `<span style="color:#b91c1c">⚠ Solo hay ${a.unidades}: no se pueden sacar ${c}.</span>`
+    : `Quedarán <b>${d}</b> unidades${a.minimo && d <= a.minimo ? ' <span style="color:#b91c1c">· ⚠ en el mínimo (' + a.minimo + ")</span>" : ""}.`;
+}
+async function guardarMov(id, tipo) {
+  const c = entero($("m_cant").value);
+  if (!(c >= 0) || (tipo !== "ajuste" && c === 0)) { alert("Escribe cuántas unidades (un número entero)."); return; }
+  $("m_ok").disabled = true;
+  const { error } = await client.from("stock_movimientos").insert({ articulo_id: id, tipo, cantidad: c, motivo: $("m_mot").value.trim() || null });
+  if (error) { $("m_ok").disabled = false; alert(/No hay tantas/.test(error.message) ? error.message : "No se ha podido apuntar: " + error.message); return; }
+  cerrar(); await cargar();
+}
+
+async function verMovimientos(id) {
+  let q = client.from("stock_movimientos").select("*").order("hecho_at", { ascending: false }).limit(id ? 300 : 100);
+  if (id) q = q.eq("articulo_id", id); else if (V.tienda) q = q.eq("tienda_id", V.tienda);
+  const { data, error } = await q; if (error) { alert(error.message); return; }
+  const a = id ? ART.find(x => x.id === id) : null, mapa = new Map(ART.map(x => [x.id, x]));
+  const signo = m => m.tipo === "entrada" ? `<span class="mov-e">+${m.cantidad}</span>` : m.tipo === "salida" ? `<span class="mov-s">−${m.cantidad}</span>` : `<span class="mov-a">= ${m.cantidad}</span>`;
+  ventana(`<h3 style="margin:0 0 10px">📜 ${a ? "Historial: " + esc(a.descripcion) : "Últimos movimientos" + (V.tienda ? " de " + esc(nomT(TIENDAS.find(t => t.id === V.tienda))) : "")}</h3>
+    ${(data || []).length ? `<table><tr><th>Cuándo</th>${a ? "" : "<th>Artículo</th>"}<th class="n">Mov.</th><th class="n">Quedan</th><th>Motivo</th><th>Quién</th></tr>${data.map(m => `<tr><td>${fCorta(m.hecho_at)}</td>${a ? "" : `<td>${esc(mapa.get(m.articulo_id)?.descripcion || "")}</td>`}<td class="n">${signo(m)}</td><td class="n">${m.unidades_despues ?? ""}</td><td>${esc(m.motivo || "")}</td><td>${esc(STAFF.get(m.hecho_por) || "")}</td></tr>`).join("")}</table>` : '<p class="peq">Sin movimientos.</p>'}
+    <div style="text-align:right;margin-top:12px"><button class="secondary" onclick="cerrar()">Cerrar</button></div>`);
+}
+
+function exportar() {
+  const L = visibles(); if (!L.length) { alert("No hay nada que exportar."); return; }
+  const c = v => '"' + String(v ?? "").replace(/"/g, '""') + '"';
+  const filas = [["Tienda", "Referencia", "Descripción", "Categoría", "Ubicación", "Unidades", "Mínimo", "PVP", "Estado"].map(c).join(";")]
+    .concat(L.map(a => [nomT(TIENDAS.find(t => t.id === a.tienda_id)), a.referencia, a.descripcion, a.categoria, a.ubicacion, a.unidades, a.minimo, a.pvp != null ? String(a.pvp).replace(".", ",") : "", { ok: "Bien", bajo: "Quedan pocas", cero: "Agotado", baja: "De baja" }[estado(a)]].map(c).join(";")));
+  const blob = new Blob(["﻿" + filas.join("\r\n")], { type: "text/csv;charset=utf-8" });
+  const el = document.createElement("a"); el.href = URL.createObjectURL(blob); el.download = "stock_" + (V.tienda ? nomT(TIENDAS.find(t => t.id === V.tienda)).replace(/[^\w]+/g, "_") : "todas") + ".csv"; el.click();
+}
+
+init();
+</script>
+<div style="position:fixed;left:0;right:0;bottom:0;z-index:2147483647;background:#ea580c;color:#fff;font:700 12px/1.6 sans-serif;text-align:center;pointer-events:none;opacity:.92">BASE DE PRUEBAS · datos inventados · aquí se puede probar sin miedo</div></body>
+</html>
