@@ -310,7 +310,7 @@ async function crearArticulo() {
   const tid = $("sel_tarifa").value, t = TARIFAS.find(x => x.id === tid);
   const desc = $("na_desc").value.trim(), secc = $("na_secc").value.trim() || "9. Otros", uni = $("na_uni").value;
   if (!desc) { alert("Escribe la descripción."); return; }
-  const pref = t.familia === "descanso" ? "D" : t.familia === "mueble" ? "M" : "X";
+  const pref = t.familia === "descanso" ? "D" : t.familia === "mueble" ? "M" : t.familia === "cocina" ? "K" : "X";
   const usados = CONCEPTOS.filter(c => c.codigo.startsWith(pref)).map(c => parseInt(c.codigo.slice(1), 10) || 0);
   const codigo = pref + String(Math.max(0, ...usados) + 1).padStart(2, "0");
   const orden = Math.max(0, ...CONCEPTOS.filter(c => c.seccion === secc).map(c => c.orden), ...(CONCEPTOS.some(c => c.seccion === secc) ? [] : [9000])) + 1;
@@ -475,7 +475,7 @@ function lineasPdf(tid) {
   return CONCEPTOS.filter(c => mios.has(c.codigo) && c.activo && mios.get(c.codigo).en_pdf !== false && c.codigo !== (HAY164 ? "" : "X01"))
     .map(c => { const p = mios.get(c.codigo), desc = (p.descripcion_pdf || c.descripcion).replace(/\s*\((a pactar[^)]*|a consultar)\)\s*$/i, ""); return { c, seccion: c.seccion.replace(/^\d+\.\s*/, ""), desc, precio: precioTxt(c, p, c.descripcion) }; });
 }
-const tituloTarifa = tid => { const t = TODAS_TARIFAS.find(x => x.id === tid) || {}; return (t.familia === "descanso" ? "Tarifa de descanso " : "Tarifa de servicios para el mueble ") + CAMPANYA; };
+const tituloTarifa = tid => { const t = TODAS_TARIFAS.find(x => x.id === tid) || {}; return (t.familia === "descanso" ? "Tarifa de descanso " : t.familia === "cocina" ? "Tarifa de montaje de cocinas " : "Tarifa de servicios para el mueble ") + CAMPANYA; };
 // doc = jsPDF ya creado; tienda = null → solo la tarifa (sin carta)
 async function hacerPdf(tid, tienda) {
   await cargarJsPDF();
@@ -529,6 +529,13 @@ async function hacerPdf(tid, tienda) {
       "Las tarifas no incluyen grúas ni elevadores: si hacen falta, su alquiler corre por cuenta del cliente.",
       "Para traslados grandes o proyectos especiales, pídannos un presupuesto."].filter(Boolean);
     notas.forEach(n => parrafo("• " + n, 9.5, 60));
+  }
+  // tarifa de cocinas: cómo se cobran los metros (SQL 185: K03 y K09 no salen en el PDF)
+  if (t.familia === "cocina" && lineas.length > 5) {
+    y += 4; salto(30); pdf.setFont("helvetica", "bold"); pdf.setFontSize(10.5); pdf.text("Información importante", X0, y); y += 5.5;
+    ["Los muebles y las tapetas se cobran por metro lineal; lo que pase del metro, por tramos de 10 cm.",
+      "Todos nuestros servicios se hacen con equipos de 2 o más montadores.",
+      "Para cocinas especiales o proyectos grandes, pídannos un presupuesto."].forEach(n => parrafo("• " + n, 9.5, 60));
   }
   const n = pdf.getNumberOfPages();
   for (let i = 1; i <= n; i++) { pdf.setPage(i); pdf.setFont("helvetica", "normal"); pdf.setFontSize(8); pdf.setTextColor(140); pdf.text("ALMMA almacén y montaje · Tel. 613 037 899 · Página " + i + " de " + n, W / 2, 290, { align: "center" }); pdf.setTextColor(0); }

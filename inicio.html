@@ -113,6 +113,7 @@ async function init() {
       ]),
       G("🧾 Facturación" + (finanzas ? " y dirección" : ""), "#7c3aed", [
         B("🧾", "Facturación", "Pendientes, borradores y emitidas", "facturas.html"),
+        B("🍳", "Presupuesto de cocina", "Calcula el montaje de una cocina con su tarifa", "presupuesto_cocina.html"),
         finanzas && B("📊", "Panel de dirección", "Facturación, montajes, cobros e incidencias", "direccion.html"),
         finanzas && B("📈", "Análisis de negocio", "Demanda, rentabilidad por tienda y almacenaje", "negocio.html"),
         finanzas && B("📒", "Contabilidad", "Ingresos, gastos, cobros, IVA y libro mayor", "contabilidad.html"),
@@ -175,6 +176,7 @@ function apartadosOficina(st, finanzas) {
     A("📊", "Qué artículos se consumen", "Tarifas · estadística", "tarifas.html?tab=estad", "estadistica consumo articulos tarifa"),
     A("📅", "Fecha de inicio de las tarifas", "Tarifas", "tarifas.html?tab=ajustes", "tarifa inicio desde ajustes"),
     finanzas && A("📧", "Enviar tarifas 2027 a las tiendas", "Tarifas", "tarifas.html?tab=envio", "tarifa email correo enviar pdf 2027"),
+    A("🍳", "Presupuesto de cocina", "Calculadora con la tarifa de cocinas", "presupuesto_cocina.html", "presupuesto cocina cocinas calculadora metros muebles bajos altos campana electrodomesticos"),
     finanzas && A("✉️", "Correos a las tiendas", "Carta de subida de precios, archivos, envío a varias tiendas", "correos.html", "correo email mail carta enviar masivo tiendas subida precios aumento 2027 adjunto"),
     A("⚠️", "Incidencias", "Gestión de incidencias: abiertas, en proceso y resueltas", "incidencias.html", "incidencia problema reclamacion rotura reponer queja"),
     A("🔔", "Recordatorios de mañana", "Planificar · WhatsApp a los clientes del día siguiente", "planificar.html?vista=rec", "recordatorio cita whatsapp manana aviso cliente"),

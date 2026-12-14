@@ -1,0 +1,261 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ALMMA - Presupuesto de cocina</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="sesion.js"></script>
+<style>
+:root{--primary:#2563eb;--bg:#f5f6fa;--card:#fff;--border:#e2e4eb;--text:#1f2430;--muted:#6b7280;}
+*{box-sizing:border-box;}
+body{margin:0;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Arial,sans-serif;background:var(--bg);color:var(--text);}
+button{background:var(--primary);color:#fff;border:none;padding:8px 16px;border-radius:6px;cursor:pointer;font-size:14px;}
+button:hover{opacity:.9;} button.secondary{background:#fff;color:var(--text);border:1px solid var(--border);} button.mini{padding:3px 9px;font-size:12px;}
+input,select,textarea{padding:7px 9px;border:1px solid var(--border);border-radius:6px;font-size:14px;font-family:inherit;}
+#toolbar{display:flex;gap:8px;padding:10px 16px;background:var(--card);border-bottom:1px solid var(--border);flex-wrap:wrap;align-items:center;}
+#toolbar h1{font-size:17px;margin:0 8px 0 0;}
+main{padding:14px 24px 60px;max-width:1250px;}
+.grid{display:grid;grid-template-columns:3fr 2fr;gap:16px;align-items:start;} @media(max-width:950px){.grid{grid-template-columns:1fr;}}
+.paso{background:#fff;border:1px solid var(--border);border-radius:10px;padding:14px 16px;margin-bottom:14px;}
+.paso h2{font-size:15px;margin:0 0 10px;color:#0b6fa8;}
+.fila{display:flex;gap:10px;flex-wrap:wrap;align-items:flex-end;margin-bottom:8px;}
+.fila label{display:block;font-size:11px;color:var(--muted);margin-bottom:4px;font-weight:600;}
+.peq{font-size:12px;color:var(--muted);}
+.it{display:grid;grid-template-columns:1fr 170px 92px;gap:8px;align-items:center;padding:6px 0;border-bottom:1px solid #f0f1f5;font-size:14px;}
+.it .pr{font-size:12px;color:var(--muted);text-align:right;}
+.it input{width:100%;text-align:right;}
+.sec{font-weight:700;color:#fff;background:#0b8fd0;padding:6px 10px;border-radius:6px;margin:14px 0 4px;font-size:13px;}
+.sec:first-child{margin-top:0;}
+#resumen{position:sticky;top:10px;}
+table{border-collapse:collapse;width:100%;font-size:13px;}
+th,td{padding:6px 8px;border-bottom:1px solid var(--border);text-align:left;}
+td.n,th.n{text-align:right;white-space:nowrap;}
+th{background:#e0f2fe;color:#075985;font-size:12px;}
+tr.tot td{font-weight:700;font-size:15px;background:#e0f2fe;border-top:2px solid #0b8fd0;}
+.aviso{background:#fff7ed;border:1px solid #fdba74;color:#9a3412;padding:8px 12px;border-radius:8px;font-size:13px;margin:8px 0;}
+.libre{display:grid;grid-template-columns:1fr 70px 100px 30px;gap:6px;margin:4px 0;}
+@media print{#toolbar,.paso.entrada,.no-imp,.volver-almma{display:none!important;} .grid{grid-template-columns:1fr;} main{padding:0;}}
+</style>
+<link rel="stylesheet" href="estilo_oficina.css">
+<script src="volver.js" defer></script>
+</head>
+<body>
+<div id="toolbar"><h1>🍳 Presupuesto de cocina</h1><button class="secondary" onclick="location.href='inicio.html'">🏠 Inicio</button><button class="secondary" onclick="location.href='tarifas.html'">💶 Tarifas</button></div>
+<main id="main"><p class="peq">Cargando…</p></main>
+
+<script>
+const client = supabase.createClient(
+  "https://gdwrbhcklpemxseudchu.supabase.co",
+  "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Imdkd3JiaGNrbHBlbXhzZXVkY2h1Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTYyMzAzNjYsImV4cCI6MjExMTgwNjM2Nn0.p-TuVZbvDFs4WcYtzMXnzBIxidwH5fNpW_K76vjhBJ0"
+);
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const eur = n => (Math.round(n * 100) / 100).toLocaleString("es-ES", { minimumFractionDigits: 2, maximumFractionDigits: 2, useGrouping: "always" }) + " €";
+const num = v => { const x = parseFloat(String(v ?? "").replace(/\./g, "").replace(",", ".")); return isFinite(x) ? x : 0; };   // «1.234,5» → 1234.5
+const IVA = 21, TEL = "613 037 899", GUARDA = "almma_presupuesto_cocina";
+
+// Qué se pregunta. Los precios salen SIEMPRE de la tarifa de cocinas elegida (Tarifas), por su código.
+//   tipo metros = admite «3,10 + 2,70 + 1,20»; se cobra el metro entero + tramos de 10 cm con el artículo «resto».
+const CAMPOS = [
+  { sec: "1. Montaje de la cocina" },
+  { id: "bajos", tipo: "metros", cod: "K01", resto: "K03", txt: "Muebles bajos", ayuda: "metros (p. ej. 3,10 + 2,70)" },
+  { id: "altos", tipo: "metros", cod: "K02", resto: "K03", txt: "Muebles altos", ayuda: "metros" },
+  { sec: "2. Electrodomésticos" },
+  { id: "campana", cod: "K04", txt: "Campana", ayuda: "unidades" },
+  { id: "frigo", cod: "K05", txt: "Frigorífico", ayuda: "unidades" },
+  { id: "horno", cod: "K06", txt: "Horno o microondas", ayuda: "unidades" },
+  { id: "lavadora", cod: "K21", txt: "Lavadora o lavavajillas", ayuda: "unidades" },
+  { id: "panelado", cod: "K07", txt: "Panelado de electrodoméstico", ayuda: "unidades" },
+  { sec: "3. Remates" },
+  { id: "tlat", tipo: "metros", cod: "K08", resto: "K09", txt: "Tapetas laterales", ayuda: "metros" },
+  { id: "tsup", tipo: "metros", cod: "K08", resto: "K09", txt: "Tapetas superiores", ayuda: "metros" },
+  { id: "parquet", tipo: "metros", cod: "K10", txt: "Parquet", ayuda: "metros" },
+  { sec: "4. Recepción, entrega y desplazamiento" },
+  { id: "entrega", tipo: "entrega", txt: "Recepción y entrega de la cocina" },
+  { id: "km", cod: "K19", txt: "Kilometraje", ayuda: "km (ida)" },
+  { sec: "5. Horas de trabajo" },
+  { id: "horas", tipo: "horas", cod: "K20", txt: "Horas de trabajo", ayuda: "horas × operarios" },
+];
+
+let TARIFAS = [], PRECIOS = new Map(), NOMBRES = new Map(), TIENDAS = [], ASIG = new Map(), LIBRES = [];
+
+async function init() {
+  const { data: { user } } = await client.auth.getUser();
+  if (!user) { location.href = "login.html?volver=presupuesto_cocina.html"; return; }
+  const es = await client.rpc("is_staff");
+  if (es.error || es.data !== true) { $("main").innerHTML = "<p>De momento, esta pantalla es solo para la oficina.</p>"; return; }
+  const [ta, pr, co, as, ti] = await Promise.all([
+    client.from("tarifas").select("id, nombre, familia").eq("familia", "cocina").order("nombre"),
+    client.from("tarifa_precios").select("tarifa_id, codigo, importe"),
+    client.from("tarifa_conceptos").select("codigo, descripcion").eq("familia", "cocina"),
+    client.from("tarifas_asignadas").select("tienda_id, tarifa_id"),
+    client.from("tiendas").select("id, nombre, nombre_comercial, localidad").order("nombre")]);
+  TARIFAS = ta.data || [];
+  if (!TARIFAS.length) { $("main").innerHTML = '<div class="aviso">Todavía no hay ninguna tarifa de cocinas en Tarifas.</div>'; return; }
+  (pr.data || []).forEach(p => PRECIOS.set(p.tarifa_id + "|" + p.codigo, p.importe == null ? null : Number(p.importe)));
+  (co.data || []).forEach(c => NOMBRES.set(c.codigo, c.descripcion));
+  const idsCoc = new Set(TARIFAS.map(t => t.id));
+  (as.data || []).filter(a => idsCoc.has(a.tarifa_id)).forEach(a => ASIG.set(a.tienda_id, a.tarifa_id));
+  TIENDAS = (ti.data || []).filter(t => ASIG.has(t.id));
+  pintar();
+  recuperar();
+  calcular();
+}
+
+const nomT = t => t.nombre_comercial && t.nombre_comercial !== t.nombre ? t.nombre_comercial + " · " + t.nombre : (t.nombre_comercial || t.nombre);
+function pintar() {
+  const defecto = (TARIFAS.find(t => /2027/.test(t.nombre)) || TARIFAS[0]).id;
+  $("main").innerHTML = `<div class="grid">
+   <div>
+    <div class="paso entrada"><h2>Cliente y tarifa</h2>
+      <div class="fila">
+        <div><label>Tienda</label><select id="tienda" onchange="cambiaTienda()"><option value="">— sin tienda —</option>${TIENDAS.map(t => `<option value="${t.id}">${esc(nomT(t))}</option>`).join("")}</select>
+          ${TIENDAS.length ? "" : '<div class="peq">Ninguna tienda tiene todavía la tarifa de cocinas.</div>'}</div>
+        <div><label>Tarifa</label><select id="tarifa" onchange="calcular()">${TARIFAS.map(t => `<option value="${t.id}" ${t.id === defecto ? "selected" : ""}>${esc(t.nombre)}</option>`).join("")}</select></div>
+      </div>
+      <div class="fila">
+        <div style="flex:1;min-width:200px"><label>Cliente</label><input id="cliente" style="width:100%" oninput="calcular()"></div>
+        <div><label>Población</label><input id="poblacion" oninput="calcular()"></div>
+        <div><label>Referencia</label><input id="ref" style="width:120px" oninput="calcular()"></div>
+      </div>
+    </div>
+    <div class="paso entrada"><h2>Qué lleva la cocina</h2>${CAMPOS.map(campoHTML).join("")}
+      <div class="sec">6. Otros conceptos</div>
+      <div id="libres"></div><button class="secondary mini" onclick="LIBRES.push({d:'',c:1,p:''});pintarLibres();calcular()">➕ Añadir otro concepto</button>
+      <div class="fila" style="margin-top:12px"><div style="flex:1"><label>Observaciones (salen en el presupuesto)</label><textarea id="obs" rows="2" style="width:100%" oninput="calcular()"></textarea></div></div>
+    </div>
+   </div>
+   <div id="resumen"><div class="paso"><h2>Presupuesto</h2><div id="tabla"></div>
+     <div class="fila no-imp" style="margin-top:12px"><button onclick="pdf()">📄 PDF del presupuesto</button><button class="secondary" onclick="window.print()">🖨 Imprimir</button><button class="secondary" onclick="borrar()">🗑 Empezar otro</button></div>
+     <div class="peq no-imp">Los precios salen de la tarifa elegida (Tarifas). Lo que pasa del metro se cobra por tramos de 10 cm. El presupuesto no se guarda en la base de datos: se queda en este navegador hasta que pulses «Empezar otro».</div>
+   </div></div></div>`;
+  pintarLibres();
+}
+function campoHTML(c) {
+  if (c.sec) return `<div class="sec">${esc(c.sec)}</div>`;
+  if (c.tipo === "entrega") return `<div class="it"><span>${esc(c.txt)}</span><select id="f_${c.id}" onchange="calcular()"><option value="">No</option><option value="K17">En Valencia</option><option value="K18">Fuera de Valencia</option></select><span class="pr" id="p_${c.id}"></span></div>`;
+  if (c.tipo === "horas") return `<div class="it"><span>${esc(c.txt)}</span><span style="display:flex;gap:4px;align-items:center"><input id="f_${c.id}" placeholder="horas" inputmode="decimal" oninput="calcular()"> × <input id="f_${c.id}_op" placeholder="oper." inputmode="numeric" value="2" oninput="calcular()" style="width:60px"></span><span class="pr" id="p_${c.id}"></span></div>`;
+  return `<div class="it" id="r_${c.id}"><span>${esc(c.txt)}<div class="peq">${esc(c.ayuda || "")}</div></span><input id="f_${c.id}" inputmode="decimal" oninput="calcular()"><span class="pr" id="p_${c.id}"></span></div>`;
+}
+function pintarLibres() {
+  $("libres").innerHTML = LIBRES.map((l, i) => `<div class="libre"><input placeholder="Descripción" value="${esc(l.d)}" oninput="LIBRES[${i}].d=this.value;calcular()">
+    <input placeholder="Cant." value="${esc(l.c)}" inputmode="decimal" oninput="LIBRES[${i}].c=this.value;calcular()" style="text-align:right">
+    <input placeholder="Precio €" value="${esc(l.p)}" inputmode="decimal" oninput="LIBRES[${i}].p=this.value;calcular()" style="text-align:right">
+    <button class="secondary mini" onclick="LIBRES.splice(${i},1);pintarLibres();calcular()">✕</button></div>`).join("");
+}
+function cambiaTienda() { const t = $("tienda").value; if (t && ASIG.has(t)) $("tarifa").value = ASIG.get(t); calcular(); }
+
+// «3,10 + 2,70 + 1,20» → 7 m. Se cuenta en centímetros para no arrastrar decimales.
+function metros(txt) { return String(txt || "").split("+").reduce((s, x) => s + Math.round(num(x) * 100), 0); }
+const mTxt = cm => (cm / 100).toLocaleString("es-ES", { minimumFractionDigits: 2 }) + " m";
+
+function lineas() {
+  const tid = $("tarifa").value, P = cod => PRECIOS.get(tid + "|" + cod);
+  const L = [], falta = [];
+  const add = (cod, desc, cant, cantTxt) => { if (!(cant > 0)) return; const p = P(cod); if (p == null) { falta.push(desc); return; } L.push({ desc, cant, cantTxt, precio: p, total: Math.round(p * cant * 100) / 100 }); };
+  for (const c of CAMPOS) {
+    if (c.sec) continue;
+    const el = $("f_" + c.id); if (!el) continue;
+    let sub = 0;
+    if (c.tipo === "metros") {
+      const cm = metros(el.value); if (cm <= 0) { $("p_" + c.id).textContent = ""; continue; }
+      const sumas = el.value.includes("+") ? " (" + el.value.split("+").map(x => x.trim()).filter(Boolean).join(" + ") + " m)" : "";
+      if (c.resto) {
+        const ent = Math.floor(cm / 100), tramos = Math.ceil((cm % 100) / 10);
+        const n0 = L.length;
+        add(c.cod, c.txt + sumas, ent, ent + " m");
+        add(c.resto, c.txt + ": " + (cm % 100) + " cm más (tramos de 10 cm)", tramos, tramos + " × 10 cm");
+        sub = L.slice(n0).reduce((s, x) => s + x.total, 0);
+      } else {   // sin artículo de 10 cm (parquet): el metro se cobra en proporción, por tramos de 10 cm
+        const n0 = L.length; add(c.cod, c.txt + sumas, Math.ceil(cm / 10) / 10, mTxt(Math.ceil(cm / 10) * 10)); sub = L.slice(n0).reduce((s, x) => s + x.total, 0);
+      }
+    } else if (c.tipo === "entrega") {
+      if (el.value) { const n0 = L.length; add(el.value, NOMBRES.get(el.value) || c.txt, 1, "1"); sub = L.slice(n0).reduce((s, x) => s + x.total, 0); }
+    } else if (c.tipo === "horas") {
+      const h = num(el.value), op = Math.max(1, Math.round(num($("f_horas_op").value) || 1));
+      const n0 = L.length; add(c.cod, (NOMBRES.get(c.cod) || c.txt) + " (" + op + " operario" + (op > 1 ? "s" : "") + ")", h * op, String(h).replace(".", ",") + " h × " + op); sub = L.slice(n0).reduce((s, x) => s + x.total, 0);
+    } else {
+      const v = num(el.value), n0 = L.length; add(c.cod, c.txt, v, c.id === "km" ? v + " km" : String(v)); sub = L.slice(n0).reduce((s, x) => s + x.total, 0);
+    }
+    const pe = $("p_" + c.id), pu = P(c.tipo === "entrega" ? (el.value || "K17") : c.cod);
+    if (pe) pe.innerHTML = sub ? "<b>" + eur(sub) + "</b>" : (pu == null ? "—" : eur(pu));
+  }
+  LIBRES.forEach(l => { const c = num(l.c), p = num(l.p); if (l.d.trim() && c && p) L.push({ desc: l.d.trim(), cant: c, cantTxt: String(l.c), precio: p, total: Math.round(c * p * 100) / 100 }); });
+  return { L, falta };
+}
+function calcular() {
+  const { L, falta } = lineas();
+  const base = L.reduce((s, x) => s + x.total, 0), iva = Math.round(base * IVA) / 100;
+  $("tabla").innerHTML = (falta.length ? `<div class="aviso">La tarifa elegida no tiene precio para: ${esc(falta.join(", "))}.</div>` : "") +
+    (L.length ? `<table><tr><th>Concepto</th><th class="n">Cant.</th><th class="n">Precio</th><th class="n">Total</th></tr>${L.map(x => `<tr><td>${esc(x.desc)}</td><td class="n">${esc(x.cantTxt)}</td><td class="n">${eur(x.precio)}</td><td class="n">${eur(x.total)}</td></tr>`).join("")}
+      <tr><td colspan="3">Base imponible</td><td class="n">${eur(base)}</td></tr><tr><td colspan="3">IVA ${IVA} %</td><td class="n">${eur(iva)}</td></tr>
+      <tr class="tot"><td colspan="3">TOTAL</td><td class="n">${eur(base + iva)}</td></tr></table>` : '<p class="peq">Rellena lo que lleva la cocina y aquí sale el presupuesto.</p>');
+  guardar();
+}
+
+/* ---- se queda en el navegador ---- */
+function guardar() {
+  const d = { libres: LIBRES }; document.querySelectorAll("main input[id], main select[id], main textarea[id]").forEach(e => d[e.id] = e.value);
+  try { localStorage.setItem(GUARDA, JSON.stringify(d)); } catch (e) {}
+}
+function recuperar() {
+  let d; try { d = JSON.parse(localStorage.getItem(GUARDA) || "null"); } catch (e) {} if (!d) return;
+  Object.entries(d).forEach(([k, v]) => { const e = $(k); if (e && k !== "libres" && (e.tagName !== "SELECT" || [...e.options].some(o => o.value === v))) e.value = v; });
+  LIBRES = Array.isArray(d.libres) ? d.libres : []; pintarLibres();
+}
+function borrar() { if (!confirm("¿Borrar este presupuesto y empezar otro?")) return; localStorage.removeItem(GUARDA); LIBRES = []; pintar(); calcular(); }
+
+/* ---- PDF ---- */
+function cargarJsPDF() {
+  if (window.jspdf) return Promise.resolve();
+  return new Promise((ok, ko) => { const s = document.createElement("script"); s.src = "https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"; s.onload = ok; s.onerror = () => ko(new Error("no se ha podido cargar el generador de PDF")); document.head.appendChild(s); });
+}
+async function pdf() {
+  const { L } = lineas(); if (!L.length) { alert("El presupuesto está vacío."); return; }
+  try { await cargarJsPDF(); } catch (e) { alert(e.message); return; }
+  const { data: se } = await client.from("series").select("*").eq("codigo", 1).maybeSingle(); const s = se || {};
+  const doc = new window.jspdf.jsPDF({ unit: "mm", format: "a4" }), X0 = 18, X1 = 192, AZ = [11, 143, 208];
+  doc.setFillColor(...AZ); doc.rect(0, 0, 210, 15, "F"); doc.setTextColor(255); doc.setFont("helvetica", "bold"); doc.setFontSize(11);
+  doc.text("ALMMA · SERVICIOS PARA EL MUEBLE", X0, 9.8); doc.setFont("helvetica", "normal"); doc.text("Presupuesto de montaje de cocina", X1, 9.8, { align: "right" });
+  doc.setTextColor(0); let y = 26;
+  doc.setFontSize(8.5); doc.setTextColor(90);
+  [s.emisor_nombre || "ALMMA", s.emisor_nif ? "NIF " + s.emisor_nif : "", [s.emisor_direccion, s.emisor_cp_localidad].filter(Boolean).join(" · "), "Tel. " + TEL].filter(Boolean).forEach(l => { doc.text(l, X0, y); y += 4; });
+  doc.text("Fecha: " + new Date().toLocaleDateString("es-ES"), X1, 26, { align: "right" });
+  doc.text("Válido durante 30 días", X1, 30, { align: "right" });
+  doc.setTextColor(0); y += 6;
+  const ti = TIENDAS.find(t => t.id === $("tienda").value);
+  doc.setFontSize(10);
+  [["Tienda", ti ? nomT(ti) : ""], ["Cliente", $("cliente").value], ["Población", $("poblacion").value], ["Referencia", $("ref").value]].filter(x => x[1]).forEach(([k, v]) => {
+    doc.setFont("helvetica", "bold"); doc.text(k + ":", X0, y); doc.setFont("helvetica", "normal"); doc.text(String(v), X0 + 24, y); y += 5.5; });
+  y += 4;
+  const cols = [X0, 128, 158, X1];
+  const cab = () => { doc.setFillColor(55, 65, 81); doc.rect(X0, y - 5, X1 - X0, 7.5, "F"); doc.setTextColor(255); doc.setFont("helvetica", "bold"); doc.setFontSize(9.5);
+    doc.text("Concepto", X0 + 2, y); doc.text("Cantidad", cols[1], y, { align: "right" }); doc.text("Precio", cols[2], y, { align: "right" }); doc.text("Total", X1 - 2, y, { align: "right" }); doc.setTextColor(0); doc.setFont("helvetica", "normal"); y += 8; };
+  cab();
+  L.forEach((x, i) => {
+    const ds = doc.splitTextToSize(x.desc, cols[1] - X0 - 28); const h = ds.length * 4.4 + 2.6;
+    if (y + h > 262) { doc.addPage(); y = 22; cab(); }
+    if (i % 2) { doc.setFillColor(246, 247, 249); doc.rect(X0, y - 4.6, X1 - X0, h, "F"); }
+    doc.text(ds, X0 + 2, y); doc.text(x.cantTxt, cols[1], y, { align: "right" }); doc.text(eur(x.precio), cols[2], y, { align: "right" }); doc.text(eur(x.total), X1 - 2, y, { align: "right" });
+    y += h;
+  });
+  const base = L.reduce((s, x) => s + x.total, 0), iva = Math.round(base * IVA) / 100;
+  y += 2; doc.setDrawColor(...AZ); doc.setLineWidth(0.6); doc.line(X0, y - 3, X1, y - 3);
+  [["Base imponible", eur(base)], ["IVA " + IVA + " %", eur(iva)]].forEach(([k, v]) => { doc.text(k, cols[2], y + 1, { align: "right" }); doc.text(v, X1 - 2, y + 1, { align: "right" }); y += 6; });
+  doc.setFillColor(224, 242, 254); doc.rect(X0, y - 4, X1 - X0, 9, "F"); doc.setFont("helvetica", "bold"); doc.setFontSize(12);
+  doc.text("TOTAL", cols[2], y + 2, { align: "right" }); doc.text(eur(base + iva), X1 - 2, y + 2, { align: "right" }); y += 14;
+  doc.setFont("helvetica", "normal"); doc.setFontSize(9);
+  const obs = $("obs").value.trim();
+  const notas = [...(obs ? [obs] : []), "Lo que pasa del metro lineal se cobra por tramos de 10 cm.", "Todos nuestros servicios se hacen con equipos de 2 o más operarios.", "Presupuesto orientativo según las medidas indicadas; el importe final será el de lo realmente montado."];
+  notas.forEach(n => { const ls = doc.splitTextToSize("• " + n, X1 - X0); if (y + ls.length * 4.3 > 280) { doc.addPage(); y = 22; } doc.text(ls, X0, y); y += ls.length * 4.3 + 1; });
+  const np = doc.getNumberOfPages();
+  for (let i = 1; i <= np; i++) { doc.setPage(i); doc.setFontSize(8); doc.setTextColor(140); doc.text("ALMMA almacén y montaje · Tel. " + TEL + (np > 1 ? " · Página " + i + " de " + np : ""), 105, 290, { align: "center" }); doc.setTextColor(0); }
+  const nombre = ("Presupuesto cocina " + ($("cliente").value || "") ).trim().replace(/[^\wáéíóúñÁÉÍÓÚÑ\- ]+/g, "").replace(/\s+/g, "_") + ".pdf";
+  doc.save(nombre);
+}
+
+init();
+</script>
+<div style="position:fixed;left:0;right:0;bottom:0;z-index:2147483647;background:#ea580c;color:#fff;font:700 12px/1.6 sans-serif;text-align:center;pointer-events:none;opacity:.92">BASE DE PRUEBAS · datos inventados · aquí se puede probar sin miedo</div></body>
+</html>

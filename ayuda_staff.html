@@ -395,6 +395,7 @@ La tienda puede pulsar <b>✔ Es correcto</b> o <b>✎ Modificar</b> (cambiar el
 <li>Al elegir uno se ponen solos el <b>importe</b> y el <b>%</b>, y se calcula el <b>importe a cobrar</b> (importe × % × cantidad). Cambia la <b>cantidad</b> si hace falta (los km, las horas, las sillas…).</li>
 <li>En los de <b>% sobre el PVP</b> (almacén y montaje, cabezales) escribe en <b>Importe</b> el PVP del mueble. En los que la tarifa dice «a pactar» o «a consultar», escribe el importe acordado.</li>
 <li>Si algo no está en la tarifa, elige <b>Otros conceptos (fuera de tarifa)</b> y escribe en <b>Descripción</b> qué es.</li>
+<li><b>Cocinas</b> (tiendas con la «Tarifa Cocinas 2027»): la cantidad solo admite números enteros, así que los metros con decimales se apuntan en dos líneas. Por ejemplo, 3,1 m de muebles bajos = <b>Metro lineal de muebles bajos</b> con cantidad 3 + <b>Cada 10 cm más de mueble</b> con cantidad 1. Las tapetas igual, con <b>Cada 10 cm más de tapeta</b>. Para dar un precio antes de hacer la orden, usa <b>🍳 Presupuesto de cocina</b> (ver abajo).</li>
 </ol>
 <p>🔒 El importe y el % de la tarifa salen <b>en gris</b>: <b>solo Arturo y José pueden cambiarlos</b>, en la línea o en la tarifa. Si otra persona intenta grabar un precio distinto, sale un aviso y no se guarda. Para un mínimo («Servicio mínimo de montaje», «Media hora más»…) usa su propio artículo.</p>
 <p>El botón <b>📄 Ver tarifa</b> enseña al lado la lista de precios de la tarifa de esa tienda.</p>
@@ -408,6 +409,15 @@ La tienda puede pulsar <b>✔ Es correcto</b> o <b>✎ Modificar</b> (cambiar el
 <tr><td><b>Fecha de inicio</b></td><td>Desde qué día se usan las tarifas nuevas y cuál es la tarifa por defecto.</td></tr>
 <tr><td><b>📧 Enviar tarifas 2027</b></td><td>Solo la ven Arturo y José. Una fila por tienda con su tarifa y su email (se puede escribir o corregir ahí mismo; se guarda en la ficha de la tienda). <b>📄</b> enseña el PDF de esa tienda: una carta («desde el 1 de enero de 2027 se aplican las nuevas tarifas») y su tarifa con los precios que hay en la web. <b>⬇</b> lo descarga para adjuntarlo. <b>✉️ Enviar</b> abre tu correo con el email, el asunto y el texto ya escritos, con un enlace al PDF (vale 30 días), y lo apunta como enviado. Con <b>☑ Marcar las que faltan</b> y <b>✉️ Enviar las marcadas, una tras otra</b> se van abriendo seguidos. <b>✔ Apuntar</b> si se lo has dado por otro medio, <b>✖ Anular envío</b> si quedó como enviada pero el correo no se llegó a mandar (vuelve a «Pendiente»), y <b>⬇ Descargar los PDF (ZIP)</b> los baja todos. Abajo, el PDF de cada tarifa: <b>✎ Qué sale</b> elige qué artículos aparecen en el PDF (p. ej. a Menut solo el almacén y el mínimo por albarán) y <b>⬆ Usar como PDF de la tarifa</b> pone el PDF hecho con los precios de la web como el de «📄 Ver tarifa».</td></tr>
 </table>
+<h3>🍳 Presupuesto de cocina</h3>
+<p>Botón <b>🍳 Presupuesto de cocina</b> en Inicio (Facturación). De momento es solo para la oficina; más adelante lo usarán también las tiendas que tengan la tarifa de cocinas. Calcula lo que cuesta montar una cocina con los precios de la tarifa (los mismos de Tarifas: si cambia un precio, cambia el presupuesto).</p>
+<ol>
+<li>Elige la <b>tienda</b> (se pone sola su tarifa de cocinas) o deja «sin tienda» y elige la <b>tarifa</b>. Escribe el cliente, la población y la referencia si quieres.</li>
+<li>Rellena lo que lleva la cocina. En los metros puedes sumar tramos: <b>3,10 + 2,70 + 1,20</b>. Se cobra el metro entero y lo que pasa, por tramos de 10 cm (3,1 m = 3 m + 1 tramo).</li>
+<li>Horas de trabajo: horas × número de operarios (por defecto 2). <b>➕ Añadir otro concepto</b> para lo que no está en la tarifa.</li>
+<li>A la derecha sale el presupuesto con la base, el IVA (21 %) y el total. <b>📄 PDF del presupuesto</b> lo descarga para mandarlo; <b>🖨 Imprimir</b> lo imprime.</li>
+</ol>
+<p>El presupuesto no se guarda en la base de datos: se queda en ese ordenador hasta que pulsas <b>🗑 Empezar otro</b>.</p>
 <h3>✉️ Correos a las tiendas</h3>
 <p>Solo la ven Arturo y José (botón <b>✉️ Correos a las tiendas</b> en Inicio, en Facturación y dirección). Sirve para mandar el mismo correo a varias tiendas, por ejemplo la carta de la subida de precios de 2027. <b>Cada tienda recibe su propio correo</b>: nadie ve los emails de las demás.</p>
 <ol>
