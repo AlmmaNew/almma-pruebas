@@ -36,12 +36,14 @@
   }
   // funciones que solo LEEN (las demás se cortan en modo vista)
   const SOLO_LEER = /^(mi_|mis_|soy_|is_|es_|puede_|current_|nombres_|ordenes_con_chat_sin_leer$|condicion_24_48$|condiciones_aceptadas$|coste_anular_reserva$|reserva_fecha_tienda$|entrega_24_48_tienda$|incidencia_abierta_de$|fabricantes_para_instrucciones$|facturas_pendientes$|factura_publica$|tarifa_de_tienda$|precio_tarifa_tienda$|tiendas_activas$)/;
-  function cortar(url, metodo) {
+  function cortar(url, metodo, cuerpo) {
     if (metodo === "GET" || metodo === "HEAD") return false;
     if (/\/auth\/v1\/(token|logout)\b/.test(url)) return false;                         // renovar o cerrar la sesión (la de esta pestaña)
     if (/\/storage\/v1\/object\/(sign|list)\//.test(url)) return false;                 // ver fotos y archivos
     const rpc = url.match(/\/rest\/v1\/rpc\/([a-z_0-9]+)/i);
     if (rpc) return !SOLO_LEER.test(rpc[1]);
+    // «Mi equipo» lee la lista de personas con la función de usuarios (solo «listar»; crear o cambiar contraseña, no)
+    if (/\/functions\/v1\/admin-usuarios\b/.test(url)) { try { return JSON.parse(cuerpo).accion !== "listar"; } catch (e) { return true; } }
     return true;   // insertar, cambiar o borrar en tablas, subir archivos, funciones del servidor
   }
   function avisoVista() {
@@ -116,7 +118,8 @@
             setTimeout(() => { window.close(); location.replace("admin.html?tab=vista"); }, 300);
             return r;
           }
-          if (vista && cortar(url, metodo)) {
+          if (vista && cortar(url, metodo, opciones && typeof opciones.body === "string" ? opciones.body : "")) {
+            console.warn("Modo vista: cortado", metodo, url.split("?")[0]);
             avisoVista();
             return Promise.resolve(new Response(JSON.stringify({ message: "Modo vista: no se guarda nada", code: "VISTA" }), { status: 403, headers: { "Content-Type": "application/json" } }));
           }

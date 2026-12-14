@@ -46,6 +46,7 @@ tr.fila{cursor:pointer;} tr.fila:hover td{background:#eff6ff;}
 <link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="apple-touch-icon.png"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="ALMMA"><script src="pwa.js" defer></script>
 <script src="campana.js"></script>
 <script src="volver.js" defer></script>
+<script src="fondo_tienda.js" defer></script>
 </head>
 <body>
 <div id="toolbar">
@@ -423,13 +424,14 @@ async function subirLogo(id){
   try {
     const { error } = await client.rpc("guardar_logo_tienda", { p_tienda_id: id, p_logo: await reducirLogo(f) });
     if (error) throw error;
+    if (window.fondoTiendaOlvidar) fondoTiendaOlvidar();   // el fondo coge el logo nuevo en la siguiente pantalla
     cargarLogos();
   } catch (e) { alert("No se pudo guardar el logo: " + (e.message || e)); }
 }
 async function quitarLogo(id){
   if (!confirm("¿Quitar el logo de la tienda?")) return;
   const { error } = await client.rpc("quitar_logo_tienda", { p_tienda_id: id });
-  if (error) alert("No se pudo quitar: " + error.message); else cargarLogos();
+  if (error) alert("No se pudo quitar: " + error.message); else { if (window.fondoTiendaOlvidar) fondoTiendaOlvidar(); cargarLogos(); }
 }
 
 /* Albarán de entrega personalizado (migracion/183_albaran_personalizado_tienda.sql) */
