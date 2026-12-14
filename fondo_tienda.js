@@ -1,7 +1,7 @@
 // ALMMA · fondo_tienda.js (14-12-2026, petición de Arturo)
 // Fondo «de escritorio» en las pantallas de las TIENDAS: el logo de ALMMA y el de la tienda (Mi equipo → Datos de la tienda,
 // tabla tiendas_logo), muy suaves y fijos. Va POR ENCIMA de todo como una marca de agua transparente (detrás quedaba tapado por
-// las tablas blancas); no estorba: no recoge clics y se mezcla con «multiply» para no aclarar el texto. Tiendas: su logo + el de ALMMA; oficina: solo el de ALMMA (montadores «solo montajes» y DeCA, nada). Opacidad 13 %.
+// las tablas blancas); no estorba: no recoge clics y se mezcla con «multiply» para no aclarar el texto. Tiendas: su logo + el de ALMMA; oficina, montadores y DeCA: solo el de ALMMA. Opacidad 13 %.
 // No sale al imprimir ni dentro de «Mi tienda» (pantalla metida en otra). Usa el `client` de Supabase de la propia página.
 (function () {
   if (window.top !== window) return;
@@ -21,6 +21,7 @@
     st.textContent = "#fondo_tienda{position:fixed;inset:0;z-index:2147483000;pointer-events:none;mix-blend-mode:multiply;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4vh;opacity:.13}" +
       "#fondo_tienda img{max-width:min(50vw,460px);max-height:22vh;object-fit:contain;filter:grayscale(.2)}" +
       "#fondo_tienda img.almma{max-width:min(34vw,340px)}" +
+      "@media (max-width:700px){#fondo_tienda img{max-width:80vw;max-height:26vh}#fondo_tienda img.almma{max-width:70vw}}" +
       "@media print{#fondo_tienda{display:none!important}}";
     document.head.appendChild(st);
     const d = document.createElement("div"); d.id = "fondo_tienda"; d.setAttribute("aria-hidden", "true");
@@ -39,9 +40,9 @@
       if (c && c.u === user.id) { if (c.ver) pintar(c.logo); return; }
     } catch (e) {}
     const guarda = (ver, logo) => { try { sessionStorage.setItem(CACHE, JSON.stringify({ u: user.id, ver, logo: logo || null })); } catch (e) {} if (ver) pintar(logo); };
-    // oficina: solo el logo de ALMMA (los montadores con «solo montajes» y DeCA, no)
+    // oficina, montadores y DeCA: solo el logo de ALMMA
     const { data: st } = await cli.from("staff").select("solo_montajes, solo_deca").eq("user_id", user.id).maybeSingle();
-    if (st) return guarda(!st.solo_montajes && !st.solo_deca, null);
+    if (st) return guarda(true, null);
     // tienda: su logo + el de ALMMA
     const { data: dep } = await cli.from("dependientes").select("tienda_id").eq("user_id", user.id).maybeSingle();
     if (!dep || !dep.tienda_id) return guarda(false, null);
