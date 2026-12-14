@@ -1,0 +1,389 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ALMMA - Correos a las tiendas</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="sesion.js"></script>
+<script src="tiendas_activas.js"></script>
+<script src="busqueda.js"></script>
+<style>
+:root{--primary:#2563eb;--bg:#f5f6fa;--card:#fff;--border:#e2e4eb;--text:#1f2430;--muted:#6b7280;}
+*{box-sizing:border-box;}
+body{margin:0;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Arial,sans-serif;background:var(--bg);color:var(--text);}
+button{background:var(--primary);color:#fff;border:none;padding:8px 16px;border-radius:6px;cursor:pointer;font-size:14px;}
+button:hover{opacity:.9;} button:disabled{opacity:.45;cursor:default;}
+button.secondary{background:#fff;color:var(--text);border:1px solid var(--border);}
+button.mini{padding:4px 10px;font-size:12px;}
+button.verde{background:#15803d;}
+input,select,textarea{padding:7px 9px;border:1px solid var(--border);border-radius:6px;font-size:14px;font-family:inherit;}
+#toolbar{display:flex;gap:8px;padding:10px 16px;background:var(--card);border-bottom:1px solid var(--border);flex-wrap:wrap;align-items:center;}
+#toolbar h1{font-size:17px;margin:0 8px 0 0;}
+main{padding:14px 24px 60px;max-width:1300px;}
+.paso{background:#fff;border:1px solid var(--border);border-radius:10px;padding:14px 16px;margin-bottom:14px;}
+.paso h2{font-size:15px;margin:0 0 10px;color:#1e3a8a;}
+.paso h2 .n{display:inline-block;background:#1e40af;color:#fff;border-radius:50%;width:22px;height:22px;text-align:center;line-height:22px;font-size:12px;margin-right:6px;}
+.fila{display:flex;gap:10px;flex-wrap:wrap;align-items:flex-end;margin-bottom:10px;}
+.fila label{display:block;font-size:11px;color:var(--muted);margin-bottom:4px;font-weight:600;}
+.peq{font-size:12px;color:var(--muted);}
+.aviso{background:#fff7ed;border:1px solid #fdba74;color:#9a3412;padding:8px 12px;border-radius:8px;font-size:13px;margin:8px 0;}
+.ok{background:#ecfdf5;border:1px solid #6ee7b7;color:#065f46;padding:8px 12px;border-radius:8px;font-size:13px;margin:8px 0;}
+.info{background:#eff6ff;border:1px solid #93c5fd;color:#1e3a8a;padding:8px 12px;border-radius:8px;font-size:13px;margin:8px 0;}
+table{border-collapse:collapse;width:100%;background:#fff;border:1px solid var(--border);font-size:13px;}
+th,td{padding:7px 10px;border-bottom:1px solid var(--border);text-align:left;vertical-align:middle;}
+th{background:#eff6ff;color:#1e3a8a;font-size:12px;}
+#texto{width:100%;min-height:260px;line-height:1.45;}
+#asunto{width:100%;}
+.archivo{display:flex;gap:8px;align-items:center;background:#f8fafc;border:1px solid var(--border);border-radius:6px;padding:5px 9px;margin:4px 0;font-size:13px;}
+.grid2{display:grid;grid-template-columns:3fr 2fr;gap:16px;} @media(max-width:900px){.grid2{grid-template-columns:1fr;}}
+#ventana{position:fixed;inset:0;background:rgba(15,23,42,.45);display:none;align-items:center;justify-content:center;z-index:50;}
+#ventana>div{background:#fff;border-radius:12px;padding:18px 20px;max-width:560px;width:92%;box-shadow:0 10px 30px rgba(0,0,0,.25);}
+.barra-env{position:sticky;bottom:0;background:#fff;border-top:2px solid #1e40af;padding:10px 16px;display:flex;gap:10px;flex-wrap:wrap;align-items:center;box-shadow:0 -4px 12px rgba(0,0,0,.06);}
+</style>
+<link rel="stylesheet" href="estilo_oficina.css">
+<script src="volver.js" defer></script>
+</head>
+<body>
+<div id="toolbar"><h1>✉️ Correos a las tiendas</h1><button class="secondary" onclick="location.href='inicio.html'">🏠 Inicio</button><button class="secondary" onclick="location.href='tarifas.html?tab=envio'">💶 Tarifas</button></div>
+<main id="main"><p class="peq">Cargando…</p></main>
+<div id="ventana"><div id="ventana_in"></div></div>
+
+<script>
+const client = supabase.createClient(
+  "https://gdwrbhcklpemxseudchu.supabase.co",
+  "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Imdkd3JiaGNrbHBlbXhzZXVkY2h1Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTYyMzAzNjYsImV4cCI6MjExMTgwNjM2Nn0.p-TuVZbvDFs4WcYtzMXnzBIxidwH5fNpW_K76vjhBJ0"
+);
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const TEL = "613 037 899", BUCKET = "ordenes-adjuntos", DIAS_ENLACE = 30, MAX_MB = 20;
+const EMAIL_RE = /^[^\s@,;]+@[^\s@,;]+\.[a-z]{2,}$/i;
+// «diana@x.com - alfonso@y.com» → [diana@x.com, alfonso@y.com] (como en Tarifas → Enviar)
+const emailsDe = s => String(s || "").split(/[\s,;/]+|\s-\s/).map(x => x.trim().replace(/^[<(]+|[>).]+$/g, "")).filter(x => EMAIL_RE.test(x));
+const nomTienda = t => t.nombre_comercial || t.nombre || "";
+const fCorta = ts => new Date(ts).toLocaleString("es-ES", { day: "2-digit", month: "2-digit", year: "2-digit", hour: "2-digit", minute: "2-digit" });
+
+const PLANTILLAS = {
+  tarifas2027: {
+    nombre: "Actualización de tarifas 2027",
+    asunto: "Actualización de tarifas a partir del 1 de enero de 2027",
+    texto: "Estimados clientes de {tienda}:\n\n" +
+      "Les informamos de que, a partir del 1 de enero de 2027, ALMMA actualizará los precios de sus servicios de almacén y montaje.\n\n" +
+      "Esta actualización nos permite seguir ofreciéndoles el mismo nivel de servicio y atención que hasta ahora. Los montajes realizados hasta el 31 de diciembre de 2026 se facturarán con la tarifa actual.\n\n" +
+      "Les adjuntamos la nueva tarifa. Todos los precios son sin IVA.\n\n" +
+      "Para cualquier duda, pueden llamarnos al " + TEL + ".\n\n" +
+      "Muchas gracias por su confianza.\n\nUn saludo,\nALMMA almacén y montaje"
+  },
+  blanco: { nombre: "En blanco", asunto: "", texto: "Estimados clientes de {tienda}:\n\n\n\nUn saludo,\nALMMA almacén y montaje" }
+};
+
+let TIENDAS = [], ACT = null, SERIE = null, LOTES = [], ENVIOS = [], LOTE = null;   // LOTE = el correo que se está enviando (fila de correos_lotes)
+let ARCHIVOS = [];               // [{file}] elegidos y aún no subidos
+const MARCADAS = new Set();
+let AUTO = { listo: false, motivo: "" };
+const V = { q: "", filtro: "activas" };
+
+async function init() {
+  const { data: { user } } = await client.auth.getUser();
+  if (!user) { location.href = "login.html?volver=correos.html"; return; }
+  const { data: st } = await client.from("staff").select("user_id").eq("user_id", user.id).maybeSingle();
+  const rp = await client.rpc("puede_finanzas");
+  if (!st || rp.error || rp.data !== true) { $("main").innerHTML = "<p>Esta pantalla es solo para Arturo y José.</p>"; return; }
+  const [ti, se, lo, act] = await Promise.all([
+    todo(() => client.from("tiendas").select("id, codigo, nombre, nombre_comercial, email, email_administracion, direccion, cp, localidad").order("nombre")),
+    client.from("series").select("*").eq("codigo", 1).maybeSingle(),
+    client.from("correos_lotes").select("*").order("creado_at", { ascending: false }).limit(30),
+    idsTiendasActivas(client)]);
+  TIENDAS = ti; SERIE = se.data || null; ACT = act;
+  if (lo.error) { $("main").innerHTML = '<div class="aviso">Falta preparar la base de datos para esta pantalla (SQL 186). Avisa a Arturo.</div>'; return; }
+  LOTES = lo.data || [];
+  pintar();
+  ponerPlantilla("tarifas2027");
+  comprobarAuto();
+}
+async function todo(fab) { let r = [], d = 0; for (;;) { const { data, error } = await fab().range(d, d + 999); if (error) throw error; r = r.concat(data || []); if (!data || data.length < 1000) return r; d += 1000; } }
+
+/* ---------------- pantalla ---------------- */
+function pintar() {
+  $("main").innerHTML = `
+  <div class="info">Cada tienda recibe <b>su propio correo</b>, con su nombre en el texto y en la carta: <b>nadie ve los emails de las demás tiendas</b>.
+    Escribe el correo, añade los archivos, marca las tiendas y envía.</div>
+  <div class="grid2">
+    <div class="paso"><h2><span class="n">1</span>El correo</h2>
+      <div class="fila"><div><label>Modelo</label><select id="plantilla" onchange="if(confirm('¿Cambiar el asunto y el texto por los del modelo «' + PLANTILLAS[this.value].nombre + '»? Se pierde lo que hayas escrito.')) ponerPlantilla(this.value); else this.value=''">
+        <option value="">— elegir —</option>${Object.entries(PLANTILLAS).map(([k, p]) => `<option value="${k}">${esc(p.nombre)}</option>`).join("")}</select></div>
+        <div class="peq" style="padding-bottom:6px">Donde pongas <b>{tienda}</b> saldrá el nombre de cada tienda.</div></div>
+      <label class="peq" style="font-weight:600">Asunto</label><input id="asunto" oninput="cambiado()">
+      <label class="peq" style="font-weight:600;display:block;margin-top:8px">Texto del correo y de la carta</label><textarea id="texto" oninput="cambiado()"></textarea>
+      <div class="fila" style="margin-top:8px"><label style="display:flex;gap:6px;align-items:center;font-size:13px;color:var(--text);font-weight:normal"><input type="checkbox" id="con_carta" checked onchange="cambiado()"> Adjuntar también la <b>carta en PDF</b> (con el membrete de ALMMA y los datos de cada tienda)</label>
+        <button class="secondary mini" onclick="verCartaEjemplo()">📄 Ver cómo queda la carta</button></div>
+    </div>
+    <div>
+      <div class="paso"><h2><span class="n">2</span>Archivos</h2>
+        <input type="file" id="fich" multiple onchange="anadirArchivos(this)">
+        <div class="peq" style="margin-top:4px">PDF, Excel, fotos… hasta ${MAX_MB} MB cada uno. El mismo archivo va a todas las tiendas marcadas.</div>
+        <div id="lista_archivos"></div>
+      </div>
+      <div class="paso"><h2>📚 Correos anteriores</h2><div id="lotes"></div></div>
+    </div>
+  </div>
+  <div class="paso"><h2><span class="n">3</span>Tiendas</h2>
+    <div class="fila"><div><label>Buscar</label><input id="buscar" placeholder="nombre, población, email…" oninput="V.q=this.value;pintarTiendas()" value="${esc(V.q)}"></div>
+      <div><label>Ver</label><select id="filtro" onchange="V.filtro=this.value;pintarTiendas()">
+        <option value="activas">Trabajando ahora</option><option value="todas">Todas</option><option value="pend">Sin enviar este correo</option><option value="env">Ya enviado este correo</option><option value="sin">Sin email</option></select></div>
+      <button class="secondary" onclick="marcarVisibles(true)">☑ Marcar las de la lista</button><button class="secondary" onclick="marcarVisibles(false)">☐ Desmarcar todas</button>
+      <span class="peq" id="est_tiendas"></span></div>
+    <div id="tabla_tiendas"></div>
+  </div>
+  <div class="barra-env"><b id="n_marcadas">0 tiendas marcadas</b>
+    <button id="b_uno" onclick="empezarUnoAUno()">✉️ Enviar uno a uno con mi correo</button>
+    <button id="b_auto" class="verde" onclick="envioAutomatico()" disabled>⚡ Enviar todos automáticamente</button>
+    <span class="peq" id="est_auto">Comprobando el envío automático…</span></div>`;
+  $("filtro").value = V.filtro;
+  pintarArchivos(); pintarLotes(); pintarTiendas();
+}
+function ponerPlantilla(k) { const p = PLANTILLAS[k]; if (!p) return; $("asunto").value = p.asunto; $("texto").value = p.texto; $("plantilla").value = ""; cambiado(); }
+// si cambia el correo, el que se estaba enviando se cierra: lo siguiente es un correo nuevo
+function cambiado() { if (LOTE && (LOTE.asunto !== $("asunto").value || LOTE.texto !== $("texto").value || LOTE.con_carta !== $("con_carta").checked)) { LOTE = null; ENVIOS = []; pintarLotes(); pintarTiendas(); } }
+
+/* ---------------- archivos ---------------- */
+function anadirArchivos(inp) {
+  for (const f of inp.files) {
+    if (f.size > MAX_MB * 1048576) { alert("«" + f.name + "» pasa de " + MAX_MB + " MB y no se puede enviar."); continue; }
+    ARCHIVOS.push({ file: f });
+  }
+  inp.value = ""; LOTE = null; ENVIOS = []; pintarArchivos(); pintarLotes(); pintarTiendas();
+}
+function quitarArchivo(i) { ARCHIVOS.splice(i, 1); LOTE = null; ENVIOS = []; pintarArchivos(); pintarLotes(); pintarTiendas(); }
+const tam = b => b > 1048576 ? (b / 1048576).toFixed(1).replace(".", ",") + " MB" : Math.max(1, Math.round(b / 1024)) + " KB";
+function pintarArchivos() {
+  const subidos = LOTE && !ARCHIVOS.length ? (LOTE.adjuntos || []) : [];
+  $("lista_archivos").innerHTML = ARCHIVOS.map((a, i) => `<div class="archivo">📎 <span style="flex:1">${esc(a.file.name)} <span class="peq">${tam(a.file.size)}</span></span><button class="mini secondary" onclick="quitarArchivo(${i})">✕</button></div>`).join("")
+    + subidos.map(a => `<div class="archivo">📎 <span style="flex:1">${esc(a.nombre)} <span class="peq">${a.tamano ? tam(a.tamano) : ""} · ya subido</span></span></div>`).join("")
+    || '<div class="peq" style="margin-top:6px">Ningún archivo.</div>';
+}
+
+/* ---------------- correos anteriores ---------------- */
+async function cargarEnvios() {
+  if (!LOTE) { ENVIOS = []; return; }
+  const { data } = await client.from("correos_envios").select("*").eq("lote_id", LOTE.id).order("enviado_at", { ascending: false });
+  ENVIOS = data || [];
+}
+function pintarLotes() {
+  $("lotes").innerHTML = LOTES.length ? LOTES.slice(0, 8).map(l => `<div class="archivo" style="${LOTE && LOTE.id === l.id ? "border-color:#1e40af;background:#eff6ff" : ""}">
+      <span style="flex:1"><b>${esc(l.asunto)}</b><div class="peq">${fCorta(l.creado_at)} · ${(l.adjuntos || []).length} archivo(s)${l.con_carta ? " + carta" : ""}</div></span>
+      <button class="mini secondary" onclick="abrirLote('${l.id}')">${LOTE && LOTE.id === l.id ? "Abierto" : "Seguir enviando"}</button></div>`).join("")
+    : '<div class="peq">Todavía no se ha enviado ninguno.</div>';
+}
+async function abrirLote(id) {
+  const l = LOTES.find(x => x.id === id); if (!l) return;
+  if (ARCHIVOS.length && !confirm("Se quitarán los archivos que has elegido y se abrirá el correo «" + l.asunto + "» tal como se envió. ¿Seguir?")) return;
+  ARCHIVOS = []; LOTE = l; $("asunto").value = l.asunto; $("texto").value = l.texto; $("con_carta").checked = l.con_carta;
+  await cargarEnvios(); V.filtro = "pend"; $("filtro").value = "pend"; pintarArchivos(); pintarLotes(); pintarTiendas();
+}
+
+/* ---------------- tiendas ---------------- */
+function filas() {
+  const ult = new Map(); ENVIOS.forEach(e => { if (!ult.has(e.tienda_id)) ult.set(e.tienda_id, e); });
+  return TIENDAS.map(t => { const propios = emailsDe(t.email), ems = propios.length ? propios : emailsDe(t.email_administracion); return { t, ems, propios, env: ult.get(t.id) }; });
+}
+function visibles() {
+  const q = normBusq(V.q.trim()), f = V.filtro;
+  return filas().filter(r => (!q || normBusqDato(nomTienda(r.t) + " " + r.t.nombre + " " + (r.t.localidad || "") + " " + r.ems.join(" ")).includes(q))
+    && (f === "todas" || (f === "activas" ? (!ACT || ACT.has(r.t.id) || MARCADAS.has(r.t.id)) : f === "pend" ? (!r.env || r.env.estado === "error") && r.ems.length
+      : f === "env" ? r.env && r.env.estado === "enviado" : !r.ems.length)))
+    .sort((a, b) => nomTienda(a.t).localeCompare(nomTienda(b.t)));
+}
+function pintarTiendas() {
+  const lista = visibles(), todas = filas();
+  const nEnv = todas.filter(r => r.env && r.env.estado === "enviado").length;
+  $("est_tiendas").innerHTML = `${lista.length} en la lista` + (LOTE ? ` · este correo ya enviado a <b>${nEnv}</b>` : "");
+  $("n_marcadas").textContent = MARCADAS.size === 1 ? "1 tienda marcada" : MARCADAS.size + " tiendas marcadas";
+  $("b_uno").disabled = !MARCADAS.size; $("b_auto").disabled = !MARCADAS.size || !AUTO.listo;
+  $("tabla_tiendas").innerHTML = '<div style="overflow-x:auto"><table><tr><th style="width:28px"></th><th>Tienda</th><th>Email (se guarda en la ficha de la tienda)</th><th>Este correo</th><th></th></tr>' + lista.map(r => {
+    const id = r.t.id, otro = emailsDe(r.t.email_administracion).filter(x => !r.propios.includes(x)).join(", ");
+    const est = !r.env ? (r.ems.length ? '<span class="peq">Sin enviar</span>' : '<span style="color:#b91c1c">Sin email</span>')
+      : r.env.estado === "error" ? `<span style="color:#b91c1c">✖ No salió (${esc(r.env.error || "error")})</span>`
+      : `<span style="color:#166534">✔ ${r.env.canal === "auto" ? "Enviado" : r.env.canal === "correo" ? "Abierto en el correo" : "Apuntado"} el ${fCorta(r.env.enviado_at)}</span>${r.env.destino ? '<div class="peq">' + esc(r.env.destino) + "</div>" : ""}`;
+    return `<tr><td><input type="checkbox" ${MARCADAS.has(id) ? "checked" : ""} ${r.ems.length ? "" : "disabled"} onchange="this.checked ? MARCADAS.add('${id}') : MARCADAS.delete('${id}'); pintarTiendas()"></td>
+      <td><b>${esc(nomTienda(r.t))}</b>${r.t.nombre_comercial && r.t.nombre_comercial !== r.t.nombre ? '<div class="peq">' + esc(r.t.nombre) + "</div>" : ""}<div class="peq">${esc(r.t.localidad || "")}</div></td>
+      <td><input id="em_${id}" value="${esc(r.propios.join(", "))}" placeholder="escribe el email" style="width:260px" onchange="guardarEmail('${id}', this)">
+        ${otro ? `<div class="peq">Administración: ${esc(otro)}${r.propios.length ? "" : " (se le envía aquí)"}</div>` : ""}</td>
+      <td>${est}</td>
+      <td style="white-space:nowrap">${r.ems.length ? `<button class="mini secondary" title="Ver su carta" onclick="verCarta('${id}')">📄</button>` : ""}
+        ${LOTE && r.env ? `<button class="mini secondary" title="No se llegó a enviar: quitar la marca" onclick="anularEnvio('${r.env.id}')">✖ Anular</button>` : ""}
+        ${LOTE && !r.env && r.ems.length ? `<button class="mini secondary" title="Ya se le ha enviado por otro medio" onclick="apuntarOtro('${id}')">✔ Apuntar</button>` : ""}</td></tr>`;
+  }).join("") + "</table></div>" + (lista.length ? "" : '<p class="peq">No hay tiendas con ese filtro.</p>');
+}
+function marcarVisibles(si) { if (si) visibles().filter(r => r.ems.length).forEach(r => MARCADAS.add(r.t.id)); else MARCADAS.clear(); pintarTiendas(); }
+async function guardarEmail(id, inp) {
+  const v = inp.value.trim(), ems = emailsDe(v);
+  if (v && !ems.length) { alert("Eso no parece un email (tiene que ser como nombre@dominio.com). Varios, separados por comas."); return; }
+  const { error } = await client.from("tiendas").update({ email: ems.join(", ") || null }).eq("id", id);
+  if (error) { alert("No se pudo guardar el email: " + error.message); return; }
+  const t = TIENDAS.find(x => x.id === id); if (t) t.email = ems.join(", ") || null;
+  inp.style.background = "#dcfce7"; setTimeout(pintarTiendas, 600);
+}
+
+/* ---------------- la carta en PDF ---------------- */
+function cargarJsPDF() {
+  if (window.jspdf) return Promise.resolve();
+  return new Promise((ok, ko) => { const s = document.createElement("script"); s.src = "https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"; s.onload = ok; s.onerror = () => ko(new Error("no se ha podido cargar el generador de PDF (¿sin conexión?)")); document.head.appendChild(s); });
+}
+const personal = (txt, t) => String(txt || "").replace(/\{tienda\}/gi, t ? nomTienda(t) : "Muebles Ejemplo");
+async function hacerCarta(t, asunto, texto) {
+  await cargarJsPDF();
+  const pdf = new window.jspdf.jsPDF({ unit: "mm", format: "a4", compress: true });
+  const W = 210, X0 = 20, X1 = 190, AZUL = [30, 64, 175];
+  pdf.setFillColor(...AZUL); pdf.rect(0, 0, W, 16, "F"); pdf.setTextColor(255); pdf.setFont("helvetica", "bold"); pdf.setFontSize(12); pdf.text("ALMMA · almacén y montaje", X0, 10.5);
+  pdf.setTextColor(0); let y = 26;
+  const s = SERIE || {};
+  pdf.setFont("helvetica", "normal"); pdf.setFontSize(9); pdf.setTextColor(90);
+  [s.emisor_nombre || "ALMMA", s.emisor_nif ? "NIF " + s.emisor_nif : "", [s.emisor_direccion, s.emisor_cp_localidad].filter(Boolean).join(" · "), "Tel. " + TEL].filter(Boolean).forEach(l => { pdf.text(l, X0, y); y += 4.2; });
+  pdf.text(new Date().toLocaleDateString("es-ES", { day: "numeric", month: "long", year: "numeric" }), X1, 26, { align: "right" });
+  pdf.setTextColor(0); y += 8;
+  pdf.setFontSize(10); pdf.text("A la atención de:", X0, y); y += 5;
+  pdf.setFont("helvetica", "bold"); pdf.setFontSize(12); pdf.text(t ? nomTienda(t) : "Muebles Ejemplo", X0, y); y += 5;
+  pdf.setFont("helvetica", "normal"); pdf.setFontSize(9.5); pdf.setTextColor(90);
+  const sub = t ? [t.nombre_comercial && t.nombre_comercial !== t.nombre ? t.nombre : "", [t.direccion, [t.cp, t.localidad].filter(Boolean).join(" ")].filter(Boolean).join(", ")].filter(Boolean) : ["Calle Ejemplo 1, 46000 Valencia"];
+  sub.forEach(l => { pdf.text(l, X0, y); y += 4.5; }); pdf.setTextColor(0); y += 8;
+  pdf.setFont("helvetica", "bold"); pdf.setFontSize(13);
+  const ta = pdf.splitTextToSize(personal(asunto, t), X1 - X0); pdf.text(ta, X0, y); y += ta.length * 6 + 4;
+  pdf.setFont("helvetica", "normal"); pdf.setFontSize(10.5);
+  for (const par of personal(texto, t).split(/\n/)) {
+    if (!par.trim()) { y += 3; continue; }
+    const ls = pdf.splitTextToSize(par, X1 - X0);
+    if (y + ls.length * 4.8 > 275) { pdf.addPage(); y = 24; }
+    pdf.text(ls, X0, y); y += ls.length * 4.8 + 1.2;
+  }
+  const n = pdf.getNumberOfPages();
+  for (let i = 1; i <= n; i++) { pdf.setPage(i); pdf.setFontSize(8); pdf.setTextColor(140); pdf.text("ALMMA almacén y montaje · Tel. " + TEL + (n > 1 ? " · Página " + i + " de " + n : ""), W / 2, 290, { align: "center" }); }
+  return pdf;
+}
+const nombreArchivo = txt => String(txt).normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/[^\w\-.]+/g, "_").replace(/_+/g, "_").replace(/^_|_$/g, "");
+async function abrirPdf(pdf) { const v = window.open("", "_blank"); v.location.href = URL.createObjectURL(pdf.output("blob")); }
+async function verCartaEjemplo() { try { await abrirPdf(await hacerCarta(null, $("asunto").value, $("texto").value)); } catch (e) { alert("No se pudo hacer la carta: " + e.message); } }
+async function verCarta(id) { try { await abrirPdf(await hacerCarta(TIENDAS.find(t => t.id === id), $("asunto").value, $("texto").value)); } catch (e) { alert("No se pudo hacer la carta: " + e.message); } }
+
+/* ---------------- preparar el correo (una vez) ---------------- */
+async function asegurarLote() {
+  const asunto = $("asunto").value.trim(), texto = $("texto").value.trim();
+  if (!asunto) throw new Error("Escribe el asunto.");
+  if (!texto) throw new Error("Escribe el texto del correo.");
+  if (LOTE) return LOTE;
+  const id = crypto.randomUUID(), adj = [];
+  for (const a of ARCHIVOS) {
+    estado("Subiendo «" + a.file.name + "»…");
+    const ruta = "0/0/correos/" + id + "/" + nombreArchivo(a.file.name);
+    const up = await client.storage.from(BUCKET).upload(ruta, a.file, { contentType: a.file.type || "application/octet-stream" });
+    if (up.error) throw new Error("No se pudo subir «" + a.file.name + "»: " + up.error.message);
+    adj.push({ ruta, nombre: a.file.name, tamano: a.file.size });
+  }
+  const { data, error } = await client.from("correos_lotes").insert({ id, asunto: $("asunto").value, texto: $("texto").value, adjuntos: adj, con_carta: $("con_carta").checked }).select("*").single();
+  if (error) throw new Error("No se pudo guardar el correo: " + error.message);
+  LOTE = data; ARCHIVOS = []; LOTES.unshift(data); ENVIOS = [];
+  pintarArchivos(); pintarLotes(); estado(AUTO.motivo);
+  return LOTE;
+}
+async function subirCarta(t) {
+  const pdf = await hacerCarta(t, LOTE.asunto, LOTE.texto);
+  const ruta = "0/0/correos/" + LOTE.id + "/cartas/" + crypto.randomUUID().slice(0, 8) + "_" + nombreArchivo("Carta ALMMA " + nomTienda(t)) + ".pdf";
+  const up = await client.storage.from(BUCKET).upload(ruta, pdf.output("blob"), { contentType: "application/pdf" });
+  if (up.error) throw new Error("No se pudo subir la carta: " + up.error.message);
+  return ruta;
+}
+async function enlace(ruta) { const s = await client.storage.from(BUCKET).createSignedUrl(ruta, DIAS_ENLACE * 86400); if (s.error) throw s.error; return s.data.signedUrl; }
+async function apuntar(tiendaId, canal, destino, cartaRuta, error) {
+  const { data, error: e } = await client.from("correos_envios").insert({ lote_id: LOTE.id, tienda_id: tiendaId, canal, destino: destino || null, carta_ruta: cartaRuta || null, estado: error ? "error" : "enviado", error: error || null }).select("*").single();
+  if (e) { alert("No se ha podido apuntar el envío: " + e.message); return; }
+  ENVIOS.unshift(data);
+}
+function estado(txt) { const e = $("est_auto"); if (e) e.textContent = txt; }
+
+/* ---------------- 1) uno a uno, con el programa de correo ---------------- */
+let cola = null;
+async function empezarUnoAUno() {
+  try { await asegurarLote(); await cargarEnvios(); } catch (e) { alert(e.message); return; }
+  const ids = [...MARCADAS].filter(id => { const r = filas().find(x => x.t.id === id); return r && r.ems.length; });
+  const ya = ids.filter(id => ENVIOS.some(e => e.tienda_id === id && e.estado === "enviado"));
+  if (ya.length && !confirm(ya.length + " de las tiendas marcadas ya tienen este correo. ¿Mandárselo otra vez?\n(Cancelar = solo a las que no lo tienen)")) ids.splice(0, ids.length, ...ids.filter(id => !ya.includes(id)));
+  if (!ids.length) { alert("No queda ninguna tienda por enviar."); return; }
+  cola = { ids, i: 0, hechas: 0 }; pintarCola();
+}
+function pintarCola() {
+  const v = $("ventana");
+  if (!cola || cola.i >= cola.ids.length) { const q = cola; cola = null; v.style.display = "none"; pintarTiendas(); estado(AUTO.motivo); if (q) alert("Correos abiertos: " + q.hechas + " de " + q.ids.length + "."); return; }
+  const r = filas().find(x => x.t.id === cola.ids[cola.i]);
+  $("ventana_in").innerHTML = `<div style="background:#fef3c7;border:1px solid #fcd34d;border-radius:8px;padding:6px 10px;font-size:13px;margin-bottom:10px">✉️ <b>${cola.i + 1} de ${cola.ids.length}</b>${cola.hechas ? " · " + cola.hechas + " abiertos" : ""}</div>
+    <h3 style="margin:0 0 4px">${esc(nomTienda(r.t))}</h3><div class="peq">Para: ${esc(r.ems.join(", "))}</div>
+    <p class="peq" style="margin:10px 0">Se abre tu programa de correo con este correo ya escrito (solo para esta tienda). Pulsa <b>Enviar</b> allí y vuelve a esta pestaña para la siguiente.
+    Los archivos${LOTE.con_carta ? " y la carta" : ""} van como <b>enlaces para descargar</b> (valen ${DIAS_ENLACE} días).</p>
+    <div style="display:flex;gap:8px;flex-wrap:wrap"><button id="b_sig" onclick="siguiente(true)">✉️ Abrir el correo y pasar a la siguiente</button>
+    <button class="secondary" onclick="siguiente(false)">Saltar ▸</button><button class="secondary" onclick="cola.i=cola.ids.length;pintarCola()">Parar</button></div>`;
+  v.style.display = "flex";
+}
+async function siguiente(enviar) {
+  if (!cola) return;
+  if (enviar) {
+    const r = filas().find(x => x.t.id === cola.ids[cola.i]); $("b_sig").disabled = true; $("b_sig").textContent = "Preparando…";
+    try {
+      const cartaRuta = LOTE.con_carta ? await subirCarta(r.t) : null;
+      const enl = [];
+      if (cartaRuta) enl.push("Carta: " + await enlace(cartaRuta));
+      for (const a of LOTE.adjuntos || []) enl.push(a.nombre + ": " + await enlace(a.ruta));
+      const cuerpo = personal(LOTE.texto, r.t) + (enl.length ? "\n\n—\nDocumentos (enlaces válidos durante " + DIAS_ENLACE + " días):\n" + enl.join("\n") : "");
+      location.href = "mailto:" + r.ems.join(",") + "?subject=" + encodeURIComponent(personal(LOTE.asunto, r.t)) + "&body=" + encodeURIComponent(cuerpo);
+      await apuntar(r.t.id, "correo", r.ems.join(", "), cartaRuta);
+      cola.hechas++;
+    } catch (e) { alert("No se pudo preparar el correo de " + nomTienda(r.t) + ": " + (e.message || e)); }
+  }
+  cola.i++; pintarCola();
+}
+async function apuntarOtro(id) {
+  const t = TIENDAS.find(x => x.id === id);
+  const como = prompt("¿Cómo se le ha enviado a " + nomTienda(t) + "? (p. ej. «en mano», «por WhatsApp»)", ""); if (como === null) return;
+  await apuntar(id, "otro", como.trim() || "por otro medio"); pintarTiendas();
+}
+async function anularEnvio(envioId) {
+  if (!confirm("¿Quitar la marca de enviado a esta tienda? (Si el correo ya salió, no se puede deshacer.)")) return;
+  const { error } = await client.from("correos_envios").delete().eq("id", envioId);
+  if (error) { alert("No se pudo anular: " + error.message); return; }
+  ENVIOS = ENVIOS.filter(e => e.id !== envioId); pintarTiendas();
+}
+
+/* ---------------- 2) automático (servicio de correo; función «enviar-correo») ---------------- */
+async function comprobarAuto() {
+  try {
+    const { data, error } = await client.functions.invoke("enviar-correo", { body: { comprobar: true } });
+    if (error || !data) throw error || new Error("sin respuesta");
+    AUTO = { listo: !!data.listo, motivo: data.listo ? "Envío automático listo: sale desde " + data.remitente + ", con los archivos adjuntos." : "Envío automático: pendiente de contratar el servicio de correo." };
+  } catch (e) { AUTO = { listo: false, motivo: "Envío automático: todavía no está preparado (de momento, uno a uno)." }; }
+  estado(AUTO.motivo); pintarTiendas();
+}
+async function envioAutomatico() {
+  if (!AUTO.listo) return;
+  try { await asegurarLote(); await cargarEnvios(); } catch (e) { alert(e.message); return; }
+  let ids = [...MARCADAS].filter(id => { const r = filas().find(x => x.t.id === id); return r && r.ems.length; });
+  const ya = ids.filter(id => ENVIOS.some(e => e.tienda_id === id && e.estado === "enviado"));
+  if (ya.length && !confirm(ya.length + " de las tiendas marcadas ya tienen este correo. ¿Mandárselo otra vez?\n(Cancelar = solo a las que no lo tienen)")) ids = ids.filter(id => !ya.includes(id));
+  if (!ids.length) { alert("No queda ninguna tienda por enviar."); return; }
+  if (!confirm("Se van a enviar " + ids.length + " correos, uno a cada tienda, con " + (LOTE.adjuntos || []).length + " archivo(s)" + (LOTE.con_carta ? " y su carta" : "") + ".\n\nAsunto: " + LOTE.asunto + "\n\n¿Enviar ahora?")) return;
+  let ok = 0, mal = 0;
+  for (let i = 0; i < ids.length; i++) {
+    const r = filas().find(x => x.t.id === ids[i]);
+    estado("Enviando " + (i + 1) + " de " + ids.length + ": " + nomTienda(r.t) + "…");
+    try {
+      const cartaRuta = LOTE.con_carta ? await subirCarta(r.t) : null;
+      const { data, error } = await client.functions.invoke("enviar-correo", { body: { lote_id: LOTE.id, tienda_id: r.t.id, para: r.ems, asunto: personal(LOTE.asunto, r.t), texto: personal(LOTE.texto, r.t), carta_ruta: cartaRuta, carta_nombre: "Carta ALMMA " + nomTienda(r.t) + ".pdf" } });
+      if (error || !data || !data.ok) throw new Error((data && data.error) || (error && error.message) || "no se pudo enviar");
+      ok++;
+    } catch (e) { mal++; await apuntar(r.t.id, "auto", r.ems.join(", "), null, String(e.message || e).slice(0, 200)); }
+  }
+  await cargarEnvios(); MARCADAS.clear(); pintarTiendas(); estado(AUTO.motivo);
+  alert("Enviados: " + ok + (mal ? "\nNo salieron: " + mal + " (salen en rojo en la lista; puedes volver a intentarlo o mandarlos uno a uno)." : ""));
+}
+
+init();
+</script>
+<div style="position:fixed;left:0;right:0;bottom:0;z-index:2147483647;background:#ea580c;color:#fff;font:700 12px/1.6 sans-serif;text-align:center;pointer-events:none;opacity:.92">BASE DE PRUEBAS · datos inventados · aquí se puede probar sin miedo</div></body>
+</html>

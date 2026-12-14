@@ -116,6 +116,7 @@ async function init() {
         finanzas && B("📊", "Panel de dirección", "Facturación, montajes, cobros e incidencias", "direccion.html"),
         finanzas && B("📈", "Análisis de negocio", "Demanda, rentabilidad por tienda y almacenaje", "negocio.html"),
         finanzas && B("📒", "Contabilidad", "Ingresos, gastos, cobros, IVA y libro mayor", "contabilidad.html"),
+        finanzas && B("✉️", "Correos a las tiendas", "Cartas y archivos a varias tiendas, cada una su correo", "correos.html"),
       ]),
       G("⚙️ Personal y ajustes", "#475569", [
         B("🏖", "Ausencias y vacaciones", "Días libres, ausencias y bajas del personal", "ausencias.html"),
@@ -174,6 +175,7 @@ function apartadosOficina(st, finanzas) {
     A("📊", "Qué artículos se consumen", "Tarifas · estadística", "tarifas.html?tab=estad", "estadistica consumo articulos tarifa"),
     A("📅", "Fecha de inicio de las tarifas", "Tarifas", "tarifas.html?tab=ajustes", "tarifa inicio desde ajustes"),
     finanzas && A("📧", "Enviar tarifas 2027 a las tiendas", "Tarifas", "tarifas.html?tab=envio", "tarifa email correo enviar pdf 2027"),
+    finanzas && A("✉️", "Correos a las tiendas", "Carta de subida de precios, archivos, envío a varias tiendas", "correos.html", "correo email mail carta enviar masivo tiendas subida precios aumento 2027 adjunto"),
     A("⚠️", "Incidencias", "Gestión de incidencias: abiertas, en proceso y resueltas", "incidencias.html", "incidencia problema reclamacion rotura reponer queja"),
     A("🔔", "Recordatorios de mañana", "Planificar · WhatsApp a los clientes del día siguiente", "planificar.html?vista=rec", "recordatorio cita whatsapp manana aviso cliente"),
     A("⚡", "Urgentes y entregas 24h–48h", "Planificar", "planificar.html", "urgente 24 48 entrega rapida"),
