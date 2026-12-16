@@ -2240,6 +2240,9 @@ const recargoE2448 = (base, pct, min) => (base ? Math.round(extraE2448(pct) + 1e
 let condE2448 = null;
 const condDeE2448 = h => (condE2448 && condE2448["h" + h]) || { pct: PCT_E2448, minimo: +h === 24 ? 100 : 60 };
 const condTxtE2448 = h => { const c = condDeE2448(h); return "montaje +" + pctTxt(c.pct) + " % y " + eurE(c.minimo) + " de urgencia"; };
+// SQL 190 (16-12-2026, Arturo): las cocinas no tienen entrega urgente (tienda solo con tarifa de cocinas u orden con artículos K..)
+const cocinaE2448 = () => (condE2448 && condE2448.cocina === "tienda") ? "la tienda solo tiene tarifa de cocinas"
+  : (window._lineasOrden || []).some(l => l.tipolinea === 4 && /^K\d/.test(l.articulo || "")) ? "lleva artículos de cocina" : null;
 const pctTxt = p => Number(p).toLocaleString("es-ES", { maximumFractionDigits: 2 });
 async function puedeFinanzasE2448() {
   if (puedeFinE2448 === null) { const { data } = await client.rpc("puede_finanzas"); puedeFinE2448 = !!data; }
@@ -2300,6 +2303,10 @@ function pintarE2448(formulario) {
     else if (e && !abierta && !formulario) h += '<div class="meta" style="margin-bottom:8px;">La última propuesta (' + precioE2448(e) + ') quedó <b>' + (e.estado === "rechazada" ? "rechazada por la tienda" : "anulada") + '</b> el ' + fhE(e.cerrada_at) + (e.cerrada_motivo ? ": " + escMont(e.cerrada_motivo) : "") + '.</div>';
     const merc = (window._lineasOrden || []).filter(l => l.tipolinea !== 4);
     const sePuedeSeparar = merc.length > 1 && !(o && o.fecha_montaje);
+    if (!formulario && cocinaE2448()) {
+      c.innerHTML = h + '<div class="e2448-pend gris" style="margin:0">🍳 <b>Sin entrega urgente</b>: ' + cocinaE2448() + '. Las cocinas no tienen entrega en 24 h ni en 48 h.</div>';
+      return;
+    }
     if (!formulario) {
       c.innerHTML = h + '<p class="meta" style="margin:0 0 8px;">Para mercancía de exposición, que ya está en el almacén o que llega en breve. El plazo (solo días laborables) empieza cuando le confirmamos el servicio a la tienda, después de que ella acepte la condición. Precio: el montaje (% sobre el PVP) sube un % y se suma el importe de urgencia' + (serviciosE2448() ? ' (servicios ahora ' + eurE(serviciosE2448()) + '; recargo:)' : '') + ': ' +
           '<b>en 24 h</b>, ' + condTxtE2448(24) + (serviciosE2448() ? ' → ' + eurE(recargoE2448(serviciosE2448(), condDeE2448(24).pct, condDeE2448(24).minimo)) : '') +
@@ -2406,7 +2413,8 @@ function pintarSolicitudE2448() {
       '<div class="meta" style="margin-top:4px">La tienda sabe que tiene un coste adicional (' + condTxtE2448(plz) + (serviciosE2448() ? ': recargo ahora ' + eurE(recargoE2448(serviciosE2448(), cd.pct, cd.minimo)) : '') + '). Mira la carga de estos días y contesta: si dices que sí (puedes cambiar el plazo), ella acepta (o no) la condición desde su pantalla.</div></div>' +
     '<div id="e2448_carga" class="e2448-carga"><span class="meta">Mirando la carga de los próximos días…</span></div>' +
     (serviciosE2448() > 0 ? '' : '<div class="e2448-pend gris" style="margin-top:8px">⚠ <b>Esta orden no tiene importe de venta</b>: pon primero el importe en las líneas de importes para poder responder que sí.</div>') +
-    '<div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:10px;">' + (serviciosE2448() > 0 ? '<button onclick="pintarE2448(\'responder\')">✅ Sí, podemos</button>' : '') +
+    (cocinaE2448() ? '<div class="e2448-pend gris" style="margin-top:8px">🍳 <b>No se puede decir que sí</b>: ' + cocinaE2448() + ', y las cocinas no tienen entrega urgente.</div>' : '') +
+    '<div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:10px;">' + (serviciosE2448() > 0 && !cocinaE2448() ? '<button onclick="pintarE2448(\'responder\')">✅ Sí, podemos</button>' : '') +
     '<button class="secondary" onclick="responderSolicitudE2448(false)">✖ No podemos</button></div>';
   etqE2448(); cargarCargaE2448();
 }

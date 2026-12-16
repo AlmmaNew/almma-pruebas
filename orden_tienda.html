@@ -209,6 +209,12 @@ function pintarE2448Tienda(formulario) {
     : e.importe != null ? '<b>' + eur48(e.importe) + '</b> (IVA no incluido)' : "";
   const vivo = e && ["solicitada", "propuesta", "aceptada", "confirmada"].includes(e.estado);
   if (!vivo && (montada || cerrada)) { box.innerHTML = ""; return; }   // ya entregada o anulada: no se puede pedir
+  // SQL 190 (16-12-2026, Arturo): las cocinas no tienen entrega urgente
+  const cocina = E48.cond && E48.cond.cocina;
+  if (!vivo && cocina) {
+    box.innerHTML = cocina === "tienda" ? "" : '<div class="card e48"><b>🚚 Entrega urgente en 24 o 48 horas</b><div class="muted" style="margin-top:6px">No disponible para este pedido: lleva artículos de cocina.</div></div>';
+    return;
+  }
   let h = '<div class="card e48"><b>🚚 Entrega urgente en 24 o 48 horas</b>';
   if (!vivo) {
     if (e && e.estado === "denegada") h += '<div class="e48-no">✖ La última vez ALMMA no pudo hacerla' + (e.respuesta_oficina ? ': ' + esc(e.respuesta_oficina) : "") + ' (' + fh(e.respondida_at) + ').</div>';
