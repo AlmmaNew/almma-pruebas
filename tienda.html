@@ -47,14 +47,16 @@ tr.fila{cursor:pointer;} tr.fila:hover td{background:#eff6ff;}
 <script src="campana.js"></script>
 <script src="volver.js" defer></script>
 <script src="fondo_tienda.js?v=6" defer></script>
+<link rel="stylesheet" href="estilo_oficina.css">
+<link rel="stylesheet" href="estilo_tienda.css?v=1">
 </head>
-<body>
+<body class="pt">
 <div id="toolbar">
   <img id="tienda_logo" alt="" style="display:none;max-height:34px;max-width:120px;object-fit:contain;background:#fff;border-radius:4px;padding:2px 4px">
   <b>ALMMA · <span id="tienda_nombre">Mi tienda</span></b>
   <button class="secondary" onclick="location.href='inicio.html'">🏠 Inicio</button>
   <button class="secondary" onclick="location.href='galeria.html'">📷 Fotos</button>
-  <button class="secondary" onclick="abrirNuevoPedido()">Nuevo pedido</button>
+  <button class="principal" onclick="abrirNuevoPedido()">+ Nuevo pedido</button>
   <div class="spacer"></div>
   <span id="quien" class="muted"></span>
   <button class="secondary" onclick="logout()">Salir</button>
@@ -73,6 +75,7 @@ tr.fila{cursor:pointer;} tr.fila:hover td{background:#eff6ff;}
   <div class="barra"><input id="o_buscar" placeholder="Buscar cliente, referencia, nº..." oninput="pintarOrdenes()" style="width:320px">
   <select id="o_vend" onchange="pintarOrdenes()" title="Filtrar por vendedor"><option value="">Todos los vendedores</option></select>
   <span class="muted">Desde</span> <input type="date" id="o_d" onchange="cargarOrdenes()"> <span class="muted">hasta</span> <input type="date" id="o_h" onchange="cargarOrdenes()"> <button class="secondary" onclick="limpiarFechas('o')">Quitar fechas</button></div>
+  <div class="leyenda-listado"><span><i style="background:#ffffff;border-left:4px solid #94a3b8"></i>En proceso</span><span><i style="background:#fef9c3;border-left:4px solid #eab308"></i>Recepción parcial</span><span><i style="background:#ffedd5;border-left:4px solid #f97316"></i>Recepcionada (pendiente de montar)</span><span><i style="background:#dbeafe;border-left:4px solid #2563eb"></i>Agendada</span><span><i style="background:#bbf7d0;border-left:4px solid #15803d"></i>Montada y finalizada</span><span><i style="background:#bbf7d0;border-left:4px solid #dc2626"></i>⚠ Montada con incidencias</span><span><i style="background:#fee2e2;border-left:4px solid #dc2626"></i>Incidencia (sin montar)</span></div>
   <div id="o_tabla"><span class="muted">Cargando...</span></div>
 </div>
 
@@ -229,6 +232,9 @@ async function cargarConMensaje() {
 }
 const globo = (a, o) => conMensaje.has(a + "/" + o) ? ' <span title="Mensaje sin leer en el chat" style="background:#dc2626;color:#fff;border-radius:10px;padding:0 6px;font-size:11px">💬</span>' : "";
 // Icono rojo de incidencia junto al nº de orden (orden en incidencia, o completada con incidencia)
+// Color de la fila y nombre del estado, como en Órdenes
+const claseEst = o => "est-" + (o.cierre_motivo ? "anulada" : (o.estado === "terminado_incidencia" || (o.estado === "completado" && o.con_incidencia)) ? "conincid" : (o.estado || "en_proceso"));
+const textoEst = o => { if (o.cierre_motivo) return "🚫 Cerrada por anulación"; if (claseEst(o) === "est-conincid") return "⚠ Completado con incidencias"; const v = (o.estado || "en_proceso").replace(/_/g, " "); return v.charAt(0).toUpperCase() + v.slice(1); };
 const iconoIncid = d => !d.cierre_motivo && (d.con_incidencia || d.estado === "incidencia" || d.estado === "terminado_incidencia") ? ' <span title="Tiene incidencia" style="background:#dc2626;color:#fff;border-radius:10px;padding:0 6px;font-size:11px">⚠</span>' : "";
 
 async function cargarOrdenes(){
@@ -257,7 +263,7 @@ function pintarOrdenes(){
   const b = normBusq(document.getElementById("o_buscar").value);
   const f = ordenes.filter(o => (!vsel || o.dependiente_id === vsel) && (!b || normBusqDato([o.nombre_cli,o.num_pedido,o.anyo+"/"+o.orden].join(" ")).includes(b))).slice(0,500);
   document.getElementById("o_tabla").innerHTML = '<table><tr><th>Orden</th>'+(multi()?'<th>Tienda</th>':'')+'<th>Cliente</th><th>Referencia</th><th>Vendedor</th><th>Estado</th><th>Creada</th></tr>'+
-    f.map(o => '<tr><td><a href="orden_tienda.html?anyo='+o.anyo+'&orden='+o.orden+'">'+o.anyo+'/'+o.orden+'</a>'+iconoIncid(o)+globo(o.anyo,o.orden)+'</td>'+(multi()?'<td>'+esc(o.tiendas?.nombre)+'</td>':'')+'<td>'+esc(o.nombre_cli)+'</td><td>'+esc(o.num_pedido)+'</td><td>'+esc(vendedores[o.dependiente_id] || "")+'</td><td>'+(o.cierre_motivo?'<span style="color:#4b5563">🚫 cerrada por anulación</span>':esc((o.estado||"").replace(/_/g," ")))+'</td><td>'+(o.fecha_creacion?new Date(o.fecha_creacion).toLocaleDateString("es-ES"):"")+'</td></tr>').join("")+'</table>'+
+    f.map(o => '<tr class="'+claseEst(o)+'"><td><a href="orden_tienda.html?anyo='+o.anyo+'&orden='+o.orden+'">'+o.anyo+'/'+o.orden+'</a>'+iconoIncid(o)+globo(o.anyo,o.orden)+'</td>'+(multi()?'<td>'+esc(o.tiendas?.nombre)+'</td>':'')+'<td>'+esc(o.nombre_cli)+'</td><td>'+esc(o.num_pedido)+'</td><td>'+esc(vendedores[o.dependiente_id] || "")+'</td><td>'+esc(textoEst(o))+'</td><td>'+(o.fecha_creacion?new Date(o.fecha_creacion).toLocaleDateString("es-ES"):"")+'</td></tr>').join("")+'</table>'+
     '<div class="muted" style="margin-top:6px">'+f.length+' órdenes'+(ordenes.length>500?' (se muestran las 500 primeras; afina con el buscador)':'')+'</div>';
 }
 
@@ -293,7 +299,7 @@ function modoMontajes(m){
 }
 async function cargarMontajes(){
   const cont = document.getElementById("m_tabla"); cont.innerHTML = '<span class="muted">Cargando...</span>';
-  let q = client.from("ordenes").select("anyo, orden, nombre_cli, domicilio_cli, localidad_cli, num_pedido, estado, fecha_prev_montaje, horamont, fecha_montaje, dependiente_id, tiendas(nombre)").limit(500);
+  let q = client.from("ordenes").select("anyo, orden, nombre_cli, domicilio_cli, localidad_cli, num_pedido, estado, con_incidencia, cierre_motivo, fecha_prev_montaje, horamont, fecha_montaje, dependiente_id, tiendas(nombre)").limit(500);
   if (tiendaSel) q = q.eq("tienda_id", tiendaSel);
   const [md, mh] = fechas("m");
   if (vistaM === "prox") {
@@ -318,7 +324,7 @@ function pintarMontajes(){
   const l = montajes.filter(o => (!vsel || o.dependiente_id === vsel) && (!b || normBusqDato([o.nombre_cli,o.num_pedido,o.localidad_cli,o.anyo+"/"+o.orden].join(" ")).includes(b)));
   const fecha = vistaM === "prox" ? "Montaje previsto" : "Montaje realizado";
   document.getElementById("m_tabla").innerHTML = l.length ? '<table><tr><th>'+fecha+'</th><th>Orden</th>'+(multi()?'<th>Tienda</th>':'')+'<th>Cliente</th><th>Localidad</th><th>Referencia</th><th>Vendedor</th><th>Estado</th></tr>'+
-    l.map(o => '<tr class="fila" onclick="abrirMontaje('+montajes.indexOf(o)+')"><td><b>'+(vistaM==="prox" ? fdM(o.fecha_prev_montaje) + (o.horamont ? " · "+esc(o.horamont) : "") : new Date(o.fecha_montaje).toLocaleString("es-ES"))+'</b></td><td>'+o.anyo+'/'+o.orden+'</td>'+(multi()?'<td>'+esc(o.tiendas?.nombre)+'</td>':'')+'<td>'+esc(o.nombre_cli)+'</td><td>'+esc(o.localidad_cli)+'</td><td>'+esc(o.num_pedido)+'</td><td>'+esc(vendedores[o.dependiente_id] || "")+'</td><td>'+esc((o.estado||"").replace(/_/g," "))+'</td></tr>').join("")+'</table>'
+    l.map(o => '<tr class="fila '+claseEst(o)+'" onclick="abrirMontaje('+montajes.indexOf(o)+')"><td><b>'+(vistaM==="prox" ? fdM(o.fecha_prev_montaje) + (o.horamont ? " · "+esc(o.horamont) : "") : new Date(o.fecha_montaje).toLocaleString("es-ES"))+'</b></td><td>'+o.anyo+'/'+o.orden+'</td>'+(multi()?'<td>'+esc(o.tiendas?.nombre)+'</td>':'')+'<td>'+esc(o.nombre_cli)+'</td><td>'+esc(o.localidad_cli)+'</td><td>'+esc(o.num_pedido)+'</td><td>'+esc(vendedores[o.dependiente_id] || "")+'</td><td>'+esc(textoEst(o))+'</td></tr>').join("")+'</table>'
     : '<span class="muted">'+(vistaM==="prox" ? "No hay montajes próximos." : "No hay montajes realizados con ese filtro.")+'</span>';
 }
 function cerrarMontaje(){ document.getElementById("det").style.display = "none"; document.getElementById("overlay").style.display = "none"; }

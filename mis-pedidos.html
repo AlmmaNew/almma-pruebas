@@ -88,24 +88,26 @@ body.emb{background:transparent;} body.emb > *:not(#modal_nuevo):not(.emergente)
 <link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="apple-touch-icon.png"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="ALMMA"><script src="pwa.js" defer></script>
 <script src="volver.js" defer></script>
 <script src="fondo_tienda.js?v=6" defer></script>
+<link rel="stylesheet" href="estilo_oficina.css">
+<link rel="stylesheet" href="estilo_tienda.css?v=1">
 </head>
-<body>
+<body class="pt">
 
 <div id="topbar">
   <div class="brand">ALMMA · Mis pedidos<small id="tienda_nombre"></small></div>
   <div style="display:flex;gap:10px;flex-wrap:wrap;">
     <button class="secondary" onclick="location.href='inicio.html'">🏠 Inicio</button>
-    <button onclick="abrirModalNuevo()">+ Nuevo pedido</button>
+    <button class="principal" onclick="abrirModalNuevo()">+ Nuevo pedido</button>
     <button class="secondary" onclick="location.href='galeria.html'">📷 Fotos</button>
     <button class="secondary" onclick="logout()">Cerrar sesión</button>
   </div>
 </div>
 
-<div style="display:flex;gap:2px;padding:10px 24px 0;border-bottom:1px solid #e2e4eb;background:#fff">
-  <button style="background:none;color:#2563eb;border:none;border-bottom:2px solid #2563eb;border-radius:0;font-weight:600;padding:10px 16px;cursor:pointer">Mis pedidos</button>
-  <button style="background:none;color:#6b7280;border:none;border-bottom:2px solid transparent;border-radius:0;font-weight:600;padding:10px 16px;cursor:pointer" onclick="location.href='montajes_tienda.html'">Montajes</button>
+<div class="tabs">
+  <button class="tab activa">Mis pedidos</button>
+  <button class="tab" onclick="location.href='montajes_tienda.html'">Montajes</button>
 </div>
-<div id="t_tabs" style="display:none;gap:2px;padding:8px 24px 0;border-bottom:1px solid #e2e4eb;background:#eff6ff"></div>
+<div id="t_tabs" class="tabs tiendas" style="display:none"></div>
 <div class="leyenda-listado" id="leyenda_estados"></div>
 <div class="tabla-scroll"><div id="tabla_pedidos"></div></div>
 
@@ -204,8 +206,7 @@ async function comprobarSesion() {
   document.getElementById("tienda_nombre").textContent = (misTiendas.find(x => x.id === tiendaSel) || {}).nombre || "";
   if (misTiendas.length > 1) {
     const tb = document.getElementById("t_tabs"); tb.style.display = "flex";
-    const estilo = a => 'border:none;border-radius:0;font-weight:600;padding:8px 16px;cursor:pointer;background:none;border-bottom:2px solid ' + (a ? '#2563eb;color:#2563eb' : 'transparent;color:#6b7280');
-    const pintar = () => { tb.innerHTML = misTiendas.map(t => '<button data-id="' + t.id + '" style="' + estilo(t.id === tiendaSel) + '">' + t.nombre.replace(/[<>&]/g, "") + '</button>').join(""); tb.querySelectorAll("button").forEach(b => b.onclick = () => { tiendaSel = b.dataset.id; pintar(); cargarPedidos(); }); };
+    const pintar = () => { tb.innerHTML = misTiendas.map(t => '<button data-id="' + t.id + '" class="tab' + (t.id === tiendaSel ? " activa" : "") + '">' + t.nombre.replace(/[<>&]/g, "") + '</button>').join(""); tb.querySelectorAll("button").forEach(b => b.onclick = () => { tiendaSel = b.dataset.id; pintar(); cargarPedidos(); }); };
     pintar();
   }
   cargarPedidos();

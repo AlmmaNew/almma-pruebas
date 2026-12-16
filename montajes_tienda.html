@@ -32,8 +32,10 @@ tr.fila{cursor:pointer;} tr.fila:hover td{background:#eff6ff;}
 <link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="apple-touch-icon.png"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="ALMMA"><script src="pwa.js" defer></script>
 <script src="volver.js" defer></script>
 <script src="fondo_tienda.js?v=6" defer></script>
+<link rel="stylesheet" href="estilo_oficina.css">
+<link rel="stylesheet" href="estilo_tienda.css?v=1">
 </head>
-<body>
+<body class="pt claros">
 <div id="toolbar"><b style="color:#1e3a8a;margin-right:10px">ALMMA</b>
   <button onclick="location.href='inicio.html'">🏠 Inicio</button>
   <button onclick="location.href=destino" id="t_ped">Mis pedidos</button><button class="on" disabled>Montajes</button><button onclick="location.href='galeria.html'">📷 Fotos</button></div>
@@ -52,12 +54,15 @@ tr.fila{cursor:pointer;} tr.fila:hover td{background:#eff6ff;}
 const client = supabase.createClient("https://gdwrbhcklpemxseudchu.supabase.co","eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Imdkd3JiaGNrbHBlbXhzZXVkY2h1Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTYyMzAzNjYsImV4cCI6MjExMTgwNjM2Nn0.p-TuVZbvDFs4WcYtzMXnzBIxidwH5fNpW_K76vjhBJ0");
 const esc = t => String(t ?? "").replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
 const fd = d => d ? new Date(d).toLocaleDateString("es-ES") : "—";
+// Color de la fila y nombre del estado, como en Órdenes
+const claseEst = o => "est-" + (o.cierre_motivo ? "anulada" : (o.estado === "terminado_incidencia" || (o.estado === "completado" && o.con_incidencia)) ? "conincid" : (o.estado || "en_proceso"));
+const textoEst = o => { if (o.cierre_motivo) return "🚫 Cerrada por anulación"; if (claseEst(o) === "est-conincid") return "⚠ Completado con incidencias"; const v = (o.estado || "en_proceso").replace(/_/g, " "); return v.charAt(0).toUpperCase() + v.slice(1); };
 let destino = "mis-pedidos.html", vista = "prox", datos = [], multi = false;
 function modo(m){ vista = m; document.getElementById("b_prox").classList.toggle("on", m==="prox"); document.getElementById("b_pas").classList.toggle("on", m==="pas"); cargar(); }
 let vendedores = {};
 async function cargar(){
   const cont = document.getElementById("tabla"); cont.innerHTML = '<span class="muted">Cargando...</span>';
-  let q = client.from("ordenes").select("anyo, orden, nombre_cli, domicilio_cli, localidad_cli, num_pedido, estado, fecha_prev_montaje, horamont, fecha_montaje, dependiente_id, tiendas(nombre)").limit(500);
+  let q = client.from("ordenes").select("anyo, orden, nombre_cli, domicilio_cli, localidad_cli, num_pedido, estado, con_incidencia, cierre_motivo, fecha_prev_montaje, horamont, fecha_montaje, dependiente_id, tiendas(nombre)").limit(500);
   const hoy = new Date().toISOString().slice(0,10);
   if (vista === "prox") q = q.gte("fecha_prev_montaje", hoy).neq("estado", "completado").order("fecha_prev_montaje");
   else {
@@ -74,7 +79,7 @@ function pintar(){
   const l = datos.filter(o => !b || normBusqDato([o.nombre_cli,o.num_pedido,o.localidad_cli,o.anyo+"/"+o.orden].join(" ")).includes(b));
   const fecha = vista === "prox" ? "Montaje previsto" : "Montaje realizado";
   document.getElementById("tabla").innerHTML = l.length ? '<table><tr><th>'+fecha+'</th><th>Orden</th>'+(multi?'<th>Tienda</th>':'')+'<th>Cliente</th><th>Localidad</th><th>Referencia</th><th>Vendedor</th><th>Estado</th></tr>'+
-    l.map((o,i) => '<tr class="fila" onclick="abrir('+datos.indexOf(o)+')"><td><b>'+(vista==="prox" ? fd(o.fecha_prev_montaje) + (o.horamont ? " · "+esc(o.horamont) : "") : new Date(o.fecha_montaje).toLocaleString("es-ES"))+'</b></td><td>'+o.anyo+'/'+o.orden+'</td>'+(multi?'<td>'+esc(o.tiendas?.nombre)+'</td>':'')+'<td>'+esc(o.nombre_cli)+'</td><td>'+esc(o.localidad_cli)+'</td><td>'+esc(o.num_pedido)+'</td><td>'+esc(vendedores[o.dependiente_id] || "")+'</td><td>'+esc((o.estado||"").replace(/_/g," "))+'</td></tr>').join("")+'</table>'
+    l.map((o,i) => '<tr class="fila '+claseEst(o)+'" onclick="abrir('+datos.indexOf(o)+')"><td><b>'+(vista==="prox" ? fd(o.fecha_prev_montaje) + (o.horamont ? " · "+esc(o.horamont) : "") : new Date(o.fecha_montaje).toLocaleString("es-ES"))+'</b></td><td>'+o.anyo+'/'+o.orden+'</td>'+(multi?'<td>'+esc(o.tiendas?.nombre)+'</td>':'')+'<td>'+esc(o.nombre_cli)+'</td><td>'+esc(o.localidad_cli)+'</td><td>'+esc(o.num_pedido)+'</td><td>'+esc(vendedores[o.dependiente_id] || "")+'</td><td>'+esc(textoEst(o))+'</td></tr>').join("")+'</table>'
     : '<span class="muted">'+(vista==="prox" ? "No hay montajes próximos." : "Todavía no hay montajes realizados.")+'</span>';
 }
 function cerrar(){ document.getElementById("det").style.display = "none"; document.getElementById("overlay").style.display = "none"; }
