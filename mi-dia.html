@@ -187,8 +187,9 @@ header .quien{font-size:.8rem;opacity:.85;flex:1;white-space:nowrap;overflow:hid
 <div class="pantalla" id="p_cobro">
   <h2>Registrar cobro</h2>
   <div id="c_cliente" style="color:var(--gris);margin-bottom:10px"></div>
-  <div class="dato"><b>Pendiente de pago</b><span id="c_pendiente"></span></div>
-  <label for="c_importe">Importe cobrado (€) — puedes cambiarlo</label>
+  <div class="dato" id="c_fila_pend"><b>Pendiente de pago</b><span id="c_pendiente"></span></div>
+  <div id="c_mano" class="obs" style="display:none;margin-bottom:10px">Esta orden no tiene nada pendiente apuntado. Escribe el importe que ha dicho la tienda o la oficina que hay que cobrar.</div>
+  <label for="c_importe" id="c_etiqueta">Importe cobrado (€) — puedes cambiarlo</label>
   <input id="c_importe" type="number" inputmode="decimal" step="0.01" min="0" style="width:100%;font-size:1.4rem;padding:14px;border:2px solid #cbd5e1;border-radius:12px">
   <div class="botones" style="margin-top:18px">
     <button class="btn az" onclick="guardarCobro('efectivo')">💶 EFECTIVO</button>
@@ -362,7 +363,7 @@ async function cargarPaquete(){
       data = data.concat(r.data || []);
     }
     if (error) throw error;
-    const lineas = {}, docs = {}, tiendas = {}, servicios = {};
+    const lineas = {}, docs = {}, tiendas = {}, servicios = {}, cobros = {};
     // instrucciones de montaje: aquí solo la lista (para decir cuáles sirven para cada orden); se abren en instrucciones.html
     let instr = [];
     try { const { data: ins } = await client.from("instrucciones_montaje").select("id, titulo, fabricante, fabricante_codigo, anyo, orden").order("created_at", { ascending: false }).limit(1000); instr = ins || []; } catch(_){}
@@ -379,13 +380,17 @@ async function cargarPaquete(){
         const { data: sv } = await client.from("servicios_orden").select("id, anyo, orden, concepto, cantidad, descripcion, creado_en").eq("anyo", +a).in("orden", lst).order("creado_en");
         (sv || []).forEach(x => (servicios[x.anyo + "/" + x.orden] ||= []).push(x));
       } catch(_){}
+      try {   // lo ya cobrado al cliente (para no cobrarlo dos veces)
+        const { data: cb } = await client.from("cobros_orden").select("id, anyo, orden, importe, forma").eq("anyo", +a).in("orden", lst).order("cobrado_en");
+        (cb || []).forEach(x => (cobros[x.anyo + "/" + x.orden] ||= []).push(x));
+      } catch(_){}
       try {   // documentos que la oficina ha marcado como visibles para el montador
         const { data: ds } = await client.from("documentos_orden").select("anyo, orden, storage_path, nombre").eq("anyo", +a).in("orden", lst).eq("visible_montador", true).order("created_at");
         (ds || []).forEach(d => (docs[d.anyo + "/" + d.orden] ||= []).push(d));
       } catch(_){}
     }
     const ordenes = (data || []).map(o => ({
-      anyo:o.anyo, orden:o.orden, pendiente:Math.max(Number(o.importe_pendiente) || 0, 0), nombre_cli:o.nombre_cli, domicilio_cli:o.domicilio_cli, localidad_cli:o.localidad_cli,
+      anyo:o.anyo, orden:o.orden, pendiente:Math.max(Number(o.importe_pendiente) || 0, 0), cobros:cobros[o.anyo + "/" + o.orden] || [], nombre_cli:o.nombre_cli, domicilio_cli:o.domicilio_cli, localidad_cli:o.localidad_cli,
       telefono_cli:o.telefono_cli, telefono2_cli:o.telefono2_cli, num_pedido:o.num_pedido, estado:o.estado, con_incidencia:!!o.con_incidencia,
       dia:String(o.fecha_prev_montaje).slice(0,10), horamont:o.horamont, obs:o.obs_albaran, vendedor:(tiendas[o.anyo + "/" + o.orden] || {}).dependiente || "", tienda:(tiendas[o.anyo + "/" + o.orden] || {}).tienda || "", tel_vendedor:(tiendas[o.anyo + "/" + o.orden] || {}).tv || "", tel_tienda:(tiendas[o.anyo + "/" + o.orden] || {}).tt || "", tel_local:(tiendas[o.anyo + "/" + o.orden] || {}).tl || "",
       equipo:(o.equipo || []).map(e => e.montadores?.nombre).filter(Boolean),
@@ -512,11 +517,13 @@ const euros = n => (Math.round(n * 100) / 100).toFixed(2).replace(".", ",") + " 
 const pendienteReal = o => Math.max(Math.round((o.pendiente - enCola(o, "cobro").reduce((a, c) => a + c.importe, 0)) * 100) / 100, 0);
 function bloqueCobro(o){
   const pen = pendienteReal(o), colas = enCola(o, "cobro");
-  if (!pen && !colas.length) return "";
-  return '<div class="sec"><h3>💶 Pendiente de pago</h3>' +
-    '<div class="cliente" style="color:' + (pen ? "var(--rojo)" : "var(--verde)") + '">' + (pen ? euros(pen) : "Todo cobrado") + '</div>' +
-    colas.map(c => '<div class="dato"><b>' + (c.forma === "efectivo" ? "Efectivo" : "Datáfono") + '</b><span>' + euros(c.importe) + ' · pendiente de enviar</span></div>').join("") +
-    (pen ? '<div class="botones"><button class="btn gr" onclick="abrirCobro(\'' + o.anyo + '/' + o.orden + '\')">💶 REGISTRAR COBRO</button></div>' : "") + '</div>';
+  const ya = (o.cobros || []).filter(c => !colas.some(q => q.cobro_id === c.id)), nomF = f => f === "efectivo" ? "Efectivo" : "Datáfono", k = o.anyo + "/" + o.orden;
+  const hechos = ya.map(c => '<div class="dato"><b>✔ ' + nomF(c.forma) + '</b><span>' + euros(Number(c.importe)) + ' · cobrado</span></div>').join("");
+  return '<div class="sec"><h3>💶 ' + (pen ? "Pendiente de pago" : "Cobro al cliente") + '</h3>' +
+    '<div class="cliente" style="color:' + (pen ? "var(--rojo)" : "var(--verde)") + '">' + (pen ? euros(pen) : ya.length || colas.length ? "Todo cobrado" : "Nada pendiente") + '</div>' + hechos +
+    colas.map(c => '<div class="dato"><b>' + (nomF(c.forma)) + '</b><span>' + euros(c.importe) + ' · pendiente de enviar</span></div>').join("") +
+    '<div class="botones">' + (pen ? '<button class="btn gr" onclick="abrirCobro(\'' + k + '\')">💶 REGISTRAR COBRO</button>'
+      : '<button class="btn pl" style="grid-column:1/-1" onclick="abrirCobro(\'' + k + '\')">💶 COBRAR OTRO IMPORTE (a mano)</button>') + '</div></div>';   // sin pendiente: la tienda avisa el mismo día de un importe que no consta
 }
 const SERVICIOS = ["Agujeros", "Elementos", "Cierres", "Cortes", "Tacos"];
 const RECOGIDAS = ["Colchón", "Sofá", "Canapé", "Somier"];
@@ -593,14 +600,18 @@ let ordenCobro = null;
 function abrirCobro(k){
   ordenCobro = buscar(k);
   document.getElementById("c_cliente").textContent = ordenCobro.nombre_cli + " · orden " + ordenCobro.anyo + "/" + ordenCobro.orden;
-  document.getElementById("c_pendiente").textContent = euros(pendienteReal(ordenCobro));
-  document.getElementById("c_importe").value = pendienteReal(ordenCobro).toFixed(2);
+  const pen = pendienteReal(ordenCobro);
+  document.getElementById("c_pendiente").textContent = euros(pen);
+  document.getElementById("c_fila_pend").style.display = pen ? "" : "none";
+  document.getElementById("c_mano").style.display = pen ? "none" : "";
+  document.getElementById("c_etiqueta").textContent = pen ? "Importe cobrado (€) — puedes cambiarlo" : "Importe cobrado (€)";
+  document.getElementById("c_importe").value = pen ? pen.toFixed(2) : "";
   document.getElementById("p_cobro").style.display = "block";
 }
 async function guardarCobro(forma){
   const o = ordenCobro, importe = Math.round(parseFloat(String(document.getElementById("c_importe").value).replace(",", ".")) * 100) / 100;
   if (!(importe > 0)) { toast("Pon el importe que has cobrado"); return; }
-  if (importe > pendienteReal(o) + 0.004 && !confirm("Has puesto " + euros(importe) + ", más de lo que queda pendiente (" + euros(pendienteReal(o)) + "). ¿Es correcto?")) return;
+  if (pendienteReal(o) && importe > pendienteReal(o) + 0.004 && !confirm("Has puesto " + euros(importe) + ", más de lo que queda pendiente (" + euros(pendienteReal(o)) + "). ¿Es correcto?")) return;
   if (!confirm("Cobrado " + euros(importe) + " en " + (forma === "efectivo" ? "EFECTIVO" : "DATÁFONO") + ". ¿Confirmar?")) return;
   await colaAdd({ tipo:"cobro", anyo:o.anyo, orden:o.orden, importe, forma, cobro_id:crypto.randomUUID(), ts:Date.now() });
   cola = await colaAll(); cerrarPantalla("p_cobro"); pintar(); pintarDetalle(); estadoBarra();
@@ -899,6 +910,8 @@ async function enviarUno(it){
   } else if (it.tipo === "cobro") {   // la base de datos apunta el cobro y descuenta el pendiente; si se repite no cobra dos veces
     const { error } = await client.rpc("registrar_cobro_montador", { p_id:it.cobro_id, p_anyo:it.anyo, p_orden:it.orden, p_importe:it.importe, p_forma:it.forma });
     if (error) throw error;
+    const o = paquete && paquete.ordenes.find(v => v.anyo === it.anyo && v.orden === it.orden);   // se ve como cobrado al momento, para no cobrarlo dos veces
+    if (o && !(o.cobros || []).some(v => v.id === it.cobro_id)) { (o.cobros ||= []).push({ id:it.cobro_id, importe:it.importe, forma:it.forma }); o.pendiente = Math.max(Math.round((o.pendiente - it.importe) * 100) / 100, 0); await guardarPaquete(); }
   } else if (it.tipo === "servicio") {
     for (const x of it.items.slice()) {   // cada servicio lleva su propio id: si se repite por mala cobertura no se duplica
       const { error } = await client.rpc("registrar_servicio_montador", { p_id:x.id, p_anyo:it.anyo, p_orden:it.orden, p_concepto:x.concepto, p_cantidad:x.cantidad, p_texto:x.descripcion });
