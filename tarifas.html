@@ -95,7 +95,7 @@ body.solo .panel{padding:10px 14px;}
 
 <!-- ============ TIENDAS ============ -->
 <div class="panel" id="p_tiendas">
-  <p class="aviso">Cada tienda usa UNA tarifa. Si no tiene ninguna puesta, usa la tarifa por defecto (<b id="nom_defecto">—</b>, se cambia en «Fecha de inicio»).
+  <p class="aviso">Cada tienda puede tener <b>una tarifa de cada tipo</b>: muebles, descanso y cocinas (una, dos o las tres). En las órdenes salen juntos los artículos de todas sus tarifas. Si no tiene ninguna puesta, usa la tarifa por defecto (<b id="nom_defecto">—</b>, se cambia en «Fecha de inicio»).
   Esto es para las líneas de importes desde la fecha de inicio; el PDF que se ve hoy en «Ver tarifa» sigue en Administración → Tarifas.</p>
   <div class="barra">
     <div><label>Buscar tienda</label><input id="buscar_tienda" oninput="pintarTiendas()" placeholder="nombre..."></div>
@@ -345,19 +345,28 @@ async function renombrarTarifa() {
 /* ---------------- TIENDAS ---------------- */
 function pintarTiendas() {
   const q = normBusq($("buscar_tienda").value.trim()), todas = $("ver_antiguas").checked;
-  const asig = new Map(ASIG.map(a => [a.tienda_id, a.tarifa_id]));
-  const lista = TIENDAS.filter(t => (todas || !T_ACT || T_ACT.has(t.id) || asig.has(t.id)) && (!q || normBusqDato(nomTienda(t)).includes(q)));
-  const opts = sel => '<option value="">— por defecto (' + esc(nombreTarifa(CFG?.tarifa_defecto) || "ninguna") + ') —</option>' + TARIFAS.map(x => `<option value="${x.id}"${x.id === sel ? " selected" : ""}>${esc(x.nombre)}</option>`).join("");
-  $("tabla_tiendas").innerHTML = '<table><tr><th>Tienda</th><th>Tarifa</th></tr>' + lista.map(t =>
-    `<tr><td>${esc(nomTienda(t))}</td><td>${PUEDE ? `<select onchange="ponerTarifaTienda('${t.id}', this.value, this)">${opts(asig.get(t.id))}</select>` : esc(nombreTarifa(asig.get(t.id)) || "por defecto")}</td></tr>`).join("") + "</table>"
+  const asig = asignadas();
+  const lista = TIENDAS.filter(t => (todas || !T_ACT || T_ACT.has(t.id) || asig.has(t.id)) && (!q || normBusqDato(nomTienda(t) + " " + (asig.get(t.id) || []).map(nombreTarifa).join(" ")).includes(q)));
+  const de = (t, fam) => (asig.get(t.id) || []).find(id => familiaDe(id) === fam) || "";
+  const opts = (fam, sel) => '<option value="">—</option>' + TARIFAS.filter(x => x.familia === fam).map(x => `<option value="${x.id}"${x.id === sel ? " selected" : ""}>${esc(x.nombre)}</option>`).join("");
+  const sin = t => asig.has(t.id) ? "" : `<div class="peq">Sin tarifa: usa la de por defecto (${esc(nombreTarifa(CFG?.tarifa_defecto) || "ninguna")})</div>`;
+  $("tabla_tiendas").innerHTML = '<table><tr><th>Tienda</th>' + FAMILIAS.map(f => "<th>" + f[1] + "</th>").join("") + '</tr>' + lista.map(t =>
+    `<tr><td>${esc(nomTienda(t))}${sin(t)}</td>` + FAMILIAS.map(([f]) => `<td>${PUEDE ? `<select style="max-width:230px" onchange="ponerTarifaTienda('${t.id}', '${f}', this)">${opts(f, de(t, f))}</select>` : esc(nombreTarifa(de(t, f)) || "—")}</td>`).join("") + "</tr>").join("") + "</table>"
     + `<p class="peq">${lista.length} tiendas${todas ? "" : " (las que han tenido órdenes en los últimos 3 meses o ya tienen tarifa)"}.</p>`;
 }
-async function ponerTarifaTienda(tienda, tarifa, sel) {
-  const r = tarifa ? await client.from("tarifas_asignadas").upsert({ tienda_id: tienda, tarifa_id: tarifa }, { onConflict: "tienda_id" })
-                   : await client.from("tarifas_asignadas").delete().eq("tienda_id", tienda);
-  if (r.error) { alert("No se pudo guardar: " + r.error.message); return; }
-  ASIG = ASIG.filter(a => a.tienda_id !== tienda); if (tarifa) ASIG.push({ tienda_id: tienda, tarifa_id: tarifa });
-  sel.style.background = "#dcfce7"; setTimeout(() => { sel.style.background = ""; }, 900);
+// una tarifa de cada tipo por tienda (SQL 189)
+const FAMILIAS = [["mueble", "🛋 Muebles"], ["descanso", "🛏 Descanso"], ["cocina", "🍳 Cocinas"]];
+const familiaDe = id => (TODAS_TARIFAS.find(x => x.id === id) || {}).familia || "";
+const ordFam = id => { const i = FAMILIAS.findIndex(f => f[0] === familiaDe(id)); return i < 0 ? 9 : i; };
+// tienda → sus tarifas, la principal primero (muebles, descanso, cocinas)
+function asignadas() { const m = new Map(); ASIG.forEach(a => { if (!m.has(a.tienda_id)) m.set(a.tienda_id, []); m.get(a.tienda_id).push(a.tarifa_id); }); m.forEach(l => l.sort((a, b) => ordFam(a) - ordFam(b))); return m; }
+async function ponerTarifaTienda(tienda, familia, sel) {
+  const tarifa = sel.value;
+  const r = tarifa ? await client.from("tarifas_asignadas").upsert({ tienda_id: tienda, familia, tarifa_id: tarifa }, { onConflict: "tienda_id,familia" })
+                   : await client.from("tarifas_asignadas").delete().eq("tienda_id", tienda).eq("familia", familia);
+  if (r.error) { alert("No se pudo guardar: " + r.error.message); pintarTiendas(); return; }
+  ASIG = ASIG.filter(a => a.tienda_id !== tienda || familiaDe(a.tarifa_id) !== familia); if (tarifa) ASIG.push({ tienda_id: tienda, tarifa_id: tarifa });
+  sel.style.background = "#dcfce7"; setTimeout(pintarTiendas, 900);
 }
 
 /* ---------------- ESTADÍSTICA ---------------- */
@@ -404,35 +413,38 @@ async function cargarEnvio(forzar) {
   $("env_sin_sql").style.display = HAY164 ? "none" : "block";
   const [ti, en, se] = await Promise.all([
     todoT(() => client.from("tiendas").select("id, codigo, nombre, nombre_comercial, email, email_administracion, direccion, cp, localidad").order("nombre")),
-    client.from("tarifas_envios").select("id, tienda_id, tarifa_id, enviado_at, canal, destino").eq("campanya", CAMPANYA).order("enviado_at", { ascending: false }),
+    client.from("tarifas_envios").select("id, tienda_id, tarifa_id, enviado_at, canal, destino, notas").eq("campanya", CAMPANYA).order("enviado_at", { ascending: false }),
     client.from("series").select("*").eq("codigo", 1).maybeSingle()]);
   ENV.tiendas = ti; ENV.envios = en.error ? [] : (en.data || []); ENV.serie = se.data || null; ENV.cargado = true;
   pintarEnvio(); pintarPdfTarifas();
 }
 async function todoT(fab) { let r = [], d = 0; for (;;) { const { data, error } = await fab().range(d, d + 999); if (error) throw error; r = r.concat(data || []); if (!data || data.length < 1000) return r; d += 1000; } }
 function filasEnvio() {
-  const asig = new Map(ASIG.map(a => [a.tienda_id, a.tarifa_id])), conDef = $("env_defecto").checked, def = CFG?.tarifa_defecto;
+  const asig = asignadas(), conDef = $("env_defecto").checked, def = CFG?.tarifa_defecto;
   return ENV.tiendas.filter(t => asig.has(t.id) || (conDef && def && T_ACT && T_ACT.has(t.id))).map(t => {
-    const tarifa = asig.get(t.id) || def, ult = ENV.envios.find(e => e.tienda_id === t.id);
+    const tarifas = asig.get(t.id) || [def], tarifa = tarifas[0], ult = ENV.envios.find(e => e.tienda_id === t.id);
+    const enviadas = ult ? (/^tarifas:/.test(ult.notas || "") ? ult.notas.slice(8).split(",") : [ult.tarifa_id]) : [];   // qué tarifas iban en el último envío
+    const faltan = ult ? tarifas.filter(x => !enviadas.includes(x)) : [];
     const propios = emailsDe(t.email), ems = propios.length ? propios : emailsDe(t.email_administracion);   // el de la tienda; si no tiene, el de administración
-    return { t, tarifa, porDefecto: !asig.has(t.id), ult, ems, malEmail: !!(t.email || "").trim() && !emailsDe(t.email).length };
+    return { t, tarifa, tarifas, faltan, porDefecto: !asig.has(t.id), ult, ems, malEmail: !!(t.email || "").trim() && !emailsDe(t.email).length };
   }).sort((a, b) => nombreTarifa(a.tarifa).localeCompare(nombreTarifa(b.tarifa)) || nomTienda(a.t).localeCompare(nomTienda(b.t)));
 }
 const fCorta = ts => new Date(ts).toLocaleString("es-ES", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
+const nombresTarifas = r => r.tarifas.map(nombreTarifa).filter(Boolean).join(" + ");
 function pintarEnvio() {
   const q = normBusq($("env_buscar").value.trim()), f = $("env_filtro").value;
-  const todas = filasEnvio(), lista = todas.filter(r => (!q || normBusqDato(nomTienda(r.t) + " " + (r.t.localidad || "") + " " + nombreTarifa(r.tarifa)).includes(q))
-    && (!f || (f === "pend" ? !r.ult : f === "env" ? !!r.ult : !r.ems.length)));
+  const todas = filasEnvio(), lista = todas.filter(r => (!q || normBusqDato(nomTienda(r.t) + " " + (r.t.localidad || "") + " " + nombresTarifas(r)).includes(q))
+    && (!f || (f === "pend" ? !r.ult || r.faltan.length : f === "env" ? !!r.ult : !r.ems.length)));
   const nPend = todas.filter(r => !r.ult).length, nSin = todas.filter(r => !r.ems.length).length;
   $("env_est").innerHTML = `${todas.length} tiendas · <b>${todas.length - nPend}</b> enviadas · ${nPend} sin enviar` + (nSin ? ` · <span style="color:#b91c1c">${nSin} sin email</span>` : "") + (envMarcadas.size ? ` · <b>${envMarcadas.size}</b> marcadas` : "");
   $("env_b_cola").disabled = !envMarcadas.size;
   $("tabla_envio").innerHTML = '<table><tr><th style="width:28px"></th><th>Tienda</th><th>Tarifa</th><th>Email</th><th>Estado</th><th></th></tr>' + lista.map(r => {
     const id = r.t.id, propios = emailsDe(r.t.email), otro = emailsDe(r.t.email_administracion).filter(x => !propios.includes(x)).join(", ");
-    const est = r.ult ? `<span style="color:#166534">✔ ${r.ult.canal === "email" ? "Enviada" : "Apuntada como enviada"} el ${fCorta(r.ult.enviado_at)}</span>${r.ult.destino ? '<div class="peq">' + esc(r.ult.destino) + "</div>" : ""}`
+    const est = r.ult ? `<span style="color:#166534">✔ ${r.ult.canal === "email" ? "Enviada" : "Apuntada como enviada"} el ${fCorta(r.ult.enviado_at)}</span>${r.ult.destino ? '<div class="peq">' + esc(r.ult.destino) + "</div>" : ""}${r.faltan.length ? '<div class="peq" style="color:#b45309">⚠ Ese envío no llevaba: ' + esc(r.faltan.map(nombreTarifa).join(" + ")) + ". Vuelve a enviarla.</div>" : ""}`
       : r.ems.length ? '<span style="color:#92400e">Pendiente</span>' : '<span style="color:#b91c1c">Sin email</span>';
     return `<tr><td><input type="checkbox" ${envMarcadas.has(id) ? "checked" : ""} ${r.ems.length ? "" : "disabled"} onchange="this.checked ? envMarcadas.add('${id}') : envMarcadas.delete('${id}'); pintarEnvio()"></td>
       <td><b>${esc(r.t.nombre_comercial || r.t.nombre)}</b>${r.t.nombre_comercial && r.t.nombre_comercial !== r.t.nombre ? '<div class="peq">' + esc(r.t.nombre) + "</div>" : ""}<div class="peq">${esc(r.t.localidad || "")}</div></td>
-      <td>${esc(nombreTarifa(r.tarifa) || "—")}${r.porDefecto ? ' <span class="peq">(por defecto)</span>' : ""}</td>
+      <td>${r.tarifas.map(x => esc(nombreTarifa(x) || "—")).join("<br>")}${r.porDefecto ? ' <span class="peq">(por defecto)</span>' : ""}</td>
       <td><input id="em_${id}" value="${esc(propios.join(", "))}" placeholder="escribe el email" style="width:250px" onchange="guardarEmailTienda('${id}', this)">
         ${otro ? `<div class="peq">Administración: ${esc(otro)}${propios.length ? ` · <a href="#" onclick="const i=$('em_${id}'); i.value=(i.value ? i.value + ', ' : '') + '${esc(otro)}'; guardarEmailTienda('${id}', i); return false">enviar también aquí</a>` : " (se le envía aquí)"}</div>` : ""}
         ${r.malEmail ? `<div class="peq" style="color:#b91c1c">En la ficha pone «${esc(r.t.email)}», que no es un email.</div>` : ""}</td>
@@ -443,7 +455,7 @@ function pintarEnvio() {
           : `<button class="mini secondary" title="Ya se le ha enviado por otro medio" onclick="apuntarEnviada('${id}')">✔ Apuntar</button>`}</td></tr>`;
   }).join("") + "</table>" + (lista.length ? "" : '<p class="aviso">No hay tiendas con ese filtro.</p>');
 }
-function marcarEnvioTodas() { filasEnvio().filter(r => !r.ult && r.ems.length).forEach(r => envMarcadas.add(r.t.id)); pintarEnvio(); }
+function marcarEnvioTodas() { filasEnvio().filter(r => (!r.ult || r.faltan.length) && r.ems.length).forEach(r => envMarcadas.add(r.t.id)); pintarEnvio(); }
 async function guardarEmailTienda(id, inp) {
   const v = inp.value.trim(), ems = emailsDe(v);
   if (v && !ems.length) { alert("Eso no parece un email (tiene que ser como nombre@dominio.com). Varios, separados por comas."); return; }
@@ -477,8 +489,9 @@ function lineasPdf(tid) {
     .map(c => { const p = mios.get(c.codigo), desc = (p.descripcion_pdf || c.descripcion).replace(/\s*\((a pactar[^)]*|a consultar)\)\s*$/i, ""); return { c, seccion: c.seccion.replace(/^\d+\.\s*/, ""), desc, precio: precioTxt(c, p, c.descripcion) }; });
 }
 const tituloTarifa = tid => { const t = TODAS_TARIFAS.find(x => x.id === tid) || {}; return (t.familia === "descanso" ? "Tarifa de descanso " : t.familia === "cocina" ? "Tarifa de montaje de cocinas " : "Tarifa de servicios para el mueble ") + CAMPANYA; };
-// doc = jsPDF ya creado; tienda = null → solo la tarifa (sin carta)
-async function hacerPdf(tid, tienda) {
+// tids = una tarifa o varias (una tras otra en el mismo PDF); tienda = null → solo la tarifa (sin carta)
+async function hacerPdf(tids, tienda) {
+  tids = [].concat(tids);
   await cargarJsPDF();
   const pdf = new window.jspdf.jsPDF({ unit: "mm", format: "a4", compress: true });
   const W = 210, X0 = 18, X1 = 192, AZUL = [30, 64, 175];
@@ -488,7 +501,6 @@ async function hacerPdf(tid, tienda) {
   const salto = h => { if (y + h > 278) { pdf.addPage(); cab(); } };
   const parrafo = (txt, tam = 10.5, color = 30) => { pdf.setFont("helvetica", "normal"); pdf.setFontSize(tam); pdf.setTextColor(color); const ls = pdf.splitTextToSize(txt, X1 - X0); salto(ls.length * tam * 0.45); pdf.text(ls, X0, y); y += ls.length * tam * 0.45 + 2.5; pdf.setTextColor(0); };
   cab();
-  const lineas = lineasPdf(tid), t = TODAS_TARIFAS.find(x => x.id === tid) || {};
   if (tienda) {
     const s = ENV.serie || {};
     pdf.setFontSize(9); pdf.setTextColor(90);
@@ -502,22 +514,28 @@ async function hacerPdf(tid, tienda) {
     sub.forEach(l => { pdf.text(l, X0, y); y += 4.5; }); pdf.setTextColor(0); y += 6;
     pdf.setFont("helvetica", "bold"); pdf.setFontSize(13); pdf.text("Nuevas tarifas a partir del " + DESDE_TXT, X0, y); y += 8;
     parrafo("Estimados clientes:");
-    parrafo("Les informamos de que a partir del " + DESDE_TXT + " se aplicarán las nuevas tarifas de nuestros servicios. A continuación les detallamos la tarifa que corresponde a su tienda.");
+    parrafo("Les informamos de que a partir del " + DESDE_TXT + " se aplicarán las nuevas tarifas de nuestros servicios. A continuación les detallamos " + (tids.length > 1 ? "las tarifas que corresponden" : "la tarifa que corresponde") + " a su tienda.");
     parrafo("Los montajes realizados hasta el 31 de diciembre de 2026 se facturarán con la tarifa actual. Todos los precios son sin IVA.");
     parrafo("Muchas gracias por su confianza. Para cualquier duda, pueden llamarnos al 613 037 899.");
     y += 3;
   }
+  const yaSalio = new Set();   // los servicios comunes (urgencias, reserva…) salen una sola vez, en la primera tarifa
+  tids.forEach((tid, nt) => {
+  if (nt) { pdf.addPage(); cab(); }   // cada tarifa empieza en su página
+  const lineas = lineasPdf(tid).filter(l => !yaSalio.has(l.c.codigo)), t = TODAS_TARIFAS.find(x => x.id === tid) || {};
+  lineas.forEach(l => yaSalio.add(l.c.codigo));
   salto(20);
   pdf.setFont("helvetica", "bold"); pdf.setFontSize(tienda ? 13 : 16); pdf.setTextColor(...AZUL); pdf.text(tituloTarifa(tid), X0, y); pdf.setTextColor(0); y += 5;
   pdf.setFont("helvetica", "normal"); pdf.setFontSize(9); pdf.setTextColor(90); pdf.text("Precios sin IVA. En vigor desde el " + DESDE_TXT + ".", X0, y); pdf.setTextColor(0); y += 6;
   if (!lineas.length) parrafo(t.archivo ? "Su tarifa va en un documento aparte." : "Les enviaremos el detalle de su tarifa en breve.");
   let secc = null;
   lineas.forEach((l, i) => {
-    const ds = pdf.setFont("helvetica", "normal").setFontSize(10).splitTextToSize(l.desc, X1 - X0 - 58), h = ds.length * 4.4 + 2.6;
+    const ps = pdf.setFont("helvetica", "bold").setFontSize(10).splitTextToSize(l.precio, 70), anchoP = Math.max(...ps.map(x => pdf.getTextWidth(x)));   // un precio largo va en varias líneas, sin pisar la descripción
+    const ds = pdf.setFont("helvetica", "normal").setFontSize(10).splitTextToSize(l.desc, X1 - X0 - Math.max(58, anchoP + 6)), h = Math.max(ds.length, ps.length) * 4.4 + 2.6;
     if (l.seccion !== secc) { salto(10 + h); secc = l.seccion; y += 2; pdf.setFillColor(...AZUL); pdf.rect(X0 - 2, y - 4.6, X1 - X0 + 4, 7, "F"); pdf.setTextColor(255); pdf.setFont("helvetica", "bold"); pdf.setFontSize(10.5); pdf.text(secc.toUpperCase(), X0, y); pdf.setTextColor(0); y += 7; }
     salto(h);
     pdf.setFont("helvetica", "normal"); pdf.setFontSize(10); pdf.text(ds, X0, y);
-    pdf.setFont("helvetica", "bold"); pdf.text(l.precio, X1, y, { align: "right" });
+    pdf.setFont("helvetica", "bold"); pdf.text(ps, X1, y, { align: "right" });
     pdf.setDrawColor(225); pdf.line(X0 - 2, y + h - 3.4, X1 + 2, y + h - 3.4); y += h;
   });
   // condiciones de las tarifas de mueble (las del PDF de siempre), si no es una tarifa reducida (p. ej. solo almacén)
@@ -538,21 +556,22 @@ async function hacerPdf(tid, tienda) {
       "Todos nuestros servicios se hacen con equipos de 2 o más montadores.",
       "Para cocinas especiales o proyectos grandes, pídannos un presupuesto."].forEach(n => parrafo("• " + n, 9.5, 60));
   }
+  });
   const n = pdf.getNumberOfPages();
   for (let i = 1; i <= n; i++) { pdf.setPage(i); pdf.setFont("helvetica", "normal"); pdf.setFontSize(8); pdf.setTextColor(140); pdf.text("ALMMA almacén y montaje · Tel. 613 037 899 · Página " + i + " de " + n, W / 2, 290, { align: "center" }); pdf.setTextColor(0); }
   return pdf;
 }
 const nombreArchivo = (txt) => (txt).normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/[^\w\-]+/g, "_").replace(/_+/g, "_").replace(/^_|_$/g, "") + ".pdf";
-const filaDe = id => filasEnvio().find(r => r.t.id === id) || (() => { const t = ENV.tiendas.find(x => x.id === id); return t ? { t, tarifa: (ASIG.find(a => a.tienda_id === id) || {}).tarifa_id || CFG?.tarifa_defecto, ems: emailsDe(t.email) } : null; })();
-async function pdfTienda(id) { const r = filaDe(id); if (!r || !r.tarifa) throw new Error("Esta tienda no tiene tarifa."); return { pdf: await hacerPdf(r.tarifa, r.t), nombre: nombreArchivo("Tarifas ALMMA " + CAMPANYA + " " + (r.t.nombre_comercial || r.t.nombre)), r }; }
+const filaDe = id => filasEnvio().find(r => r.t.id === id) || (() => { const t = ENV.tiendas.find(x => x.id === id); const ts = asignadas().get(id) || [CFG?.tarifa_defecto].filter(Boolean); return t ? { t, tarifa: ts[0], tarifas: ts, faltan: [], ems: emailsDe(t.email) } : null; })();
+async function pdfTienda(id) { const r = filaDe(id); if (!r || !r.tarifa) throw new Error("Esta tienda no tiene tarifa."); return { pdf: await hacerPdf(r.tarifas, r.t), nombre: nombreArchivo("Tarifas ALMMA " + CAMPANYA + " " + (r.t.nombre_comercial || r.t.nombre)), r }; }
 async function verPdfTienda(id) { const v = window.open("", "_blank"); try { const { pdf } = await pdfTienda(id); v.location.href = URL.createObjectURL(pdf.output("blob")); } catch (e) { v.close(); alert("No se pudo hacer el PDF: " + e.message); } }
 async function bajarPdfTienda(id) { try { const { pdf, nombre } = await pdfTienda(id); pdf.save(nombre); } catch (e) { alert("No se pudo hacer el PDF: " + e.message); } }
 
 /* --- enviar --- */
 function asuntoEmail() { return "Nuevas tarifas ALMMA desde el " + DESDE_TXT.replace("1 de enero de 2027", "01-01-2027"); }
-function cuerpoEmail(url) {
+function cuerpoEmail(url, varias) {
   return "Buenos días:\n\nLes informamos de que a partir del " + DESDE_TXT + " se aplicarán las nuevas tarifas de ALMMA almacén y montaje.\n\n" +
-    "Pueden ver y descargar la tarifa que corresponde a su tienda en este enlace (válido durante 30 días):\n" + url + "\n\n" +
+    "Pueden ver y descargar " + (varias ? "las tarifas que corresponden" : "la tarifa que corresponde") + " a su tienda en este enlace (válido durante 30 días):\n" + url + "\n\n" +
     "Los montajes realizados hasta el 31 de diciembre de 2026 se facturarán con la tarifa actual.\n\n" +
     "Para cualquier duda, pueden llamarnos al 613 037 899.\n\nMuchas gracias por su confianza.\nUn saludo,\nALMMA almacén y montaje";
 }
@@ -567,8 +586,8 @@ async function prepararEnvio(id) {
   if (sg.error) throw sg.error;
   return { ems, ruta, url: sg.data.signedUrl, r };
 }
-async function apuntarEnvio(id, canal, destino, ruta, tarifa) {
-  const fila = { tienda_id: id, tarifa_id: tarifa || null, campanya: CAMPANYA, canal, destino: destino || null, archivo: ruta || null };
+async function apuntarEnvio(id, canal, destino, ruta, tarifas) {
+  const fila = { tienda_id: id, tarifa_id: tarifas[0] || null, notas: "tarifas:" + tarifas.join(","), campanya: CAMPANYA, canal, destino: destino || null, archivo: ruta || null };
   const { data, error } = await client.from("tarifas_envios").insert(fila).select("id, enviado_at").single();
   if (error) { alert("Se ha abierto el correo, pero no se ha podido apuntar el envío: " + error.message + (HAY164 ? "" : "\n(Falta el SQL 164.)")); return; }
   ENV.envios.unshift({ ...fila, ...data }); envMarcadas.delete(id);
@@ -587,8 +606,8 @@ async function enviarTienda(id, enCola) {
   try {
     $("env_est").textContent = "Preparando el PDF…";
     const { ems, ruta, url, r } = await prepararEnvio(id);
-    location.href = "mailto:" + ems.join(",") + "?subject=" + encodeURIComponent(asuntoEmail()) + "&body=" + encodeURIComponent(cuerpoEmail(url));
-    await apuntarEnvio(id, "email", ems.join(", "), ruta, r.tarifa);
+    location.href = "mailto:" + ems.join(",") + "?subject=" + encodeURIComponent(asuntoEmail()) + "&body=" + encodeURIComponent(cuerpoEmail(url, r.tarifas.length > 1));
+    await apuntarEnvio(id, "email", ems.join(", "), ruta, r.tarifas);
     if (!enCola) pintarEnvio();
     return true;
   } catch (e) { alert("No se pudo preparar el envío: " + (e.message || e)); pintarEnvio(); return false; }
@@ -597,7 +616,7 @@ async function apuntarEnviada(id) {
   const r = filaDe(id); if (!r) return;
   const como = prompt("¿Cómo se le ha enviado a " + (r.t.nombre_comercial || r.t.nombre) + "? (p. ej. «en mano», «por WhatsApp»)", "");
   if (como === null) return;
-  await apuntarEnvio(id, "otro", como.trim() || "por otro medio", null, r.tarifa); pintarEnvio();
+  await apuntarEnvio(id, "otro", como.trim() || "por otro medio", null, r.tarifas); pintarEnvio();
 }
 // cola: una tienda detrás de otra (como «Recordatorios de mañana» de Planificar)
 let colaEnv = null;
@@ -614,7 +633,7 @@ function pintarCola() {
   v.innerHTML = `<div style="background:#fff;border-radius:12px;padding:18px 20px;max-width:520px;width:92%;box-shadow:0 10px 30px rgba(0,0,0,.25)">
     <div style="background:#fef3c7;border:1px solid #fcd34d;border-radius:8px;padding:6px 10px;font-size:13px;margin-bottom:10px">✉️ Enviando: <b>${colaEnv.i + 1} de ${colaEnv.ids.length}</b>${colaEnv.hechas ? " · " + colaEnv.hechas + " abiertos" : ""}</div>
     <h3 style="margin:0 0 4px">${esc(r.t.nombre_comercial || r.t.nombre)}</h3>
-    <div class="peq">${esc(nombreTarifa(r.tarifa))} · ${esc((($("em_" + r.t.id) || {}).value) || r.ems.join(", "))}</div>
+    <div class="peq">${esc(nombresTarifas(r))} · ${esc((($("em_" + r.t.id) || {}).value) || r.ems.join(", "))}</div>
     <p class="peq" style="margin:10px 0">Se abre tu programa de correo con el email, el asunto y el texto escritos: pulsa Enviar allí y vuelve a esta pestaña para la siguiente.</p>
     <div style="display:flex;gap:8px;flex-wrap:wrap"><button onclick="siguienteCola(true)">✉️ Abrir el correo y pasar a la siguiente</button>
     <button class="secondary" onclick="siguienteCola(false)">Saltar ▸</button><button class="secondary" onclick="colaEnv.i = colaEnv.ids.length; pintarCola()">Parar</button></div></div>`;
@@ -640,7 +659,7 @@ async function descargarZip() {
 
 /* --- PDF de cada tarifa (el que se ve en «Ver el PDF») --- */
 function pintarPdfTarifas() {
-  const usadas = new Map(); filasEnvio().forEach(r => usadas.set(r.tarifa, (usadas.get(r.tarifa) || 0) + 1));
+  const usadas = new Map(); filasEnvio().forEach(r => r.tarifas.forEach(x => usadas.set(x, (usadas.get(x) || 0) + 1)));
   const lista = TARIFAS.slice().sort((a, b) => (usadas.get(b.id) || 0) - (usadas.get(a.id) || 0) || a.nombre.localeCompare(b.nombre));
   $("tabla_pdf_tarifas").innerHTML = '<table><tr><th>Tarifa</th><th class="num">Tiendas</th><th>PDF actual</th><th>Artículos en el PDF</th><th></th></tr>' + lista.map(t => {
     const ps = PRECIOS.filter(p => p.tarifa_id === t.id), ult = ps.map(p => p.modificado_at).filter(Boolean).sort().pop();

@@ -1547,21 +1547,35 @@ async function prepararTarifaLinea() {
   await cargarCfgTarifas();
   if (!usaTarifaNueva()) return null;
   const tiendaId = document.getElementById("ch_tienda").value;
-  let id = null;
-  if (tiendaId) { const { data } = await client.from("tarifas_asignadas").select("tarifa_id").eq("tienda_id", tiendaId).maybeSingle(); id = data?.tarifa_id || null; }
-  id = id || TARIFA_CFG.tarifa_defecto;
-  if (!id) return null;
-  if (!preciosTarifaCache[id]) {
-    const [t, p] = await Promise.all([
-      client.from("tarifas").select("nombre").eq("id", id).maybeSingle(),
-      client.from("tarifa_precios").select("codigo, importe, porcentaje, tarifa_conceptos ( descripcion, unidad, seccion, orden, activo )").eq("tarifa_id", id)]);
-    preciosTarifaCache[id] = { id, nombre: t.data?.nombre || "", precios: (p.data || []).filter(x => x.tarifa_conceptos && x.tarifa_conceptos.activo !== false)
-      .map(x => ({ codigo: x.codigo, importe: x.importe, porcentaje: x.porcentaje, descripcion: x.tarifa_conceptos.descripcion, unidad: x.tarifa_conceptos.unidad, seccion: x.tarifa_conceptos.seccion, orden: x.tarifa_conceptos.orden }))
-      .sort((a, b) => a.orden - b.orden) };
-  }
-  tarifaLinea = preciosTarifaCache[id];
+  // una tienda puede tener varias tarifas, una de cada tipo: muebles, descanso y cocinas (SQL 189)
+  let ids = [];
+  if (tiendaId) { const { data } = await client.from("tarifas_asignadas").select("tarifa_id").eq("tienda_id", tiendaId); ids = (data || []).map(x => x.tarifa_id); }
+  if (!ids.length && TARIFA_CFG.tarifa_defecto) ids = [TARIFA_CFG.tarifa_defecto];
+  if (!ids.length) return null;
+  const tarifas = await Promise.all(ids.map(async id => {
+    if (!preciosTarifaCache[id]) {
+      const [t, p] = await Promise.all([
+        client.from("tarifas").select("nombre, familia").eq("id", id).maybeSingle(),
+        client.from("tarifa_precios").select("codigo, importe, porcentaje, tarifa_conceptos ( descripcion, unidad, seccion, orden, activo, familia )").eq("tarifa_id", id)]);
+      const nombre = t.data?.nombre || "", familia = t.data?.familia || "";
+      preciosTarifaCache[id] = { id, nombre, familia, precios: (p.data || []).filter(x => x.tarifa_conceptos && x.tarifa_conceptos.activo !== false)
+        .map(x => ({ codigo: x.codigo, importe: x.importe, porcentaje: x.porcentaje, descripcion: x.tarifa_conceptos.descripcion, unidad: x.tarifa_conceptos.unidad, seccion: x.tarifa_conceptos.seccion, orden: x.tarifa_conceptos.orden, familia: x.tarifa_conceptos.familia, tarifa: nombre, deFamilia: familia }))
+        .sort((a, b) => a.orden - b.orden) };
+    }
+    return preciosTarifaCache[id];
+  }));
+  tarifas.sort((a, b) => ordenFamilia(a.familia) - ordenFamilia(b.familia));
+  if (tarifas.length === 1) { tarifaLinea = { ...tarifas[0], tarifas }; return tarifaLinea; }
+  // varias: cada artículo sale una vez, con el precio de la tarifa de su tipo (la misma regla que precio_tarifa_tienda en la base de datos)
+  const porCodigo = new Map();
+  tarifas.forEach(t => t.precios.forEach(p => { const ya = porCodigo.get(p.codigo); if (!ya || (p.deFamilia === p.familia && ya.deFamilia !== ya.familia)) porCodigo.set(p.codigo, p); }));
+  const precios = [...porCodigo.values()].map(p => ({ ...p, grupo: p.familia === "comun" ? "Generales" : NOM_FAMILIA[p.deFamilia] || "" }))
+    .sort((a, b) => (a.familia === "comun" ? 9 : ordenFamilia(a.deFamilia)) - (b.familia === "comun" ? 9 : ordenFamilia(b.deFamilia)) || a.orden - b.orden);
+  tarifaLinea = { id: tarifas[0].id, nombre: tarifas.map(t => t.nombre).join(" + "), tarifas, precios };
   return tarifaLinea;
 }
+const NOM_FAMILIA = { mueble: "Muebles", descanso: "Descanso", cocina: "Cocinas" };
+const ordenFamilia = f => ({ mueble: 1, descanso: 2, cocina: 3 })[f] || 4;
 function textoPrecioTarifa(p) {
   if (p.unidad === "% PVP") return Number(p.porcentaje).toLocaleString("es-ES") + " % del PVP";
   if (p.importe === null || p.importe === undefined) return "importe a escribir";
@@ -1572,7 +1586,8 @@ function pintarSugerenciasTarifa(texto) {
   const q = normBusq(texto || "");
   let secc = null, html = "";
   tarifaLinea.precios.filter(p => !q || normBusqDato(p.codigo + " " + p.descripcion).includes(q)).forEach(p => {
-    if (p.seccion !== secc) { secc = p.seccion; html += `<div style="padding:6px 10px;background:#f1f5f9;font-size:11px;font-weight:700;color:#475569;cursor:default;">${escMont(secc)}</div>`; }
+    const titulo = (p.grupo ? p.grupo.toUpperCase() + " · " : "") + p.seccion;
+    if (titulo !== secc) { secc = titulo; html += `<div style="padding:6px 10px;background:#f1f5f9;font-size:11px;font-weight:700;color:#475569;cursor:default;">${escMont(secc)}</div>`; }
     html += `<div data-art="${escMont(p.codigo)}" data-desc="${escMont(p.descripcion)}" data-tarifa="1">${escMont(p.codigo)} — ${escMont(p.descripcion)} — <b>${escMont(textoPrecioTarifa(p))}</b></div>`;
   });
   caja.innerHTML = html || `<div style="padding:8px 10px;color:#6b7280;font-size:12px;">Ningún artículo de la tarifa con ese texto. Si no está, elige «Otros conceptos (fuera de tarifa)».</div>`;
@@ -1588,8 +1603,8 @@ function bloquearPrecioTarifa(p) {
   if (!p) { nota.style.display = "none"; nota.innerHTML = ""; return; }
   const falta = p.importe === null || p.importe === undefined ? (p.unidad === "% PVP" ? " Escribe el PVP del mueble en «Importe»." : " Escribe el importe en «Importe».") : "";
   nota.innerHTML = PUEDE_TARIFAS
-    ? `💶 Precio de la ${escMont(tarifaLinea?.nombre || "tarifa")}: ${escMont(textoPrecioTarifa(p))}.${falta} Como administrador puedes cambiarlo.`
-    : `🔒 Precio de la ${escMont(tarifaLinea?.nombre || "tarifa")}: ${escMont(textoPrecioTarifa(p))}.${falta} Solo Arturo o José pueden cambiar el precio.`;
+    ? `💶 Precio de la ${escMont(p.tarifa || tarifaLinea?.nombre || "tarifa")}: ${escMont(textoPrecioTarifa(p))}.${falta} Como administrador puedes cambiarlo.`
+    : `🔒 Precio de la ${escMont(p.tarifa || tarifaLinea?.nombre || "tarifa")}: ${escMont(textoPrecioTarifa(p))}.${falta} Solo Arturo o José pueden cambiar el precio.`;
   nota.style.display = "block";
 }
 
@@ -1974,8 +1989,7 @@ async function abrirPanel(orden) {
    Con las tarifas nuevas (SQL 148) se ve su lista de precios (tarifas.html en modo visor). */
 async function verTarifa() {
   if (document.getElementById("ln_tipo").value === "4" && await prepararTarifaLinea()) {
-    document.getElementById("vt_titulo").textContent = "Tarifa: " + tarifaLinea.nombre;
-    document.getElementById("vt_frame").src = "tarifas.html?solo=1&ver=" + encodeURIComponent(tarifaLinea.id);
+    verTarifaDe(0);
     document.getElementById("visor_tarifa").style.display = "flex";
     return;
   }
@@ -1990,6 +2004,13 @@ async function verTarifa() {
   document.getElementById("vt_titulo").textContent = "Tarifa: " + t.nombre;
   document.getElementById("vt_frame").src = f.signedUrl;
   document.getElementById("visor_tarifa").style.display = "flex";
+}
+// con varias tarifas (muebles, descanso, cocinas), un botón arriba para cada una
+function verTarifaDe(i) {
+  const ts = tarifaLinea.tarifas;
+  document.getElementById("vt_titulo").innerHTML = ts.length === 1 ? "Tarifa: " + escMont(ts[0].nombre)
+    : "Tarifas: " + ts.map((t, j) => `<button class="${j === i ? "" : "secondary "}btn-mini" onclick="verTarifaDe(${j})">${escMont(t.nombre)}</button>`).join(" ");
+  document.getElementById("vt_frame").src = "tarifas.html?solo=1&ver=" + encodeURIComponent(ts[i].id);
 }
 function cerrarTarifa() {
   document.getElementById("visor_tarifa").style.display = "none";
