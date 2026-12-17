@@ -35,7 +35,7 @@ h1{font-size:20px;margin:18px 24px 4px;color:#1e3a8a;display:flex;align-items:ce
 .tarjeta.gris .n{color:#475569;}
 .tarjeta.amb .n{color:#b45309;}
 .tarjeta.cero{opacity:.5;} .tarjeta.cero:hover{opacity:1;}
-.tarjeta.clic{cursor:pointer;} .tarjeta.clic:hover{border-color:#93c5fd;}
+.tarjeta.clic{cursor:pointer;} .grupo.destello{background:#fde68a;border-radius:6px;padding:4px 8px;} .tarjeta.clic:hover{border-color:#93c5fd;}
 .barra{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin:0 24px 14px;}
 .barra label{font-size:13px;color:var(--muted);display:flex;gap:6px;align-items:center;}
 .barra:not(.mas) .extra{display:none;}
@@ -1018,8 +1018,8 @@ function pintar(){
     '<div class="tarjeta nar"><div class="n">' + vis.length + '</div><div class="t">sin agendar · ' + hm(vis.reduce((s, o) => s + (tiempoOrden(o).t || 0), 0)) + ' h de montaje conocido</div></div>' +
     (vis.some(o => urgentes[o.n]) ? '<div class="tarjeta clic t-urg" onclick="const b=document.getElementById(\'bloque_urg\'); if(b) b.scrollIntoView({behavior:\'smooth\',block:\'start\'})"><div class="n">⚡ ' + vis.filter(o => urgentes[o.n]).length + '</div><div class="t">urgentes sin agendar</div></div>' : "") +
     (vis.some(solo48) ? '<div class="tarjeta clic t-e48" onclick="const b=document.getElementById(\'bloque_48\'); if(b) b.scrollIntoView({behavior:\'smooth\',block:\'start\'})"><div class="n">🚚 ' + vis.filter(solo48).length + '</div><div class="t">entregas 24h–48h sin agendar</div></div>' : "") +
-    '<div class="tarjeta gris clic" onclick="cambiarVista(\'avisos\')"><div class="n">' + nP + '</div><div class="t">propuestas sin avisar al cliente</div></div>' +
-    '<div class="tarjeta amb clic" onclick="cambiarVista(\'avisos\')"><div class="n">' + nA + '</div><div class="t">avisadas, esperando respuesta</div></div>' +
+    '<div class="tarjeta gris clic" onclick="irGrupo(\'g_sinavisar\')"><div class="n">' + nP + '</div><div class="t">propuestas sin avisar al cliente</div></div>' +
+    '<div class="tarjeta amb clic" onclick="irGrupo(\'g_esperando\')"><div class="n">' + nA + '</div><div class="t">avisadas, esperando respuesta</div></div>' +
     (citasResp.length ? '<div class="tarjeta clic resp-nueva" onclick="abrirRespuestas()"><div class="n">💬 ' + nResp() + '</div><div class="t">respuesta' + (nResp() > 1 ? "s" : "") + ' nueva' + (nResp() > 1 ? "s" : "") + ' de clientes</div></div>' : "") +
     '<div class="tarjeta"><div class="n">' + proximas + '</div><div class="t">agendadas desde hoy (' + fdia(HOY) + ' en adelante)</div></div>' +
     '<div class="tarjeta amb"><div class="n">' + vis.filter(o => tiempoOrden(o).t == null).length + '</div><div class="t">sin tiempo de montaje completo</div></div>';
@@ -1910,13 +1910,13 @@ function avisos(){
   const rn = citasResp.filter(c => !fe || c.equipo_id === fe).sort((x, y) => (y.respuesta_at || y.nota_cliente_at || "").localeCompare(x.respuesta_at || x.nota_cliente_at || ""));
   return (rn.length ? '<div class="grupo">🔔 Respuestas nuevas de clientes (' + rn.length + ')</div><div class="muted" style="margin-bottom:4px">Lo que han contestado desde el enlace del WhatsApp. Si dicen «Sí», la cita ya está confirmada sola. Pulsa <b>👁 Visto</b> cuando lo hayas revisado. <button class="secondary peq" onclick="abrirRespuestas()">💬 Verlas todas en una ventana</button></div>' + rn.map(fila).join("") : "") +
     '<div class="muted" style="margin:6px 0">Citas que aún no ha confirmado el cliente, de la más próxima a la más lejana.</div>' +
-    '<div class="grupo">Sin avisar (' + p.length + ')</div>' +
+    '<div class="grupo" id="g_sinavisar">Sin avisar (' + p.length + ')</div>' +
     (p.length > 1 ? (() => { const n = p.filter(c => selAviso.has(c.id)).length, todas = n === p.length;
       return '<div class="fila-grupo"><button class="secondary peq" onclick="marcarAvisoTodas([' + p.map(c => "'" + c.id + "'").join(",") + '], ' + !todas + ')">' + (todas ? "☐ Desmarcar todas" : "☑ Marcar todas") + '</button>' +
         '<button class="ambar peq" ' + (n ? "" : "disabled") + ' onclick="avisarMarcadas([' + p.filter(c => selAviso.has(c.id)).map(c => "'" + c.id + "'").join(",") + '])">📲 Avisar las marcadas (' + n + ')</button>' +
         '<span class="muted">Marca varias (o filtra por equipo arriba y «Marcar todas») y se abren una detrás de otra.</span></div>'; })() : "") +
     (p.map(fila).join("") || '<div class="muted">Nada pendiente.</div>') +
-    '<div class="grupo">Esperando respuesta del cliente (' + a.length + ')</div>' + (a.map(fila).join("") || '<div class="muted">Nada pendiente.</div>');
+    '<div class="grupo" id="g_esperando">Esperando respuesta del cliente (' + a.length + ')</div>' + (a.map(fila).join("") || '<div class="muted">Nada pendiente.</div>');
 }
 /* ---------- 💬 RESPUESTAS DE CLIENTES, todas en una ventana (Arturo, 17-12-2026) ----------
    Una línea por cliente avisado o que ha contestado en los últimos RC_DIAS días: la cita, qué ha dicho y TODOS sus comentarios (los que escribió
@@ -2110,6 +2110,13 @@ function calendario(){
   return h + '</div><div class="muted" style="margin-top:6px">🎉 = festivo o puente. 🏖 = alguien del equipo de vacaciones, ausente o de baja. <span style="color:#b45309">●</span> = citas aún sin confirmar. <span class="etq-urg">⚡</span> = pedidos urgentes. Pulsa un día para verlo en la tabla.</div>';
 }
 async function cambiarVista(v){ vista = v; await cargarAgenda(); if (v === "rec") { pintar(); await cargarRecordatorios(); } pintar(); }
+// recuadros de arriba: abren «Avisar y confirmar» y bajan hasta su grupo (antes, con esa pestaña ya abierta, parecía que no hacían nada)
+async function irGrupo(id){
+  document.getElementById("f_eq").value = "";   // el número del recuadro cuenta todos los equipos
+  await cambiarVista("avisos");
+  const g = document.getElementById(id); if (!g) return;
+  g.scrollIntoView({ behavior: "smooth", block: "start" }); g.classList.add("destello"); setTimeout(() => g.classList.remove("destello"), 2500);
+}
 async function moverSemana(n){ lunes = n === 0 ? lunesDe(HOY) : suma(lunes, 7 * n); await cargarAgenda(); pintar(); }
 async function moverMes(m){ mes = m; await cargarAgenda(); pintar(); }
 async function irDia(f){ lunes = lunesDe(f); vista = "tabla"; await cargarAgenda(); const e = eqActivos()[0]; sel = { e: sel ? sel.e : (e ? e.id : null), f }; pintar(); }
