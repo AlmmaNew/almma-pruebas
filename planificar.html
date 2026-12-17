@@ -242,7 +242,7 @@ tr.fila.e48 > td:first-child{box-shadow:inset 4px 0 0 #3b82f6;}
 .rc-f.nueva{background:#faf5ff;box-shadow:inset 4px 0 0 #a855f7;}
 .rc-cab{font-size:11.5px;font-weight:700;color:var(--muted);text-transform:uppercase;padding:4px 8px;background:#f8fafc;}
 .rc-f>div{min-width:0;overflow-wrap:anywhere;} .rc-com{margin-bottom:4px;line-height:1.35;} .rc-pref{margin-top:3px;} .rc-sig{margin-top:3px;color:#1d4ed8;font-size:12px;font-weight:600;}
-.rc-f .bts{display:grid;grid-template-columns:1fr 1fr;gap:4px;} .rc-f .bts .verde,.rc-f .bts .ambar,.rc-f .bts span{grid-column:1/-1;} .rc-f .bts button,.rc-f .bts a{padding:4px 8px;font-size:12px;text-align:center;}
+.rc-f .bts{display:grid;grid-template-columns:1fr 1fr;gap:4px;} .rc-f .bts .ancho,.rc-f .bts .verde,.rc-f .bts .ambar,.rc-f .bts span{grid-column:1/-1;} .rc-f .bts button,.rc-f .bts a{padding:4px 8px;font-size:12px;text-align:center;}
 .rc-f>.rc-ap{grid-column:1/-1;} .rc-ap:empty{display:none;}
 .rc-form{background:#f8fafc;border:1px solid #cbd5e1;border-radius:8px;padding:9px 11px;} .rc-form textarea{width:100%;}
 @media(max-width:760px){.rc-cab{display:none;} .rc-f{grid-template-columns:1fr 1fr;} .rc-f>div:nth-child(1),.rc-f>div:nth-child(4),.rc-f>.bts{grid-column:1/-1;} }
@@ -1895,7 +1895,7 @@ async function verMapaRuta(e, f){
 /* ---------- derecha: avisar y confirmar ---------- */
 const fHoraCorta = ts => new Date(ts).toLocaleString("es-ES", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
 // Quiso anular o cambiar una cita ya confirmada desde el enlace (SQL 192): solo se registra, la cita sigue igual
-const txtIntento = c => c.intento_anular_at ? '<div class="resp no">🚫 Ha intentado anular o cambiar la cita' + (c.intentos_anular > 1 ? " (" + c.intentos_anular + " veces)" : "") + ' · ' + fHoraCorta(c.intento_anular_at) + '</div><div class="muted">La cita sigue en pie: llámale.</div>' : "";
+const txtIntento = c => c.intento_anular_at ? '<div class="resp no">🚫 Ha intentado anular o cambiar la cita' + (c.intentos_anular > 1 ? " (" + c.intentos_anular + " veces)" : "") + ' · ' + fHoraCorta(c.intento_anular_at) + '</div><div class="muted">' + (c.estado === "cancelada" ? "Cita anulada por la oficina." : "La cita sigue en pie: llámale.") + '</div>' : "";
 function txtRespuesta(c){   // lo que ha contestado el cliente desde cita.html (SQL 131)
   let h = txtIntento(c);
   if (c.respuesta_cliente === "si") h += '<div class="resp si">✅ El cliente ha dicho que sí' + (c.respuesta_at ? " el " + fHoraCorta(c.respuesta_at) : "") + '</div>';
@@ -2030,12 +2030,20 @@ function filaRc(f){
   if (viva && !montada) b.push('<button class="secondary" title="Lo que ha contestado por el chat de WhatsApp, por teléfono o en persona" onclick="apuntarRc(\'' + f.n + '\')">✍ Apuntar</button>');
   if (movil) b.push('<a class="boton-tel" target="_blank" rel="noopener" href="https://wa.me/' + movil + '" title="Abrir el chat de WhatsApp con el cliente">🟢 Chat</a>');
   if (f.nuevas.length) b.push('<button class="secondary" onclick="vistasRc(\'' + f.n + '\')">👁 Visto</button>');
+  // devolver a «Sin agendar» sin salir de la ventana: destacado si el cliente ha intentado anularla (Arturo, 17-12-2026)
+  if (viva && !montada) { const bt = t => '<button class="' + (c.intento_anular_at ? "rojo ancho" : "secondary") + '" title="Anular la cita: la orden pierde la fecha y vuelve a «Sin agendar»" onclick="devolverRc(\'' + f.n + '\')">' + t + '</button>';
+    c.intento_anular_at ? b.unshift(bt("↩ Devolver a Sin agendar")) : b.push(bt("↩ Sin agendar")); }
   return '<div class="rc-f' + (f.nuevas.length ? " nueva" : "") + '" data-n="' + f.n + '"><div>' + (f.nuevas.length ? "🔴 " : "") + '<b>' + esc(o.cli) + '</b><div class="muted"><a href="pedidos.html?anyo=' + o.anyo + '&orden=' + o.orden + '" target="_blank">' + f.n + '</a> · ' + esc(o.loc) + ' · ' + esc(nomTienda(o.tiendaId)) + '</div><div class="muted">📞 ' + esc(telMoviles(o)[0] || o.tel || o.tel2 || "sin teléfono") + '</div></div>' +
     '<div>' + citaRc(c) + '<div class="muted">' + esc(nomEq(c.equipo_id)) + '</div>' + (!viva ? '<div class="muted">esa cita ya se anuló</div>' : !f.resp && c.fecha < HOY ? '<div style="color:#b91c1c;font-size:12px">⚠ la fecha ya ha pasado</div>' : "") +
       (sig ? '<div class="rc-sig">➡ Nueva: ' + citaRc(sig) + (sig.estado === "propuesta" ? " (sin avisar)" : " (avisado)") + '</div>' : "") + '</div>' +
     '<div>' + r + '</div><div>' + (coms || '<span class="muted">—</span>') + '</div><div class="bts">' + b.join("") + '</div><div class="rc-ap" id="rc_ap_' + f.n.replace("/", "_") + '"></div></div>';
 }
 const filaDeRc = n => rcFilas.find(f => f.n === n);
+async function devolverRc(n){
+  const { c } = filaDeRc(n);
+  await quitar(c.anyo, c.orden, c.id, c.estado, c.intento_anular_at ? "El cliente quería anularla o cambiarla" : null);
+  if (document.getElementById("rc_lista")) await refrescarRc(); else await abrirRespuestas();   // si preguntó por la fecha, ocupó esta ventana: se vuelve a ella
+}
 function desdeRc(){ document.getElementById("ventana").classList.remove("ancha"); }
 async function vistasRc(n){
   const ids = n ? filaDeRc(n).nuevas : rcFilas.flatMap(f => f.nuevas);
@@ -2174,7 +2182,7 @@ async function guardarEdicion(anyo, orden){
   editando = null;
   await proponer(anyo, orden, e, f, h);
 }
-async function quitar(anyo, orden, citaId, estado){
+async function quitar(anyo, orden, citaId, estado, motivo){
   const o = buscarOrden(anyo, orden);
   if (!citaId) { if (confirm("La orden " + anyo + "/" + orden + " se agendó desde Órdenes o Rutas (no tiene cita aquí).\n\n¿Abrirla en Órdenes para quitarle la fecha?")) window.open("pedidos.html?anyo=" + anyo + "&orden=" + orden, "_blank"); return; }
   let quitarFecha = false;
@@ -2189,7 +2197,7 @@ async function quitar(anyo, orden, citaId, estado){
       : "¿Quitar la cita propuesta de " + anyo + "/" + orden + "? La orden vuelve a «Sin agendar».";
     if (!confirm(msg)) return;
   }
-  const p = { p_id: citaId, p_motivo: "Quitada desde Planificar montajes" }; if (quitarFecha) p.p_quitar_fecha = true;
+  const p = { p_id: citaId, p_motivo: motivo || "Quitada desde Planificar montajes" }; if (quitarFecha) p.p_quitar_fecha = true;
   const { error } = await client.rpc("cancelar_cita", p);
   if (error) { alert("No se ha podido quitar: " + error.message); return; }
   await yaNoSacada(anyo + "/" + orden);
