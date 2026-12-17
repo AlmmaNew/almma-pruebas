@@ -1070,7 +1070,7 @@ function pintarLista(vis){
     }
     h += '<div class="zona ' + (cerrada(z) ? "cerrada" : "") + '"><div class="zona-cab" onclick="plegar(this)" data-z="' + esc(z) + '"><b>' + esc(z) + '</b><span class="dato">' + ords.length + ' órdenes</span><span class="dato">⏱ ' + hm(mz) + ' h</span><span class="muted" style="margin-left:auto">' + (cerrada(z) ? "▸ abrir" : "▾ plegar") + '</span></div><div class="zona-cuerpo">' + cuerpo + '</div></div>';
   }
-  document.getElementById("lista").innerHTML = h || (document.getElementById("ver_sacadas").checked
+  document.getElementById("lista").innerHTML = (avisoSacadas() + h) || (document.getElementById("ver_sacadas").checked
     ? '<div class="ya-cita">No hay órdenes sacadas de la lista con estos filtros (mira también «Recibidas: todas»).</div>'
     : '<div class="ya-cita">No hay órdenes pendientes de agendar con estos filtros. 🎉</div>');
 }
@@ -1141,6 +1141,19 @@ async function devolver(lista){
   await cargarSacadas(); pintar();
   toast(lista.length === 1 ? "Orden " + lista[0] + " devuelta a la lista." : lista.length + " órdenes devueltas a la lista.");
 }
+// Una orden con cita (o a la que se le anula) se va a montar: deja de estar «sacada», si no quedaba escondida al volver a «Sin agendar» (Arturo, 17-12-2026)
+async function yaNoSacada(n){
+  if (!sacadas[n]) return;
+  const [a, o] = n.split("/"), { error } = await client.from("planificar_sacadas").delete().eq("anyo", +a).eq("orden", +o);
+  if (error) alert("La orden " + n + " sigue en «sacadas de la lista»: " + error.message + "\n\nDevuélvela con «Más filtros» → «Ver las sacadas de la lista»."); else delete sacadas[n];
+}
+// al buscar, si lo que se busca está sacado de la lista, se dice (con su botón para devolverlo)
+function avisoSacadas(){
+  if (!filtro || document.getElementById("ver_sacadas").checked) return "";
+  const l = pend.filter(o => sacadas[o.n] && normBusq(o.n + " " + o.cli + " " + o.loc + " " + nomTienda(o.tiendaId) + " " + o.dir).includes(filtro));
+  return l.slice(0, 5).map(o => '<div class="ya-cita">🚫 <b>' + o.n + '</b> · ' + esc(o.cli) + ' está <b>sacada de la lista</b>' + (sacadas[o.n].motivo ? ' («' + esc(sacadas[o.n].motivo) + '»)' : "") + ': por eso no sale. <button class="secondary peq" onclick="devolver([\'' + o.n + '\'])">↩ Devolver a la lista</button></div>').join("") +
+    (l.length > 5 ? '<div class="muted">Y ' + (l.length - 5) + ' más: mira «Más filtros» → «Ver las sacadas de la lista».</div>' : "");
+}
 /* ---------- ⚡ urgentes (SQL 135): no toca la orden, solo la pone arriba del todo ---------- */
 async function pasarUrgentes(lista){
   if (!lista.length) return;
@@ -1210,7 +1223,7 @@ function abrirUrgenteDia(nOrd, cita = null){
     (x.n ? 'Ya tiene ' + x.n + ' montaje' + (x.n > 1 ? "s" : "") + (x.zona ? " en la misma zona" : x.cerca != null ? ", el más cercano a " + x.cerca + " km" : "") : "Día libre: sale de la nave") +
     ' · añade ' + hm(x.extra) + ' h (montaje + viaje) · le quedan ' + hm(x.libre) + ' h libres</div>';
   abrirVentana('<h3>' + (cita ? '📅 Proponer otro día · ' + esc(o.n) : '⚡ Orden urgente ' + esc(o.n) + ': ¿cuándo la montamos?') + '</h3>' +
-    (cita ? '<div class="resp no" style="margin:4px 0 6px">No le va bien el ' + fdia(cita.fecha) + (cita.respuesta_preferencia ? '. Prefiere: <b>' + esc(cita.respuesta_preferencia) + '</b>' : "") + (cita.respuesta_comentario ? ' · «' + esc(cita.respuesta_comentario) + '»' : "") + '</div>' +
+    (cita ? '<div class="resp no" style="margin:4px 0 6px">' + (cita.estado === "cancelada" ? "Se anuló la cita del " : "No le va bien el ") + fdia(cita.fecha) + (cita.respuesta_preferencia ? '. Prefiere: <b>' + esc(cita.respuesta_preferencia) + '</b>' : "") + (cita.respuesta_comentario ? ' · «' + esc(cita.respuesta_comentario) + '»' : "") + '</div>' +
       (sinPref ? '<div style="color:#b91c1c;font-weight:600;font-size:13px">⚠ No hay sitio en los días que pide. Estos son los primeros huecos que hay.</div>' : "") : "") +
     '<div class="muted">' + esc(o.cli) + ' · ' + esc(o.loc || "sin población") + ' (' + esc(zonaDe(o)) + ') · ' + esc(nomTienda(o.tiendaId)) + ' · ⏱ ' + hm(t) + ' h' + (T.t == null ? " (sin tiempo completo: se cuenta 1 h)" : "") + '</div>' +
     (pri ? '<div class="urg-pri" onclick="elegirHuecoUrg(0)"><div class="tt">📅 Primer día posible</div>' + opTxt(pri) + '</div>' +
@@ -2006,6 +2019,7 @@ function filaRc(f){
     f.com.map(x => '<div class="rc-com">' + (x.antes ? '<span class="muted">Antes dijo:</span> ' + esc(x.t) : '💬 «' + esc(x.t) + '»') + cuando(x.at) + (x.ofi ? ' <span class="muted">· ✍ apuntado por la oficina</span>' : "") + '</div>').join("");
   const b = [];
   if (f.resp === "no" && !sig && !montada) b.push('<button class="verde" onclick="otroDiaRc(\'' + f.n + '\')">📅 Proponer otro día</button>');
+  if (!viva && f.resp !== "no" && !sig && !montada && pend.some(x => x.n === f.n)) b.push('<button class="verde" title="Esa cita se anuló y la orden no tiene otra" onclick="otroDiaRc(\'' + f.n + '\')">📅 Agendar otra vez</button>');
   if (sig && sig.estado === "propuesta") b.push('<button class="ambar" onclick="desdeRc();abrirAviso(\'' + sig.id + '\')">📲 Avisar del nuevo día</button>');
   if (f.resp === "si" && c.estado === "confirmada" && !montada && c.fecha >= HOY) b.push(f.enviada ? '<span class="muted" style="color:#166534">✔ Confirmación enviada</span>' : '<button class="verde" onclick="confirmacionRc(\'' + f.n + '\')">📲 Enviar confirmación</button>');
   if (c.estado === "avisada" && !f.resp) b.push('<button class="secondary" onclick="desdeRc();abrirAviso(\'' + c.id + '\')">📲 Reenviar</button>');
@@ -2142,6 +2156,7 @@ async function proponer(anyo, orden, e, f, h){
   const { error } = await client.rpc("proponer_cita", { p_anyo: anyo, p_orden: orden, p_fecha: f, p_hora: h, p_equipo: e });
   if (error) { alert("No se ha podido proponer la cita: " + error.message); return; }
   sel = { e, f }; lunes = lunesDe(f); if (vista === "cal") vista = "tabla";
+  await yaNoSacada(o.n);
   await recargarCitas();
   toast(o.n + " propuesta para el " + fdia(f) + " a las " + h + " h. Falta avisar al cliente (📲 Avisar).");
   return true;
@@ -2173,6 +2188,7 @@ async function quitar(anyo, orden, citaId, estado){
   const p = { p_id: citaId, p_motivo: "Quitada desde Planificar montajes" }; if (quitarFecha) p.p_quitar_fecha = true;
   const { error } = await client.rpc("cancelar_cita", p);
   if (error) { alert("No se ha podido quitar: " + error.message); return; }
+  await yaNoSacada(anyo + "/" + orden);
   if (estado === "confirmada" || quitarFecha) await cargarTodo(); else await recargarCitas();
   if (o && o.fprev && !quitarFecha && estado !== "confirmada") { toast(o.n + ": propuesta quitada. Sigue con su fecha del " + fdia(o.fprev) + "."); return; }
   toast((o ? o.n : anyo + "/" + orden) + " vuelve a «Sin agendar».");
@@ -2199,6 +2215,7 @@ async function rechazar(id){
   const p = { p_id: id, p_motivo: motivo || "Al cliente no le va bien" }; if (quitarFecha) p.p_quitar_fecha = true;
   const { error } = await client.rpc("cancelar_cita", p);
   if (error) { alert("No se ha podido anular: " + error.message); return; }
+  await yaNoSacada(c.anyo + "/" + c.orden);
   if (quitarFecha) await cargarTodo(); else await recargarCitas();
   toast(o && o.fprev && !quitarFecha ? c.anyo + "/" + c.orden + ": cita nueva anulada. Sigue con su fecha del " + fdia(o.fprev) + "." : c.anyo + "/" + c.orden + " vuelve a «Sin agendar».");
 }
