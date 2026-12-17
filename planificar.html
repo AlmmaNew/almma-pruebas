@@ -288,6 +288,7 @@ button.urg{background:#f59e0b;color:#fff;}
 .rec-aviso{background:#fee2e2;border:1px solid #fca5a5;color:#991b1b;border-radius:8px;padding:6px 10px;margin:0 0 8px;font-size:13.5px;}
 #b_rec.rec-tarde{background:#fee2e2;border-color:#f87171;color:#991b1b;}
 a.boton-tel{display:inline-block;padding:5px 10px;border:1px solid #cbd5e1;border-radius:6px;text-decoration:none;color:#0f172a;background:#fff;font-size:13px;}
+.cola-preg{background:#ecfdf5;border:2px solid #16a34a;border-radius:10px;padding:10px 12px;margin:8px 0;} .cola-preg .tt{font-size:15.5px;margin-bottom:4px;}
 .cola-aviso{background:#fef3c7;border:1px solid #fcd34d;color:#78350f;border-radius:8px;padding:6px 10px;margin:0 90px 8px 0;font-size:13.5px;}
 .tarjeta.resp-nueva{border-color:#a855f7;background:#faf5ff;} .tarjeta.resp-nueva .n{color:#7e22ce;}
 .aviso-f .cuando{font-weight:700;color:#1e3a8a;font-size:12px;}
@@ -2346,8 +2347,8 @@ async function guardarTel(){
   toast("📱 " + nuevo + " guardado en la orden " + o.n + ".");
 }
 async function abrirAviso(id){
-  const c = citasAbiertas.find(x => x.id === id); if (!c) return;
-  const o = buscarOrden(c.anyo, c.orden); if (!o) return;
+  const c = citasAbiertas.find(x => x.id === id), o = c && buscarOrden(c.anyo, c.orden);
+  if (!o) { if (colaAviso && colaAviso.ids[colaAviso.i] === id) siguienteAviso(); return; }   // en grupo: no se queda parada; sale al final como pendiente
   let token = null;
   if (hayRespuestas) {   // sin el SQL 131 el mensaje sigue como antes («responda a este mensaje»)
     const { data, error } = await client.rpc("token_cita", { p_id: id, p_franja: franjaDe(c) });
@@ -2357,7 +2358,7 @@ async function abrirAviso(id){
   const msg = mensajeAviso(o, c, token);
   const enCola = colaAviso && colaAviso.ids[colaAviso.i] === id;
   const botones = enCola
-    ? '<button class="verde' + btWa(o) + ' onclick="whatsYSiguiente(\'' + id + '\')">🟢 Abrir WhatsApp y pasar a la siguiente</button>' +
+    ? '<button class="verde' + btWa(o) + ' onclick="whatsEnCola(\'' + id + '\')">🟢 Abrir WhatsApp</button>' +
       '<button class="ambar" onclick="marcarAvisado(\'' + id + '\', true)">Marcar como avisado y siguiente</button>' +
       '<button class="secondary" onclick="siguienteAviso()">Saltar esta ▸</button><button class="secondary" onclick="cerrarVentana()">Parar</button>'
     : '<button class="verde' + btWa(o) + ' onclick="abrirWhatsApp()">🟢 Abrir WhatsApp</button>' +
@@ -2370,9 +2371,9 @@ async function abrirAviso(id){
       '<label class="muted">o desde las <input type="time" id="av_franja_h" class="pq" step="900" value="' + pad(Math.floor(franjaDe(c) / 60)) + ':00" onchange="ponerFranja(minHora(this.value))"></label></div>' +
     '<div class="aviso-2col"><textarea id="av_msg" oninput="document.getElementById(\'burbuja\').innerHTML=aWhats(this.value)">' + esc(msg) + '</textarea>' +
     '<div class="whats"><div class="whats-cab">🟢 ' + esc(o.cli) + '</div><div class="whats-fondo"><div class="burbuja" id="burbuja">' + aWhats(msg) + '</div></div></div></div>' +
-    '<div class="fila2">' + botones + '</div>' +
+    '<div id="bts_env"><div class="fila2">' + botones + '</div></div>' +
     '<div class="muted">' + (enCola
-      ? "«Abrir WhatsApp y pasar a la siguiente» abre WhatsApp con el mensaje de este cliente, la marca como avisada y aquí sale ya la siguiente. En WhatsApp solo hay que pulsar Enviar y volver a esta pestaña. WhatsApp no deja mandar varios mensajes de golpe: hay que enviarlos de uno en uno."
+      ? "«Abrir WhatsApp» abre WhatsApp con el mensaje de este cliente: pulsa Enviar allí, vuelve a esta pestaña y confirma «✅ Sí, enviado». Hasta entonces no se da por avisada ni se pasa a la siguiente. WhatsApp no deja mandar varios mensajes de golpe: hay que enviarlos de uno en uno."
       : "«Abrir WhatsApp» abre WhatsApp (o WhatsApp Web) con el número y el mensaje escritos: solo hay que pulsar Enviar. Después, «Marcar como avisado»: queda anotado en la pestaña «Llamadas» de la orden con el texto enviado.") + '</div>');
 }
 /* ---------- WhatsApp de CONFIRMACIÓN (Arturo, 26-11-2026) ----------
@@ -2416,19 +2417,45 @@ async function enviarConfirmacion(abrir){
   toast("📲 Confirmación enviada a " + c.anyo + "/" + c.orden + " y anotada en Llamadas.");
   if (volver) abrirRespuestas();   // se abrió desde 💬 Respuestas de clientes: vuelve allí
 }
-function abrirWhatsApp(){ guardarFranja(); window.open("https://wa.me/" + document.getElementById("av_tel").value + "?text=" + encodeURIComponent(document.getElementById("av_msg").value), "_blank"); apuntarTelUsado(telAbierto.o, "av_tel", true); }
+function abrirWhatsApp(){
+  guardarFranja();
+  const w = abrirWa("av_tel", "av_msg"); apuntarTelUsado(telAbierto.o, "av_tel", true); return w;
+}
+// Abre WhatsApp con el número y el texto de la ventana. Si el navegador lo bloquea, lo dice (antes parecía enviado).
+function abrirWa(idTel, idMsg){
+  const w = window.open("https://wa.me/" + document.getElementById(idTel).value + "?text=" + encodeURIComponent(document.getElementById(idMsg).value), "_blank");
+  if (!w) alert("El navegador no ha dejado abrir WhatsApp. Permite las ventanas emergentes de esta web (icono a la derecha de la dirección) y vuelve a pulsar.");
+  return w;
+}
+/* La web no puede saber si en WhatsApp se ha pulsado Enviar: se pregunta SIEMPRE antes de darlo por enviado y pasar al siguiente (Arturo, 17-12-2026) */
+function preguntarEnviado(cli, si, otra, no, hay){
+  document.getElementById("bts_env").innerHTML = '<div class="cola-preg"><div class="tt">¿Has pulsado <b>Enviar</b> en WhatsApp para <b>' + esc(cli) + '</b>?</div><div class="fila2">' +
+    '<button class="verde" onclick="' + si + '">✅ Sí, enviado' + (hay ? " · siguiente" : "") + '</button><button class="secondary" onclick="' + otra + '">🔁 Abrir WhatsApp otra vez</button>' +
+    '<button class="rojo" onclick="' + no + '">✖ No se ha enviado' + (hay ? " · siguiente" : "") + '</button></div></div>';
+}
+// al terminar o parar: si falta alguno, se dice quién y se puede seguir con los que faltan
+function resumenEnvio(total, faltan, seguir){
+  abrirVentana('<h3>📲 Enviados ' + (total - faltan.length) + ' de ' + total + '</h3><div class="cola-aviso">⚠ ' + (faltan.length > 1 ? "Faltan <b>" + faltan.length + "</b> clientes" : "Falta <b>1</b> cliente") + ' por enviar:</div><ul>' +
+    faltan.map(o => '<li><b>' + esc(o.cli) + '</b> · ' + esc(o.n) + (telMovil(o) ? "" : ' <span style="color:#b91c1c">(sin móvil)</span>') + '</li>').join("") + '</ul>' +
+    '<div class="fila2"><button class="verde" onclick="' + seguir + '">📲 Enviar ' + (faltan.length > 1 ? "los " + faltan.length + " que faltan" : "el que falta") + '</button><button class="secondary" onclick="cerrarVentana()">Dejarlo para luego</button></div>');
+}
 /* ---------- avisar en grupo: las citas marcadas se abren una detrás de otra ---------- */
 const selAviso = new Set();
-let colaAviso = null;   // { ids, i, hechas }
+let colaAviso = null, colaOcupada = false;   // { ids, i, hechas }; ocupada = guardando (un doble clic no se salta a nadie)
+let faltanAviso = [];
 function marcarAviso(id, si){ si ? selAviso.add(id) : selAviso.delete(id); pintar(); }
 function marcarAvisoTodas(ids, si){ ids.forEach(id => si ? selAviso.add(id) : selAviso.delete(id)); pintar(); }
 function avisarMarcadas(ids){
   ids = ids.filter(id => citasAbiertas.some(c => c.id === id && c.estado === "propuesta"));
   if (!ids.length) return;
+  colaOcupada = false;
   colaAviso = { ids, i: 0, hechas: 0 };
   abrirAviso(ids[0]);
 }
-function whatsYSiguiente(id){ abrirWhatsApp(); marcarAvisado(id, true); }   // WhatsApp se abre ya (si no, el navegador lo bloquearía)
+function whatsEnCola(id){   // WhatsApp se abre ya (si no, el navegador lo bloquearía) y luego se pregunta si se ha enviado
+  if (!abrirWhatsApp()) return;
+  preguntarEnviado(telAbierto.o.cli, "marcarAvisado('" + id + "', true)", "whatsEnCola('" + id + "')", "siguienteAviso()", colaAviso && colaAviso.i + 1 < colaAviso.ids.length);
+}
 function siguienteAviso(){
   if (!colaAviso) return;
   colaAviso.i++;
@@ -2438,12 +2465,17 @@ function siguienteAviso(){
 async function terminarCola(){
   const q = colaAviso; colaAviso = null; if (!q) return;
   await recargarCitas();
-  toast("📲 Avisadas " + q.hechas + " de " + q.ids.length + " citas." + (q.hechas < q.ids.length ? " Las que no, siguen en «Sin avisar»." : ""));
+  faltanAviso = q.ids.filter(id => citasAbiertas.some(c => c.id === id && c.estado === "propuesta"));
+  const os = faltanAviso.map(id => { const c = citasAbiertas.find(x => x.id === id); return buscarOrden(c.anyo, c.orden); }).filter(Boolean);
+  if (os.length) resumenEnvio(q.ids.length, os, "avisarMarcadas(faltanAviso)");
+  else toast("✅ Avisados todos: " + q.hechas + " de " + q.ids.length + ".");
 }
 async function marcarAvisado(id, enCola){
+  if (colaOcupada || (enCola && colaAviso && colaAviso.ids[colaAviso.i] !== id)) return;
   const texto = document.getElementById("av_msg").value;
-  await guardarFranja();
-  const { error } = await client.rpc("marcar_cita_avisada", { p_id: id, p_texto: texto });
+  colaOcupada = true; let error;
+  try { await guardarFranja(); ({ error } = await client.rpc("marcar_cita_avisada", { p_id: id, p_texto: texto })); }
+  catch (e) { error = e; } finally { colaOcupada = false; }
   if (error) { alert("No se ha podido marcar: " + error.message); return; }
   selAviso.delete(id);
   if (enCola && colaAviso) {
@@ -2539,10 +2571,10 @@ async function abrirRec(n){
     filaTel(o, "rc_tel", "Pon uno, o llámale.") + '<div class="muted">Puedes retocar el texto antes de enviarlo.</div>' +
     '<div class="aviso-2col"><textarea id="rc_msg" oninput="document.getElementById(\'burbuja\').innerHTML=aWhats(this.value)">' + esc(msg) + '</textarea>' +
     '<div class="whats"><div class="whats-cab">🟢 ' + esc(o.cli) + '</div><div class="whats-fondo"><div class="burbuja" id="burbuja">' + aWhats(msg) + '</div></div></div></div>' +
-    '<div class="fila2">' + '<button class="verde' + btWa(o) + ' onclick="enviarRec(true)">🟢 Abrir WhatsApp' + (enCola ? ' y pasar al siguiente' : '') + '</button>' +
+    '<div id="bts_env"><div class="fila2">' + '<button class="verde' + btWa(o) + ' onclick="enviarRec(true)">🟢 Abrir WhatsApp</button>' +
       '<button class="ambar" onclick="enviarRec(false)">Anotar como enviado' + (enCola ? ' y siguiente' : '') + '</button>' +
-      (enCola ? '<button class="secondary" onclick="siguienteRec()">Saltar ▸</button><button class="secondary" onclick="cerrarVentana()">Parar</button>' : '<button class="secondary" onclick="cerrarVentana()">Cancelar</button>') + '</div>' +
-    '<div class="muted">«Abrir WhatsApp» abre WhatsApp con el número y el mensaje escritos: solo hay que pulsar Enviar. Queda apuntado en la pestaña «Llamadas» de la orden.</div>');
+      (enCola ? '<button class="secondary" onclick="siguienteRec()">Saltar ▸</button><button class="secondary" onclick="cerrarVentana()">Parar</button>' : '<button class="secondary" onclick="cerrarVentana()">Cancelar</button>') + '</div></div>' +
+    '<div class="muted">«Abrir WhatsApp» abre WhatsApp con el número y el mensaje escritos: pulsa Enviar allí, vuelve aquí y confirma «✅ Sí, enviado». Entonces queda apuntado en la pestaña «Llamadas» de la orden.</div>');
 }
 async function apuntarRec(o, canal, texto){
   const { error } = await client.from("llamadas_orden").insert({ anyo: o.anyo, orden: o.orden, canal, creado_por: user.id,
@@ -2551,10 +2583,17 @@ async function apuntarRec(o, canal, texto){
   recEnv.set(o.n, { canal, fecha: new Date().toISOString() }); pintarAvisoRec(); return true;
 }
 async function enviarRec(abrir){
-  const o = recAbierto; if (!o) return;
+  const o = recAbierto; if (!o || colaOcupada) return;
   const texto = document.getElementById("rc_msg").value;
-  if (abrir) window.open("https://wa.me/" + document.getElementById("rc_tel").value + "?text=" + encodeURIComponent(texto), "_blank"), apuntarTelUsado(o, "rc_tel");   // antes de esperar (si no, el navegador lo bloquea)
-  if (!await apuntarRec(o, "whatsapp", texto)) return;
+  if (abrir) {   // se abre y se pregunta; solo se apunta con «✅ Sí, enviado»
+    if (!abrirWa("rc_tel", "rc_msg")) return;
+    apuntarTelUsado(o, "rc_tel");
+    preguntarEnviado(o.cli, "enviarRec(false)", "enviarRec(true)", colaRec ? "siguienteRec()" : "cerrarVentana()", colaRec && colaRec.i + 1 < colaRec.ns.length);
+    return;
+  }
+  colaOcupada = true; let ok = false;
+  try { ok = await apuntarRec(o, "whatsapp", texto); } finally { colaOcupada = false; }
+  if (!ok) return;
   if (colaRec) { colaRec.hechas++; siguienteRec(); return; }
   recAbierto = null; cerrarVentana(); pintar(); toast("🔔 Recordatorio de " + o.n + " apuntado en Llamadas.");
 }
@@ -2563,7 +2602,8 @@ async function anotarRec(n, canal){
   if (!confirm("¿Apuntar que a " + (o.cli || n) + " se le ha recordado la cita por teléfono?")) return;
   if (await apuntarRec(o, canal, "")) { pintar(); toast("📞 Apuntado en Llamadas de " + n + "."); }
 }
-function recordarTodos(ns){ if (!ns.length) return; colaRec = { ns, i: 0, hechas: 0 }; abrirRec(ns[0]); }
+let faltanRec = [];
+function recordarTodos(ns){ if (!ns.length) return; colaOcupada = false; colaRec = { ns, i: 0, hechas: 0 }; abrirRec(ns[0]); }
 function siguienteRec(){
   if (!colaRec) return;
   colaRec.i++;
@@ -2571,7 +2611,10 @@ function siguienteRec(){
 }
 function terminarColaRec(){
   const q = colaRec; colaRec = null; recAbierto = null; if (!q) return;
-  pintar(); toast("🔔 Enviados " + q.hechas + " de " + q.ns.length + " recordatorios." + (q.hechas < q.ns.length ? " Los demás siguen en «Sin recordar»." : ""));
+  pintar();
+  faltanRec = q.ns.filter(n => !recEnv.has(n));
+  if (faltanRec.length) resumenEnvio(q.ns.length, faltanRec.map(n => recOrd.find(x => x.n === n)).filter(Boolean), "recordarTodos(faltanRec)");
+  else toast("✅ Enviados todos los recordatorios: " + q.ns.length + " de " + q.ns.length + ".");
 }
 
 /* ---------- tiempo de montaje por artículo ---------- */
