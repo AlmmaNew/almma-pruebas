@@ -534,7 +534,7 @@ async function cargarTiempos(){
 }
 async function cargarGeo(){ const data = await todo(() => client.from("geo_lugares").select("*")); geo = Object.fromEntries(data.map(g => [g.clave, g])); }
 
-const ORD_SEL = "anyo, orden, nombre_cli, domicilio_cli, localidad_cli, telefono_cli, telefono2_cli, tienda_id, estado, con_incidencia, fecha_creacion, fecha_recepcion, fecha_prev_montaje, horamont, bultos, linorden(tipolinea, proveedor, descripcion, cantidad, recibido, recibido_at), ordenes_montadores(montador_id)";
+const ORD_SEL = "anyo, orden, nombre_cli, domicilio_cli, localidad_cli, telefono_cli, telefono2_cli, telefono_whatsapp, tienda_id, estado, con_incidencia, fecha_creacion, fecha_recepcion, fecha_prev_montaje, horamont, bultos, linorden(tipolinea, proveedor, descripcion, cantidad, recibido, recibido_at), ordenes_montadores(montador_id)";
 // mercancía de la orden toda recibida (o ninguna que recibir); las de incidencia copian sus líneas ya recibidas (SQL 130)
 const todoRecibido = r => (r.linorden || []).filter(l => l.tipolinea === 1).every(l => l.recibido_at || l.recibido === "S");
 function normOrden(r){
@@ -544,7 +544,7 @@ function normOrden(r){
   if (!rec.length && !lin.some(l => l.tipolinea === 1) && r.fecha_creacion) rec.push(String(r.fecha_creacion).slice(0,10));
   return {
     anyo: r.anyo, orden: r.orden, n: r.anyo + "/" + r.orden, cli: r.nombre_cli || "", dir: r.domicilio_cli || "", loc: (r.localidad_cli || "").trim(),
-    tel: r.telefono_cli || "", tel2: r.telefono2_cli || "", tiendaId: r.tienda_id, estado: r.estado, conInc: !!r.con_incidencia, bultos: r.bultos,
+    tel: r.telefono_cli || "", tel2: r.telefono2_cli || "", telW: r.telefono_whatsapp || "", tiendaId: r.tienda_id, estado: r.estado, conInc: !!r.con_incidencia, bultos: r.bultos,
     // incidencia: estado 'incidencia' o, desde el SQL 181, recepcionada con la marca de incidencia (sin montar)
     inc: r.estado === "incidencia" || (!!r.con_incidencia && ["recepcionado_total", "agendado"].includes(r.estado)),
     ultRec: rec.length ? rec[rec.length-1] : null,
@@ -1901,7 +1901,7 @@ function avisos(){
     const visto = c.respuesta_nueva ? '<button class="secondary" title="Quitar el aviso de respuesta nueva" onclick="marcarVista(\'' + c.id + '\')">👁 Visto</button>' : "";
     const casilla = c.estado === "propuesta" ? '<input type="checkbox" class="sel-aviso" title="Marcar para avisar en grupo" ' + (selAviso.has(c.id) ? "checked" : "") + ' onchange="marcarAviso(\'' + c.id + '\', this.checked)"> ' : "";
     return '<div class="aviso-f ' + c.estado + (c.respuesta_nueva ? " nueva" : "") + '"><div class="cuando">' + casilla + fdia(c.fecha) + '<br>' + esc(c.hora) + ' h<div class="muted">' + esc(corto(c.equipo_id)) + '</div></div>' +
-      '<div><a href="pedidos.html?anyo=' + o.anyo + '&orden=' + o.orden + '" target="_blank"><b>' + o.n + '</b></a> ' + etqUrg(o.n) + ' · ' + esc(o.cli) + ' <span class="muted">📞 ' + esc(o.tel || o.tel2 || "sin teléfono") + '</span><div class="muted">' + esc(o.loc) + ' · ' + esc(nomTienda(o.tiendaId)) + '</div>' +
+      '<div><a href="pedidos.html?anyo=' + o.anyo + '&orden=' + o.orden + '" target="_blank"><b>' + o.n + '</b></a> ' + etqUrg(o.n) + ' · ' + esc(o.cli) + ' <span class="muted">📞 ' + esc(telMoviles(o)[0] || o.tel || o.tel2 || "sin teléfono") + '</span><div class="muted">' + esc(o.loc) + ' · ' + esc(nomTienda(o.tiendaId)) + '</div>' +
       (c.estado === "avisada" && c.avisado_at ? '<div class="muted" style="color:#92400e">Avisado por WhatsApp el ' + fHoraCorta(c.avisado_at) + '</div>' : "") + txtRespuesta(c) + '</div>' +
       '<div class="bts">' + (c.estado === "confirmada" ? '<span class="est confirmada">Confirmada</span><button class="verde" title="WhatsApp al cliente confirmándole la cita" onclick="abrirConfirmacion(\'' + c.id + '\')">📲 Enviar confirmación</button>' : c.estado === "propuesta" ? '<button class="ambar" onclick="abrirAviso(\'' + c.id + '\')">📲 Avisar</button>' :
         '<button class="verde" onclick="confirmar(\'' + c.id + '\')">✅ Confirmar</button><button class="rojo" onclick="rechazar(\'' + c.id + '\')">✖ No le va bien</button><button class="secondary" onclick="abrirAviso(\'' + c.id + '\')">Reenviar</button>') + visto +
@@ -1993,7 +1993,7 @@ function pintarListaRc(){
 }
 const citaRc = c => fdia(c.fecha) + " · " + (c.franja_desde != null ? frH(c.franja_desde) + "–" + frH(c.franja_desde + FRANJA_MIN) : c.hora) + " h";
 function filaRc(f){
-  const { o, c, sig } = f, montada = ["completado", "terminado_incidencia"].includes(o.estado), movil = telWhats(o.tel) || telWhats(o.tel2), viva = c.estado !== "cancelada";
+  const { o, c, sig } = f, montada = ["completado", "terminado_incidencia"].includes(o.estado), movil = telMovil(o), viva = c.estado !== "cancelada";
   const cuando = t => t ? ' <span class="muted">' + fHoraCorta(t) + '</span>' : "";
   let r;
   if (f.resp === "si") r = '<div class="resp si">✅ Sí, le va bien</div>' + (c.respuesta_at ? cuando(c.respuesta_at) : '<div class="muted">confirmada por la oficina</div>');
@@ -2012,7 +2012,7 @@ function filaRc(f){
   if (viva && !montada) b.push('<button class="secondary" title="Lo que ha contestado por el chat de WhatsApp, por teléfono o en persona" onclick="apuntarRc(\'' + f.n + '\')">✍ Apuntar</button>');
   if (movil) b.push('<a class="boton-tel" target="_blank" rel="noopener" href="https://wa.me/' + movil + '" title="Abrir el chat de WhatsApp con el cliente">🟢 Chat</a>');
   if (f.nuevas.length) b.push('<button class="secondary" onclick="vistasRc(\'' + f.n + '\')">👁 Visto</button>');
-  return '<div class="rc-f' + (f.nuevas.length ? " nueva" : "") + '" data-n="' + f.n + '"><div>' + (f.nuevas.length ? "🔴 " : "") + '<b>' + esc(o.cli) + '</b><div class="muted"><a href="pedidos.html?anyo=' + o.anyo + '&orden=' + o.orden + '" target="_blank">' + f.n + '</a> · ' + esc(o.loc) + ' · ' + esc(nomTienda(o.tiendaId)) + '</div><div class="muted">📞 ' + esc(o.tel || o.tel2 || "sin teléfono") + '</div></div>' +
+  return '<div class="rc-f' + (f.nuevas.length ? " nueva" : "") + '" data-n="' + f.n + '"><div>' + (f.nuevas.length ? "🔴 " : "") + '<b>' + esc(o.cli) + '</b><div class="muted"><a href="pedidos.html?anyo=' + o.anyo + '&orden=' + o.orden + '" target="_blank">' + f.n + '</a> · ' + esc(o.loc) + ' · ' + esc(nomTienda(o.tiendaId)) + '</div><div class="muted">📞 ' + esc(telMoviles(o)[0] || o.tel || o.tel2 || "sin teléfono") + '</div></div>' +
     '<div>' + citaRc(c) + '<div class="muted">' + esc(nomEq(c.equipo_id)) + '</div>' + (!viva ? '<div class="muted">esa cita ya se anuló</div>' : !f.resp && c.fecha < HOY ? '<div style="color:#b91c1c;font-size:12px">⚠ la fecha ya ha pasado</div>' : "") +
       (sig ? '<div class="rc-sig">➡ Nueva: ' + citaRc(sig) + (sig.estado === "propuesta" ? " (sin avisar)" : " (avisado)") + '</div>' : "") + '</div>' +
     '<div>' + r + '</div><div>' + (coms || '<span class="muted">—</span>') + '</div><div class="bts">' + b.join("") + '</div><div class="rc-ap" id="rc_ap_' + f.n.replace("/", "_") + '"></div></div>';
@@ -2269,7 +2269,19 @@ function telWhats(t){ let d = String(t || "").replace(/\D/g, ""); if (d.startsWi
 /* ---------- teléfono al que se envía (Arturo, 17-12-2026): elegirlo, cambiarlo o poner uno nuevo, que se guarda en la ORDEN ----------
    Lo usan las tres ventanas de WhatsApp (avisar, confirmar, recordar). Cambia solo su trozo: no se pierde el texto retocado ni la franja. */
 let telAbierto = null;   // { o, id } de la ventana abierta; id = el <select> con los móviles
-const telMoviles = o => [o.tel, o.tel2].filter(t => telWhats(t));
+// El primero es al que se envió la cita (ordenes.telefono_whatsapp, SQL 191): confirmación, recordatorio y demás van a ese, salvo que se elija otro
+const telMoviles = o => { const l = [o.tel, o.tel2].filter(t => telWhats(t)), w = telWhats(o.telW); return w ? l.filter(t => telWhats(t) === w).concat(l.filter(t => telWhats(t) !== w)) : l; };
+const telMovil = o => telWhats(telMoviles(o)[0]);
+const mismaOrden = (o, f) => new Set([o, ...pend, ...agenda, ...recOrd, ...Object.values(ordenesCita), ...Object.values(rcOrd)]).forEach(x => { if (x.n === o.n) f(x); });   // la misma orden puede estar en varias listas
+// apunta a qué número se ha enviado. Al avisar, siempre; al confirmar o recordar, solo si aún no había ninguno
+async function apuntarTelUsado(o, idSel, siempre){
+  const s = document.getElementById(idSel); if (!o || !s || !s.value || telWhats(o.telW) === s.value) return;
+  if (!siempre && telMoviles(o).some(t => telWhats(t) === telWhats(o.telW))) return;
+  const t = s.options[s.selectedIndex].text;
+  mismaOrden(o, x => x.telW = t);
+  const { error } = await client.from("ordenes").update({ telefono_whatsapp: t }).eq("anyo", o.anyo).eq("orden", o.orden);
+  if (error) alert("El mensaje sigue adelante, pero no se ha podido recordar el número para los siguientes: " + error.message);
+}
 const btWa = o => telMoviles(o).length ? ' bt-wa"' : ' bt-wa" style="display:none"';   // el botón de WhatsApp solo sale si hay móvil
 function filaTel(o, id, sinMovil){ telAbierto = { o, id }; return '<div class="fila2" id="tel_fila">' + dentroTel(sinMovil) + '</div><div id="tel_form"></div>'; }
 function dentroTel(sinMovil, elegido){
@@ -2297,13 +2309,14 @@ async function guardarTel(){
   if (nuevo === antes) { abrirTelForm(); return; }
   if (!telWhats(nuevo) && !confirm("«" + nuevo + "» no es un móvil español, así que no se podrá usar para el WhatsApp.\n\n¿Guardarlo en la orden de todas formas?")) return;
   const bt = document.getElementById("tel_ok"); bt.disabled = true;
-  const { data, error } = await client.from("ordenes").update({ [dos ? "telefono2_cli" : "telefono_cli"]: nuevo }).eq("anyo", o.anyo).eq("orden", o.orden).select("orden");
+  const campos = { [dos ? "telefono2_cli" : "telefono_cli"]: nuevo };
+  if (telWhats(nuevo)) campos.telefono_whatsapp = nuevo;   // los mensajes van desde ahora al número nuevo
+  const { data, error } = await client.from("ordenes").update(campos).eq("anyo", o.anyo).eq("orden", o.orden).select("orden");
   if (error || !data || !data.length) { bt.disabled = false; alert("No se ha podido guardar el teléfono: " + (error ? error.message : "la orden no se ha encontrado.")); return; }
   const { error: e2 } = await client.from("llamadas_orden").insert({ anyo: o.anyo, orden: o.orden, creado_por: user.id,
     notas: "📱 Teléfono" + (dos ? " 2" : "") + " del cliente " + (antes ? "cambiado: " + antes + " → " + nuevo : "añadido: " + nuevo) + " (desde Planificar)" });
   if (e2) console.warn("llamadas_orden:", e2.message);
-  // la misma orden puede estar en varias listas de la pantalla
-  new Set([o, ...pend, ...agenda, ...recOrd, ...Object.values(ordenesCita), ...Object.values(rcOrd)]).forEach(x => { if (x.n === o.n) x[dos ? "tel2" : "tel"] = nuevo; });
+  mismaOrden(o, x => { x[dos ? "tel2" : "tel"] = nuevo; if (telWhats(nuevo)) x.telW = nuevo; });
   if (telAbierto === ctx && document.getElementById("tel_fila")) {   // sigue abierta la misma ventana
     document.getElementById("tel_form").innerHTML = "";
     document.getElementById("tel_fila").innerHTML = dentroTel("", nuevo);
@@ -2374,7 +2387,7 @@ function abrirConfirmacion(id, cita, orden){
 async function enviarConfirmacion(abrir){
   const c = confAbierta; if (!c) return;
   const texto = document.getElementById("cf_msg").value;
-  if (abrir) window.open("https://wa.me/" + document.getElementById("cf_tel").value + "?text=" + encodeURIComponent(texto), "_blank");   // antes de esperar a nada (si no, el navegador lo bloquea)
+  if (abrir) { window.open("https://wa.me/" + document.getElementById("cf_tel").value + "?text=" + encodeURIComponent(texto), "_blank"); apuntarTelUsado(telAbierto.o, "cf_tel"); }   // antes de esperar a nada (si no, el navegador lo bloquea)
   const { error } = await client.from("llamadas_orden").insert({ anyo: c.anyo, orden: c.orden, canal: "whatsapp", creado_por: user.id,
     notas: "📲 Cita CONFIRMADA al cliente por WhatsApp:\n" + texto });
   if (error) { alert("WhatsApp abierto, pero no se ha podido anotar en Llamadas: " + error.message); return; }
@@ -2383,7 +2396,7 @@ async function enviarConfirmacion(abrir){
   toast("📲 Confirmación enviada a " + c.anyo + "/" + c.orden + " y anotada en Llamadas.");
   if (volver) abrirRespuestas();   // se abrió desde 💬 Respuestas de clientes: vuelve allí
 }
-function abrirWhatsApp(){ guardarFranja(); window.open("https://wa.me/" + document.getElementById("av_tel").value + "?text=" + encodeURIComponent(document.getElementById("av_msg").value), "_blank"); }
+function abrirWhatsApp(){ guardarFranja(); window.open("https://wa.me/" + document.getElementById("av_tel").value + "?text=" + encodeURIComponent(document.getElementById("av_msg").value), "_blank"); apuntarTelUsado(telAbierto.o, "av_tel", true); }
 /* ---------- avisar en grupo: las citas marcadas se abren una detrás de otra ---------- */
 const selAviso = new Set();
 let colaAviso = null;   // { ids, i, hechas }
@@ -2473,15 +2486,15 @@ function recordatorios(){
   const lista = recOrd.filter(o => !fe || equipoDeOrden(o) === fe);
   const pend = lista.filter(o => !recEnv.has(o.n)), hechos = lista.filter(o => recEnv.has(o.n));
   const conMovil = pend.filter(o => telWhats(o.tel) || telWhats(o.tel2));
-  const fila = o => { const env = recEnv.get(o.n), movil = telWhats(o.tel) || telWhats(o.tel2), eq = equipoDeOrden(o);
+  const fila = o => { const env = recEnv.get(o.n), movil = telMovil(o), eq = equipoDeOrden(o);
     return '<div class="aviso-f ' + (env ? "recordado" : "propuesta") + '"><div class="cuando">' + esc(o.hora || "sin hora") + '<div class="muted">' + esc(eq ? corto(eq) : "sin equipo") + '</div></div>' +
       '<div><a href="pedidos.html?anyo=' + o.anyo + '&orden=' + o.orden + '" target="_blank"><b>' + o.n + '</b></a> ' + etqUrg(o.n) + ' · ' + esc(o.cli) +
-      ' <span class="muted">📞 ' + esc(o.tel || o.tel2 || "sin teléfono") + '</span><div class="muted">' + esc(o.loc) + ' · ' + esc(nomTienda(o.tiendaId)) + (o.cita ? "" : " · sin cita confirmada en Planificar") + '</div>' +
+      ' <span class="muted">📞 ' + esc(telMoviles(o)[0] || o.tel || o.tel2 || "sin teléfono") + '</span><div class="muted">' + esc(o.loc) + ' · ' + esc(nomTienda(o.tiendaId)) + (o.cita ? "" : " · sin cita confirmada en Planificar") + '</div>' +
       (env ? '<div class="muted" style="color:#166534">✔ Recordado ' + (env.canal === "whatsapp" ? "por WhatsApp" : env.canal === "llamada" ? "por teléfono" : "") + ' el ' + fHoraCorta(env.fecha) + '</div>' :
         movil ? "" : '<div class="muted" style="color:#b91c1c">Sin móvil: llámale y pulsa «Anotar llamada».</div>') + '</div>' +
       '<div class="bts">' + (env ? '<span class="est confirmada">Recordado</span><button class="secondary" onclick="abrirRec(\'' + o.n + '\')">Reenviar</button>' :
         (movil ? '<button class="verde" onclick="abrirRec(\'' + o.n + '\')">📲 Recordar</button>' : '<button class="secondary" onclick="abrirRec(\'' + o.n + '\')">➕ Poner un móvil</button>') +
-        ((o.tel || o.tel2) ? '<a class="boton-tel" href="tel:' + esc(String(o.tel || o.tel2).replace(/\s/g, "")) + '">📞 Llamar</a>' : '') +
+        ((o.tel || o.tel2) ? '<a class="boton-tel" href="tel:' + esc(String(telMoviles(o)[0] || o.tel || o.tel2).replace(/\s/g, "")) + '">📞 Llamar</a>' : '') +
         '<button class="secondary" onclick="anotarRec(\'' + o.n + '\', \'llamada\')">Anotar llamada</button>') + '</div></div>'; };
   const tarde = new Date().getHours() >= 17 && pend.length;
   return '<div class="rec-cab"><b>🔔 Recordatorios del ' + esc(flargo(recDia)) + '</b> <span class="muted">(' + (recDia === suma(HOY, 1) ? "mañana" : "siguiente día laborable") + ' · ' + lista.length + ' montaje' + (lista.length === 1 ? "" : "s") + ')</span>' +
@@ -2519,7 +2532,7 @@ async function apuntarRec(o, canal, texto){
 async function enviarRec(abrir){
   const o = recAbierto; if (!o) return;
   const texto = document.getElementById("rc_msg").value;
-  if (abrir) window.open("https://wa.me/" + document.getElementById("rc_tel").value + "?text=" + encodeURIComponent(texto), "_blank");   // antes de esperar (si no, el navegador lo bloquea)
+  if (abrir) window.open("https://wa.me/" + document.getElementById("rc_tel").value + "?text=" + encodeURIComponent(texto), "_blank"), apuntarTelUsado(o, "rc_tel");   // antes de esperar (si no, el navegador lo bloquea)
   if (!await apuntarRec(o, "whatsapp", texto)) return;
   if (colaRec) { colaRec.hechas++; siguienteRec(); return; }
   recAbierto = null; cerrarVentana(); pintar(); toast("🔔 Recordatorio de " + o.n + " apuntado en Llamadas.");

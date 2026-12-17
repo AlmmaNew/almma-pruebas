@@ -107,7 +107,7 @@ async function cargar() {
     const { data: ll, error } = await q; if (error) throw error;
     const claves = [...new Set((ll || []).map(l => l.anyo + "/" + l.orden))];
     const [ords, citas, tiendas] = await Promise.all([
-      porOrdenes("ordenes", "anyo, orden, nombre_cli, telefono_cli, telefono2_cli, localidad_cli, tienda_id, estado", claves),
+      porOrdenes("ordenes", "anyo, orden, nombre_cli, telefono_cli, telefono2_cli, telefono_whatsapp, localidad_cli, tienda_id, estado", claves),
       porOrdenes("citas_montaje", "id, anyo, orden, estado, fecha_hora, franja_desde, respuesta_cliente, respuesta_at, respuesta_preferencia, respuesta_comentario, nota_cliente, nota_cliente_at, respuesta_nueva, created_at", claves),
       client.from("tiendas").select("id, nombre, nombre_comercial").then(r => r.data || []),
     ]);
@@ -182,7 +182,7 @@ function tarjeta(x) {
 function detalle(x) {
   const o = x.o, c = x.c, k = x.anyo + "_" + x.orden;
   const tels = [o.telefono_cli, o.telefono2_cli].filter(Boolean);
-  const wa = tels.map(movil).find(Boolean);
+  const movs = tels.map(movil).filter(Boolean), wa = movs.includes(movil(o.telefono_whatsapp)) ? movil(o.telefono_whatsapp) : movs[0];   // el de la cita (SQL 191)
   let h = '<div class="acciones">' +
     '<a href="pedidos.html?anyo=' + x.anyo + '&orden=' + x.orden + '">📋 Abrir la orden</a>' +
     tels.map(t => '<a href="tel:' + esc(String(t).replace(/[^\d+]/g, "")) + '">📞 ' + esc(t) + '</a>').join("") +

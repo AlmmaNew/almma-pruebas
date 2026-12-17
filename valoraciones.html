@@ -84,6 +84,8 @@ const estrellas = n => "★".repeat(n) + "☆".repeat(5 - n);
 const f1 = x => (x || 0).toFixed(1).replace(".", ",");
 const capFrase = s => s ? s.charAt(0).toUpperCase() + s.slice(1).toLowerCase() : "";
 function telWhats(t){ let d = String(t || "").replace(/\D/g, ""); if (d.startsWith("0034")) d = d.slice(4); if (d.length === 11 && d.startsWith("34")) d = d.slice(2); return d.length === 9 && /^[67]/.test(d) ? "34" + d : null; }   // como en Planificar: solo móviles
+// el número al que se envió la cita (SQL 191), si sigue en la orden; si no, su primer móvil
+const telDe = o => { const l = [o.telefono_cli, o.telefono2_cli].map(telWhats).filter(Boolean), w = telWhats(o.telefono_whatsapp); return l.includes(w) ? w : l[0] || null; };
 async function todo(fabrica) {
   let out = [];
   for (let desde = 0; ; desde += 1000) {
@@ -119,7 +121,7 @@ async function cargarPedir() {
   const desde = new Date(HOY); desde.setDate(desde.getDate() - (+$("f_dias").value) + 1);
   const man = new Date(HOY); man.setDate(man.getDate() + 1);
   try {
-    const ords = await todo(() => client.from("ordenes").select("anyo, orden, nombre_cli, localidad_cli, telefono_cli, telefono2_cli, tienda_id, fecha_montaje, estado, con_incidencia, ordenes_montadores(montador_id)")
+    const ords = await todo(() => client.from("ordenes").select("anyo, orden, nombre_cli, localidad_cli, telefono_cli, telefono2_cli, telefono_whatsapp, tienda_id, fecha_montaje, estado, con_incidencia, ordenes_montadores(montador_id)")
       .gte("fecha_montaje", iso(desde)).lt("fecha_montaje", iso(man)).in("estado", ["completado", "terminado_incidencia"]).order("fecha_montaje", { ascending: false }).order("anyo").order("orden"));
     const reales = ords.filter(o => (o.ordenes_montadores || []).some(m => montadores.has(m.montador_id) && !montadores.get(m.montador_id).especial));   // fuera las recogidas
     const vals = new Map();
@@ -129,7 +131,7 @@ async function cargarPedir() {
       if (error) throw error;
       (data || []).forEach(v => vals.set(v.anyo + "/" + v.orden, v));
     }
-    pendientes = reales.map(o => ({ ...o, val: vals.get(o.anyo + "/" + o.orden) || null, tel: telWhats(o.telefono_cli) || telWhats(o.telefono2_cli) }));
+    pendientes = reales.map(o => ({ ...o, val: vals.get(o.anyo + "/" + o.orden) || null, tel: telDe(o) }));
     pintarPedir();
     $("estado").textContent = "";
   } catch (e) { console.error(e); $("estado").innerHTML = '<span style="color:#b91c1c">Error: ' + esc(e.message || e) + "</span>"; }
