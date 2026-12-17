@@ -17,7 +17,7 @@ button{background:var(--primary);color:#fff;border:none;padding:8px 16px;border-
 button.secondary{background:#dbeafe;color:#1e3a8a;border:1px solid #93c5fd;font-weight:600;}
 button.peq{padding:4px 10px;font-size:12px;}
 button.on{background:#2563eb;color:#fff;border-color:#2563eb;}
-button.verde{background:#16a34a;} button.rojo{background:#fff;color:#b91c1c;border:1px solid #fca5a5;}
+button.verde{background:#16a34a;} button.rojo{background:#fff;color:#b91c1c;border:1px solid #fca5a5;} button.rojo.lleno,.aviso-f button.rojo.lleno{background:#dc2626;color:#fff;border-color:#dc2626;}
 button.ambar{background:#f59e0b;}
 button:disabled{opacity:.45;cursor:default;}
 input,select,textarea{padding:7px 9px;border:1px solid var(--border);border-radius:6px;font-size:14px;font-family:inherit;}
@@ -1895,6 +1895,8 @@ async function verMapaRuta(e, f){
 /* ---------- derecha: avisar y confirmar ---------- */
 const fHoraCorta = ts => new Date(ts).toLocaleString("es-ES", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
 // Quiso anular o cambiar una cita ya confirmada desde el enlace (SQL 192): solo se registra, la cita sigue igual
+// Mientras no se pulse «👁 Visto», en esas citas sale «✖ Confirmar anulación» en lugar de «📲 Enviar confirmación» (Arturo, 17-12-2026)
+const quiereAnular = c => c.estado === "confirmada" && !!c.intento_anular_at && !!c.respuesta_nueva;
 const txtIntento = c => c.intento_anular_at ? '<div class="resp no">🚫 Ha intentado anular o cambiar la cita' + (c.intentos_anular > 1 ? " (" + c.intentos_anular + " veces)" : "") + ' · ' + fHoraCorta(c.intento_anular_at) + '</div><div class="muted">' + (c.estado === "cancelada" ? "Cita anulada por la oficina." : "La cita sigue en pie: llámale.") + '</div>' : "";
 function txtRespuesta(c){   // lo que ha contestado el cliente desde cita.html (SQL 131)
   let h = txtIntento(c);
@@ -1919,9 +1921,9 @@ function avisos(){
     return '<div class="aviso-f ' + c.estado + (c.respuesta_nueva ? " nueva" : "") + '"><div class="cuando">' + casilla + fdia(c.fecha) + '<br>' + esc(c.hora) + ' h<div class="muted">' + esc(corto(c.equipo_id)) + '</div></div>' +
       '<div><a href="pedidos.html?anyo=' + o.anyo + '&orden=' + o.orden + '" target="_blank"><b>' + o.n + '</b></a> ' + etqUrg(o.n) + ' · ' + esc(o.cli) + ' <span class="muted">📞 ' + esc(telMoviles(o)[0] || o.tel || o.tel2 || "sin teléfono") + '</span><div class="muted">' + esc(o.loc) + ' · ' + esc(nomTienda(o.tiendaId)) + '</div>' +
       (c.estado === "avisada" && c.avisado_at ? '<div class="muted" style="color:#92400e">Avisado por WhatsApp el ' + fHoraCorta(c.avisado_at) + '</div>' : "") + txtRespuesta(c) + '</div>' +
-      '<div class="bts">' + (c.estado === "confirmada" ? '<span class="est confirmada">Confirmada</span><button class="verde" title="WhatsApp al cliente confirmándole la cita" onclick="abrirConfirmacion(\'' + c.id + '\')">📲 Enviar confirmación</button>' : c.estado === "propuesta" ? '<button class="ambar" onclick="abrirAviso(\'' + c.id + '\')">📲 Avisar</button>' :
+      '<div class="bts">' + (c.estado === "confirmada" ? '<span class="est confirmada">Confirmada</span>' + (quiereAnular(c) ? '<button class="rojo lleno" title="Anular la cita y avisar al cliente por WhatsApp" onclick="anularCita(\'' + c.id + '\')">✖ Confirmar anulación</button>' : '<button class="verde" title="WhatsApp al cliente confirmándole la cita" onclick="abrirConfirmacion(\'' + c.id + '\')">📲 Enviar confirmación</button>') : c.estado === "propuesta" ? '<button class="ambar" onclick="abrirAviso(\'' + c.id + '\')">📲 Avisar</button>' :
         '<button class="verde" onclick="confirmar(\'' + c.id + '\')">✅ Confirmar</button><button class="rojo" onclick="rechazar(\'' + c.id + '\')">✖ No le va bien</button><button class="secondary" onclick="abrirAviso(\'' + c.id + '\')">Reenviar</button>') + visto +
-        '<button class="secondary" title="Quitar la cita: la orden vuelve a «Sin agendar»" onclick="quitar(' + c.anyo + ',' + c.orden + ',\'' + c.id + '\',\'' + c.estado + '\')">↩ Devolver a Sin agendar</button></div></div>'; };
+        (quiereAnular(c) ? "" : '<button class="secondary" title="Quitar la cita: la orden vuelve a «Sin agendar»" onclick="quitar(' + c.anyo + ',' + c.orden + ',\'' + c.id + '\',\'' + c.estado + '\')">↩ Devolver a Sin agendar</button>') + '</div></div>'; };
   const p = lista.filter(c => c.estado === "propuesta"), a = lista.filter(c => c.estado === "avisada");
   const rn = citasResp.filter(c => !fe || c.equipo_id === fe).sort((x, y) => (y.intento_anular_at || y.respuesta_at || y.nota_cliente_at || "").localeCompare(x.intento_anular_at || x.respuesta_at || x.nota_cliente_at || ""));
   return (rn.length ? '<div class="grupo">🔔 Respuestas nuevas de clientes (' + rn.length + ')</div><div class="muted" style="margin-bottom:4px">Lo que han contestado desde el enlace del WhatsApp. Si dicen «Sí», la cita ya está confirmada sola. Pulsa <b>👁 Visto</b> cuando lo hayas revisado. <button class="secondary peq" onclick="abrirRespuestas()">💬 Verlas todas en una ventana</button></div>' + rn.map(fila).join("") : "") +
@@ -1955,7 +1957,7 @@ async function cargarRespuestas(){
   await Promise.all(tandas.flatMap(([a, l]) => [
     todo(() => client.from("citas_montaje").select(CAMPOS).eq("anyo", a).in("orden", l).order("id")).then(r => citas.push(...r)),
     todo(() => client.from("llamadas_orden").select("id, anyo, orden, fecha, notas").eq("anyo", a).in("orden", l).gte("fecha", desde).like("notas", "El cliente %").order("id")).then(r => notas.push(...r)),
-    todo(() => client.from("llamadas_orden").select("id, anyo, orden, fecha").eq("anyo", a).in("orden", l).gte("fecha", desde).like("notas", "📲 Cita CONFIRMADA al cliente%").order("id")).then(r => envios.push(...r)),
+    todo(() => client.from("llamadas_orden").select("id, anyo, orden, fecha, notas").eq("anyo", a).in("orden", l).gte("fecha", desde).like("notas", "📲 Cita %").order("id")).then(r => envios.push(...r)),
     todo(() => client.from("ordenes").select(ORD_SEL).eq("anyo", a).in("orden", l).order("orden")).then(r => r.forEach(x => { const o = normOrden(x); ords[o.n] = o; }))]));
   rcOrd = ords;
   const grupos = {}; citas.forEach(c => (grupos[c.anyo + "/" + c.orden] ||= []).push({ ...c, fecha: iso(new Date(c.fecha_hora)) }));
@@ -1977,7 +1979,8 @@ async function cargarRespuestas(){
     const resp = c.respuesta_cliente || (c.estado === "confirmada" ? "si" : null);
     if (!resp && !com.length && ["completado", "terminado_incidencia"].includes(o.estado)) return null;   // avisada antigua de algo ya montado
     const ult = [c.intento_anular_at, c.respuesta_at, com.length ? com[0].at : null, resp && !c.respuesta_at ? c.confirmado_at : null].filter(Boolean).sort().pop() || "";
-    return { n, o, c, sig, nuevas, com, resp, ult, enviada: envios.some(x => x.anyo + "/" + x.orden === n && x.fecha > c.created_at) };
+    return { n, o, c, sig, nuevas, com, resp, ult, enviada: envios.some(x => x.anyo + "/" + x.orden === n && x.fecha > c.created_at && x.notas.startsWith("📲 Cita CONFIRMADA")),
+      anulAvisada: envios.some(x => x.anyo + "/" + x.orden === n && x.fecha > c.created_at && x.notas.startsWith(ANUL_PREFIJO)) };
   }).filter(Boolean).sort((a, b) => (b.nuevas.length > 0) - (a.nuevas.length > 0) || (!!b.ult) - (!!a.ult) || b.ult.localeCompare(a.ult) || a.c.fecha.localeCompare(b.c.fecha));
 }
 const RC_FILTROS = [["todas", "Todas", () => true], ["nuevas", "🔴 Sin ver", f => f.nuevas.length], ["no", "📆 No les va bien", f => f.resp === "no"], ["si", "✅ Sí", f => f.resp === "si"], ["intento", "🚫 Han intentado anular", f => f.c.intento_anular_at],
@@ -2025,14 +2028,17 @@ function filaRc(f){
   if (f.resp === "no" && !sig && !montada) b.push('<button class="verde" onclick="otroDiaRc(\'' + f.n + '\')">📅 Proponer otro día</button>');
   if (!viva && f.resp !== "no" && !sig && !montada && pend.some(x => x.n === f.n)) b.push('<button class="verde" title="Esa cita se anuló y la orden no tiene otra" onclick="otroDiaRc(\'' + f.n + '\')">📅 Agendar otra vez</button>');
   if (sig && sig.estado === "propuesta") b.push('<button class="ambar" onclick="desdeRc();abrirAviso(\'' + sig.id + '\')">📲 Avisar del nuevo día</button>');
-  if (f.resp === "si" && c.estado === "confirmada" && !montada && c.fecha >= HOY) b.push(f.enviada ? '<span class="muted" style="color:#166534">✔ Confirmación enviada</span>' : '<button class="verde" onclick="confirmacionRc(\'' + f.n + '\')">📲 Enviar confirmación</button>');
+  if (!viva && c.intento_anular_at && !sig && !montada) b.push(f.anulAvisada ? '<span class="muted" style="color:#166534">✔ Anulación avisada al cliente</span>' : '<button class="ambar" onclick="avisoAnulRc(\'' + f.n + '\')">📲 Avisar de la anulación</button>');
+  if (f.resp === "si" && c.estado === "confirmada" && !quiereAnular(c) && !montada && c.fecha >= HOY) b.push(f.enviada ? '<span class="muted" style="color:#166534">✔ Confirmación enviada</span>' : '<button class="verde" onclick="confirmacionRc(\'' + f.n + '\')">📲 Enviar confirmación</button>');
   if (c.estado === "avisada" && !f.resp) b.push('<button class="secondary" onclick="desdeRc();abrirAviso(\'' + c.id + '\')">📲 Reenviar</button>');
   if (viva && !montada) b.push('<button class="secondary" title="Lo que ha contestado por el chat de WhatsApp, por teléfono o en persona" onclick="apuntarRc(\'' + f.n + '\')">✍ Apuntar</button>');
   if (movil) b.push('<a class="boton-tel" target="_blank" rel="noopener" href="https://wa.me/' + movil + '" title="Abrir el chat de WhatsApp con el cliente">🟢 Chat</a>');
   if (f.nuevas.length) b.push('<button class="secondary" onclick="vistasRc(\'' + f.n + '\')">👁 Visto</button>');
-  // devolver a «Sin agendar» sin salir de la ventana: destacado si el cliente ha intentado anularla (Arturo, 17-12-2026)
-  if (viva && !montada) { const bt = t => '<button class="' + (c.intento_anular_at ? "rojo ancho" : "secondary") + '" title="Anular la cita: la orden pierde la fecha y vuelve a «Sin agendar»" onclick="devolverRc(\'' + f.n + '\')">' + t + '</button>';
-    c.intento_anular_at ? b.unshift(bt("↩ Devolver a Sin agendar")) : b.push(bt("↩ Sin agendar")); }
+  // devolver a «Sin agendar» sin salir de la ventana. Si el cliente ha intentado anularla: «✖ Confirmar anulación», que además le avisa (Arturo, 17-12-2026)
+  if (viva && !montada) {
+    if (c.estado === "confirmada" && c.intento_anular_at) { const q = quiereAnular(c), t = '<button class="rojo' + (q ? " lleno ancho" : "") + '" title="Anular la cita y avisar al cliente por WhatsApp" onclick="anularRc(\'' + f.n + '\')">✖ Confirmar anulación</button>'; q ? b.unshift(t) : b.push(t); }
+    else b.push('<button class="secondary" title="Anular la cita: la orden pierde la fecha y vuelve a «Sin agendar»" onclick="devolverRc(\'' + f.n + '\')">↩ Sin agendar</button>');
+  }
   return '<div class="rc-f' + (f.nuevas.length ? " nueva" : "") + '" data-n="' + f.n + '"><div>' + (f.nuevas.length ? "🔴 " : "") + '<b>' + esc(o.cli) + '</b><div class="muted"><a href="pedidos.html?anyo=' + o.anyo + '&orden=' + o.orden + '" target="_blank">' + f.n + '</a> · ' + esc(o.loc) + ' · ' + esc(nomTienda(o.tiendaId)) + '</div><div class="muted">📞 ' + esc(telMoviles(o)[0] || o.tel || o.tel2 || "sin teléfono") + '</div></div>' +
     '<div>' + citaRc(c) + '<div class="muted">' + esc(nomEq(c.equipo_id)) + '</div>' + (!viva ? '<div class="muted">esa cita ya se anuló</div>' : !f.resp && c.fecha < HOY ? '<div style="color:#b91c1c;font-size:12px">⚠ la fecha ya ha pasado</div>' : "") +
       (sig ? '<div class="rc-sig">➡ Nueva: ' + citaRc(sig) + (sig.estado === "propuesta" ? " (sin avisar)" : " (avisado)") + '</div>' : "") + '</div>' +
@@ -2041,7 +2047,7 @@ function filaRc(f){
 const filaDeRc = n => rcFilas.find(f => f.n === n);
 async function devolverRc(n){
   const { c } = filaDeRc(n);
-  await quitar(c.anyo, c.orden, c.id, c.estado, c.intento_anular_at ? "El cliente quería anularla o cambiarla" : null);
+  await quitar(c.anyo, c.orden, c.id, c.estado);
   if (document.getElementById("rc_lista")) await refrescarRc(); else await abrirRespuestas();   // si preguntó por la fecha, ocupó esta ventana: se vuelve a ella
 }
 function desdeRc(){ document.getElementById("ventana").classList.remove("ancha"); }
@@ -2182,7 +2188,7 @@ async function guardarEdicion(anyo, orden){
   editando = null;
   await proponer(anyo, orden, e, f, h);
 }
-async function quitar(anyo, orden, citaId, estado, motivo){
+async function quitar(anyo, orden, citaId, estado){
   const o = buscarOrden(anyo, orden);
   if (!citaId) { if (confirm("La orden " + anyo + "/" + orden + " se agendó desde Órdenes o Rutas (no tiene cita aquí).\n\n¿Abrirla en Órdenes para quitarle la fecha?")) window.open("pedidos.html?anyo=" + anyo + "&orden=" + orden, "_blank"); return; }
   let quitarFecha = false;
@@ -2197,7 +2203,7 @@ async function quitar(anyo, orden, citaId, estado, motivo){
       : "¿Quitar la cita propuesta de " + anyo + "/" + orden + "? La orden vuelve a «Sin agendar».";
     if (!confirm(msg)) return;
   }
-  const p = { p_id: citaId, p_motivo: motivo || "Quitada desde Planificar montajes" }; if (quitarFecha) p.p_quitar_fecha = true;
+  const p = { p_id: citaId, p_motivo: "Quitada desde Planificar montajes" }; if (quitarFecha) p.p_quitar_fecha = true;
   const { error } = await client.rpc("cancelar_cita", p);
   if (error) { alert("No se ha podido quitar: " + error.message); return; }
   await yaNoSacada(anyo + "/" + orden);
@@ -2425,6 +2431,66 @@ async function enviarConfirmacion(abrir){
   toast("📲 Confirmación enviada a " + c.anyo + "/" + c.orden + " y anotada en Llamadas.");
   if (volver) abrirRespuestas();   // se abrió desde 💬 Respuestas de clientes: vuelve allí
 }
+/* ---------- ✖ CONFIRMAR ANULACIÓN (Arturo, 17-12-2026) ----------
+   El cliente ha intentado anular una cita confirmada: se anula (la orden vuelve a «Sin agendar») y se abre el WhatsApp que se lo confirma.
+   Si se cierra sin enviarlo, en «💬 Respuestas de clientes» queda el botón «📲 Avisar de la anulación». */
+const ANUL_PREFIJO = "📲 Cita ANULADA: avisado el cliente";
+let anulAbierta = null, anulando = false;   // { c, o, desdeRc }
+function anularRc(n){ const f = filaDeRc(n); return anularCita(f.c.id, f.c, f.o, true); }
+function avisoAnulRc(n){ const f = filaDeRc(n); desdeRc(); abrirAnulacion(f.c, f.o, true); }
+async function anularCita(id, cita, orden, enRc){
+  if (anulando) return;
+  const c = cita || citasResp.find(x => x.id === id) || citasAbiertas.find(x => x.id === id); if (!c) return;
+  const o = orden || buscarOrden(c.anyo, c.orden); if (!o) { alert("No encuentro la orden " + c.anyo + "/" + c.orden + "."); return; }
+  if (!confirm("¿Anular la cita de " + (o.cli || o.n) + " del " + fdia(c.fecha) + "?\n\nLa orden " + o.n + " pierde la fecha y los montadores y vuelve a «Sin agendar». Después se abre el WhatsApp para confirmárselo al cliente.\n\nSi solo quería cambiar algo y la cita sigue, pulsa Cancelar y luego «👁 Visto».")) return;
+  anulando = true;
+  try {
+    const { error } = await client.rpc("cancelar_cita", { p_id: c.id, p_motivo: "El cliente quería anularla o cambiarla" });
+    if (error) { alert("No se ha podido anular: " + error.message); return; }
+    await yaNoSacada(o.n);
+    if (enRc) desdeRc();
+    abrirAnulacion(c, o, enRc);
+    await cargarTodo();
+  } finally { anulando = false; }
+}
+function mensajeAnulacion(o, c){
+  const nombre = capFrase((o.cli || "").trim().split(/\s+/)[0] || "");
+  return "*ALMMA* almacén y montaje\n*" + nomTienda(o.tiendaId) + "*\n\n" +
+    "Hola *" + nombre + "*, le confirmamos que su cita de montaje del *" + flargo(c.fecha) + "* queda *anulada*.\n\n" +
+    "📦 " + resumenPedido(o.lineas) + "\n\n" +
+    "Le escribiremos para proponerle otro día. Si quiere, díganos qué días le vienen mejor y si prefiere por la mañana o por la tarde.\n\n" +
+    "Para cualquier duda, llámenos al 📞 613 037 899.\n\n" +
+    "Muchas gracias,\n*ALMMA* · Entregas y montajes";
+}
+function abrirAnulacion(c, o, enRc){
+  anulAbierta = { c, o, enRc };
+  const msg = mensajeAnulacion(o, c);
+  abrirVentana('<h3>📲 Avisar de la anulación · ' + esc(o.cli) + '</h3><div class="muted">Orden ' + o.n + ' · ' + esc(nomTienda(o.tiendaId)) + '</div>' +
+    '<div class="cola-aviso">✔ La cita del ' + esc(fdia(c.fecha)) + ' está anulada y la orden vuelve a «Sin agendar». Falta decírselo al cliente.</div>' +
+    filaTel(o, "an_tel", "Pon uno, o avísale por teléfono y pulsa «Ya está avisado».") + '<div class="muted">Puedes retocar el texto antes de enviarlo.</div>' +
+    '<div class="aviso-2col"><textarea id="an_msg" oninput="document.getElementById(\'burbuja\').innerHTML=aWhats(this.value)">' + esc(msg) + '</textarea>' +
+    '<div class="whats"><div class="whats-cab">🟢 ' + esc(o.cli) + '</div><div class="whats-fondo"><div class="burbuja" id="burbuja">' + aWhats(msg) + '</div></div></div></div>' +
+    '<div id="bts_env"><div class="fila2"><button class="verde' + btWa(o) + ' onclick="whatsAnulacion()">🟢 Abrir WhatsApp</button>' +
+      '<button class="ambar" onclick="apuntarAnulacion(false)">Ya está avisado (por teléfono)</button><button class="secondary" onclick="cerrarAnulacion()">Ahora no</button></div></div>' +
+    '<div class="muted">Si lo dejas para luego, en «💬 Respuestas de clientes» queda el botón «📲 Avisar de la anulación».</div>');
+}
+function whatsAnulacion(){
+  if (!abrirWa("an_tel", "an_msg")) return;
+  apuntarTelUsado(anulAbierta.o, "an_tel");
+  preguntarEnviado(anulAbierta.o.cli, "apuntarAnulacion(true)", "whatsAnulacion()", "cerrarAnulacion()", false);
+}
+async function apuntarAnulacion(porWhats){
+  if (!anulAbierta || colaOcupada) return;
+  const { c, o } = anulAbierta, texto = document.getElementById("an_msg").value;
+  colaOcupada = true; let error;
+  try { ({ error } = await client.from("llamadas_orden").insert({ anyo: c.anyo, orden: c.orden, canal: porWhats ? "whatsapp" : "llamada", creado_por: user.id,
+    notas: ANUL_PREFIJO + (porWhats ? " por WhatsApp:\n" + texto : " por teléfono") })); }
+  catch (e) { error = e; } finally { colaOcupada = false; }
+  if (error) { alert("No se ha podido anotar en Llamadas: " + error.message); return; }
+  toast("📲 Anulación de " + o.n + " avisada y anotada en Llamadas.");
+  cerrarAnulacion();
+}
+function cerrarAnulacion(){ const rc = anulAbierta && anulAbierta.enRc; anulAbierta = null; cerrarVentana(); if (rc) abrirRespuestas(); }
 function abrirWhatsApp(){
   guardarFranja();
   const w = abrirWa("av_tel", "av_msg"); apuntarTelUsado(telAbierto.o, "av_tel", true); return w;
