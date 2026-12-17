@@ -164,7 +164,7 @@ async function enviar(anyo, orden, btn) {
   btn.disabled = true;
   const { data, error } = await client.rpc("token_valoracion", { p_anyo: anyo, p_orden: orden, p_enviada: true });
   if (error || !data) { if (w) w.close(); btn.disabled = false; alert("No se ha podido crear el enlace: " + (error ? error.message : "")); return; }
-  const url = "https://wa.me/" + o.tel + "?text=" + encodeURIComponent(mensaje(o, data));
+  const url = "https://api.whatsapp.com/send?phone=" + o.tel + "&text=" + encodeURIComponent(mensaje(o, data));
   if (w) w.location.href = url; else location.href = url;
   o.val = { ...(o.val || {}), enviado_at: new Date().toISOString(), enviado_veces: ((o.val && o.val.enviado_veces) || 0) + 1 };
   pintarPedir();

@@ -2544,7 +2544,7 @@ async function enviarE2448() {
   const o = e2448Orden;
   // primero se abre (si se hace después de esperar a la base de datos, el navegador puede bloquear la ventana)
   if (por === "email") location.href = "mailto:" + (x ? encodeURIComponent(x.dato) : "") + "?subject=" + encodeURIComponent("Entrega 24-48 h · orden " + o.anyo + "/" + o.orden + (o.num_pedido ? " · pedido " + o.num_pedido : "")) + "&body=" + encodeURIComponent(msg);
-  else window.open("https://wa.me/" + (x ? "34" + x.dato : "") + "?text=" + encodeURIComponent(msg), "_blank");
+  else window.open("https://api.whatsapp.com/send?" + (x ? "phone=34" + x.dato + "&" : "") + "text=" + encodeURIComponent(msg), "_blank");
   const a = x ? x.txt : (por === "email" ? "correo escrito a mano" : "contacto elegido en WhatsApp"), ahora = new Date().toISOString();
   if (await comprobarEnvioE2448()) {
     const { data, error } = await client.from("entregas_24_48").update({ enviada_at: ahora, enviada_por: staffUserId, enviada_canal: por, enviada_a: a })

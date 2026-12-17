@@ -2422,7 +2422,7 @@ function abrirConfirmacion(id, cita, orden){
 async function enviarConfirmacion(abrir){
   const c = confAbierta; if (!c) return;
   const texto = document.getElementById("cf_msg").value;
-  if (abrir) { window.open("https://wa.me/" + document.getElementById("cf_tel").value + "?text=" + encodeURIComponent(texto), "_blank"); apuntarTelUsado(telAbierto.o, "cf_tel"); }   // antes de esperar a nada (si no, el navegador lo bloquea)
+  if (abrir) { window.open("https://api.whatsapp.com/send?phone=" + document.getElementById("cf_tel").value + "&text=" + encodeURIComponent(texto), "_blank"); apuntarTelUsado(telAbierto.o, "cf_tel"); }   // antes de esperar a nada (si no, el navegador lo bloquea)
   const { error } = await client.from("llamadas_orden").insert({ anyo: c.anyo, orden: c.orden, canal: "whatsapp", creado_por: user.id,
     notas: "📲 Cita CONFIRMADA al cliente por WhatsApp:\n" + texto });
   if (error) { alert("WhatsApp abierto, pero no se ha podido anotar en Llamadas: " + error.message); return; }
@@ -2497,7 +2497,7 @@ function abrirWhatsApp(){
 }
 // Abre WhatsApp con el número y el texto de la ventana. Si el navegador lo bloquea, lo dice (antes parecía enviado).
 function abrirWa(idTel, idMsg){
-  const w = window.open("https://wa.me/" + document.getElementById(idTel).value + "?text=" + encodeURIComponent(document.getElementById(idMsg).value), "_blank");
+  const w = window.open("https://api.whatsapp.com/send?phone=" + document.getElementById(idTel).value + "&text=" + encodeURIComponent(document.getElementById(idMsg).value), "_blank");
   if (!w) alert("El navegador no ha dejado abrir WhatsApp. Permite las ventanas emergentes de esta web (icono a la derecha de la dirección) y vuelve a pulsar.");
   return w;
 }

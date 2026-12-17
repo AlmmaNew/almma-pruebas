@@ -529,7 +529,7 @@ async function pdfPendientes(cli,ventanaWa){   // ventanaWa: pestaña abierta al
       // si todas las facturas son de UNA tienda y tiene móvil, el chat se abre directamente con ella
       const tiendasP=[...new Set(P.map(f=>f.tid).filter(Boolean))];
       const movil=tiendasP.length===1&&P.every(f=>f.tid===tiendasP[0])?movilTienda(S.tiendas[tiendasP[0]]):null;
-      ventanaWa.location.href='https://wa.me/'+(movil?'34'+telLimpio(movil):'')+'?text='+encodeURIComponent(txt);
+      ventanaWa.location.href='https://api.whatsapp.com/send?'+(movil?'phone=34'+telLimpio(movil)+'&':'')+'text='+encodeURIComponent(txt);
       di(movil?'WhatsApp abierto con '+telLimpio(movil)+' (móvil de la tienda): revisa y envía. El enlace al PDF vale 30 días.'
               :'WhatsApp abierto: la tienda no tiene móvil apuntado (míralo en «Teléfonos de clientes»), elige el contacto y envía. El enlace al PDF vale 30 días.');
       return;
