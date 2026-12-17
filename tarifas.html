@@ -658,6 +658,9 @@ async function descargarZip() {
 }
 
 /* --- PDF de cada tarifa (el que se ve en «Ver el PDF») --- */
+// Las tarifas antiguas solo tienen en la web las urgencias y reservas (X..): su PDF saldría casi vacío y pisaría el bueno (Arturo, 17-12-2026)
+const sinPreciosWeb = tid => !lineasPdf(tid).some(l => !/^X/.test(l.c.codigo));
+const AVISO_SIN_PRECIOS = "Esta tarifa no tiene precios de montaje en la web";
 function pintarPdfTarifas() {
   const usadas = new Map(); filasEnvio().forEach(r => r.tarifas.forEach(x => usadas.set(x, (usadas.get(x) || 0) + 1)));
   const lista = TARIFAS.slice().sort((a, b) => (usadas.get(b.id) || 0) - (usadas.get(a.id) || 0) || a.nombre.localeCompare(b.nombre));
@@ -670,12 +673,13 @@ function pintarPdfTarifas() {
       <td>${lineasPdf(t.id).length} de ${ps.length}</td>
       <td style="white-space:nowrap"><button class="mini secondary" onclick="verPdfTarifa('${t.id}')">📄 Ver con los precios de la web</button>
         <button class="mini secondary" onclick="quesale('${t.id}')" ${HAY164 ? "" : "disabled"}>✎ Qué sale</button>
-        <button class="mini" onclick="usarPdfTarifa('${t.id}')">⬆ Usar como PDF de la tarifa</button></td></tr>`;
+        <button class="mini" onclick="usarPdfTarifa('${t.id}')" ${sinPreciosWeb(t.id) ? 'disabled title="' + AVISO_SIN_PRECIOS + '"' : ""}>⬆ Usar como PDF de la tarifa</button>${sinPreciosWeb(t.id) ? '<div class="peq" style="color:#b45309;white-space:normal">' + AVISO_SIN_PRECIOS + ": se queda con el PDF que tiene.</div>" : ""}</td></tr>`;
   }).join("") + "</table>";
 }
 async function verPdfTarifa(tid) { const v = window.open("", "_blank"); try { const pdf = await hacerPdf(tid, null); v.location.href = URL.createObjectURL(pdf.output("blob")); } catch (e) { v.close(); alert("No se pudo hacer el PDF: " + e.message); } }
 async function usarPdfTarifa(tid) {
   const t = TARIFAS.find(x => x.id === tid);
+  if (sinPreciosWeb(tid)) { alert(AVISO_SIN_PRECIOS + ": el PDF saldría casi vacío. Se queda con el que tiene."); return; }
   if (!confirm("¿Poner el PDF hecho con los precios de la web como PDF de «" + t.nombre + "»?\n\nEs el que se ve con «📄 Ver el PDF» (también la tienda, en «Ver tarifa»). El PDF anterior se guarda (no se borra)."))  return;
   try {
     const pdf = await hacerPdf(tid, null), ruta = Date.now() + "_" + nombreArchivo(t.nombre + " precios web");
