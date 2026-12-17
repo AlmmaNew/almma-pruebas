@@ -2259,6 +2259,52 @@ function mensajeAviso(o, c, token){
 }
 const aWhats = s => esc(s).replace(/\*([^*\n]+)\*/g, "<b>$1</b>").replace(/\n/g, "<br>");
 function telWhats(t){ let d = String(t || "").replace(/\D/g, ""); if (d.startsWith("0034")) d = d.slice(4); if (d.length === 11 && d.startsWith("34")) d = d.slice(2); return d.length === 9 && /^[67]/.test(d) ? "34" + d : null; }   // solo móviles (los fijos no tienen WhatsApp)
+/* ---------- teléfono al que se envía (Arturo, 17-12-2026): elegirlo, cambiarlo o poner uno nuevo, que se guarda en la ORDEN ----------
+   Lo usan las tres ventanas de WhatsApp (avisar, confirmar, recordar). Cambia solo su trozo: no se pierde el texto retocado ni la franja. */
+let telAbierto = null;   // { o, id } de la ventana abierta; id = el <select> con los móviles
+const telMoviles = o => [o.tel, o.tel2].filter(t => telWhats(t));
+const btWa = o => telMoviles(o).length ? ' bt-wa"' : ' bt-wa" style="display:none"';   // el botón de WhatsApp solo sale si hay móvil
+function filaTel(o, id, sinMovil){ telAbierto = { o, id }; return '<div class="fila2" id="tel_fila">' + dentroTel(sinMovil) + '</div><div id="tel_form"></div>'; }
+function dentroTel(sinMovil, elegido){
+  const { o, id } = telAbierto, tels = telMoviles(o);
+  return '<label class="muted">Enviar al:</label>' + (tels.length ? '<select id="' + id + '">' + tels.map(t => '<option value="' + telWhats(t) + '"' + (t === elegido ? " selected" : "") + '>' + esc(t) + '</option>').join("") + '</select>'
+      : '<b style="color:#b91c1c">La orden no tiene un móvil' + (o.tel || o.tel2 ? " (solo " + esc([o.tel, o.tel2].filter(Boolean).join(" / ")) + ")" : "") + '.</b> <span class="muted">' + (sinMovil || "") + '</span>') +
+    '<button type="button" class="secondary peq" onclick="abrirTelForm()">' + (tels.length ? "✎ Cambiar o añadir teléfono" : "➕ Poner un móvil") + '</button>';
+}
+function abrirTelForm(){
+  const el = document.getElementById("tel_form"); if (!el || !telAbierto) return;
+  if (el.innerHTML) { el.innerHTML = ""; return; }
+  const { o, id } = telAbierto, s = document.getElementById(id), usa = s ? s.options[s.selectedIndex].text : "";
+  // por defecto: el hueco libre (no se pierde el que había); con los dos ocupados, en lugar del que está elegido
+  const def = !o.tel ? "1" : !o.tel2 ? "2" : usa === o.tel2 ? "2" : "1";
+  const op = (v, t) => '<option value="' + v + '"' + (v === def ? " selected" : "") + '>' + t + '</option>';
+  el.innerHTML = '<div class="rc-form"><div class="fila2" style="margin:0"><label>Teléfono nuevo <input id="tel_nuevo" type="tel" inputmode="tel" maxlength="20" placeholder="600 000 000" style="width:150px" onkeydown="if(event.key===\'Enter\'){event.preventDefault();guardarTel();}"></label>' +
+    '<label>Guardarlo <select id="tel_donde">' + op("1", o.tel ? "en lugar del " + esc(o.tel) : "como teléfono") + op("2", o.tel2 ? "en lugar del " + esc(o.tel2) : "como teléfono 2" + (o.tel ? " (se conserva el " + esc(o.tel) + ")" : "")) + '</select></label>' +
+    '<button type="button" class="verde peq" id="tel_ok" onclick="guardarTel()">💾 Guardar en la orden</button><button type="button" class="secondary peq" onclick="abrirTelForm()">Cancelar</button></div></div>';
+  document.getElementById("tel_nuevo").focus();
+}
+async function guardarTel(){
+  const ctx = telAbierto; if (!ctx) return;
+  const o = ctx.o, nuevo = document.getElementById("tel_nuevo").value.trim(), dos = document.getElementById("tel_donde").value === "2", antes = dos ? o.tel2 : o.tel;
+  if (nuevo.replace(/\D/g, "").length < 9) { alert("Escribe el teléfono entero (9 cifras)."); return; }
+  if (nuevo === antes) { abrirTelForm(); return; }
+  if (!telWhats(nuevo) && !confirm("«" + nuevo + "» no es un móvil español, así que no se podrá usar para el WhatsApp.\n\n¿Guardarlo en la orden de todas formas?")) return;
+  const bt = document.getElementById("tel_ok"); bt.disabled = true;
+  const { data, error } = await client.from("ordenes").update({ [dos ? "telefono2_cli" : "telefono_cli"]: nuevo }).eq("anyo", o.anyo).eq("orden", o.orden).select("orden");
+  if (error || !data || !data.length) { bt.disabled = false; alert("No se ha podido guardar el teléfono: " + (error ? error.message : "la orden no se ha encontrado.")); return; }
+  const { error: e2 } = await client.from("llamadas_orden").insert({ anyo: o.anyo, orden: o.orden, creado_por: user.id,
+    notas: "📱 Teléfono" + (dos ? " 2" : "") + " del cliente " + (antes ? "cambiado: " + antes + " → " + nuevo : "añadido: " + nuevo) + " (desde Planificar)" });
+  if (e2) console.warn("llamadas_orden:", e2.message);
+  // la misma orden puede estar en varias listas de la pantalla
+  new Set([o, ...pend, ...agenda, ...recOrd, ...Object.values(ordenesCita), ...Object.values(rcOrd)]).forEach(x => { if (x.n === o.n) x[dos ? "tel2" : "tel"] = nuevo; });
+  if (telAbierto === ctx && document.getElementById("tel_fila")) {   // sigue abierta la misma ventana
+    document.getElementById("tel_form").innerHTML = "";
+    document.getElementById("tel_fila").innerHTML = dentroTel("", nuevo);
+    document.querySelectorAll("#ventana .bt-wa").forEach(b => b.style.display = telMoviles(o).length ? "" : "none");
+  }
+  pintar();
+  toast("📱 " + nuevo + " guardado en la orden " + o.n + ".");
+}
 async function abrirAviso(id){
   const c = citasAbiertas.find(x => x.id === id); if (!c) return;
   const o = buscarOrden(c.anyo, c.orden); if (!o) return;
@@ -2269,19 +2315,16 @@ async function abrirAviso(id){
   }
   avisoAbierto = { id, franja: franjaDe(c), token };
   const msg = mensajeAviso(o, c, token);
-  const tels = [o.tel, o.tel2].filter(t => telWhats(t));
   const enCola = colaAviso && colaAviso.ids[colaAviso.i] === id;
   const botones = enCola
-    ? (tels.length ? '<button class="verde" onclick="whatsYSiguiente(\'' + id + '\')">🟢 Abrir WhatsApp y pasar a la siguiente</button>' : "") +
+    ? '<button class="verde' + btWa(o) + ' onclick="whatsYSiguiente(\'' + id + '\')">🟢 Abrir WhatsApp y pasar a la siguiente</button>' +
       '<button class="ambar" onclick="marcarAvisado(\'' + id + '\', true)">Marcar como avisado y siguiente</button>' +
       '<button class="secondary" onclick="siguienteAviso()">Saltar esta ▸</button><button class="secondary" onclick="cerrarVentana()">Parar</button>'
-    : (tels.length ? '<button class="verde" onclick="abrirWhatsApp()">🟢 Abrir WhatsApp</button>' : "") +
+    : '<button class="verde' + btWa(o) + ' onclick="abrirWhatsApp()">🟢 Abrir WhatsApp</button>' +
       '<button class="ambar" onclick="marcarAvisado(\'' + id + '\')">Marcar como avisado</button><button class="secondary" onclick="cerrarVentana()">Cancelar</button>';
   abrirVentana((enCola ? '<div class="cola-aviso">📲 Avisando en grupo: <b>' + (colaAviso.i + 1) + ' de ' + colaAviso.ids.length + '</b>' + (colaAviso.hechas ? ' · ' + colaAviso.hechas + ' avisada' + (colaAviso.hechas > 1 ? "s" : "") : "") + '</div>' : "") +
     '<h3>📲 Avisar por WhatsApp · ' + esc(o.cli) + '</h3><div class="muted">Orden ' + o.n + ' · ' + esc(nomTienda(o.tiendaId)) + ' · ' + esc(fdia(c.fecha)) + ' ' + esc(c.hora) + ' h · ' + esc(nomEq(c.equipo_id)) + '</div>' +
-    '<div class="fila2"><label class="muted">Enviar al:</label>' + (tels.length ? '<select id="av_tel">' + tels.map(t => '<option value="' + telWhats(t) + '">' + esc(t) + '</option>').join("") + '</select>' :
-      '<b style="color:#b91c1c">La orden no tiene un teléfono válido.</b> <span class="muted">Avisa por otro medio y luego pulsa «Marcar como avisado».</span>') +
-      '<span class="muted">Puedes retocar el texto antes de enviarlo.</span></div>' +
+    filaTel(o, "av_tel", "Pon uno, o avisa por otro medio y pulsa «Marcar como avisado».") + '<div class="muted">Puedes retocar el texto antes de enviarlo.</div>' +
     '<div class="fila2" id="av_franjas"><label class="muted">🕘 Franja de llegada (2 h):</label>' +
       FRANJAS.map(h => '<button type="button" class="franja' + (h * 60 === franjaDe(c) ? " on" : "") + '" data-m="' + (h * 60) + '" onclick="ponerFranja(' + (h * 60) + ')">' + h + '–' + (h + 2) + ' h</button>').join("") +
       '<label class="muted">o desde las <input type="time" id="av_franja_h" class="pq" step="900" value="' + pad(Math.floor(franjaDe(c) / 60)) + ':00" onchange="ponerFranja(minHora(this.value))"></label></div>' +
@@ -2311,15 +2354,13 @@ function abrirConfirmacion(id, cita, orden){
   const c = cita || citasResp.find(x => x.id === id) || citasAbiertas.find(x => x.id === id); if (!c) return;
   const o = orden || buscarOrden(c.anyo, c.orden); if (!o) { alert("No encuentro la orden " + c.anyo + "/" + c.orden + "."); return; }
   confAbierta = c; rcDesdeVentana = false;
-  const msg = mensajeConfirmacion(o, c), tels = [o.tel, o.tel2].filter(t => telWhats(t));
+  const msg = mensajeConfirmacion(o, c);
   abrirVentana('<h3>📲 Confirmar la cita por WhatsApp · ' + esc(o.cli) + '</h3><div class="muted">Orden ' + o.n + ' · ' + esc(nomTienda(o.tiendaId)) + ' · ' + esc(fdia(c.fecha)) + ' · ' + esc(nomEq(c.equipo_id)) + '</div>' +
     txtRespuesta(c) +
-    '<div class="fila2"><label class="muted">Enviar al:</label>' + (tels.length ? '<select id="cf_tel">' + tels.map(t => '<option value="' + telWhats(t) + '">' + esc(t) + '</option>').join("") + '</select>' :
-      '<b style="color:#b91c1c">La orden no tiene un teléfono válido.</b> <span class="muted">Confírmalo por otro medio y pulsa «Anotar como enviada».</span>') +
-      '<span class="muted">Puedes retocar el texto antes de enviarlo.</span></div>' +
+    filaTel(o, "cf_tel", "Pon uno, o confírmalo por otro medio y pulsa «Anotar como enviada».") + '<div class="muted">Puedes retocar el texto antes de enviarlo.</div>' +
     '<div class="aviso-2col"><textarea id="cf_msg" oninput="document.getElementById(\'burbuja\').innerHTML=aWhats(this.value)">' + esc(msg) + '</textarea>' +
     '<div class="whats"><div class="whats-cab">🟢 ' + esc(o.cli) + '</div><div class="whats-fondo"><div class="burbuja" id="burbuja">' + aWhats(msg) + '</div></div></div></div>' +
-    '<div class="fila2">' + (tels.length ? '<button class="verde" onclick="enviarConfirmacion(true)">🟢 Abrir WhatsApp</button>' : "") +
+    '<div class="fila2">' + '<button class="verde' + btWa(o) + ' onclick="enviarConfirmacion(true)">🟢 Abrir WhatsApp</button>' +
       '<button class="ambar" onclick="enviarConfirmacion(false)">Anotar como enviada</button><button class="secondary" onclick="cerrarVentana()">Ahora no</button></div>' +
     '<div class="muted">«Abrir WhatsApp» abre WhatsApp con el mensaje escrito (solo hay que pulsar Enviar), lo anota en la pestaña «Llamadas» de la orden y quita el aviso 🔔.</div>');
 }
@@ -2432,7 +2473,7 @@ function recordatorios(){
       (env ? '<div class="muted" style="color:#166534">✔ Recordado ' + (env.canal === "whatsapp" ? "por WhatsApp" : env.canal === "llamada" ? "por teléfono" : "") + ' el ' + fHoraCorta(env.fecha) + '</div>' :
         movil ? "" : '<div class="muted" style="color:#b91c1c">Sin móvil: llámale y pulsa «Anotar llamada».</div>') + '</div>' +
       '<div class="bts">' + (env ? '<span class="est confirmada">Recordado</span><button class="secondary" onclick="abrirRec(\'' + o.n + '\')">Reenviar</button>' :
-        (movil ? '<button class="verde" onclick="abrirRec(\'' + o.n + '\')">📲 Recordar</button>' : '') +
+        (movil ? '<button class="verde" onclick="abrirRec(\'' + o.n + '\')">📲 Recordar</button>' : '<button class="secondary" onclick="abrirRec(\'' + o.n + '\')">➕ Poner un móvil</button>') +
         ((o.tel || o.tel2) ? '<a class="boton-tel" href="tel:' + esc(String(o.tel || o.tel2).replace(/\s/g, "")) + '">📞 Llamar</a>' : '') +
         '<button class="secondary" onclick="anotarRec(\'' + o.n + '\', \'llamada\')">Anotar llamada</button>') + '</div></div>'; };
   const tarde = new Date().getHours() >= 17 && pend.length;
@@ -2450,15 +2491,14 @@ async function abrirRec(n){
   let token = null;
   if (o.cita && hayRespuestas) { const { data, error } = await client.rpc("token_cita", { p_id: o.cita.id, p_franja: null }); if (!error) token = data; }
   recAbierto = o;
-  const msg = mensajeRecordatorio(o, token), tels = [o.tel, o.tel2].filter(t => telWhats(t));
+  const msg = mensajeRecordatorio(o, token);
   const enCola = colaRec && colaRec.ns[colaRec.i] === n;
   abrirVentana((enCola ? '<div class="cola-aviso">🔔 Recordando: <b>' + (colaRec.i + 1) + ' de ' + colaRec.ns.length + '</b>' + (colaRec.hechas ? ' · ' + colaRec.hechas + ' enviado' + (colaRec.hechas > 1 ? "s" : "") : "") + '</div>' : "") +
     '<h3>🔔 Recordar la cita · ' + esc(o.cli) + '</h3><div class="muted">Orden ' + o.n + ' · ' + esc(nomTienda(o.tiendaId)) + ' · ' + esc(fdia(recDia)) + ' ' + esc(o.hora) + '</div>' +
-    '<div class="fila2"><label class="muted">Enviar al:</label>' + (tels.length ? '<select id="rc_tel">' + tels.map(t => '<option value="' + telWhats(t) + '">' + esc(t) + '</option>').join("") + '</select>' :
-      '<b style="color:#b91c1c">La orden no tiene un móvil.</b>') + '<span class="muted">Puedes retocar el texto antes de enviarlo.</span></div>' +
+    filaTel(o, "rc_tel", "Pon uno, o llámale.") + '<div class="muted">Puedes retocar el texto antes de enviarlo.</div>' +
     '<div class="aviso-2col"><textarea id="rc_msg" oninput="document.getElementById(\'burbuja\').innerHTML=aWhats(this.value)">' + esc(msg) + '</textarea>' +
     '<div class="whats"><div class="whats-cab">🟢 ' + esc(o.cli) + '</div><div class="whats-fondo"><div class="burbuja" id="burbuja">' + aWhats(msg) + '</div></div></div></div>' +
-    '<div class="fila2">' + (tels.length ? '<button class="verde" onclick="enviarRec(true)">🟢 Abrir WhatsApp' + (enCola ? ' y pasar al siguiente' : '') + '</button>' : "") +
+    '<div class="fila2">' + '<button class="verde' + btWa(o) + ' onclick="enviarRec(true)">🟢 Abrir WhatsApp' + (enCola ? ' y pasar al siguiente' : '') + '</button>' +
       '<button class="ambar" onclick="enviarRec(false)">Anotar como enviado' + (enCola ? ' y siguiente' : '') + '</button>' +
       (enCola ? '<button class="secondary" onclick="siguienteRec()">Saltar ▸</button><button class="secondary" onclick="cerrarVentana()">Parar</button>' : '<button class="secondary" onclick="cerrarVentana()">Cancelar</button>') + '</div>' +
     '<div class="muted">«Abrir WhatsApp» abre WhatsApp con el número y el mensaje escritos: solo hay que pulsar Enviar. Queda apuntado en la pestaña «Llamadas» de la orden.</div>');
