@@ -2469,7 +2469,7 @@ async function cargarRecordatorios(forzar){
   await Promise.all(Object.entries(porAnyo).map(async ([a, lst]) => {
     const { data } = await client.from("ordenes").select(ORD_SEL).eq("anyo", +a).in("orden", lst); (data || []).forEach(x => filas.push(x));
   }));
-  const { data: cc } = await client.from("citas_montaje").select("id, anyo, orden, estado, equipo_id, franja_desde").eq("estado", "confirmada")
+  const { data: cc } = await client.from("citas_montaje").select("id, anyo, orden, estado, equipo_id, franja_desde, confirmado_at, nota_cliente_at").eq("estado", "confirmada")
     .gte("fecha_hora", recDia).lt("fecha_hora", suma(recDia, 1));
   const citas = {}; (cc || []).forEach(c => citas[c.anyo + "/" + c.orden] = c);
   recOrd = filas.map(normOrden).filter(o => !planificaLaTienda(o.tiendaId)).map(o => Object.assign(o, { cita: citas[o.n] || null }))
@@ -2496,7 +2496,8 @@ function mensajeRecordatorio(o, token){
     "Hola *" + nombre + "*, le recordamos que " + cuando + " pasaremos a instalar su pedido:\n📦 *" + resumenPedido(o.lineas) + "*\n\n" +
     (lineaRec(o) ? lineaRec(o) + "\n" : "") + "📍 " + [o.dir, o.loc].filter(Boolean).join(", ") + "\n\n" +
     "Recuerde que tiene que haber una persona mayor de edad en casa y dejar despejada la zona donde se va a montar.\n\n" +
-    (token ? "Si tiene que indicarnos algo (acceso, aparcamiento…), puede hacerlo aquí:\n" + URL_CITA + token + "\n\n" : "") +
+    // solo si le queda el aviso de después de confirmar (SQL 193)
+    (token && !(o.cita.nota_cliente_at && !(o.cita.nota_cliente_at < (o.cita.confirmado_at || ""))) ? "Si tiene que indicarnos algo (acceso, aparcamiento…), puede hacerlo aquí:\n" + URL_CITA + token + "\n\n" : "") +
     "Si surge cualquier imprevisto, llámenos al 📞 613 037 899.\n\n" +
     "Muchas gracias,\n*ALMMA* · Entregas y montajes";
 }

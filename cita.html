@@ -160,13 +160,19 @@ function pintar(){
       'Su cita queda confirmada para el <b>' + fLarga(cita.fecha).toLowerCase() + '</b>, ' + franja(cita).toLowerCase() + ' (hora aproximada).' +
       (cita.nota ? '<div style="margin-top:6px">Hemos tomado nota: «' + esc(cita.nota) + '»</div>' : "") +
       '<div style="margin-top:10px">En breve le enviaremos un <b>WhatsApp</b> confirmándole la cita.</div></div>' +
-      '<div class="tarjeta" style="text-align:center"><b>Ya puede cerrar esta pantalla.</b>' +
-      '<button class="bt enviar" onclick="cerrarPantalla()">Cerrar</button><div id="no_cierra" class="muted oculto">Si no se cierra sola, pulse la ✕ de arriba o el botón de volver del móvil.</div></div>' + pie();
+      bloqueCerrar() + pie();
     return;
   }
   if (!cita.valida) {
     app.innerHTML = cabecera() + '<div class="estado aviso"><b class="g">Esta cita ha cambiado</b>' +
       (cita.motivo === "realizada" ? "El montaje ya se ha realizado. ¡Gracias por confiar en nosotros!" : "Le enviaremos un nuevo mensaje con la fecha. Si tiene dudas, llámenos.") + '</div>' + pie();
+    return;
+  }
+  // ha dicho que no: ya está contestada, no se puede tocar más aunque vuelva a entrar (Arturo, 17-12-2026; SQL 193)
+  if (cita.respuesta === "no" && !confirmada()) {
+    app.innerHTML = cabecera() + '<div class="estado no"><b class="g">📆 Hemos recibido su respuesta</b>Nos ha dicho que no le va bien el ' + fLarga(cita.fecha).toLowerCase() + '. <b>Le escribiremos con otro día.</b>' +
+      (cita.preferencia ? '<div style="margin-top:6px">Prefiere: <b>' + esc(cita.preferencia) + '</b></div>' : "") + (cita.comentario ? '<div>«' + esc(cita.comentario) + '»</div>' : "") +
+      (cita.respondido_at ? '<div class="muted">Respondió el ' + fHora(cita.respondido_at) + '</div>' : "") + '</div>' + bloqueCerrar() + pie();
     return;
   }
   let h = cabecera() + bloqueRespuesta() + bloqueCita();
@@ -176,10 +182,11 @@ function pintar(){
       (!fija && cita.respuesta !== "si" ? '<button class="bt si" onclick="responder(\'si\')">✅ Sí, me va bien<small>Confirmo el día y la hora</small></button>' : "") +
       (fija ? '<button class="bt no" onclick="intentoCambiar()">📆 Cambiar o anular la cita<small>Necesito otro día u otra hora, o no me viene bien</small></button>'
             : cita.respuesta !== "no" ? '<button class="bt no" onclick="ir(\'no\')">📆 No me va bien<small>Prefiero otro día u otra hora</small></button>' : "") +
-      '<button class="bt nota" onclick="ir(\'nota\')">💬 ' + (cita.nota ? "Avisar de otra cosa" : "Quiero avisar de algo") + '<small>Sin ascensor, acceso difícil, que me llamen antes…</small></button></div>' +
+      (puedeAvisar() ? '<button class="bt nota" onclick="ir(\'nota\')">💬 ' + (cita.nota ? "Avisar de otra cosa" : "Quiero avisar de algo") + '<small>Sin ascensor, acceso difícil, que me llamen antes…</small></button>' : "") + '</div>' +
+      (fija ? bloqueCerrar() : "") +
       '<div class="tarjeta muted"><b style="color:#0f172a">Para que todo vaya bien</b><ul class="cosas"><li>Tiene que haber una persona mayor de edad en casa.</li><li>Deje despejada la zona donde se va a montar.</li><li>Si no hay ascensor o el acceso es complicado, avísenos.</li></ul></div>';
   } else if (modo === "bloqueado") {
-    h = cabecera() + bloqueado() + bloqueCita() + '<button class="bt volver" onclick="ir(\'inicio\')">← Volver</button>';
+    h = cabecera() + bloqueado() + bloqueCita() + bloqueCerrar() + '<button class="bt volver" onclick="ir(\'inicio\')">← Volver</button>';
   } else if (modo === "no") {
     h += '<div class="tarjeta"><b>¿Qué le vendría mejor?</b><div class="muted">Marque lo que quiera (puede marcar varios).</div>' +
       '<label class="tit">Días</label><div class="chips">' + OPC_DIA.map(chip).join("") + '</div>' +
@@ -200,6 +207,9 @@ function pintar(){
   }
   app.innerHTML = h + pie();
 }
+const bloqueCerrar = () => '<div class="tarjeta" style="text-align:center"><b>Ya puede cerrar esta pantalla.</b>' +
+  '<button class="bt enviar" onclick="cerrarPantalla()">Cerrar</button><div id="no_cierra" class="muted oculto">Si no se cierra sola, pulse la ✕ de arriba o el botón de volver del móvil.</div></div>';
+const puedeAvisar = () => cita.puede_avisar !== false;   // un aviso antes de confirmar y otro después (SQL 193)
 function cerrarPantalla(){
   window.close();   // solo funciona si el navegador lo permite (p. ej. abierta desde WhatsApp en algunas versiones)
   setTimeout(() => { const n = document.getElementById("no_cierra"); if (n) n.classList.remove("oculto"); }, 400);
@@ -239,8 +249,8 @@ async function responder(r){
       if (!data) throw new Error("sin datos");
       cita = data; ir(data.valida ? siguiente : "inicio"); return;   // la base de datos devuelve la cita ya actualizada
     }
-    if (rpc === "nota") Object.assign(cita, { nota: txt, nota_at: new Date().toISOString() });   // un aviso no cambia el sí / no
-    else Object.assign(cita, { respuesta: r, preferencia, comentario: txt || null, respondido_at: new Date().toISOString() });
+    if (rpc === "nota") Object.assign(cita, { nota: txt, nota_at: new Date().toISOString(), puede_avisar: false });   // un aviso no cambia el sí / no
+    else Object.assign(cita, { puede_avisar: r === "si", estado: r === "si" ? "confirmada" : cita.estado, respuesta: r, preferencia, comentario: txt || null, respondido_at: new Date().toISOString() });
     ir(siguiente);
   } catch (e) {
     // la oficina la confirmó mientras el cliente tenía la página abierta (SQL 161): recargar y decirle que llame
