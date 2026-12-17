@@ -637,7 +637,7 @@ async function cargarDocs(){
   } catch (e) { docs = {}; }
 }
 async function cargarCitas(){
-  const BASE = "id, anyo, orden, fecha_hora, hora, equipo_id, estado, avisado_at", RESP = ", franja_desde, respuesta_cliente, respuesta_at, respuesta_preferencia, respuesta_comentario, nota_cliente, nota_cliente_at, respuesta_nueva";
+  const BASE = "id, anyo, orden, fecha_hora, hora, equipo_id, estado, avisado_at", RESP = ", intento_anular_at, intentos_anular, franja_desde, respuesta_cliente, respuesta_at, respuesta_preferencia, respuesta_comentario, nota_cliente, nota_cliente_at, respuesta_nueva";
   // las abiertas y las respuestas sin ver (también de citas ya confirmadas por el cliente), a la vez
   let [{ data, error }, r] = await Promise.all([
     client.from("citas_montaje").select(BASE + (hayRespuestas ? RESP : "")).in("estado", ["propuesta", "avisada"]),
@@ -1893,8 +1893,10 @@ async function verMapaRuta(e, f){
 
 /* ---------- derecha: avisar y confirmar ---------- */
 const fHoraCorta = ts => new Date(ts).toLocaleString("es-ES", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
+// Quiso anular o cambiar una cita ya confirmada desde el enlace (SQL 192): solo se registra, la cita sigue igual
+const txtIntento = c => c.intento_anular_at ? '<div class="resp no">🚫 Ha intentado anular o cambiar la cita' + (c.intentos_anular > 1 ? " (" + c.intentos_anular + " veces)" : "") + ' · ' + fHoraCorta(c.intento_anular_at) + '</div><div class="muted">La cita sigue en pie: llámale.</div>' : "";
 function txtRespuesta(c){   // lo que ha contestado el cliente desde cita.html (SQL 131)
-  let h = "";
+  let h = txtIntento(c);
   if (c.respuesta_cliente === "si") h += '<div class="resp si">✅ El cliente ha dicho que sí' + (c.respuesta_at ? " el " + fHoraCorta(c.respuesta_at) : "") + '</div>';
   if (c.respuesta_cliente === "no") h += '<div class="resp no">📆 NO le va bien' + (c.respuesta_at ? " (" + fHoraCorta(c.respuesta_at) + ")" : "") +
     (c.respuesta_preferencia ? '. Prefiere: <b>' + esc(c.respuesta_preferencia) + '</b>' : "") + (c.respuesta_comentario ? ' · «' + esc(c.respuesta_comentario) + '»' : "") + '</div>';
@@ -1920,7 +1922,7 @@ function avisos(){
         '<button class="verde" onclick="confirmar(\'' + c.id + '\')">✅ Confirmar</button><button class="rojo" onclick="rechazar(\'' + c.id + '\')">✖ No le va bien</button><button class="secondary" onclick="abrirAviso(\'' + c.id + '\')">Reenviar</button>') + visto +
         '<button class="secondary" title="Quitar la cita: la orden vuelve a «Sin agendar»" onclick="quitar(' + c.anyo + ',' + c.orden + ',\'' + c.id + '\',\'' + c.estado + '\')">↩ Devolver a Sin agendar</button></div></div>'; };
   const p = lista.filter(c => c.estado === "propuesta"), a = lista.filter(c => c.estado === "avisada");
-  const rn = citasResp.filter(c => !fe || c.equipo_id === fe).sort((x, y) => (y.respuesta_at || y.nota_cliente_at || "").localeCompare(x.respuesta_at || x.nota_cliente_at || ""));
+  const rn = citasResp.filter(c => !fe || c.equipo_id === fe).sort((x, y) => (y.intento_anular_at || y.respuesta_at || y.nota_cliente_at || "").localeCompare(x.intento_anular_at || x.respuesta_at || x.nota_cliente_at || ""));
   return (rn.length ? '<div class="grupo">🔔 Respuestas nuevas de clientes (' + rn.length + ')</div><div class="muted" style="margin-bottom:4px">Lo que han contestado desde el enlace del WhatsApp. Si dicen «Sí», la cita ya está confirmada sola. Pulsa <b>👁 Visto</b> cuando lo hayas revisado. <button class="secondary peq" onclick="abrirRespuestas()">💬 Verlas todas en una ventana</button></div>' + rn.map(fila).join("") : "") +
     '<div class="muted" style="margin:6px 0">Citas que aún no ha confirmado el cliente, de la más próxima a la más lejana.</div>' +
     '<div class="grupo" id="g_sinavisar">Sin avisar (' + p.length + ')</div>' +
@@ -1938,13 +1940,13 @@ function avisos(){
 const RC_DIAS = 30, RC_OFI = "(apuntado por la oficina)";
 let rcFilas = [], rcFiltro = "todas", rcBusca = "", rcOrd = {}, rcDesdeVentana = false, rcClave = null;
 const nResp = () => new Set(citasResp.map(c => c.anyo + "/" + c.orden)).size;   // clientes con algo sin ver
-const claveResp = l => l.map(c => c.id + "|" + (c.respuesta_at || "") + "|" + (c.nota_cliente_at || "")).sort().join();
+const claveResp = l => l.map(c => c.id + "|" + (c.respuesta_at || "") + "|" + (c.nota_cliente_at || "") + "|" + (c.intento_anular_at || "")).sort().join();
 const rcAbierta = () => !!document.getElementById("rc_lista") && document.getElementById("ventana").style.display === "block";
 async function cargarRespuestas(){
   const desde = new Date(Date.now() - RC_DIAS * 864e5).toISOString();
-  const CAMPOS = "id, anyo, orden, fecha_hora, hora, equipo_id, estado, created_at, avisado_at, confirmado_at, franja_desde, respuesta_cliente, respuesta_at, respuesta_preferencia, respuesta_comentario, nota_cliente, nota_cliente_at, respuesta_nueva";
+  const CAMPOS = "id, anyo, orden, fecha_hora, hora, equipo_id, estado, created_at, avisado_at, confirmado_at, intento_anular_at, intentos_anular, franja_desde, respuesta_cliente, respuesta_at, respuesta_preferencia, respuesta_comentario, nota_cliente, nota_cliente_at, respuesta_nueva";
   const base = await todo(() => client.from("citas_montaje").select("anyo, orden, id")
-    .or("estado.eq.avisada,respuesta_nueva.is.true,respuesta_at.gte." + desde + ",nota_cliente_at.gte." + desde + ",and(estado.eq.confirmada,confirmado_at.gte." + desde + ")").order("id"));
+    .or("estado.eq.avisada,respuesta_nueva.is.true,respuesta_at.gte." + desde + ",nota_cliente_at.gte." + desde + ",intento_anular_at.gte." + desde + ",and(estado.eq.confirmada,confirmado_at.gte." + desde + ")").order("id"));
   const porAnyo = {}; base.forEach(c => (porAnyo[c.anyo] ||= new Set()).add(c.orden));
   const tandas = [];
   Object.entries(porAnyo).forEach(([a, s]) => { const l = [...s]; for (let i = 0; i < l.length; i += 150) tandas.push([+a, l.slice(i, i + 150)]); });
@@ -1973,11 +1975,11 @@ async function cargarRespuestas(){
     com.sort((a, b) => String(b.at || "").localeCompare(String(a.at || "")));
     const resp = c.respuesta_cliente || (c.estado === "confirmada" ? "si" : null);
     if (!resp && !com.length && ["completado", "terminado_incidencia"].includes(o.estado)) return null;   // avisada antigua de algo ya montado
-    const ult = [c.respuesta_at, com.length ? com[0].at : null, resp && !c.respuesta_at ? c.confirmado_at : null].filter(Boolean).sort().pop() || "";
+    const ult = [c.intento_anular_at, c.respuesta_at, com.length ? com[0].at : null, resp && !c.respuesta_at ? c.confirmado_at : null].filter(Boolean).sort().pop() || "";
     return { n, o, c, sig, nuevas, com, resp, ult, enviada: envios.some(x => x.anyo + "/" + x.orden === n && x.fecha > c.created_at) };
   }).filter(Boolean).sort((a, b) => (b.nuevas.length > 0) - (a.nuevas.length > 0) || (!!b.ult) - (!!a.ult) || b.ult.localeCompare(a.ult) || a.c.fecha.localeCompare(b.c.fecha));
 }
-const RC_FILTROS = [["todas", "Todas", () => true], ["nuevas", "🔴 Sin ver", f => f.nuevas.length], ["no", "📆 No les va bien", f => f.resp === "no"], ["si", "✅ Sí", f => f.resp === "si"],
+const RC_FILTROS = [["todas", "Todas", () => true], ["nuevas", "🔴 Sin ver", f => f.nuevas.length], ["no", "📆 No les va bien", f => f.resp === "no"], ["si", "✅ Sí", f => f.resp === "si"], ["intento", "🚫 Han intentado anular", f => f.c.intento_anular_at],
   ["com", "💬 Con comentario", f => f.com.length || f.c.respuesta_comentario], ["sin", "⏳ Sin contestar", f => !f.resp]];
 async function abrirRespuestas(){
   if (!hayRespuestas) { alert("Falta el SQL 131 en la base de datos."); return; }
@@ -2015,6 +2017,7 @@ function filaRc(f){
     const d = c.avisado_at ? Math.floor((Date.now() - new Date(c.avisado_at)) / 864e5) : null;
     r = '<div class="resp" style="background:#fef3c7;color:#78350f">⏳ Sin contestar</div>' + (d != null ? '<div class="muted">avisado ' + (d < 1 ? "hace menos de un día" : d === 1 ? "hace 1 día" : "hace " + d + " días") + '</div>' : "");
   }
+  r = txtIntento(c) + r;
   const coms = (f.resp === "no" && c.respuesta_comentario ? '<div class="rc-com">💬 «' + esc(c.respuesta_comentario) + '»</div>' : "") +
     f.com.map(x => '<div class="rc-com">' + (x.antes ? '<span class="muted">Antes dijo:</span> ' + esc(x.t) : '💬 «' + esc(x.t) + '»') + cuando(x.at) + (x.ofi ? ' <span class="muted">· ✍ apuntado por la oficina</span>' : "") + '</div>').join("");
   const b = [];
@@ -2084,7 +2087,7 @@ async function guardarRc(n){
 /* cada minuto: ¿ha contestado alguien? Avisa siempre; solo repinta si no se está editando ni hay otra ventana abierta */
 async function mirarRespuestas(){
   if (document.hidden || !hayRespuestas) return;
-  const { data, error } = await client.from("citas_montaje").select("id, anyo, orden, respuesta_at, nota_cliente_at").eq("respuesta_nueva", true).neq("estado", "cancelada");
+  const { data, error } = await client.from("citas_montaje").select("id, anyo, orden, respuesta_at, nota_cliente_at, intento_anular_at").eq("respuesta_nueva", true).neq("estado", "cancelada");
   if (error || !data) return;
   const k = claveResp(data), antes = new Set((rcClave ?? claveResp(citasResp)).split(","));
   const recien = new Set(data.filter(c => !antes.has(claveResp([c]))).map(c => c.anyo + "/" + c.orden));

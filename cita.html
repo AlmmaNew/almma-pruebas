@@ -136,7 +136,8 @@ function bloqueRespuesta(){
 // Confirmada (por el cliente o por la oficina) = la fecha ya no se cambia desde aquí: hay que llamar a la oficina (Arturo, 07-12-2026; SQL 161)
 const confirmada = () => cita.estado === "confirmada";
 function bloqueado(){
-  return '<div class="estado aviso" id="bloqueo"><b class="g">🔒 La fecha ya está confirmada</b>No se puede cambiar desde aquí. Si necesita cambiarla, contacte con la oficina:' +
+  return '<div class="estado aviso" id="bloqueo"><b class="g">🔒 Su cita ya está confirmada</b>No se puede cambiar ni anular desde aquí: <b>la cita sigue en pie</b>.' +
+    (cita.intento ? ' Hemos avisado a la oficina de que lo ha intentado.' : '') + ' Si necesita cambiarla o anularla, contacte con la oficina:' +
     '<a class="bt enviar" style="text-decoration:none;margin-bottom:0" href="' + TEL_LINK + '">📞 Llamar a la oficina · ' + TEL + '</a></div>';
 }
 function siNo(){
@@ -173,7 +174,7 @@ function pintar(){
     const fija = confirmada();
     h += '<div class="tarjeta"><b>' + (fija || cita.respuesta === "si" ? "¿Algo más?" : cita.respuesta ? "¿Quiere cambiar su respuesta?" : "¿Le va bien este día?") + '</b>' +
       (!fija && cita.respuesta !== "si" ? '<button class="bt si" onclick="responder(\'si\')">✅ Sí, me va bien<small>Confirmo el día y la hora</small></button>' : "") +
-      (fija ? '<button class="bt no" onclick="intentoCambiar()">📆 Cambiar la fecha<small>Necesito otro día u otra hora</small></button>'
+      (fija ? '<button class="bt no" onclick="intentoCambiar()">📆 Cambiar o anular la cita<small>Necesito otro día u otra hora, o no me viene bien</small></button>'
             : cita.respuesta !== "no" ? '<button class="bt no" onclick="ir(\'no\')">📆 No me va bien<small>Prefiero otro día u otra hora</small></button>' : "") +
       '<button class="bt nota" onclick="ir(\'nota\')">💬 ' + (cita.nota ? "Avisar de otra cosa" : "Quiero avisar de algo") + '<small>Sin ascensor, acceso difícil, que me llamen antes…</small></button></div>' +
       '<div class="tarjeta muted"><b style="color:#0f172a">Para que todo vaya bien</b><ul class="cosas"><li>Tiene que haber una persona mayor de edad en casa.</li><li>Deje despejada la zona donde se va a montar.</li><li>Si no hay ascensor o el acceso es complicado, avísenos.</li></ul></div>';
@@ -205,7 +206,15 @@ function cerrarPantalla(){
 }
 function chip(t){ return '<button class="chip ' + (elegidos.has(t) ? "on" : "") + '" onclick="marcar(this, \'' + t + '\')">' + t + '</button>'; }
 function marcar(b, t){ elegidos.has(t) ? elegidos.delete(t) : elegidos.add(t); b.classList.toggle("on"); }
-function ir(m){ if (m === "no" && confirmada()) m = "bloqueado"; modo = m; elegidos.clear(); pintar(); window.scrollTo(0, 0); }
+function ir(m){ if (m === "no" && confirmada()) m = "bloqueado"; modo = m; elegidos.clear(); pintar(); window.scrollTo(0, 0); if (m === "bloqueado") registrarIntento(); }
+// Quiere anular o cambiar una cita confirmada: no se cambia nada, pero queda apuntado para la oficina (Arturo, 17-12-2026; SQL 192)
+async function registrarIntento(){
+  if (cita.intento) return;
+  if (!demo) {
+    try { const { error } = await client.rpc("responder_cita", { p_token: token, p_respuesta: "intento" }); if (error) return; } catch (e) { return; }
+  }
+  cita.intento = true; if (modo === "bloqueado") pintar();
+}
 function intentoCambiar(){ ir("bloqueado"); }
 
 let enviando = false;
