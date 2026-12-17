@@ -234,6 +234,18 @@ tr.fila.e48 > td:first-child{box-shadow:inset 4px 0 0 #3b82f6;}
 .pr-pop button{display:block;margin:3px 0;font-size:12px;padding:3px 8px;}
 .etq-urg{display:inline-block;background:#f59e0b;color:#451a03;font-size:10.5px;font-weight:800;border-radius:9px;padding:1px 7px;white-space:nowrap;}
 .ordag.urg{outline:2px solid #f59e0b;outline-offset:-1px;background:#fef3c7;}
+/* 💬 respuestas de clientes en una ventana */
+#b_resp{font-size:14px;padding:6px 12px;} #b_resp.hay{background:#7e22ce;color:#fff;border-color:#7e22ce;}
+.rc-n{display:inline-block;background:#fff;color:#7e22ce;border-radius:10px;padding:0 7px;margin-left:4px;font-weight:800;}
+.rc-form label{font-size:13px;}
+.rc-f{display:grid;grid-template-columns:1.3fr 1fr 1.1fr 1.9fr 215px;gap:10px;padding:9px 8px;border-bottom:1px solid #e2e8f0;font-size:13px;align-items:start;}
+.rc-f.nueva{background:#faf5ff;box-shadow:inset 4px 0 0 #a855f7;}
+.rc-cab{font-size:11.5px;font-weight:700;color:var(--muted);text-transform:uppercase;padding:4px 8px;background:#f8fafc;}
+.rc-f>div{min-width:0;overflow-wrap:anywhere;} .rc-com{margin-bottom:4px;line-height:1.35;} .rc-pref{margin-top:3px;} .rc-sig{margin-top:3px;color:#1d4ed8;font-size:12px;font-weight:600;}
+.rc-f .bts{display:grid;grid-template-columns:1fr 1fr;gap:4px;} .rc-f .bts .verde,.rc-f .bts .ambar,.rc-f .bts span{grid-column:1/-1;} .rc-f .bts button,.rc-f .bts a{padding:4px 8px;font-size:12px;text-align:center;}
+.rc-f>.rc-ap{grid-column:1/-1;} .rc-ap:empty{display:none;}
+.rc-form{background:#f8fafc;border:1px solid #cbd5e1;border-radius:8px;padding:9px 11px;} .rc-form textarea{width:100%;}
+@media(max-width:760px){.rc-cab{display:none;} .rc-f{grid-template-columns:1fr 1fr;} .rc-f>div:nth-child(1),.rc-f>div:nth-child(4),.rc-f>.bts{grid-column:1/-1;} }
 /* 🧭 lista de ruta (mapa de zonas) */
 .rl{border:2px solid #1d4ed8;border-radius:10px;background:#f8fbff;padding:8px;margin-bottom:8px;}
 .rl-cab{display:flex;align-items:center;gap:6px;font-size:13.5px;color:#1e3a8a;font-weight:700;}
@@ -338,7 +350,7 @@ svg text{font-family:inherit;}
   <button class="secondary" onclick="logout()">Salir</button>
 </div>
 
-<h1>📍 Planificar montajes <span class="acceso">🔒 Solo oficina y administradores</span></h1>
+<h1>📍 Planificar montajes <span class="acceso">🔒 Solo oficina y administradores</span> <button id="b_resp" class="secondary" onclick="abrirRespuestas()" title="Lo que han contestado los clientes al WhatsApp de la cita, todo en una ventana">💬 Respuestas de clientes</button></h1>
 <div class="sub">Izquierda: órdenes con <b>toda la mercancía recibida</b> que aún no tienen montaje. Derecha: lo agendado, por día, equipo y zona. Una orden solo pasa a <b>«Agendada»</b> cuando el cliente confirma la cita.</div>
 
 <div class="tarjetas" id="tarjetas"></div>
@@ -499,13 +511,9 @@ const pseudo = {};   // equipos que no están dados de alta (órdenes agendadas 
   // recordatorios del día siguiente: el número en el botón (y en rojo a partir de las 17:00 si faltan); planificar.html?vista=rec abre la lista
   cargarRecordatorios().catch(e => console.warn("recordatorios:", e.message));
   if (new URLSearchParams(location.search).get("vista") === "rec") cambiarVista("rec");
-  // cada 3 minutos mira si hay respuestas nuevas de clientes (sin repintar si se está editando o hay una ventana abierta)
-  if (hayRespuestas) setInterval(async () => {
-    if (document.hidden || editando || document.getElementById("ventana").style.display === "block") return;
-    const { data } = await client.from("citas_montaje").select("id").eq("respuesta_nueva", true).neq("estado", "cancelada");
-    const ids = (data || []).map(c => c.id).sort().join();
-    if (ids !== citasResp.map(c => c.id).sort().join()) { await recargarCitas(); if (data && data.length) toast("🔔 Hay respuestas nuevas de clientes en «Avisar y confirmar»."); }
-  }, 180000);
+  // cada minuto mira si hay respuestas nuevas de clientes; planificar.html?respuestas=1 abre la ventana
+  if (hayRespuestas) setInterval(() => mirarRespuestas().catch(e => console.warn("respuestas:", e.message)), 60000);
+  if (new URLSearchParams(location.search).get("respuestas")) abrirRespuestas();
 })();
 
 async function cargarCfg(){ const { data, error } = await client.from("planificacion_config").select("*").eq("id", 1).maybeSingle(); if (error) throw error; cfg = data || {}; }
@@ -1012,7 +1020,7 @@ function pintar(){
     (vis.some(solo48) ? '<div class="tarjeta clic t-e48" onclick="const b=document.getElementById(\'bloque_48\'); if(b) b.scrollIntoView({behavior:\'smooth\',block:\'start\'})"><div class="n">🚚 ' + vis.filter(solo48).length + '</div><div class="t">entregas 24h–48h sin agendar</div></div>' : "") +
     '<div class="tarjeta gris clic" onclick="cambiarVista(\'avisos\')"><div class="n">' + nP + '</div><div class="t">propuestas sin avisar al cliente</div></div>' +
     '<div class="tarjeta amb clic" onclick="cambiarVista(\'avisos\')"><div class="n">' + nA + '</div><div class="t">avisadas, esperando respuesta</div></div>' +
-    (citasResp.length ? '<div class="tarjeta clic resp-nueva" onclick="cambiarVista(\'avisos\')"><div class="n">🔔 ' + citasResp.length + '</div><div class="t">respuesta' + (citasResp.length > 1 ? "s" : "") + ' nueva' + (citasResp.length > 1 ? "s" : "") + ' de clientes</div></div>' : "") +
+    (citasResp.length ? '<div class="tarjeta clic resp-nueva" onclick="abrirRespuestas()"><div class="n">💬 ' + nResp() + '</div><div class="t">respuesta' + (nResp() > 1 ? "s" : "") + ' nueva' + (nResp() > 1 ? "s" : "") + ' de clientes</div></div>' : "") +
     '<div class="tarjeta"><div class="n">' + proximas + '</div><div class="t">agendadas desde hoy (' + fdia(HOY) + ' en adelante)</div></div>' +
     '<div class="tarjeta amb"><div class="n">' + vis.filter(o => tiempoOrden(o).t == null).length + '</div><div class="t">sin tiempo de montaje completo</div></div>';
   document.querySelectorAll("#tarjetas .tarjeta .n").forEach(n => n.parentNode.classList.toggle("cero", n.textContent.trim() === "0"));
@@ -1022,7 +1030,7 @@ function pintar(){
   pintarContadorRuta(); pintarSeleccion(vis);
   pintarLista(vis);
   ["tabla", "avisos", "rec", "cal"].forEach(v => document.getElementById("b_" + v).classList.toggle("on", vista === v));
-  pintarAvisoRec();
+  pintarAvisoRec(); pintarBotonRc();
   document.getElementById("derecha").innerHTML = vista === "tabla" ? tabla() : vista === "avisos" ? avisos() : vista === "rec" ? recordatorios() : calendario();
 }
 function pintarLista(vis){
@@ -1167,13 +1175,17 @@ const devolverMarcadas = () => devolver(marcadasVisibles());
    tiene sitio (montaje + viaje dentro de la jornada), el que menos tiempo añade a su ruta primero. Si hay que adelantarla más, día (también hoy), hora y equipo a mano.
    Nada se guarda hasta que la oficina pulsa «✅ Aceptar y avisar al cliente»: entonces se propone la cita en la ruta de ese equipo y día (proponer_cita)
    y se abre la ventana del WhatsApp al cliente con el enlace para confirmar (la de 📲 Avisar). */
-function huecosUrgente(o, n = 6){
+// pref (opcional) = lo que pidió el cliente al decir que no; noDia = el día que no le iba bien
+function huecosUrgente(o, n = 6, pref = null, noDia = null){
   const r = [], pos = posOrden(o);
   for (const f of laborables(suma(HOY, 1), 20)) {
-    if (festivos[f]) continue;
+    if (festivos[f] || f === noDia || (pref && !prVaDia({ pref }, f))) continue;
     for (const e of eqActivos()) {
       if (diaNoVale(e.id, f)) continue;
-      const p = dia(e.id, f), h = horaSugerida(o, e.id, f), con = dia(e.id, f, { o, estado: "propuesta", hora: h });
+      const p = dia(e.id, f); let h = horaSugerida(o, e.id, f);
+      if (pref && pref.franja === "tar" && minHora(h) < 900) h = "15:00";
+      if (pref && pref.franja === "man" && minHora(h) >= 840) continue;
+      const con = dia(e.id, f, { o, estado: "propuesta", hora: h });
       if (con.total > JORNADA()) continue;   // no cabe ese día con ese equipo
       const cerca = p.ps.length && pos ? Math.min(...p.ps.map(s => kmAprox(posOrden(s.o), pos) ?? 999)) : null;
       r.push({ e: e.id, f, h, n: p.ps.length, libre: JORNADA() - con.total, extra: con.total - p.total, cerca: cerca != null && cerca < 999 ? Math.round(cerca) : null, zona: p.ps.some(s => zonaDe(s.o) === zonaDe(o)) });
@@ -1183,23 +1195,29 @@ function huecosUrgente(o, n = 6){
   return r.sort((a, b) => a.f.localeCompare(b.f) || a.extra - b.extra || b.libre - a.libre).slice(0, n);
 }
 let urgAbierta = null;
-function abrirUrgenteDia(nOrd){
+// «cita» = la que no le va bien al cliente (desde 💬 Respuestas de clientes): misma ventana, para proponerle otro día respetando lo que pide
+function abrirUrgenteDia(nOrd, cita = null){
   const [a, b] = String(nOrd).split("/").map(Number), o = buscarOrden(a, b);
   if (!o) { alert("La orden " + nOrd + " no está en Planificar: todavía le falta mercancía por recibir o ya está agendada. Cuando tenga todo, saldrá arriba en ⚡ Urgentes."); return; }
-  if (citasAbiertas.some(c => c.anyo === a && c.orden === b)) { alert("La orden " + nOrd + " ya tiene una cita abierta: cámbiala desde la tabla de la derecha (✎)."); return; }
+  if (!cita && citasAbiertas.some(c => c.anyo === a && c.orden === b)) { alert("La orden " + nOrd + " ya tiene una cita abierta: cámbiala desde la tabla de la derecha (✎)."); return; }
   if (!eqActivos().length) { alert("No hay equipos activos. Dalos de alta en «👥 Equipos»."); return; }
-  const ops = huecosUrgente(o), T = tiempoOrden(o), t = T.t ?? Math.max(T.parcial || 0, 60), pri = ops[0];
+  const pref = cita ? leerPref(cita.respuesta_preferencia, cita.respuesta_comentario) : null, noDia = cita && !(pref && pref.franja) ? cita.fecha : null;
+  let ops = huecosUrgente(o, 6, pref, noDia), sinPref = false;
+  if (!ops.length && pref) { ops = huecosUrgente(o, 6, null, noDia); sinPref = ops.length > 0; }
+  const T = tiempoOrden(o), t = T.t ?? Math.max(T.parcial || 0, 60), pri = ops[0];
   urgAbierta = { o, ops };
   const opTxt = x => '<b>' + fdia(x.f) + '</b> · ' + esc(nomEq(x.e)) + ' · ' + x.h + ' h<div class="muted" style="font-size:12px">' +
     (x.n ? 'Ya tiene ' + x.n + ' montaje' + (x.n > 1 ? "s" : "") + (x.zona ? " en la misma zona" : x.cerca != null ? ", el más cercano a " + x.cerca + " km" : "") : "Día libre: sale de la nave") +
     ' · añade ' + hm(x.extra) + ' h (montaje + viaje) · le quedan ' + hm(x.libre) + ' h libres</div>';
-  abrirVentana('<h3>⚡ Orden urgente ' + esc(o.n) + ': ¿cuándo la montamos?</h3>' +
+  abrirVentana('<h3>' + (cita ? '📅 Proponer otro día · ' + esc(o.n) : '⚡ Orden urgente ' + esc(o.n) + ': ¿cuándo la montamos?') + '</h3>' +
+    (cita ? '<div class="resp no" style="margin:4px 0 6px">No le va bien el ' + fdia(cita.fecha) + (cita.respuesta_preferencia ? '. Prefiere: <b>' + esc(cita.respuesta_preferencia) + '</b>' : "") + (cita.respuesta_comentario ? ' · «' + esc(cita.respuesta_comentario) + '»' : "") + '</div>' +
+      (sinPref ? '<div style="color:#b91c1c;font-weight:600;font-size:13px">⚠ No hay sitio en los días que pide. Estos son los primeros huecos que hay.</div>' : "") : "") +
     '<div class="muted">' + esc(o.cli) + ' · ' + esc(o.loc || "sin población") + ' (' + esc(zonaDe(o)) + ') · ' + esc(nomTienda(o.tiendaId)) + ' · ⏱ ' + hm(t) + ' h' + (T.t == null ? " (sin tiempo completo: se cuenta 1 h)" : "") + '</div>' +
     (pri ? '<div class="urg-pri" onclick="elegirHuecoUrg(0)"><div class="tt">📅 Primer día posible</div>' + opTxt(pri) + '</div>' +
       (ops.length > 1 ? '<details style="margin:6px 0"><summary class="muted" style="cursor:pointer">Otras opciones (' + (ops.length - 1) + ')</summary>' +
         ops.slice(1).map((x, i) => '<div class="urg-op" onclick="elegirHuecoUrg(' + (i + 1) + ')">' + opTxt(x) + '</div>').join("") + '</details>' : "")
       : '<div class="ya-cita" style="color:#b91c1c">No hay ningún equipo con sitio en los próximos días laborables. Elige día, hora y equipo a mano.</div>') +
-    '<div class="urg-man"><div class="tt">✎ ¿Hay que adelantarla más? Elige día y hora a mano</div><div class="fila2">' +
+    '<div class="urg-man"><div class="tt">' + (cita ? '✎ O elige día y hora a mano' : '✎ ¿Hay que adelantarla más? Elige día y hora a mano') + '</div><div class="fila2">' +
       '<label>Día <input type="date" id="ug_f" min="' + HOY + '" value="' + (pri ? pri.f : suma(HOY, 1)) + '" onchange="revisarUrg()"></label>' +
       '<label>Hora <input type="time" id="ug_h" step="900" value="' + (pri ? pri.h : "09:00") + '" onchange="revisarUrg()"></label>' +
       '<label>Equipo <select id="ug_e" onchange="revisarUrg()">' + eqActivos().map(e => '<option value="' + e.id + '"' + (pri && pri.e === e.id ? " selected" : "") + '>' + esc(e.nombre) + '</option>').join("") + '</select></label></div>' +
@@ -1864,7 +1882,7 @@ async function verMapaRuta(e, f){
 const fHoraCorta = ts => new Date(ts).toLocaleString("es-ES", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
 function txtRespuesta(c){   // lo que ha contestado el cliente desde cita.html (SQL 131)
   let h = "";
-  if (c.respuesta_cliente === "si") h += '<div class="resp si">✅ El cliente confirmó desde el enlace' + (c.respuesta_at ? " el " + fHoraCorta(c.respuesta_at) : "") + '</div>';
+  if (c.respuesta_cliente === "si") h += '<div class="resp si">✅ El cliente ha dicho que sí' + (c.respuesta_at ? " el " + fHoraCorta(c.respuesta_at) : "") + '</div>';
   if (c.respuesta_cliente === "no") h += '<div class="resp no">📆 NO le va bien' + (c.respuesta_at ? " (" + fHoraCorta(c.respuesta_at) + ")" : "") +
     (c.respuesta_preferencia ? '. Prefiere: <b>' + esc(c.respuesta_preferencia) + '</b>' : "") + (c.respuesta_comentario ? ' · «' + esc(c.respuesta_comentario) + '»' : "") + '</div>';
   if (c.nota_cliente) h += '<div class="resp nota">💬 Avisa: «' + esc(c.nota_cliente) + '»' + (c.nota_cliente_at ? ' (' + fHoraCorta(c.nota_cliente_at) + ')' : "") + '</div>';
@@ -1890,7 +1908,7 @@ function avisos(){
         '<button class="secondary" title="Quitar la cita: la orden vuelve a «Sin agendar»" onclick="quitar(' + c.anyo + ',' + c.orden + ',\'' + c.id + '\',\'' + c.estado + '\')">↩ Devolver a Sin agendar</button></div></div>'; };
   const p = lista.filter(c => c.estado === "propuesta"), a = lista.filter(c => c.estado === "avisada");
   const rn = citasResp.filter(c => !fe || c.equipo_id === fe).sort((x, y) => (y.respuesta_at || y.nota_cliente_at || "").localeCompare(x.respuesta_at || x.nota_cliente_at || ""));
-  return (rn.length ? '<div class="grupo">🔔 Respuestas nuevas de clientes (' + rn.length + ')</div><div class="muted" style="margin-bottom:4px">Lo que han contestado desde el enlace del WhatsApp. Si dicen «Sí», la cita ya está confirmada sola. Pulsa <b>👁 Visto</b> cuando lo hayas revisado.</div>' + rn.map(fila).join("") : "") +
+  return (rn.length ? '<div class="grupo">🔔 Respuestas nuevas de clientes (' + rn.length + ')</div><div class="muted" style="margin-bottom:4px">Lo que han contestado desde el enlace del WhatsApp. Si dicen «Sí», la cita ya está confirmada sola. Pulsa <b>👁 Visto</b> cuando lo hayas revisado. <button class="secondary peq" onclick="abrirRespuestas()">💬 Verlas todas en una ventana</button></div>' + rn.map(fila).join("") : "") +
     '<div class="muted" style="margin:6px 0">Citas que aún no ha confirmado el cliente, de la más próxima a la más lejana.</div>' +
     '<div class="grupo">Sin avisar (' + p.length + ')</div>' +
     (p.length > 1 ? (() => { const n = p.filter(c => selAviso.has(c.id)).length, todas = n === p.length;
@@ -1899,6 +1917,173 @@ function avisos(){
         '<span class="muted">Marca varias (o filtra por equipo arriba y «Marcar todas») y se abren una detrás de otra.</span></div>'; })() : "") +
     (p.map(fila).join("") || '<div class="muted">Nada pendiente.</div>') +
     '<div class="grupo">Esperando respuesta del cliente (' + a.length + ')</div>' + (a.map(fila).join("") || '<div class="muted">Nada pendiente.</div>');
+}
+/* ---------- 💬 RESPUESTAS DE CLIENTES, todas en una ventana (Arturo, 17-12-2026) ----------
+   Una línea por cliente avisado o que ha contestado en los últimos RC_DIAS días: la cita, qué ha dicho y TODOS sus comentarios (los que escribió
+   en el enlace están en `llamadas_orden`, notas «El cliente avisa/dice…»; `citas_montaje.nota_cliente` solo guarda el último). Lo visto no desaparece.
+   «✍ Apuntar respuesta»: lo que contesta en el chat de WhatsApp o por teléfono, que la web no puede leer sola. Sin SQL. */
+const RC_DIAS = 30, RC_OFI = "(apuntado por la oficina)";
+let rcFilas = [], rcFiltro = "todas", rcBusca = "", rcOrd = {}, rcDesdeVentana = false, rcClave = null;
+const nResp = () => new Set(citasResp.map(c => c.anyo + "/" + c.orden)).size;   // clientes con algo sin ver
+const claveResp = l => l.map(c => c.id + "|" + (c.respuesta_at || "") + "|" + (c.nota_cliente_at || "")).sort().join();
+const rcAbierta = () => !!document.getElementById("rc_lista") && document.getElementById("ventana").style.display === "block";
+async function cargarRespuestas(){
+  const desde = new Date(Date.now() - RC_DIAS * 864e5).toISOString();
+  const CAMPOS = "id, anyo, orden, fecha_hora, hora, equipo_id, estado, created_at, avisado_at, confirmado_at, franja_desde, respuesta_cliente, respuesta_at, respuesta_preferencia, respuesta_comentario, nota_cliente, nota_cliente_at, respuesta_nueva";
+  const base = await todo(() => client.from("citas_montaje").select("anyo, orden, id")
+    .or("estado.eq.avisada,respuesta_nueva.is.true,respuesta_at.gte." + desde + ",nota_cliente_at.gte." + desde + ",and(estado.eq.confirmada,confirmado_at.gte." + desde + ")").order("id"));
+  const porAnyo = {}; base.forEach(c => (porAnyo[c.anyo] ||= new Set()).add(c.orden));
+  const tandas = [];
+  Object.entries(porAnyo).forEach(([a, s]) => { const l = [...s]; for (let i = 0; i < l.length; i += 150) tandas.push([+a, l.slice(i, i + 150)]); });
+  const citas = [], notas = [], envios = [], ords = {};
+  await Promise.all(tandas.flatMap(([a, l]) => [
+    todo(() => client.from("citas_montaje").select(CAMPOS).eq("anyo", a).in("orden", l).order("id")).then(r => citas.push(...r)),
+    todo(() => client.from("llamadas_orden").select("id, anyo, orden, fecha, notas").eq("anyo", a).in("orden", l).gte("fecha", desde).like("notas", "El cliente %").order("id")).then(r => notas.push(...r)),
+    todo(() => client.from("llamadas_orden").select("id, anyo, orden, fecha").eq("anyo", a).in("orden", l).gte("fecha", desde).like("notas", "📲 Cita CONFIRMADA al cliente%").order("id")).then(r => envios.push(...r)),
+    todo(() => client.from("ordenes").select(ORD_SEL).eq("anyo", a).in("orden", l).order("orden")).then(r => r.forEach(x => { const o = normOrden(x); ords[o.n] = o; }))]));
+  rcOrd = ords;
+  const grupos = {}; citas.forEach(c => (grupos[c.anyo + "/" + c.orden] ||= []).push({ ...c, fecha: iso(new Date(c.fecha_hora)) }));
+  const cuenta = c => c.respuesta_cliente || c.nota_cliente || c.estado === "avisada" || c.estado === "confirmada";
+  rcFilas = Object.entries(grupos).map(([n, l]) => {
+    l.sort((a, b) => b.created_at.localeCompare(a.created_at));
+    const o = ords[n], c = l.find(x => x.estado !== "cancelada" && cuenta(x)) || l.find(cuenta); if (!o || !c) return null;
+    const sig = l.find(x => x !== c && ["propuesta", "avisada"].includes(x.estado) && x.created_at > c.created_at) || null;
+    const nuevas = l.filter(x => x.respuesta_nueva && x.estado !== "cancelada").map(x => x.id);
+    const com = [];   // comentarios, del más nuevo al más viejo
+    notas.filter(x => x.anyo + "/" + x.orden === n).forEach(x => {
+      const m = String(x.notas).match(/^El cliente (avisa|dice) \(([^)]*)\)[: ]*([\s\S]*)$/); if (!m) return;
+      const ofi = m[2].startsWith("apuntado");
+      if (m[1] === "avisa") com.push({ t: m[3].trim(), at: x.fecha, ofi });
+      else if (!c.respuesta_at || Math.abs(new Date(x.fecha) - new Date(c.respuesta_at)) > 2000) com.push({ t: m[3].replace(/^que /, "").trim(), at: x.fecha, ofi, antes: true });
+    });
+    if (c.nota_cliente && !com.some(x => x.t === c.nota_cliente.trim())) com.push({ t: c.nota_cliente, at: c.nota_cliente_at });
+    com.sort((a, b) => String(b.at || "").localeCompare(String(a.at || "")));
+    const resp = c.respuesta_cliente || (c.estado === "confirmada" ? "si" : null);
+    if (!resp && !com.length && ["completado", "terminado_incidencia"].includes(o.estado)) return null;   // avisada antigua de algo ya montado
+    const ult = [c.respuesta_at, com.length ? com[0].at : null, resp && !c.respuesta_at ? c.confirmado_at : null].filter(Boolean).sort().pop() || "";
+    return { n, o, c, sig, nuevas, com, resp, ult, enviada: envios.some(x => x.anyo + "/" + x.orden === n && x.fecha > c.created_at) };
+  }).filter(Boolean).sort((a, b) => (b.nuevas.length > 0) - (a.nuevas.length > 0) || (!!b.ult) - (!!a.ult) || b.ult.localeCompare(a.ult) || a.c.fecha.localeCompare(b.c.fecha));
+}
+const RC_FILTROS = [["todas", "Todas", () => true], ["nuevas", "🔴 Sin ver", f => f.nuevas.length], ["no", "📆 No les va bien", f => f.resp === "no"], ["si", "✅ Sí", f => f.resp === "si"],
+  ["com", "💬 Con comentario", f => f.com.length || f.c.respuesta_comentario], ["sin", "⏳ Sin contestar", f => !f.resp]];
+async function abrirRespuestas(){
+  if (!hayRespuestas) { alert("Falta el SQL 131 en la base de datos."); return; }
+  abrirVentana('<h3>💬 Respuestas de clientes</h3><div class="muted">Lo que han contestado al WhatsApp de la cita en los últimos ' + RC_DIAS + ' días. Lo nuevo sale arriba.</div>' +
+    '<div class="fila2" id="rc_filtros"></div><div id="rc_lista"><div class="muted">Cargando…</div></div>');
+  document.getElementById("ventana").classList.add("ancha");
+  try { await cargarRespuestas(); } catch (e) { const el = document.getElementById("rc_lista"); if (el) el.innerHTML = '<div style="color:#b91c1c">No se ha podido cargar: ' + esc(e.message) + '</div>'; return; }
+  pintarRespuestas();
+}
+function filtrarRc(f){ rcFiltro = f; pintarRespuestas(); }
+function pintarRespuestas(){
+  if (!rcAbierta()) return;
+  const teniaFoco = document.activeElement && document.activeElement.id === "rc_q";
+  document.getElementById("rc_filtros").innerHTML = RC_FILTROS.map(([k, t, fn]) => '<button class="secondary peq' + (rcFiltro === k ? " on" : "") + '" onclick="filtrarRc(\'' + k + '\')">' + t + ' (' + rcFilas.filter(fn).length + ')</button>').join("") +
+    '<input id="rc_q" class="pq" placeholder="Buscar cliente, nº, población…" value="' + esc(rcBusca) + '" oninput="rcBusca=this.value;pintarListaRc()">' +
+    (rcFilas.some(f => f.nuevas.length) ? '<button class="secondary peq" style="margin-left:auto" onclick="vistasRc(null)">👁 Marcar todas como vistas</button>' : "");
+  if (teniaFoco) { const q = document.getElementById("rc_q"); q.focus(); q.setSelectionRange(q.value.length, q.value.length); }
+  pintarListaRc();
+}
+function pintarListaRc(){
+  const fn = RC_FILTROS.find(x => x[0] === rcFiltro)[2], q = normBusq(rcBusca);
+  const l = rcFilas.filter(fn).filter(f => !q || normBusq([f.n, f.o.cli, f.o.loc, nomTienda(f.o.tiendaId), f.o.tel, f.o.tel2].join(" ")).includes(q));
+  document.getElementById("rc_lista").innerHTML = l.length
+    ? '<div class="rc-f rc-cab"><div>Cliente</div><div>Cita</div><div>Respuesta</div><div>Comentarios</div><div></div></div>' + l.map(filaRc).join("")
+    : '<div class="muted" style="padding:16px 4px">' + (rcFilas.length ? "Ninguna con este filtro." : "Todavía no hay respuestas.") + '</div>';
+}
+const citaRc = c => fdia(c.fecha) + " · " + (c.franja_desde != null ? frH(c.franja_desde) + "–" + frH(c.franja_desde + FRANJA_MIN) : c.hora) + " h";
+function filaRc(f){
+  const { o, c, sig } = f, montada = ["completado", "terminado_incidencia"].includes(o.estado), movil = telWhats(o.tel) || telWhats(o.tel2), viva = c.estado !== "cancelada";
+  const cuando = t => t ? ' <span class="muted">' + fHoraCorta(t) + '</span>' : "";
+  let r;
+  if (f.resp === "si") r = '<div class="resp si">✅ Sí, le va bien</div>' + (c.respuesta_at ? cuando(c.respuesta_at) : '<div class="muted">confirmada por la oficina</div>');
+  else if (f.resp === "no") r = '<div class="resp no">📆 No le va bien</div>' + cuando(c.respuesta_at) + (c.respuesta_preferencia ? '<div class="rc-pref">Prefiere: <b>' + esc(c.respuesta_preferencia) + '</b></div>' : "");
+  else {
+    const d = c.avisado_at ? Math.floor((Date.now() - new Date(c.avisado_at)) / 864e5) : null;
+    r = '<div class="resp" style="background:#fef3c7;color:#78350f">⏳ Sin contestar</div>' + (d != null ? '<div class="muted">avisado ' + (d < 1 ? "hace menos de un día" : d === 1 ? "hace 1 día" : "hace " + d + " días") + '</div>' : "");
+  }
+  const coms = (f.resp === "no" && c.respuesta_comentario ? '<div class="rc-com">💬 «' + esc(c.respuesta_comentario) + '»</div>' : "") +
+    f.com.map(x => '<div class="rc-com">' + (x.antes ? '<span class="muted">Antes dijo:</span> ' + esc(x.t) : '💬 «' + esc(x.t) + '»') + cuando(x.at) + (x.ofi ? ' <span class="muted">· ✍ apuntado por la oficina</span>' : "") + '</div>').join("");
+  const b = [];
+  if (f.resp === "no" && !sig && !montada) b.push('<button class="verde" onclick="otroDiaRc(\'' + f.n + '\')">📅 Proponer otro día</button>');
+  if (sig && sig.estado === "propuesta") b.push('<button class="ambar" onclick="desdeRc();abrirAviso(\'' + sig.id + '\')">📲 Avisar del nuevo día</button>');
+  if (f.resp === "si" && c.estado === "confirmada" && !montada && c.fecha >= HOY) b.push(f.enviada ? '<span class="muted" style="color:#166534">✔ Confirmación enviada</span>' : '<button class="verde" onclick="confirmacionRc(\'' + f.n + '\')">📲 Enviar confirmación</button>');
+  if (c.estado === "avisada" && !f.resp) b.push('<button class="secondary" onclick="desdeRc();abrirAviso(\'' + c.id + '\')">📲 Reenviar</button>');
+  if (viva && !montada) b.push('<button class="secondary" title="Lo que ha contestado por el chat de WhatsApp, por teléfono o en persona" onclick="apuntarRc(\'' + f.n + '\')">✍ Apuntar</button>');
+  if (movil) b.push('<a class="boton-tel" target="_blank" rel="noopener" href="https://wa.me/' + movil + '" title="Abrir el chat de WhatsApp con el cliente">🟢 Chat</a>');
+  if (f.nuevas.length) b.push('<button class="secondary" onclick="vistasRc(\'' + f.n + '\')">👁 Visto</button>');
+  return '<div class="rc-f' + (f.nuevas.length ? " nueva" : "") + '" data-n="' + f.n + '"><div>' + (f.nuevas.length ? "🔴 " : "") + '<b>' + esc(o.cli) + '</b><div class="muted"><a href="pedidos.html?anyo=' + o.anyo + '&orden=' + o.orden + '" target="_blank">' + f.n + '</a> · ' + esc(o.loc) + ' · ' + esc(nomTienda(o.tiendaId)) + '</div><div class="muted">📞 ' + esc(o.tel || o.tel2 || "sin teléfono") + '</div></div>' +
+    '<div>' + citaRc(c) + '<div class="muted">' + esc(nomEq(c.equipo_id)) + '</div>' + (!viva ? '<div class="muted">esa cita ya se anuló</div>' : !f.resp && c.fecha < HOY ? '<div style="color:#b91c1c;font-size:12px">⚠ la fecha ya ha pasado</div>' : "") +
+      (sig ? '<div class="rc-sig">➡ Nueva: ' + citaRc(sig) + (sig.estado === "propuesta" ? " (sin avisar)" : " (avisado)") + '</div>' : "") + '</div>' +
+    '<div>' + r + '</div><div>' + (coms || '<span class="muted">—</span>') + '</div><div class="bts">' + b.join("") + '</div><div class="rc-ap" id="rc_ap_' + f.n.replace("/", "_") + '"></div></div>';
+}
+const filaDeRc = n => rcFilas.find(f => f.n === n);
+function desdeRc(){ document.getElementById("ventana").classList.remove("ancha"); }
+async function vistasRc(n){
+  const ids = n ? filaDeRc(n).nuevas : rcFilas.flatMap(f => f.nuevas);
+  if (!n && !confirm("¿Marcar como vistas las respuestas nuevas de " + rcFilas.filter(f => f.nuevas.length).length + " clientes?\n\nNo se borran: siguen en esta ventana durante " + RC_DIAS + " días.")) return;
+  const rs = await Promise.all(ids.map(id => client.rpc("marcar_respuesta_vista", { p_id: id }))), mal = rs.find(r => r.error);
+  if (mal) alert("No se ha podido marcar: " + mal.error.message);
+  await refrescarRc();
+}
+async function refrescarRc(){ await recargarCitas(); rcClave = claveResp(citasResp); if (rcAbierta()) { await cargarRespuestas(); pintarRespuestas(); } }
+function confirmacionRc(n){ const f = filaDeRc(n); desdeRc(); abrirConfirmacion(null, f.c, f.o); rcDesdeVentana = true; }
+function otroDiaRc(n){ const f = filaDeRc(n); desdeRc(); abrirUrgenteDia(n, f.c); }
+/* ✍ lo que el cliente ha dicho fuera del enlace */
+const RC_PREF = ["Lunes", "Martes", "Miércoles", "Jueves", "Viernes", "Por la mañana", "Por la tarde"];
+function apuntarRc(n){
+  const el = document.getElementById("rc_ap_" + n.replace("/", "_")), f = filaDeRc(n);
+  if (el.innerHTML) { el.innerHTML = ""; return; }
+  document.querySelectorAll(".rc-ap").forEach(x => x.innerHTML = "");
+  const conf = f.c.estado === "confirmada";
+  const op = (v, t, on) => '<label><input type="radio" name="rc_que" value="' + v + '"' + (on ? " checked" : "") + ' onchange="document.getElementById(\'rc_prefs\').style.display=this.value===\'no\'?\'flex\':\'none\'"> ' + t + '</label>';
+  el.innerHTML = '<div class="rc-form"><b>✍ ¿Qué ha contestado ' + esc(f.o.cli) + '?</b><div class="fila2">' +
+    (conf ? "" : op("si", "✅ Sí, le va bien (confirma la cita)")) + op("no", "📆 No le va bien") + op("nota", "💬 Solo un comentario", conf) +
+    '<label class="muted">Por <select id="rc_canal" class="pq"><option value="whatsapp">WhatsApp</option><option value="llamada">teléfono</option><option value="presencial">en persona</option><option value="email">email</option></select></label></div>' +
+    '<div class="fila2" id="rc_prefs" style="display:none"><span class="muted">Prefiere:</span>' + RC_PREF.map(p => '<label><input type="checkbox" value="' + p + '"> ' + p + '</label>').join("") + '</div>' +
+    '<textarea id="rc_txt" rows="2" maxlength="500" placeholder="Lo que ha dicho (puedes pegarlo del WhatsApp)"></textarea>' +
+    '<div class="fila2"><button class="verde peq" id="rc_ok" onclick="guardarRc(\'' + n + '\')">💾 Guardar</button><button class="secondary peq" onclick="apuntarRc(\'' + n + '\')">Cancelar</button></div></div>';
+}
+async function guardarRc(n){
+  const c = filaDeRc(n).c, r = document.querySelector('input[name="rc_que"]:checked'), txt = document.getElementById("rc_txt").value.trim(), canal = document.getElementById("rc_canal").value;
+  if (!r) { alert("Marca qué ha contestado: sí, no o solo un comentario."); return; }
+  if (r.value === "nota" && !txt) { alert("Escribe el comentario."); return; }
+  const pref = [...document.querySelectorAll("#rc_prefs input:checked")].map(x => x.value).join(", "), ahora = new Date().toISOString();
+  if (r.value === "si" && !aceptaDia(c.equipo_id, c.fecha)) return;
+  const bt = document.getElementById("rc_ok"); bt.disabled = true;
+  const falla = e => { bt.disabled = false; alert("No se ha podido guardar: " + e.message); };
+  if (r.value === "si") { const { error } = await client.rpc("confirmar_cita", { p_id: c.id }); if (error) return falla(error); }
+  const cambio = { respuesta_nueva: true };   // sale como nueva para que la vea el resto de la oficina
+  if (r.value !== "nota") Object.assign(cambio, { respuesta_cliente: r.value, respuesta_at: ahora, respuesta_preferencia: r.value === "no" ? pref || null : null, respuesta_comentario: r.value === "no" ? txt || null : null });
+  if (r.value !== "no" && txt) Object.assign(cambio, { nota_cliente: txt, nota_cliente_at: ahora });
+  const { error } = await client.from("citas_montaje").update(cambio).eq("id", c.id); if (error) return falla(error);
+  const nota = r.value === "no" ? "El cliente dice " + RC_OFI + " que NO le va bien la cita del " + c.fecha.split("-").reverse().join("/") + (pref ? ". Prefiere: " + pref : "") + (txt ? ". «" + txt + "»" : "")
+    : txt ? "El cliente avisa " + RC_OFI + ": " + txt : null;
+  if (nota) {
+    const { error: e2 } = await client.from("llamadas_orden").insert({ anyo: c.anyo, orden: c.orden, canal, notas: nota, fecha: ahora, creado_por: user.id });
+    if (e2) alert("Guardado, pero no se ha podido anotar en Llamadas: " + e2.message);
+  }
+  if (r.value === "si") await cargarTodo();
+  await refrescarRc();
+  toast(r.value === "si" ? "✅ " + n + " confirmada → «Agendada»." : "✍ Respuesta de " + n + " apuntada.");
+}
+/* cada minuto: ¿ha contestado alguien? Avisa siempre; solo repinta si no se está editando ni hay otra ventana abierta */
+async function mirarRespuestas(){
+  if (document.hidden || !hayRespuestas) return;
+  const { data, error } = await client.from("citas_montaje").select("id, anyo, orden, respuesta_at, nota_cliente_at").eq("respuesta_nueva", true).neq("estado", "cancelada");
+  if (error || !data) return;
+  const k = claveResp(data), antes = new Set((rcClave ?? claveResp(citasResp)).split(","));
+  const recien = new Set(data.filter(c => !antes.has(claveResp([c]))).map(c => c.anyo + "/" + c.orden));
+  rcClave = k;
+  if (recien.size) toast("💬 " + (recien.size === 1 ? "Ha contestado el cliente de " + [...recien][0] : "Han contestado " + recien.size + " clientes") + ". Míralo en «Respuestas de clientes».");
+  pintarBotonRc(new Set(data.map(c => c.anyo + "/" + c.orden)).size);
+  if (k === claveResp(citasResp) || editando) return;
+  if (rcAbierta()) { if (!document.querySelector(".rc-form")) await refrescarRc(); }
+  else if (document.getElementById("ventana").style.display !== "block") await recargarCitas();
+}
+function pintarBotonRc(n = nResp()){
+  const b = document.getElementById("b_resp"); if (!b) return;
+  b.innerHTML = "💬 Respuestas de clientes" + (n ? ' <span class="rc-n">' + n + '</span>' : ""); b.classList.toggle("hay", n > 0);
 }
 /* ---------- derecha: calendario del mes ---------- */
 function calendario(){
@@ -1931,7 +2116,7 @@ async function irDia(f){ lunes = lunesDe(f); vista = "tabla"; await cargarAgenda
 function elegir(e, f){ sel = (sel && sel.e === e && sel.f === f) ? null : { e, f }; pintar(); }
 
 /* ======================= acciones ======================= */
-const buscarOrden = (a, o) => pend.find(x => x.anyo === a && x.orden === o) || ordenesCita[a + "/" + o] || agenda.find(x => x.anyo === a && x.orden === o);
+const buscarOrden = (a, o) => pend.find(x => x.anyo === a && x.orden === o) || ordenesCita[a + "/" + o] || agenda.find(x => x.anyo === a && x.orden === o) || rcOrd[a + "/" + o];
 // Si el día pasa de la jornada, avisa pero deja hacerlo
 function aceptaCarga(o, e, f, h){
   const p = dia(e, f, { o, estado: "propuesta", hora: h });
@@ -2125,7 +2310,7 @@ function mensajeConfirmacion(o, c){
 function abrirConfirmacion(id, cita, orden){
   const c = cita || citasResp.find(x => x.id === id) || citasAbiertas.find(x => x.id === id); if (!c) return;
   const o = orden || buscarOrden(c.anyo, c.orden); if (!o) { alert("No encuentro la orden " + c.anyo + "/" + c.orden + "."); return; }
-  confAbierta = c;
+  confAbierta = c; rcDesdeVentana = false;
   const msg = mensajeConfirmacion(o, c), tels = [o.tel, o.tel2].filter(t => telWhats(t));
   abrirVentana('<h3>📲 Confirmar la cita por WhatsApp · ' + esc(o.cli) + '</h3><div class="muted">Orden ' + o.n + ' · ' + esc(nomTienda(o.tiendaId)) + ' · ' + esc(fdia(c.fecha)) + ' · ' + esc(nomEq(c.equipo_id)) + '</div>' +
     txtRespuesta(c) +
@@ -2146,8 +2331,9 @@ async function enviarConfirmacion(abrir){
     notas: "📲 Cita CONFIRMADA al cliente por WhatsApp:\n" + texto });
   if (error) { alert("WhatsApp abierto, pero no se ha podido anotar en Llamadas: " + error.message); return; }
   if (c.respuesta_nueva) await client.rpc("marcar_respuesta_vista", { p_id: c.id });
-  confAbierta = null; cerrarVentana(); await recargarCitas();
+  const volver = rcDesdeVentana; confAbierta = null; cerrarVentana(); await recargarCitas();
   toast("📲 Confirmación enviada a " + c.anyo + "/" + c.orden + " y anotada en Llamadas.");
+  if (volver) abrirRespuestas();   // se abrió desde 💬 Respuestas de clientes: vuelve allí
 }
 function abrirWhatsApp(){ guardarFranja(); window.open("https://wa.me/" + document.getElementById("av_tel").value + "?text=" + encodeURIComponent(document.getElementById("av_msg").value), "_blank"); }
 /* ---------- avisar en grupo: las citas marcadas se abren una detrás de otra ---------- */
