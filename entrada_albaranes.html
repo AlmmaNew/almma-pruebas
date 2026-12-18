@@ -298,9 +298,26 @@ function cardOrden(i,id){const o=ordenObj(id,i),d=DOCS[i];const c=d.top.find(t=>
   if(id!=='NUEVA'&&o.e==='incidencia'){const ia=ST[i].incAdd&&String(ST[i].incAdd.id)===String(o.i)?ST[i].incAdd.texto:'';
     h+=`<div class="avisos" style="margin-top:8px;background:#fff7ed;border-color:#fed7aa;color:#7c2d12">Es una <b>incidencia abierta</b>${o.ant?' de la orden '+esc(o.ant):''} (lleva: ${esc(llevaTxt(o))}). La mercancía de este albarán se añade a ella; si es de otro fabricante, como línea nueva.</div>
     <div class="campo" style="margin-top:6px"><label>¿Qué es esta mercancía? (opcional; se añade a «Qué ha pasado», que ve la tienda)</label><input value="${esc(ia)}" placeholder="Por ejemplo: también se repone el cristal de la vitrina" onchange="ST[${i}].incAdd={id:${o.i},texto:this.value}"></div>`;}
+  if(id!=='NUEVA')h+=avisoNoCuadra(i,o);
   if(o.e==='recepcionado_total')h+=`<div class="avisos" style="margin-top:8px">Esta orden ya figura como <b>Recep. total</b>: si llegan más cosas, añádelas como línea nueva o incidencia.</div>`;
   h+=`<div class="acciones">${id!=='NUEVA'?`<button class="sec2 peq" onclick="verOrden(${o.i})">👁 Ver orden</button>`:''}<button class="sec2 peq" onclick="quita('${id}')">✕ Quitar esta orden</button></div></div>`;return h;}
 
+/* ¿El cliente y la tienda del albarán cuadran con la orden elegida? (Arturo, 18-12-2026: la 2026/3257 de Francisco Javier Durá
+   llevaba pegado el albarán de «Francisco José Marí» y estaba en otra tienda). Solo avisa; no impide nada.
+   Cliente: se comparan los apellidos (sin el nombre de pila, que se repite mucho). Tienda: solo si el albarán nombra
+   una tienda que no es de las conocidas (las conocidas ya están filtradas con okTienda) y no es ALMMA. */
+const NO_TIENDA=/almma|servicios|almacen|nave|poligono|transport/;
+function apellidosDe(s){const p=(norm(s).match(/[a-z]{3,}/g)||[]).filter(t=>!NSTOP.has(t));return p.length>=2?p.slice(1):p;}
+function avisoNoCuadra(i,o){
+  if(!o)return '';const av=[];const s=ST[i];
+  const cliAlb=(s.vals.cliente_final!==undefined?s.vals.cliente_final:(DOCS[i].cliente_final||'')).trim();
+  const ap=apellidosDe(cliAlb);
+  if(ap.length&&(o.c||o.p)){const ot=new Set(norm(o.c+' '+o.p).match(/[a-z]{3,}/g)||[]);
+    if(!ap.some(x=>[...ot].some(y=>x===y||lev1(x,y))))av.push(`el cliente del albarán es <b>«${esc(cliAlb)}»</b> y el de la orden <b>«${esc(o.c||o.p)}»</b>`);}
+  const td=String(val(i,'tienda_destino')||'').trim();
+  if(td&&!DOCS[i].grupo&&!NO_TIENDA.test(norm(td))&&o.t){const a=ntoks(td),b=ntoks(o.t);
+    if(a.size&&!fz(a,b).length)av.push(`el albarán va a <b>«${esc(td)}»</b> y la orden es de <b>${esc(o.t)}</b>`);}
+  return av.length?`<div class="avisos" style="margin-top:8px;background:#fef2f2;border-color:#fecaca;color:#7f1d1d"><b>⚠ ¿Es la orden correcta?</b> ${av.join('; ')}. Compruébalo antes de registrar: si no es, quita esta orden y busca la buena.</div>`:'';}
 function pintaPanel(){
   const d=DOCS[cur],s=ST[cur];let h=chipsHermanos(d)+barraVarios(d);autoPeso(cur);
   if(d.yaReg&&!s.hecho)h+=`<div class="avisos" style="background:#fef2f2;border-color:#fecaca;color:#7f1d1d;margin-bottom:10px"><b>⚠ Este albarán ya está registrado</b> (mismo fabricante y número), el ${esc(fCortaYa(d.yaReg.fecha))}${d.yaReg.ordenes.length?' en la orden '+esc(d.yaReg.ordenes.join(', ')):''}. Seguramente es una foto repetida.<div style="margin-top:6px"><button onclick="quitarYaRegistrado()">🗑 Quitar de la lista (ya registrado)</button></div></div>`;

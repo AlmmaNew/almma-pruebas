@@ -1129,7 +1129,7 @@ async function abrirModalNuevaOrden() {
   document.getElementById("no_dependiente").innerHTML = '<option value="">-- sin asignar --</option>';
   document.getElementById("no_tipo_orden").value = 1;
   document.getElementById("no_pdf").value = "";
-  pdfNuevaOrden = null; lineasPdfNuevaOrden = [];
+  pdfNuevaOrden = null; lineasPdfNuevaOrden = []; tiendaPdfNueva = null;
   document.getElementById("no_estado_pdf").textContent = "";
   document.getElementById("no_avisos_pdf").style.display = "none";
   document.getElementById("no_lineas_pdf").innerHTML = "";
@@ -1250,16 +1250,15 @@ const FORMAS_LEGALES = new Set(["sl", "sa", "slu", "scp", "cb", "s", "l", "a", "
 const palabrasNombre = s => sinAcentos(s).replace(/[^a-z0-9]+/g, " ").split(" ").filter(w => w && !FORMAS_LEGALES.has(w));
 const soloAlfanumerico = s => sinAcentos(s).replace(/[^a-z0-9]/g, "");
 
-async function elegirTiendaYVendedorDesdePdf(data) {
-  const avisos = [];
-  if (!data.tienda_nombre && !data.tienda_cif) {
-    avisos.push("El PDF no dice qué tienda lo emite: elige la tienda a mano.");
-    return avisos;
-  }
+let tiendaPdfNueva = null;   // tienda que dice el PDF de «Nueva orden» (para avisar si luego se elige otra)
+// La tienda que emite el pedido (por CIF y, si no, por el nombre), o null si no está clara
+async function tiendaDelPdf(data) {
+  if (!data || (!data.tienda_nombre && !data.tienda_cif)) return null;
   const { data: tiendas } = await client.from("tiendas").select("id, nombre, cif, codigo_legado, codigo").order("nombre");
-  const lista = tiendas || [];
+  return buscarTiendaPdf(data, tiendas || []);
+}
+function buscarTiendaPdf(data, lista) {
   let elegida = null;
-
   if (data.tienda_cif) {
     const cif = soloAlfanumerico(data.tienda_cif);
     const porCif = lista.filter(t => t.cif && soloAlfanumerico(t.cif) === cif);
@@ -1273,10 +1272,24 @@ async function elegirTiendaYVendedorDesdePdf(data) {
     const mejores = cand.filter(x => x.w.length === mejor);
     if (mejores.length === 1) elegida = mejores[0].t;
   }
+  return elegida;
+}
+
+async function elegirTiendaYVendedorDesdePdf(data) {
+  const avisos = [];
+  tiendaPdfNueva = null;
+  if (!data.tienda_nombre && !data.tienda_cif) {
+    avisos.push("El PDF no dice qué tienda lo emite: elige la tienda a mano.");
+    return avisos;
+  }
+  const { data: tiendas } = await client.from("tiendas").select("id, nombre, cif, codigo_legado, codigo").order("nombre");
+  const lista = tiendas || [];
+  const elegida = buscarTiendaPdf(data, lista);
   if (!elegida) {
     avisos.push(`No he reconocido la tienda "${data.tienda_nombre || data.tienda_cif}": elígela a mano.`);
     return avisos;
   }
+  tiendaPdfNueva = { id: elegida.id, nombre: elegida.nombre };
 
   if (!tiendasNuevaOrden.some(x => x.id === elegida.id)) tiendasNuevaOrden.push(elegida);
   document.getElementById("no_tienda").innerHTML = `<option value="${elegida.id}" selected></option>`;
@@ -1314,7 +1327,7 @@ async function guardarPdfEnOrdenNueva(anyo, orden) {
       if (e2) fallos.push("el registro del documento (" + e2.message + ")");
     }
   }
-  pdfNuevaOrden = null; lineasPdfNuevaOrden = [];
+  pdfNuevaOrden = null; lineasPdfNuevaOrden = []; tiendaPdfNueva = null;
   return fallos.join("; ");
 }
 
@@ -1372,6 +1385,11 @@ async function crearNuevaOrden() {
   errorBox.style.display = "none";
   const tiendaId = document.getElementById("no_tienda").value;
   if (!tiendaId) { errorBox.textContent = "Selecciona una tienda."; errorBox.style.display = "block"; return; }
+  // el PDF dice de qué tienda es: si se ha elegido otra, se pregunta (Arturo, 18-12-2026: orden 2026/3257 en la tienda equivocada)
+  if (pdfNuevaOrden && tiendaPdfNueva && tiendaPdfNueva.id !== tiendaId) {
+    const elegida = (tiendasNuevaOrden.find(t => t.id === tiendaId) || {}).nombre || "otra tienda";
+    if (!confirm(`⚠ El pedido (PDF) es de «${tiendaPdfNueva.nombre}», pero has elegido la tienda «${elegida}».\n\n¿Crear la orden en «${elegida}» de todas formas?`)) return;
+  }
 
   // ¿ese cliente ya tiene una orden abierta en esa tienda? Si viene de un PDF, se ofrece completarla (completar_pedido.js)
   const nombreCli = document.getElementById("no_nombre_cli").value.trim();
@@ -1466,6 +1484,13 @@ async function completarConPedido(input) {
     }
     // misma ventana que al subir el pedido de un cliente con orden abierta (completar_pedido.js): cabecera campo a campo y mercancía con casillas
     if ((data.avisos || []).length) alert("Avisos de la lectura:\n" + data.avisos.map(a => "  · " + a).join("\n"));
+    // ¿el pedido es de la tienda de esta orden? (Arturo, 18-12-2026)
+    const tPdf = await tiendaDelPdf(data);
+    if (tPdf) {
+      const { data: oo } = await client.from("ordenes").select("tienda_id, tiendas(nombre)").eq("anyo", anyo).eq("orden", orden).maybeSingle();
+      if (oo && oo.tienda_id && oo.tienda_id !== tPdf.id &&
+          !confirm(`⚠ Este pedido es de «${tPdf.nombre}», pero la orden ${anyo}/${orden} es de «${oo.tiendas?.nombre || "otra tienda"}».\n\n¿Seguro que es la orden correcta? (Aceptar = seguir; Cancelar = no tocar nada)`)) { estado.textContent = ""; return; }
+    }
     const cambios = await CompletarPedido.comparar(client, anyo, orden, { ...data, lineas: data.lineas || [] });
     if (cambios === null) { estado.textContent = ""; return; }
     await resolverFabricantesLineas(cambios.lineas);   // antes de tocar nada: si se cancela, no se cambia la orden
@@ -2113,6 +2138,8 @@ async function guardarCabecera() {
     pintarResumenOrden(ordNueva);
   }
   cargarPedidos();
+  cargarAvisoCambiosTienda();   // si se ha cambiado la tienda, la base de datos deja un aviso (SQL 194)
+  pintarCambiosTiendaFicha(pedidoActivo.anyo, pedidoActivo.orden);
   alert("Cambios grabados.");
 }
 
@@ -2153,7 +2180,7 @@ async function cargarAvisoCambiosTienda(){
   if (error || !data || !data.length) { box.style.display = "none"; return; }   // sin el SQL 147, la tabla no existe: no sale nada
   const por = {}; data.forEach(x => (por[x.anyo + "/" + x.orden] ||= []).push(x));
   const claves = Object.keys(por);
-  document.getElementById("aviso_cambios_tienda_t").textContent = "⚠ Cambios de la tienda en " + (claves.length === 1 ? "una orden" : claves.length + " órdenes") + " (citas agendadas, incidencias o importes): revísalos";
+  document.getElementById("aviso_cambios_tienda_t").textContent = "⚠ Avisos en " + (claves.length === 1 ? "una orden" : claves.length + " órdenes") + " (cambios de la tienda en citas, incidencias o importes, o tienda cambiada): revísalos";
   document.getElementById("aviso_cambios_tienda_l").innerHTML = claves.map(k => {
     const [a, n] = k.split("/");
     return '<div style="padding:5px 0;border-top:1px solid #fecaca"><a href="pedidos.html?anyo=' + a + '&orden=' + n + '" style="color:#991b1b"><b>' + k + "</b></a>" +
@@ -2168,7 +2195,7 @@ async function pintarCambiosTiendaFicha(anyo, orden){
   box.style.display = "none";
   const { data, error } = await client.from("avisos_cambios_tienda").select("id, detalle, quien, creado_at, fecha_prev_montaje, horamont").eq("anyo", anyo).eq("orden", orden).eq("visto", false).order("creado_at");
   if (error || !data || !data.length || !pedidoActivo || pedidoActivo.anyo !== anyo || pedidoActivo.orden !== orden) return;
-  box.innerHTML = '<b style="font-size:14px;color:#991b1b">' + (data.every(x => /^Incidencia/.test(x.detalle)) ? "⚠ La tienda ha abierto, aceptado o cambiado esta incidencia." : "⚠ La tienda ha cambiado esta orden cuando ya estaba agendada: revisa la cita.") + '</b>' + data.map(textoAviso).join("") +
+  box.innerHTML = '<b style="font-size:14px;color:#991b1b">' + (data.every(x => /^Tienda cambiada/.test(x.detalle)) ? "🏬 Se ha cambiado la tienda de esta orden: comprueba que es la correcta (pedido, albaranes y cliente)." : data.every(x => /^Incidencia/.test(x.detalle)) ? "⚠ La tienda ha abierto, aceptado o cambiado esta incidencia." : "⚠ La tienda ha cambiado esta orden cuando ya estaba agendada: revisa la cita.") + '</b>' + data.map(textoAviso).join("") +
     '<div style="margin-top:6px"><button class="secondary" style="padding:3px 10px;font-size:12px" onclick="marcarCambiosTiendaVistos(' + anyo + "," + orden + ')">✔ Marcar visto</button></div>';
   box.style.display = "block";
 }
