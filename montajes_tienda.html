@@ -84,14 +84,22 @@ function pintar(){
 }
 function cerrar(){ document.getElementById("det").style.display = "none"; document.getElementById("overlay").style.display = "none"; }
 async function url(path){ const { data } = await client.storage.from("ordenes-adjuntos").createSignedUrl(path, 600); return data?.signedUrl || ""; }
+// Incidencias que anotan los montadores (la tienda puede leerlas: política «tienda ve incidencias de sus ordenes»)
+function htmlIncidencias(lista){
+  if (!(lista || []).length) return '<div class="v muted">Sin incidencias.</div>';
+  return lista.map(x => '<div class="v" style="border-left:4px solid #dc2626;background:#fef2f2;padding:6px 10px;border-radius:6px;margin-bottom:6px">'+
+    '<b>⚠ '+esc(x.tipo || "Incidencia")+'</b> <span class="muted">· '+new Date(x.created_at).toLocaleString("es-ES")+' · '+(x.estado === "resuelta" ? "resuelta" : "abierta")+'</span>'+
+    (x.descripcion ? '<div style="white-space:pre-wrap;margin-top:2px">'+esc(x.descripcion)+'</div>' : '')+'</div>').join("");
+}
 async function abrir(i){
   const o = datos[i]; document.getElementById("det").style.display = "block"; document.getElementById("overlay").style.display = "block";
   document.getElementById("det_t").textContent = "Orden " + o.anyo + "/" + o.orden;
   const c = document.getElementById("det_c"); c.innerHTML = '<span class="muted">Cargando...</span>';
-  const [en, fo, li] = await Promise.all([
+  const [en, fo, li, inc] = await Promise.all([
     client.from("entregas").select("firmante_nombre, firmado_at, firma_storage_path, observaciones").eq("anyo", o.anyo).eq("orden", o.orden).order("firmado_at", { ascending:false }),
     client.from("fotos_orden").select("storage_path, categoria, comentario, created_at").eq("anyo", o.anyo).eq("orden", o.orden).order("created_at"),
-    client.from("linorden").select("linea, tipolinea, descripcion, cantidad").neq("tipolinea", 4).eq("anyo", o.anyo).eq("orden", o.orden).order("linea")
+    client.from("linorden").select("linea, tipolinea, descripcion, cantidad").neq("tipolinea", 4).eq("anyo", o.anyo).eq("orden", o.orden).order("linea"),
+    client.from("incidencias").select("tipo, descripcion, estado, created_at").eq("anyo", o.anyo).eq("orden", o.orden).order("created_at")
   ]);
   const ents = await Promise.all((en.data || []).map(async e => ({ ...e, u: await url(e.firma_storage_path) })));
   const fots = await Promise.all((fo.data || []).map(async f => ({ ...f, u: await url(f.storage_path) })));
@@ -100,6 +108,7 @@ async function abrir(i){
     k("Montaje previsto", fd(o.fecha_prev_montaje) + (o.horamont ? " · " + esc(o.horamont) : "")) +
     k("Montaje realizado", o.fecha_montaje ? '<span class="ok">'+new Date(o.fecha_montaje).toLocaleString("es-ES")+'</span>' : "Aún no realizado") +
     '<div class="k">Artículos</div><div class="v">'+((li.data||[]).filter(l => l.tipolinea !== 4).map(l => (l.cantidad ?? "")+" × "+esc(l.descripcion)).join("<br>") || "—")+'</div>' +
+    '<div class="k">Incidencias del montaje</div>' + htmlIncidencias(inc.data) +
     '<div class="k">Firma del cliente</div>' + (ents.length ? ents.map(e => '<div class="firma v">'+(e.u ? '<img src="'+e.u+'" alt="Firma" style="max-width:360px">' : '')+'<div class="muted">'+esc(e.firmante_nombre || "")+' · '+new Date(e.firmado_at).toLocaleString("es-ES")+(e.observaciones ? '<br>'+esc(e.observaciones) : '')+'</div></div>').join("") : '<div class="v muted">Sin firma todavía.</div>') +
     '<div class="k">Fotos</div>' + (fots.length ? '<div style="margin:4px 0 10px">'+botonBajarFotos(o.anyo, o.orden, fots, { clase:"secondary" })+'</div><div class="fotos">'+fots.map((f, i) => '<div>' + (/\.(mp4|mov|webm|m4v|3gp)$/i.test(f.storage_path) ? '<video src="'+f.u+'" controls preload="metadata" playsinline style="max-width:100%;border-radius:8px;background:#000"></video>' : '<a href="'+f.u+'" target="_blank"><img src="'+f.u+'" alt="'+esc(f.categoria||"foto")+'"></a>') + '<div class="muted">'+esc(f.categoria||"")+' '+esc(f.comentario||"")+'</div>'+botonBajarUna(o.anyo, o.orden, fots, i, { estilo:"padding:4px 10px;font-size:12px;margin-top:4px" })+'</div>').join("")+'</div>' : '<div class="v muted">Sin fotos.</div>');
 }

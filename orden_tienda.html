@@ -87,6 +87,13 @@ async function enviarChat(anyo, orden, soy) {
   if (error) { alert("No se pudo enviar: " + error.message); return; }
   ta.value = ""; await cargarChat(anyo, orden, soy);
 }
+// Incidencias que anotan los montadores (la tienda puede leerlas: política «tienda ve incidencias de sus ordenes»)
+function htmlIncidencias(lista){
+  if (!(lista || []).length) return '<div class="v muted">Sin incidencias.</div>';
+  return lista.map(x => '<div class="v" style="border-left:4px solid #dc2626;background:#fef2f2;padding:6px 10px;border-radius:6px;margin-bottom:6px">'+
+    '<b>⚠ '+esc(x.tipo || "Incidencia")+'</b> <span class="muted">· '+new Date(x.created_at).toLocaleString("es-ES")+' · '+(x.estado === "resuelta" ? "resuelta" : "abierta")+'</span>'+
+    (x.descripcion ? '<div style="white-space:pre-wrap;margin-top:2px">'+esc(x.descripcion)+'</div>' : '')+'</div>').join("");
+}
 let destino = "mis-pedidos.html";
 function volver(){ location.href = destino; }
 (async () => {
@@ -100,10 +107,11 @@ function volver(){ location.href = destino; }
   const { data: o, error } = await client.from("ordenes").select("anyo, orden, nombre_cli, domicilio_cli, localidad_cli, telefono_cli, telefono2_cli, num_pedido, estado, fecha_creacion, fecha_prev_recepcion, fecha_recepcion, fecha_prev_montaje, horamont, fecha_montaje, con_incidencia, cierre_motivo, dependiente_id, facturada, anyo_ant, orden_ant, tiendas(nombre)").eq("anyo", anyo).eq("orden", orden).maybeSingle();
   if (error || !o) { document.getElementById("cont").innerHTML = '<span class="muted">No se encuentra esa orden o no tienes acceso a ella.</span>'; return; }
   document.getElementById("titulo").textContent = "Orden " + o.anyo + "/" + o.orden;
-  const [li, ci, lf] = await Promise.all([
+  const [li, ci, lf, inc] = await Promise.all([
     client.from("linorden").select("linea, tipolinea, articulo, descripcion, cantidad, recibido, ubicacion").neq("tipolinea", 4).eq("anyo", anyo).eq("orden", orden).order("linea"),
     client.from("citas_montaje").select("fecha_hora, estado").eq("anyo", anyo).eq("orden", orden).neq("estado", "cancelada").order("fecha_hora"),
-    client.from("linfacturas").select("anyo, serie, factura").eq("anyoord", anyo).eq("numeroord", orden)   // solo el administrador de la tienda las ve (RLS), sin proformas
+    client.from("linfacturas").select("anyo, serie, factura").eq("anyoord", anyo).eq("numeroord", orden),   // solo el administrador de la tienda las ve (RLS), sin proformas
+    client.from("incidencias").select("tipo, descripcion, estado, created_at").eq("anyo", anyo).eq("orden", orden).order("created_at")
   ]);
   const vend = ((await client.rpc("nombres_vendedores")).data || []).find(v => v.id === o.dependiente_id);
   const k = (a,b) => '<div><div class="k">'+a+'</div><div class="v">'+(b || "—")+'</div></div>';
@@ -121,6 +129,7 @@ function volver(){ location.href = destino; }
     '<div class="card"><b>Artículos</b><table style="margin-top:8px"><tr><th>Artículo</th><th>Descripción</th><th>Cant.</th><th>Recibido</th></tr>'+
       (lineas.map(l => '<tr><td>'+esc(l.articulo)+'</td><td>'+esc(l.descripcion)+'</td><td>'+(l.cantidad ?? "")+'</td><td>'+(l.recibido === "S" ? "Sí" : "No")+'</td></tr>').join("") || '<tr><td colspan="4" class="muted">Sin líneas.</td></tr>')+'</table></div>'+
     ((ci.data || []).length ? '<div class="card"><b>Citas de montaje</b><table style="margin-top:8px"><tr><th>Fecha y hora</th><th>Estado</th></tr>'+ci.data.map(c => '<tr><td>'+new Date(c.fecha_hora).toLocaleString("es-ES")+'</td><td>'+esc(c.estado)+'</td></tr>').join("")+'</table></div>' : "") +
+    ((inc.data || []).length ? '<div class="card"><b>Incidencias del montaje</b><div style="margin-top:8px">'+htmlIncidencias(inc.data)+'</div></div>' : '') +
     '<div class="card"><b>Montaje</b><div id="montaje_cont" class="muted" style="margin-top:8px">Cargando…</div></div>'+
     '<div class="card"><b>Documentos adjuntos</b><div class="muted" style="margin:4px 0 10px">El PDF o las fotos de esta orden. Puedes añadir más (varios a la vez).</div><div id="docs_lista"></div>'+
     (["completado","terminado_incidencia"].includes(o.estado)
