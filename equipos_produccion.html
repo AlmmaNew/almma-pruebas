@@ -125,12 +125,12 @@ async function cargar() {
   $("estado").textContent = "Cargando…"; $("panel").innerHTML = "";
   try {
     const fin = isoLocal(new Date(new Date(hasta + "T12:00").getTime() + 86400000));
-    const ords = await todas(() => client.from("ordenes").select("anyo, orden, nombre_cli, localidad_cli, fecha_montaje, facturada, tiendas(nombre)")
+    const ords = await todas(() => client.from("ordenes").select("anyo, orden, nombre_cli, localidad_cli, fecha_montaje, facturada, importe_total, tiendas(nombre)")
       .gte("fecha_montaje", desde).lt("fecha_montaje", fin).is("cierre_motivo", null).order("fecha_montaje").order("anyo").order("orden"));
     const pares = ords.map(o => [o.anyo, o.orden]);
     const [om, lin, serv, mon, eqs] = await Promise.all([
       porOrdenes("ordenes_montadores", "anyo, orden, montador_id", pares),
-      porOrdenes("linorden", "anyo, orden, linea, descripcion, cantidad, importe_cobrar, facturada", pares, q => q.eq("tipolinea", 4)),
+      porOrdenes("linorden", "anyo, orden, linea, descripcion, cantidad, importe, porcentaje, importe_cobrar, facturada", pares, q => q.eq("tipolinea", 4)),
       porOrdenes("servicios_orden", "anyo, orden, concepto, cantidad, descripcion, linea", pares),
       todas(() => client.from("montadores").select("id, nombre")),
       todas(() => client.from("equipos_montaje").select("id, nombre, montadores"))]);
@@ -159,7 +159,12 @@ async function cargar() {
       const imp = ls.reduce((a, l) => a + Number(l.importe_cobrar || 0), 0), fac = ls.filter(l => esFac(l.facturada)).reduce((a, l) => a + Number(l.importe_cobrar || 0), 0);
       ls.filter(l => !usadas.has(l.linea)).forEach(l => { const c = servDeTexto(l.descripcion); if (c) sv.push({ c, concepto: c, cantidad: l.cantidad || 1, descripcion: l.descripcion, eur: Number(l.importe_cobrar || 0), fac: esFac(l.facturada), oficina: true }); });
       const impServ = sv.reduce((a, s) => a + (s.eur || 0), 0);
-      return { ...o, clave: x, ids, eq: nomEquipo(ids), imp, fac, impServ, impMont: imp - impServ, serv: sv };
+      // Importe del pedido (PVP): el precio de venta de las líneas que cobran un % (las de montaje; si solo hay de almacén, la mayor).
+      // Sin líneas con %, el importe total que tenga la orden. Las líneas fijas (colchones, km…) no llevan precio de venta.
+      const lp = ls.filter(l => Number(l.porcentaje) > 0 && Number(l.porcentaje) < 100 && Number(l.importe) > 0), lm = lp.filter(l => Number(l.porcentaje) > 3);
+      let pvp = lm.length ? lm.reduce((a, l) => a + Number(l.importe) * Number(l.cantidad || 1), 0) : lp.reduce((a, l) => Math.max(a, Number(l.importe) * Number(l.cantidad || 1)), 0);
+      if (!pvp) pvp = Number(o.importe_total || 0);
+      return { ...o, clave: x, ids, eq: nomEquipo(ids), imp, fac, impServ, impMont: imp - impServ, pvp, serv: sv };
     }), nomM };
     $("estado").textContent = ords.length + " montajes entre el " + fDia(desde) + " y el " + fDia(hasta) + ".";
     pintar();
@@ -169,13 +174,13 @@ async function cargar() {
 // agrupa: por equipo (clave = montadores) o por montador. Por montador, importes y unidades son SU PARTE (÷ nº de montadores de la orden).
 function grupos() {
   const G = {}, porEq = vista === "equipo";
-  const nuevo = (clave, nombre, gente) => G[clave] ||= { clave, nombre, gente, n: 0, imp: 0, mont: 0, servE: 0, fac: 0, serv: {}, servP: {}, servEur: {}, nserv: 0, sinPrecio: 0, ords: [] };
+  const nuevo = (clave, nombre, gente) => G[clave] ||= { clave, nombre, gente, n: 0, imp: 0, mont: 0, pvp: 0, servE: 0, fac: 0, serv: {}, servP: {}, servEur: {}, nserv: 0, sinPrecio: 0, ords: [] };
   D.ords.forEach(o => {
     const dest = porEq ? [nuevo(o.eq.clave, o.eq.nombre, o.eq.gente)]
       : (o.ids.length ? o.ids.map(i => nuevo(i, D.nomM[i] || "?", "")) : [nuevo("-", "Sin montadores apuntados", "")]);
     const f = porEq ? 1 : 1 / Math.max(1, o.ids.length);
     dest.forEach(g => {
-      g.n++; g.imp += o.imp * f; g.mont += o.impMont * f; g.servE += o.impServ * f; g.fac += o.fac * f; g.ords.push(o);
+      g.n++; g.imp += o.imp * f; g.mont += o.impMont * f; g.pvp += o.pvp * f; g.servE += o.impServ * f; g.fac += o.fac * f; g.ords.push(o);
       o.serv.forEach(s => { const u = Number(s.cantidad || 1) * f; g.serv[s.c] = (g.serv[s.c] || 0) + u; g.servP[s.c] = g.serv[s.c]; g.servEur[s.c] = (g.servEur[s.c] || 0) + (s.eur || 0) * f; g.nserv++; if (s.eur == null) g.sinPrecio++; });
     });
   });
@@ -189,27 +194,27 @@ function pintar() {
   if (!D) return;
   const gs = grupos(), cs = CONCEPTOS.filter(c => D.ords.some(o => o.serv.some(s => s.c === c)));
   const sum = f => D.ords.reduce((a, o) => a + f(o), 0);
-  const tot = { n: D.ords.length, imp: sum(o => o.imp), mont: sum(o => o.impMont), servE: sum(o => o.impServ), fac: sum(o => o.fac), serv: sum(o => o.serv.length), sinP: sum(o => o.serv.filter(s => s.eur == null).length), ofi: sum(o => o.serv.filter(s => s.oficina).length) };
+  const tot = { n: D.ords.length, imp: sum(o => o.imp), mont: sum(o => o.impMont), pvp: sum(o => o.pvp), sinPvp: sum(o => o.pvp ? 0 : 1), servE: sum(o => o.impServ), fac: sum(o => o.fac), serv: sum(o => o.serv.length), sinP: sum(o => o.serv.filter(s => s.eur == null).length), ofi: sum(o => o.serv.filter(s => s.oficina).length) };
   const porEq = vista === "equipo";
   let h = '<div class="tiles">' +
-    '<div class="tile"><div class="k">Montajes</div><div class="v">' + tot.n + '</div></div>' +
+    '<div class="tile"><div class="k">Montajes</div><div class="v">' + tot.n + '</div><div class="muted">pedidos por ' + eur(tot.pvp) + ' (precio de venta)</div></div>' +
     '<div class="tile"><div class="k">Importe del montaje</div><div class="v">' + eur(tot.mont) + '</div><div class="muted">sin IVA, sin los servicios extra</div></div>' +
     '<div class="tile"><div class="k">Servicios extra</div><div class="v">' + eur(tot.servE) + '</div><div class="muted">' + tot.serv + ' servicios' + (tot.ofi ? ' (' + tot.ofi + ' escritos por la oficina)' : "") + (tot.sinP ? ' · ' + tot.sinP + ' sin importe' : "") + '</div></div>' +
     '<div class="tile"><div class="k">Total generado</div><div class="v">' + eur(tot.imp) + '</div><div class="muted">ya facturado ' + eur(tot.fac) + '</div></div></div>';
   h += '<div class="pestanas"><button class="' + (porEq ? "on" : "") + '" onclick="vista=\'equipo\';abiertos.clear();pintar()">👷 Por equipo</button><button class="' + (!porEq ? "on" : "") + '" onclick="vista=\'montador\';abiertos.clear();pintar()">🧑‍🔧 Por montador</button></div>';
   const celdaC = (n, e) => n ? '<b>' + eur(e) + '</b><div class="muted">' + ud(n) + ' ud.</div>' : "";
-  h += '<div class="tarjeta tw"><table><tr><th>' + (porEq ? "Equipo" : "Montador") + '</th><th class="n">Montajes</th><th class="n">Montaje</th><th class="n">Servicios extra</th><th class="n">Total</th><th class="n">Ya facturado</th>' +
+  h += '<div class="tarjeta tw"><table><tr><th>' + (porEq ? "Equipo" : "Montador") + '</th><th class="n">Montajes</th><th class="n">Importe de los pedidos</th><th class="n">Montaje</th><th class="n">Servicios extra</th><th class="n">Total</th><th class="n">Ya facturado</th>' +
     cs.map(c => '<th class="n">' + esc(c === "Cierres" ? "Cierres / cerramientos" : c) + '</th>').join("") + '</tr>';
   gs.forEach(g => {
     const ab = abiertos.has(g.clave);
     h += '<tr class="grupo" onclick="abrir(\'' + g.clave + '\')"><td>' + (ab ? "▾ " : "▸ ") + '<b class="' + (g.clave === "-" ? "sin" : "") + '">' + esc(g.nombre) + '</b>' + (g.gente ? ' <span class="muted">(' + esc(g.gente) + ')</span>' : "") + '</td>' +
-      '<td class="n">' + g.n + '</td><td class="n">' + eur(g.mont) + '</td><td class="n">' + eur(g.servE) + '</td><td class="n"><b>' + eur(g.imp) + '</b></td><td class="n">' + eur(g.fac) + '</td>' +
+      '<td class="n">' + g.n + '</td><td class="n">' + eur(g.pvp) + '</td><td class="n">' + eur(g.mont) + '</td><td class="n">' + eur(g.servE) + '</td><td class="n"><b>' + eur(g.imp) + '</b></td><td class="n">' + eur(g.fac) + '</td>' +
       cs.map(c => '<td class="n">' + celdaC(g.serv[c], g.servEur[c]) + '</td>').join("") + '</tr>';
     if (ab) g.ords.forEach(o => {
       const f = porEq ? 1 : 1 / Math.max(1, o.ids.length);
       h += '<tr class="det"><td colspan="2">&nbsp;&nbsp;<a href="pedidos.html?anyo=' + o.anyo + '&orden=' + o.orden + '" target="_blank">' + o.clave + '</a> · ' + fDia(o.fecha_montaje) + ' · ' + esc(o.nombre_cli || "") +
         (o.localidad_cli ? ' · ' + esc(o.localidad_cli) : "") + ' · <span class="muted">' + esc(o.tiendas?.nombre || "") + '</span>' + (!porEq && o.ids.length > 1 ? ' <span class="muted">(' + esc(o.eq.gente || o.eq.nombre) + ', su parte)</span>' : "") + '</td>' +
-        '<td class="n">' + eur(o.impMont * f) + '</td><td class="n">' + (o.impServ ? eur(o.impServ * f) : "") + '</td><td class="n">' + eur(o.imp * f) + '</td><td class="n">' + (o.fac ? eur(o.fac * f) : "") + '</td>' +
+        '<td class="n">' + (o.pvp ? eur(o.pvp * f) : '<span class="muted">sin importe</span>') + '</td><td class="n">' + eur(o.impMont * f) + '</td><td class="n">' + (o.impServ ? eur(o.impServ * f) : "") + '</td><td class="n">' + eur(o.imp * f) + '</td><td class="n">' + (o.fac ? eur(o.fac * f) : "") + '</td>' +
         '<td colspan="' + Math.max(1, cs.length) + '">' + o.serv.map(s => '<span class="chip"' + (s.eur == null ? ' style="background:#fef3c7;color:#92400e"' : "") + '>' + esc(txtServ(s)) + '</span>').join("") + '</td></tr>';
     });
   });
@@ -232,14 +237,21 @@ function abrir(c) { abiertos.has(c) ? abiertos.delete(c) : abiertos.add(c); pint
      «Todo al % del tramo alcanzado» = el % del último tramo a toda la base (da saltos al cruzar un tramo).
    Servicios extra: un % de lo que se cobra por ellos y/o € por unidad de cada concepto (por montador, su parte).
    Los tramos se miden sobre el periodo elegido: si se paga por meses, elegir un mes. */
-const SIM_DEF = { modo: "tramos", pct: 10, escalonado: true, tramos: [{ hasta: 3000, pct: 8 }, { hasta: 6000, pct: 10 }, { hasta: null, pct: 12 }], serv: {} };
+const SIM_DEF = { base: "montaje", modo: "tramos", pct: 10, escalonado: true, tramos: [{ hasta: 3000, pct: 8 }, { hasta: 6000, pct: 10 }, { hasta: null, pct: 12 }],
+  pctP: 1, tramosP: [{ hasta: 30000, pct: 0.8 }, { hasta: 60000, pct: 1 }, { hasta: null, pct: 1.2 }], serv: {} };
 let SIM = (() => { try { return { ...SIM_DEF, ...JSON.parse(localStorage.getItem("almma_sim_pago") || "{}") }; } catch (e) { return { ...SIM_DEF }; } })();
 let simAbierto = localStorage.getItem("almma_sim_abierto") === "1";
 const guardaSim = () => localStorage.setItem("almma_sim_pago", JSON.stringify(SIM));
+// Base del pago: el importe del montaje, el importe total del pedido (precio de venta) o todo lo que se cobra (montaje + servicios).
+// Sobre el pedido los importes son unas 10 veces mayores: lleva su propio % fijo y sus propios tramos.
+const BASES = { montaje: ["el importe del montaje", "Montaje", "Su parte del montaje"], pedido: ["el importe total del pedido (precio de venta)", "Importe de los pedidos", "Su parte de los pedidos"], total: ["todo lo que se cobra (montaje + servicios extra)", "Total cobrado", "Su parte de lo cobrado"] };
+const TR = () => SIM.base === "pedido" ? (SIM.tramosP ||= JSON.parse(JSON.stringify(SIM_DEF.tramosP))) : SIM.tramos;
+const PK = () => SIM.base === "pedido" ? "pctP" : "pct";
+const baseDe = g => SIM.base === "pedido" ? g.pvp : SIM.base === "total" ? g.imp : g.mont;
 const nume = v => { const x = parseFloat(String(v).replace(",", ".")); return isFinite(x) ? x : 0; };
 function pagoBase(base) {
-  if (SIM.modo === "fijo") return base * nume(SIM.pct) / 100;
-  const ts = SIM.tramos;
+  if (SIM.modo === "fijo") return base * nume(SIM[PK()]) / 100;
+  const ts = TR();
   if (!SIM.escalonado) { const t = ts.find(t => t.hasta == null || base <= nume(t.hasta)) || ts[ts.length - 1]; return base * nume(t.pct) / 100; }
   let pago = 0, ant = 0;
   for (const t of ts) { const tope = t.hasta == null ? Infinity : nume(t.hasta); if (base > ant) pago += (Math.min(base, tope) - ant) * nume(t.pct) / 100; ant = tope; if (base <= tope) break; }
@@ -249,19 +261,23 @@ function simuladorHTML(gs) {
   const porEq = vista === "equipo", conc = CONCEPTOS.filter(c => gs.some(g => g.serv[c]) || nume(SIM.serv[c]));
   let h = '<details class="tarjeta" id="sim" ' + (simAbierto ? "open" : "") + ' ontoggle="simAbierto=this.open;localStorage.setItem(\'almma_sim_abierto\', this.open?\'1\':\'0\')">' +
     '<summary style="cursor:pointer;font-weight:800;font-size:15px">💶 Simular el pago a los ' + (porEq ? "equipos" : "montadores") + ' <span class="muted" style="font-weight:400">(prueba porcentajes y mira el gasto total; no se guarda nada)</span></summary>';
+  h += '<div style="margin:12px 0 0"><span class="k" style="font-weight:700">Calcular sobre:</span> ' + Object.entries(BASES).map(([k, v]) =>
+    '<label style="margin-left:12px;white-space:nowrap"><input type="radio" name="sb" ' + ((SIM.base || "montaje") === k ? "checked" : "") + ' onchange="SIM.base=\'' + k + '\';guardaSim();pintar()"> ' + v[0] + '</label>').join("") +
+    (SIM.base === "pedido" ? '<div class="muted" style="margin-top:4px">El importe del pedido es el precio de venta de los muebles (unas 10 veces el montaje): por eso los % son mucho más pequeños y los tramos más altos. Se guardan aparte de los del montaje.' + (D.ords.some(o => !o.pvp) ? ' ' + ((n => n + (n === 1 ? " montaje no tiene" : " montajes no tienen"))(D.ords.filter(o => !o.pvp).length)) + ' importe de pedido (colchones, servicios sueltos…): no suman.' : "") + '</div>' : "") +
+    (SIM.base === "total" ? '<div class="muted" style="margin-top:4px">Ojo: aquí ya entran los servicios extra; si además les pagas un % de los servicios, se pagarían dos veces.</div>' : "") + '</div>';
   h += '<div style="display:flex;flex-wrap:wrap;gap:18px;margin:12px 0">';
   // forma de calcular
   h += '<div><div class="k" style="font-weight:700;margin-bottom:6px">Por el volumen montado</div>' +
-    '<label><input type="radio" name="sm" ' + (SIM.modo === "fijo" ? "checked" : "") + ' onchange="SIM.modo=\'fijo\';guardaSim();pintar()"> Un % fijo: <input style="width:60px" value="' + SIM.pct + '" onchange="SIM.pct=this.value;guardaSim();pintar()"> %</label><br>' +
+    '<label><input type="radio" name="sm" ' + (SIM.modo === "fijo" ? "checked" : "") + ' onchange="SIM.modo=\'fijo\';guardaSim();pintar()"> Un % fijo: <input style="width:60px" value="' + SIM[PK()] + '" onchange="SIM[PK()]=this.value;guardaSim();pintar()"> %</label><br>' +
     '<label><input type="radio" name="sm" ' + (SIM.modo !== "fijo" ? "checked" : "") + ' onchange="SIM.modo=\'tramos\';guardaSim();pintar()"> Por tramos de volumen</label>';
   if (SIM.modo !== "fijo") {
     h += '<table style="width:auto;margin-top:6px"><tr><th>Desde</th><th>Hasta</th><th>%</th><th></th></tr>';
     let ant = 0;
-    SIM.tramos.forEach((t, i) => {
-      const ult = i === SIM.tramos.length - 1;
-      h += '<tr><td class="n">' + eur(ant) + '</td><td>' + (ult ? "en adelante" : '<input style="width:80px" value="' + t.hasta + '" onchange="SIM.tramos[' + i + '].hasta=nume(this.value);guardaSim();pintar()"> €') + '</td>' +
-        '<td><input style="width:55px" value="' + t.pct + '" onchange="SIM.tramos[' + i + '].pct=this.value;guardaSim();pintar()"> %</td>' +
-        '<td>' + (SIM.tramos.length > 1 ? '<button onclick="quitaTramo(' + i + ')" title="Quitar tramo">✕</button>' : "") + '</td></tr>';
+    TR().forEach((t, i) => {
+      const ult = i === TR().length - 1;
+      h += '<tr><td class="n">' + eur(ant) + '</td><td>' + (ult ? "en adelante" : '<input style="width:80px" value="' + t.hasta + '" onchange="TR()[' + i + '].hasta=nume(this.value);guardaSim();pintar()"> €') + '</td>' +
+        '<td><input style="width:55px" value="' + t.pct + '" onchange="TR()[' + i + '].pct=this.value;guardaSim();pintar()"> %</td>' +
+        '<td>' + (TR().length > 1 ? '<button onclick="quitaTramo(' + i + ')" title="Quitar tramo">✕</button>' : "") + '</td></tr>';
       ant = nume(t.hasta);
     });
     h += '</table><button onclick="anadeTramo()" style="margin-top:6px">➕ Añadir tramo</button><br>' +
@@ -275,7 +291,7 @@ function simuladorHTML(gs) {
   h += '</div>';
   // resultado
   const filas = gs.filter(g => g.clave !== "-").map(g => {
-    const base = g.mont, pm = pagoBase(base);   // el % por volumen va sobre el montaje (los servicios extra se pagan aparte)
+    const base = baseDe(g), pm = pagoBase(base);   // el % por volumen va sobre la base elegida (montaje, pedido o todo lo cobrado)
     const ps = Object.entries(g.servP).reduce((a, [c, n]) => a + n * nume(SIM.serv[c]), 0) + g.servE * nume(SIM.pctServ) / 100;
     return { g, base, pm, ps, tot: pm + ps };
   });
@@ -285,7 +301,7 @@ function simuladorHTML(gs) {
     '<div class="tile"><div class="k">Gasto total</div><div class="v">' + eur(T.tot) + '</div><div class="muted">montajes ' + eur(T.pm) + ' + servicios ' + eur(T.ps) + '</div></div>' +
     '<div class="tile"><div class="k">Sobre lo que se cobra</div><div class="v">' + pctTot.toFixed(1).replace(".", ",") + ' %</div><div class="muted">de ' + eur(impTot) + ' (montaje + servicios extra)</div></div>' +
     '<div class="tile"><div class="k">Queda para ALMMA</div><div class="v">' + eur(impTot - T.tot) + '</div><div class="muted">antes de sueldos y demás gastos</div></div></div>';
-  h += '<div class="tw"><table><tr><th>' + (porEq ? "Equipo" : "Montador") + '</th><th class="n">' + (porEq ? "Montaje" : "Su parte del montaje") + '</th><th class="n">% que le sale</th><th class="n">Pago montajes</th><th class="n">Pago servicios</th><th class="n">Total</th></tr>' +
+  h += '<div class="tw"><table><tr><th>' + (porEq ? "Equipo" : "Montador") + '</th><th class="n">' + BASES[SIM.base || "montaje"][porEq ? 1 : 2] + '</th><th class="n">% que le sale</th><th class="n">Pago montajes</th><th class="n">Pago servicios</th><th class="n">Total</th></tr>' +
     filas.map(f => '<tr><td><b>' + esc(f.g.nombre) + '</b></td><td class="n">' + eur(f.base) + '</td><td class="n">' + (f.base ? (f.pm / f.base * 100).toFixed(1).replace(".", ",") + " %" : "") + '</td><td class="n">' + eur(f.pm) + '</td><td class="n">' + eur(f.ps) + '</td><td class="n"><b>' + eur(f.tot) + '</b></td></tr>').join("") +
     '<tr class="total"><td>Total</td><td class="n">' + eur(T.base) + '</td><td class="n">' + (T.base ? (T.pm / T.base * 100).toFixed(1).replace(".", ",") + " %" : "") + '</td><td class="n">' + eur(T.pm) + '</td><td class="n">' + eur(T.ps) + '</td><td class="n">' + eur(T.tot) + '</td></tr></table></div>';
   h += '<div class="muted" style="margin-top:8px">Los tramos se miden sobre las fechas elegidas arriba: si piensas pagar por meses, elige un mes. ' +
@@ -293,14 +309,14 @@ function simuladorHTML(gs) {
     ' Las órdenes sin montadores apuntados no entran.</div></details>';
   return h;
 }
-function anadeTramo() { const ts = SIM.tramos, pen = ts[ts.length - 2]; ts.splice(ts.length - 1, 0, { hasta: (pen ? nume(pen.hasta) : 0) + 3000, pct: ts[ts.length - 1].pct }); guardaSim(); pintar(); }
-function quitaTramo(i) { SIM.tramos.splice(i, 1); SIM.tramos[SIM.tramos.length - 1].hasta = null; guardaSim(); pintar(); }
+function anadeTramo() { const ts = TR(), pen = ts[ts.length - 2]; ts.splice(ts.length - 1, 0, { hasta: (pen ? nume(pen.hasta) : 0) + (SIM.base === "pedido" ? 30000 : 3000), pct: ts[ts.length - 1].pct }); guardaSim(); pintar(); }
+function quitaTramo(i) { const ts = TR(); ts.splice(i, 1); ts[ts.length - 1].hasta = null; guardaSim(); pintar(); }
 
 function exportar() {
   if (!D) return;
   const q = v => '"' + String(v ?? "").replace(/"/g, '""') + '"', num = x => (Math.round((x || 0) * 100) / 100).toString().replace(".", ",");
-  const filas = [["Orden", "Fecha montaje", "Cliente", "Población", "Tienda", "Equipo", "Montadores", "Montaje", "Servicios extra", "Total", "Ya facturado", "Servicios adicionales"]];
-  D.ords.forEach(o => filas.push([o.clave, fDia(o.fecha_montaje), o.nombre_cli, o.localidad_cli, o.tiendas?.nombre, o.eq.nombre, o.ids.map(i => D.nomM[i] || "?").join(" / "), num(o.impMont), num(o.impServ), num(o.imp), num(o.fac), o.serv.map(txtServ).join("; ")]));
+  const filas = [["Orden", "Fecha montaje", "Cliente", "Población", "Tienda", "Equipo", "Montadores", "Importe del pedido", "Montaje", "Servicios extra", "Total", "Ya facturado", "Servicios adicionales"]];
+  D.ords.forEach(o => filas.push([o.clave, fDia(o.fecha_montaje), o.nombre_cli, o.localidad_cli, o.tiendas?.nombre, o.eq.nombre, o.ids.map(i => D.nomM[i] || "?").join(" / "), num(o.pvp), num(o.impMont), num(o.impServ), num(o.imp), num(o.fac), o.serv.map(txtServ).join("; ")]));
   const blob = new Blob(["﻿" + filas.map(f => f.map(q).join(";")).join("\r\n")], { type: "text/csv;charset=utf-8" });
   const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = "produccion_equipos_" + D.desde + "_" + D.hasta + ".csv"; a.click();
 }
