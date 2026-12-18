@@ -116,14 +116,15 @@ async function cargar() {
     const pares = ords.map(o => [o.anyo, o.orden]);
     const [om, lin, serv, mon, eqs] = await Promise.all([
       porOrdenes("ordenes_montadores", "anyo, orden, montador_id", pares),
-      porOrdenes("linorden", "anyo, orden, importe_cobrar, facturada", pares, q => q.eq("tipolinea", 4)),
-      porOrdenes("servicios_orden", "anyo, orden, concepto, cantidad, descripcion", pares),
+      porOrdenes("linorden", "anyo, orden, linea, importe_cobrar, facturada", pares, q => q.eq("tipolinea", 4)),
+      porOrdenes("servicios_orden", "anyo, orden, concepto, cantidad, descripcion, linea", pares),
       todas(() => client.from("montadores").select("id, nombre")),
       todas(() => client.from("equipos_montaje").select("id, nombre, montadores"))]);
     const nomM = {}; mon.forEach(m => nomM[m.id] = m.nombre);
     const k = (a, n) => a + "/" + n;
+    const esFac = f => f === true || f === "S";   // linorden.facturada es sí/no
     const mOrd = {}; om.forEach(r => (mOrd[k(r.anyo, r.orden)] ||= []).push(r.montador_id));
-    const imp = {}, fac = {}; lin.forEach(l => { const x = k(l.anyo, l.orden); imp[x] = (imp[x] || 0) + Number(l.importe_cobrar || 0); if (l.facturada === "S") fac[x] = (fac[x] || 0) + Number(l.importe_cobrar || 0); });
+    const lOrd = {}; lin.forEach(l => (lOrd[k(l.anyo, l.orden)] ||= {})[l.linea] = l);
     const sOrd = {}; serv.forEach(s => (sOrd[k(s.anyo, s.orden)] ||= []).push(s));
     const nomEquipo = ids => {
       if (!ids || !ids.length) return { clave: "-", nombre: "Sin montadores apuntados", gente: "" };
@@ -131,61 +132,78 @@ async function cargar() {
       const gente = ids.map(i => nomM[i] || "?").sort((a, b) => a.localeCompare(b, "es")).join(" / ");
       return { clave: s, nombre: e ? e.nombre : gente, gente: e ? gente : "" };
     };
+    // Cada servicio que apunta el montador crea su propia línea de importes en la orden (servicios_orden.linea):
+    // su importe a cobrar es lo que ha generado ese servicio. El resto de líneas de importes es el montaje.
     D = { desde, hasta, ords: ords.map(o => {
-      const x = k(o.anyo, o.orden), ids = mOrd[x] || [];
-      return { ...o, clave: x, ids, eq: nomEquipo(ids), imp: imp[x] || 0, fac: fac[x] || 0, serv: sOrd[x] || [] };
+      const x = k(o.anyo, o.orden), ids = mOrd[x] || [], ls = Object.values(lOrd[x] || {}), usadas = new Set();
+      const sv = (sOrd[x] || []).map(s => {
+        const l = s.linea != null && (lOrd[x] || {})[s.linea];
+        const eur = l && !usadas.has(s.linea) ? Number(l.importe_cobrar || 0) : (l ? 0 : null);
+        if (l) usadas.add(s.linea);
+        return { ...s, c: CONCEPTOS.includes(s.concepto) ? s.concepto : "Otros", eur, fac: l ? esFac(l.facturada) : false };
+      });
+      const imp = ls.reduce((a, l) => a + Number(l.importe_cobrar || 0), 0), fac = ls.filter(l => esFac(l.facturada)).reduce((a, l) => a + Number(l.importe_cobrar || 0), 0);
+      const impServ = sv.reduce((a, s) => a + (s.eur || 0), 0);
+      return { ...o, clave: x, ids, eq: nomEquipo(ids), imp, fac, impServ, impMont: imp - impServ, serv: sv };
     }), nomM };
     $("estado").textContent = ords.length + " montajes entre el " + fDia(desde) + " y el " + fDia(hasta) + ".";
     pintar();
   } catch (e) { $("estado").textContent = "No se pudo cargar: " + (e.message || e); }
 }
 
-// agrupa: por equipo (clave = montadores) o por montador (cada uno cuenta la orden entera; «su parte» = importe ÷ nº de montadores)
+// agrupa: por equipo (clave = montadores) o por montador. Por montador, importes y unidades son SU PARTE (÷ nº de montadores de la orden).
 function grupos() {
-  const G = {};
-  const nuevo = (clave, nombre, gente) => G[clave] ||= { clave, nombre, gente, n: 0, imp: 0, fac: 0, parte: 0, serv: {}, servP: {}, nserv: 0, ords: [] };
+  const G = {}, porEq = vista === "equipo";
+  const nuevo = (clave, nombre, gente) => G[clave] ||= { clave, nombre, gente, n: 0, imp: 0, mont: 0, servE: 0, fac: 0, serv: {}, servP: {}, servEur: {}, nserv: 0, sinPrecio: 0, ords: [] };
   D.ords.forEach(o => {
-    const dest = vista === "equipo" ? [nuevo(o.eq.clave, o.eq.nombre, o.eq.gente)]
+    const dest = porEq ? [nuevo(o.eq.clave, o.eq.nombre, o.eq.gente)]
       : (o.ids.length ? o.ids.map(i => nuevo(i, D.nomM[i] || "?", "")) : [nuevo("-", "Sin montadores apuntados", "")]);
+    const f = porEq ? 1 : 1 / Math.max(1, o.ids.length);
     dest.forEach(g => {
-      g.n++; g.imp += o.imp; g.fac += o.fac; g.parte += o.imp / Math.max(1, o.ids.length); g.ords.push(o);
-      o.serv.forEach(s => { const c = CONCEPTOS.includes(s.concepto) ? s.concepto : "Otros"; g.serv[c] = (g.serv[c] || 0) + Number(s.cantidad || 1); g.servP[c] = (g.servP[c] || 0) + Number(s.cantidad || 1) / (vista === "equipo" ? 1 : Math.max(1, o.ids.length)); g.nserv++; });
+      g.n++; g.imp += o.imp * f; g.mont += o.impMont * f; g.servE += o.impServ * f; g.fac += o.fac * f; g.ords.push(o);
+      o.serv.forEach(s => { const u = Number(s.cantidad || 1) * f; g.serv[s.c] = (g.serv[s.c] || 0) + u; g.servP[s.c] = g.serv[s.c]; g.servEur[s.c] = (g.servEur[s.c] || 0) + (s.eur || 0) * f; g.nserv++; if (s.eur == null) g.sinPrecio++; });
     });
   });
   return Object.values(G).sort((a, b) => (a.clave === "-") - (b.clave === "-") || b.imp - a.imp);
 }
-const txtServ = s => (s.concepto === "Recogida" ? "Recogida: " + (s.descripcion || "") : s.concepto === "Otros" || !s.concepto ? (s.descripcion || "Otros") : s.concepto) + " × " + (s.cantidad ?? 1);
+const ud = x => (Math.round(x * 10) / 10).toString().replace(".", ",");
+const txtServ = s => (s.concepto === "Recogida" ? "Recogida: " + (s.descripcion || "") : s.concepto === "Otros" || !s.concepto ? (s.descripcion || "Otros") : s.concepto) + " × " + (s.cantidad ?? 1) +
+  (s.eur == null ? " · sin importe" : " · " + eur(s.eur));
 
 function pintar() {
   if (!D) return;
-  const gs = grupos(), cs = CONCEPTOS.filter(c => gs.some(g => g.serv[c]));
-  const tot = { n: D.ords.length, imp: D.ords.reduce((a, o) => a + o.imp, 0), fac: D.ords.reduce((a, o) => a + o.fac, 0), serv: D.ords.reduce((a, o) => a + o.serv.length, 0) };
+  const gs = grupos(), cs = CONCEPTOS.filter(c => D.ords.some(o => o.serv.some(s => s.c === c)));
+  const sum = f => D.ords.reduce((a, o) => a + f(o), 0);
+  const tot = { n: D.ords.length, imp: sum(o => o.imp), mont: sum(o => o.impMont), servE: sum(o => o.impServ), fac: sum(o => o.fac), serv: sum(o => o.serv.length), sinP: sum(o => o.serv.filter(s => s.eur == null).length) };
   const porEq = vista === "equipo";
   let h = '<div class="tiles">' +
     '<div class="tile"><div class="k">Montajes</div><div class="v">' + tot.n + '</div></div>' +
-    '<div class="tile"><div class="k">Importe de los montajes</div><div class="v">' + eur(tot.imp) + '</div><div class="muted">sin IVA</div></div>' +
-    '<div class="tile"><div class="k">Ya facturado</div><div class="v">' + eur(tot.fac) + '</div><div class="muted">falta ' + eur(tot.imp - tot.fac) + '</div></div>' +
-    '<div class="tile"><div class="k">Servicios adicionales</div><div class="v">' + tot.serv + '</div><div class="muted">apuntes del montador</div></div></div>';
+    '<div class="tile"><div class="k">Importe del montaje</div><div class="v">' + eur(tot.mont) + '</div><div class="muted">sin IVA, sin los servicios extra</div></div>' +
+    '<div class="tile"><div class="k">Servicios extra</div><div class="v">' + eur(tot.servE) + '</div><div class="muted">' + tot.serv + ' apuntes del montador' + (tot.sinP ? ' · ' + tot.sinP + ' sin importe' : "") + '</div></div>' +
+    '<div class="tile"><div class="k">Total generado</div><div class="v">' + eur(tot.imp) + '</div><div class="muted">ya facturado ' + eur(tot.fac) + '</div></div></div>';
   h += '<div class="pestanas"><button class="' + (porEq ? "on" : "") + '" onclick="vista=\'equipo\';abiertos.clear();pintar()">👷 Por equipo</button><button class="' + (!porEq ? "on" : "") + '" onclick="vista=\'montador\';abiertos.clear();pintar()">🧑‍🔧 Por montador</button></div>';
-  h += '<div class="tarjeta tw"><table><tr><th>' + (porEq ? "Equipo" : "Montador") + '</th><th class="n">Montajes</th><th class="n">Importe montajes</th>' + (porEq ? "" : '<th class="n">Su parte</th>') +
-    '<th class="n">Ya facturado</th>' + cs.map(c => '<th class="n">' + esc(c) + '</th>').join("") + '<th class="n">Servicios</th></tr>';
+  const celdaC = (n, e) => n ? '<b>' + eur(e) + '</b><div class="muted">' + ud(n) + ' ud.</div>' : "";
+  h += '<div class="tarjeta tw"><table><tr><th>' + (porEq ? "Equipo" : "Montador") + '</th><th class="n">Montajes</th><th class="n">Montaje</th><th class="n">Servicios extra</th><th class="n">Total</th><th class="n">Ya facturado</th>' +
+    cs.map(c => '<th class="n">' + esc(c) + '</th>').join("") + '</tr>';
   gs.forEach(g => {
     const ab = abiertos.has(g.clave);
     h += '<tr class="grupo" onclick="abrir(\'' + g.clave + '\')"><td>' + (ab ? "▾ " : "▸ ") + '<b class="' + (g.clave === "-" ? "sin" : "") + '">' + esc(g.nombre) + '</b>' + (g.gente ? ' <span class="muted">(' + esc(g.gente) + ')</span>' : "") + '</td>' +
-      '<td class="n">' + g.n + '</td><td class="n">' + eur(g.imp) + '</td>' + (porEq ? "" : '<td class="n">' + eur(g.parte) + '</td>') + '<td class="n">' + eur(g.fac) + '</td>' +
-      cs.map(c => '<td class="n">' + (g.serv[c] || "") + '</td>').join("") + '<td class="n">' + (g.nserv || "") + '</td></tr>';
+      '<td class="n">' + g.n + '</td><td class="n">' + eur(g.mont) + '</td><td class="n">' + eur(g.servE) + '</td><td class="n"><b>' + eur(g.imp) + '</b></td><td class="n">' + eur(g.fac) + '</td>' +
+      cs.map(c => '<td class="n">' + celdaC(g.serv[c], g.servEur[c]) + '</td>').join("") + '</tr>';
     if (ab) g.ords.forEach(o => {
+      const f = porEq ? 1 : 1 / Math.max(1, o.ids.length);
       h += '<tr class="det"><td colspan="2">&nbsp;&nbsp;<a href="pedidos.html?anyo=' + o.anyo + '&orden=' + o.orden + '" target="_blank">' + o.clave + '</a> · ' + fDia(o.fecha_montaje) + ' · ' + esc(o.nombre_cli || "") +
-        (o.localidad_cli ? ' · ' + esc(o.localidad_cli) : "") + ' · <span class="muted">' + esc(o.tiendas?.nombre || "") + '</span>' + (!porEq && o.ids.length > 1 ? ' <span class="muted">(' + esc(o.eq.gente || o.eq.nombre) + ')</span>' : "") + '</td>' +
-        '<td class="n">' + eur(o.imp) + '</td>' + (porEq ? "" : '<td class="n">' + eur(o.imp / Math.max(1, o.ids.length)) + '</td>') + '<td class="n">' + (o.fac ? eur(o.fac) : "") + '</td>' +
-        '<td colspan="' + (cs.length + 1) + '">' + o.serv.map(s => '<span class="chip">' + esc(txtServ(s)) + '</span>').join("") + '</td></tr>';
+        (o.localidad_cli ? ' · ' + esc(o.localidad_cli) : "") + ' · <span class="muted">' + esc(o.tiendas?.nombre || "") + '</span>' + (!porEq && o.ids.length > 1 ? ' <span class="muted">(' + esc(o.eq.gente || o.eq.nombre) + ', su parte)</span>' : "") + '</td>' +
+        '<td class="n">' + eur(o.impMont * f) + '</td><td class="n">' + (o.impServ ? eur(o.impServ * f) : "") + '</td><td class="n">' + eur(o.imp * f) + '</td><td class="n">' + (o.fac ? eur(o.fac * f) : "") + '</td>' +
+        '<td colspan="' + Math.max(1, cs.length) + '">' + o.serv.map(s => '<span class="chip"' + (s.eur == null ? ' style="background:#fef3c7;color:#92400e"' : "") + '>' + esc(txtServ(s)) + '</span>').join("") + '</td></tr>';
     });
   });
-  h += '<tr class="total"><td>Total</td><td class="n">' + tot.n + '</td><td class="n">' + eur(tot.imp) + '</td>' + (porEq ? "" : '<td class="n">' + eur(tot.imp) + '</td>') + '<td class="n">' + eur(tot.fac) + '</td>' +
-    cs.map(c => '<td class="n">' + (D.ords.reduce((a, o) => a + o.serv.filter(s => (CONCEPTOS.includes(s.concepto) ? s.concepto : "Otros") === c).reduce((b, s) => b + Number(s.cantidad || 1), 0), 0) || "") + '</td>').join("") + '<td class="n">' + tot.serv + '</td></tr></table></div>';
-  h += '<div class="muted">Pincha en un ' + (porEq ? "equipo" : "montador") + ' para ver sus montajes. «Importe de los montajes» = lo que se cobra por cada montaje (líneas de importes, sin IVA). ' +
-    (porEq ? "" : "Cada montador cuenta la orden entera; «Su parte» la reparte a partes iguales entre los montadores de la orden. Los servicios se cuentan a cada montador de la orden. ") +
-    'Las órdenes sin montadores apuntados salen aparte.</div>';
+  const totC = c => { let n = 0, e = 0; D.ords.forEach(o => o.serv.filter(s => s.c === c).forEach(s => { n += Number(s.cantidad || 1); e += s.eur || 0; })); return celdaC(n, e); };
+  h += '<tr class="total"><td>Total</td><td class="n">' + tot.n + '</td><td class="n">' + eur(tot.mont) + '</td><td class="n">' + eur(tot.servE) + '</td><td class="n">' + eur(tot.imp) + '</td><td class="n">' + eur(tot.fac) + '</td>' +
+    cs.map(c => '<td class="n">' + totC(c) + '</td>').join("") + '</tr></table></div>';
+  h += '<div class="muted">Pincha en un ' + (porEq ? "equipo" : "montador") + ' para ver sus montajes. Importes sin IVA, de lo que se cobra (líneas de importes de la orden). «Servicios extra» = lo que se cobra por las recogidas, agujeros, elementos… que apunta el montador en Mi día (cada uno tiene su línea en la orden); «Montaje» = el resto. ' +
+    (porEq ? "" : "Por montador, importes y unidades son su parte: se reparten a partes iguales entre los montadores de la orden. ") +
+    (tot.sinP ? "Los servicios en amarillo no tienen línea de importe en la orden (no se han cobrado). " : "") + 'Las órdenes sin montadores apuntados salen aparte.</div>';
   h += simuladorHTML(gs);
   $("panel").innerHTML = h;
 }
@@ -193,11 +211,11 @@ function abrir(c) { abiertos.has(c) ? abiertos.delete(c) : abiertos.add(c); pint
 
 /* ---------- 💶 Simular el pago (18-12-2026, Arturo: «calcular qué porcentaje les puedo asignar según volumen para valorar el gasto total») ----------
    Solo cálculo en pantalla: no guarda nada en la base de datos (los ajustes se recuerdan en este navegador).
-   Base = importe de los montajes del equipo (por montador, «su parte»). Dos formas:
+   Base = importe del montaje del equipo SIN los servicios extra (por montador, su parte). Dos formas:
    - «Un % fijo»: base × %.
    - «Por tramos de volumen»: cada tramo con su %. «Escalonado» = como el IRPF, cada % solo a lo que cae en su tramo;
      «Todo al % del tramo alcanzado» = el % del último tramo a toda la base (da saltos al cruzar un tramo).
-   Servicios adicionales: € por unidad de cada concepto (por montador, sus unidades se reparten entre los de la orden).
+   Servicios extra: un % de lo que se cobra por ellos y/o € por unidad de cada concepto (por montador, su parte).
    Los tramos se miden sobre el periodo elegido: si se paga por meses, elegir un mes. */
 const SIM_DEF = { modo: "tramos", pct: 10, escalonado: true, tramos: [{ hasta: 3000, pct: 8 }, { hasta: 6000, pct: 10 }, { hasta: null, pct: 12 }], serv: {} };
 let SIM = (() => { try { return { ...SIM_DEF, ...JSON.parse(localStorage.getItem("almma_sim_pago") || "{}") }; } catch (e) { return { ...SIM_DEF }; } })();
@@ -237,22 +255,22 @@ function simuladorHTML(gs) {
   }
   h += '</div>';
   // servicios
-  h += '<div><div class="k" style="font-weight:700;margin-bottom:6px">Por servicio adicional (€ por unidad)</div><table style="width:auto">' +
+  h += '<div><div class="k" style="font-weight:700;margin-bottom:6px">Por los servicios extra</div><label style="display:block;margin-bottom:6px">Un % de lo que se cobra por ellos: <input style="width:55px" value="' + (SIM.pctServ ?? "") + '" placeholder="0" onchange="SIM.pctServ=this.value;guardaSim();pintar()"> %</label><div class="muted" style="margin-bottom:4px">y/o una cantidad por unidad:</div><table style="width:auto">' +
     (conc.length ? conc : CONCEPTOS).map(c => '<tr><td>' + esc(c) + '</td><td><input style="width:65px" value="' + (SIM.serv[c] ?? "") + '" placeholder="0" onchange="SIM.serv[\'' + c + '\']=this.value;guardaSim();pintar()"> €</td></tr>').join("") + '</table></div>';
   h += '</div>';
   // resultado
   const filas = gs.filter(g => g.clave !== "-").map(g => {
-    const base = porEq ? g.imp : g.parte, pm = pagoBase(base);
-    const ps = Object.entries(g.servP).reduce((a, [c, n]) => a + n * nume(SIM.serv[c]), 0);
+    const base = g.mont, pm = pagoBase(base);   // el % por volumen va sobre el montaje (los servicios extra se pagan aparte)
+    const ps = Object.entries(g.servP).reduce((a, [c, n]) => a + n * nume(SIM.serv[c]), 0) + g.servE * nume(SIM.pctServ) / 100;
     return { g, base, pm, ps, tot: pm + ps };
   });
   const T = filas.reduce((a, f) => ({ base: a.base + f.base, pm: a.pm + f.pm, ps: a.ps + f.ps, tot: a.tot + f.tot }), { base: 0, pm: 0, ps: 0, tot: 0 });
   const impTot = D.ords.reduce((a, o) => a + o.imp, 0), pctTot = impTot ? T.tot / impTot * 100 : 0;
   h += '<div class="tiles">' +
     '<div class="tile"><div class="k">Gasto total</div><div class="v">' + eur(T.tot) + '</div><div class="muted">montajes ' + eur(T.pm) + ' + servicios ' + eur(T.ps) + '</div></div>' +
-    '<div class="tile"><div class="k">Sobre lo que se cobra</div><div class="v">' + pctTot.toFixed(1).replace(".", ",") + ' %</div><div class="muted">de ' + eur(impTot) + ' de montajes</div></div>' +
+    '<div class="tile"><div class="k">Sobre lo que se cobra</div><div class="v">' + pctTot.toFixed(1).replace(".", ",") + ' %</div><div class="muted">de ' + eur(impTot) + ' (montaje + servicios extra)</div></div>' +
     '<div class="tile"><div class="k">Queda para ALMMA</div><div class="v">' + eur(impTot - T.tot) + '</div><div class="muted">antes de sueldos y demás gastos</div></div></div>';
-  h += '<div class="tw"><table><tr><th>' + (porEq ? "Equipo" : "Montador") + '</th><th class="n">' + (porEq ? "Importe montajes" : "Su parte") + '</th><th class="n">% que le sale</th><th class="n">Pago montajes</th><th class="n">Pago servicios</th><th class="n">Total</th></tr>' +
+  h += '<div class="tw"><table><tr><th>' + (porEq ? "Equipo" : "Montador") + '</th><th class="n">' + (porEq ? "Montaje" : "Su parte del montaje") + '</th><th class="n">% que le sale</th><th class="n">Pago montajes</th><th class="n">Pago servicios</th><th class="n">Total</th></tr>' +
     filas.map(f => '<tr><td><b>' + esc(f.g.nombre) + '</b></td><td class="n">' + eur(f.base) + '</td><td class="n">' + (f.base ? (f.pm / f.base * 100).toFixed(1).replace(".", ",") + " %" : "") + '</td><td class="n">' + eur(f.pm) + '</td><td class="n">' + eur(f.ps) + '</td><td class="n"><b>' + eur(f.tot) + '</b></td></tr>').join("") +
     '<tr class="total"><td>Total</td><td class="n">' + eur(T.base) + '</td><td class="n">' + (T.base ? (T.pm / T.base * 100).toFixed(1).replace(".", ",") + " %" : "") + '</td><td class="n">' + eur(T.pm) + '</td><td class="n">' + eur(T.ps) + '</td><td class="n">' + eur(T.tot) + '</td></tr></table></div>';
   h += '<div class="muted" style="margin-top:8px">Los tramos se miden sobre las fechas elegidas arriba: si piensas pagar por meses, elige un mes. ' +
@@ -266,8 +284,8 @@ function quitaTramo(i) { SIM.tramos.splice(i, 1); SIM.tramos[SIM.tramos.length -
 function exportar() {
   if (!D) return;
   const q = v => '"' + String(v ?? "").replace(/"/g, '""') + '"', num = x => (Math.round((x || 0) * 100) / 100).toString().replace(".", ",");
-  const filas = [["Orden", "Fecha montaje", "Cliente", "Población", "Tienda", "Equipo", "Montadores", "Importe montaje", "Ya facturado", "Servicios adicionales"]];
-  D.ords.forEach(o => filas.push([o.clave, fDia(o.fecha_montaje), o.nombre_cli, o.localidad_cli, o.tiendas?.nombre, o.eq.nombre, o.ids.map(i => D.nomM[i] || "?").join(" / "), num(o.imp), num(o.fac), o.serv.map(txtServ).join("; ")]));
+  const filas = [["Orden", "Fecha montaje", "Cliente", "Población", "Tienda", "Equipo", "Montadores", "Montaje", "Servicios extra", "Total", "Ya facturado", "Servicios adicionales"]];
+  D.ords.forEach(o => filas.push([o.clave, fDia(o.fecha_montaje), o.nombre_cli, o.localidad_cli, o.tiendas?.nombre, o.eq.nombre, o.ids.map(i => D.nomM[i] || "?").join(" / "), num(o.impMont), num(o.impServ), num(o.imp), num(o.fac), o.serv.map(txtServ).join("; ")]));
   const blob = new Blob(["﻿" + filas.map(f => f.map(q).join(";")).join("\r\n")], { type: "text/csv;charset=utf-8" });
   const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = "produccion_equipos_" + D.desde + "_" + D.hasta + ".csv"; a.click();
 }
