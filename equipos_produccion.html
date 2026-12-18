@@ -143,13 +143,13 @@ async function cargar() {
 // agrupa: por equipo (clave = montadores) o por montador (cada uno cuenta la orden entera; «su parte» = importe ÷ nº de montadores)
 function grupos() {
   const G = {};
-  const nuevo = (clave, nombre, gente) => G[clave] ||= { clave, nombre, gente, n: 0, imp: 0, fac: 0, parte: 0, serv: {}, nserv: 0, ords: [] };
+  const nuevo = (clave, nombre, gente) => G[clave] ||= { clave, nombre, gente, n: 0, imp: 0, fac: 0, parte: 0, serv: {}, servP: {}, nserv: 0, ords: [] };
   D.ords.forEach(o => {
     const dest = vista === "equipo" ? [nuevo(o.eq.clave, o.eq.nombre, o.eq.gente)]
       : (o.ids.length ? o.ids.map(i => nuevo(i, D.nomM[i] || "?", "")) : [nuevo("-", "Sin montadores apuntados", "")]);
     dest.forEach(g => {
       g.n++; g.imp += o.imp; g.fac += o.fac; g.parte += o.imp / Math.max(1, o.ids.length); g.ords.push(o);
-      o.serv.forEach(s => { const c = CONCEPTOS.includes(s.concepto) ? s.concepto : "Otros"; g.serv[c] = (g.serv[c] || 0) + Number(s.cantidad || 1); g.nserv++; });
+      o.serv.forEach(s => { const c = CONCEPTOS.includes(s.concepto) ? s.concepto : "Otros"; g.serv[c] = (g.serv[c] || 0) + Number(s.cantidad || 1); g.servP[c] = (g.servP[c] || 0) + Number(s.cantidad || 1) / (vista === "equipo" ? 1 : Math.max(1, o.ids.length)); g.nserv++; });
     });
   });
   return Object.values(G).sort((a, b) => (a.clave === "-") - (b.clave === "-") || b.imp - a.imp);
@@ -186,9 +186,82 @@ function pintar() {
   h += '<div class="muted">Pincha en un ' + (porEq ? "equipo" : "montador") + ' para ver sus montajes. «Importe de los montajes» = lo que se cobra por cada montaje (líneas de importes, sin IVA). ' +
     (porEq ? "" : "Cada montador cuenta la orden entera; «Su parte» la reparte a partes iguales entre los montadores de la orden. Los servicios se cuentan a cada montador de la orden. ") +
     'Las órdenes sin montadores apuntados salen aparte.</div>';
+  h += simuladorHTML(gs);
   $("panel").innerHTML = h;
 }
 function abrir(c) { abiertos.has(c) ? abiertos.delete(c) : abiertos.add(c); pintar(); }
+
+/* ---------- 💶 Simular el pago (18-12-2026, Arturo: «calcular qué porcentaje les puedo asignar según volumen para valorar el gasto total») ----------
+   Solo cálculo en pantalla: no guarda nada en la base de datos (los ajustes se recuerdan en este navegador).
+   Base = importe de los montajes del equipo (por montador, «su parte»). Dos formas:
+   - «Un % fijo»: base × %.
+   - «Por tramos de volumen»: cada tramo con su %. «Escalonado» = como el IRPF, cada % solo a lo que cae en su tramo;
+     «Todo al % del tramo alcanzado» = el % del último tramo a toda la base (da saltos al cruzar un tramo).
+   Servicios adicionales: € por unidad de cada concepto (por montador, sus unidades se reparten entre los de la orden).
+   Los tramos se miden sobre el periodo elegido: si se paga por meses, elegir un mes. */
+const SIM_DEF = { modo: "tramos", pct: 10, escalonado: true, tramos: [{ hasta: 3000, pct: 8 }, { hasta: 6000, pct: 10 }, { hasta: null, pct: 12 }], serv: {} };
+let SIM = (() => { try { return { ...SIM_DEF, ...JSON.parse(localStorage.getItem("almma_sim_pago") || "{}") }; } catch (e) { return { ...SIM_DEF }; } })();
+let simAbierto = localStorage.getItem("almma_sim_abierto") === "1";
+const guardaSim = () => localStorage.setItem("almma_sim_pago", JSON.stringify(SIM));
+const nume = v => { const x = parseFloat(String(v).replace(",", ".")); return isFinite(x) ? x : 0; };
+function pagoBase(base) {
+  if (SIM.modo === "fijo") return base * nume(SIM.pct) / 100;
+  const ts = SIM.tramos;
+  if (!SIM.escalonado) { const t = ts.find(t => t.hasta == null || base <= nume(t.hasta)) || ts[ts.length - 1]; return base * nume(t.pct) / 100; }
+  let pago = 0, ant = 0;
+  for (const t of ts) { const tope = t.hasta == null ? Infinity : nume(t.hasta); if (base > ant) pago += (Math.min(base, tope) - ant) * nume(t.pct) / 100; ant = tope; if (base <= tope) break; }
+  return pago;
+}
+function simuladorHTML(gs) {
+  const porEq = vista === "equipo", conc = CONCEPTOS.filter(c => gs.some(g => g.serv[c]) || nume(SIM.serv[c]));
+  let h = '<details class="tarjeta" id="sim" ' + (simAbierto ? "open" : "") + ' ontoggle="simAbierto=this.open;localStorage.setItem(\'almma_sim_abierto\', this.open?\'1\':\'0\')">' +
+    '<summary style="cursor:pointer;font-weight:800;font-size:15px">💶 Simular el pago a los ' + (porEq ? "equipos" : "montadores") + ' <span class="muted" style="font-weight:400">(prueba porcentajes y mira el gasto total; no se guarda nada)</span></summary>';
+  h += '<div style="display:flex;flex-wrap:wrap;gap:18px;margin:12px 0">';
+  // forma de calcular
+  h += '<div><div class="k" style="font-weight:700;margin-bottom:6px">Por el volumen montado</div>' +
+    '<label><input type="radio" name="sm" ' + (SIM.modo === "fijo" ? "checked" : "") + ' onchange="SIM.modo=\'fijo\';guardaSim();pintar()"> Un % fijo: <input style="width:60px" value="' + SIM.pct + '" onchange="SIM.pct=this.value;guardaSim();pintar()"> %</label><br>' +
+    '<label><input type="radio" name="sm" ' + (SIM.modo !== "fijo" ? "checked" : "") + ' onchange="SIM.modo=\'tramos\';guardaSim();pintar()"> Por tramos de volumen</label>';
+  if (SIM.modo !== "fijo") {
+    h += '<table style="width:auto;margin-top:6px"><tr><th>Desde</th><th>Hasta</th><th>%</th><th></th></tr>';
+    let ant = 0;
+    SIM.tramos.forEach((t, i) => {
+      const ult = i === SIM.tramos.length - 1;
+      h += '<tr><td class="n">' + eur(ant) + '</td><td>' + (ult ? "en adelante" : '<input style="width:80px" value="' + t.hasta + '" onchange="SIM.tramos[' + i + '].hasta=nume(this.value);guardaSim();pintar()"> €') + '</td>' +
+        '<td><input style="width:55px" value="' + t.pct + '" onchange="SIM.tramos[' + i + '].pct=this.value;guardaSim();pintar()"> %</td>' +
+        '<td>' + (SIM.tramos.length > 1 ? '<button onclick="quitaTramo(' + i + ')" title="Quitar tramo">✕</button>' : "") + '</td></tr>';
+      ant = nume(t.hasta);
+    });
+    h += '</table><button onclick="anadeTramo()" style="margin-top:6px">➕ Añadir tramo</button><br>' +
+      '<label style="display:block;margin-top:6px"><input type="radio" name="se" ' + (SIM.escalonado ? "checked" : "") + ' onchange="SIM.escalonado=true;guardaSim();pintar()"> Escalonado: cada % solo a lo que cae en su tramo</label>' +
+      '<label><input type="radio" name="se" ' + (!SIM.escalonado ? "checked" : "") + ' onchange="SIM.escalonado=false;guardaSim();pintar()"> Todo al % del tramo al que se llega</label>';
+  }
+  h += '</div>';
+  // servicios
+  h += '<div><div class="k" style="font-weight:700;margin-bottom:6px">Por servicio adicional (€ por unidad)</div><table style="width:auto">' +
+    (conc.length ? conc : CONCEPTOS).map(c => '<tr><td>' + esc(c) + '</td><td><input style="width:65px" value="' + (SIM.serv[c] ?? "") + '" placeholder="0" onchange="SIM.serv[\'' + c + '\']=this.value;guardaSim();pintar()"> €</td></tr>').join("") + '</table></div>';
+  h += '</div>';
+  // resultado
+  const filas = gs.filter(g => g.clave !== "-").map(g => {
+    const base = porEq ? g.imp : g.parte, pm = pagoBase(base);
+    const ps = Object.entries(g.servP).reduce((a, [c, n]) => a + n * nume(SIM.serv[c]), 0);
+    return { g, base, pm, ps, tot: pm + ps };
+  });
+  const T = filas.reduce((a, f) => ({ base: a.base + f.base, pm: a.pm + f.pm, ps: a.ps + f.ps, tot: a.tot + f.tot }), { base: 0, pm: 0, ps: 0, tot: 0 });
+  const impTot = D.ords.reduce((a, o) => a + o.imp, 0), pctTot = impTot ? T.tot / impTot * 100 : 0;
+  h += '<div class="tiles">' +
+    '<div class="tile"><div class="k">Gasto total</div><div class="v">' + eur(T.tot) + '</div><div class="muted">montajes ' + eur(T.pm) + ' + servicios ' + eur(T.ps) + '</div></div>' +
+    '<div class="tile"><div class="k">Sobre lo que se cobra</div><div class="v">' + pctTot.toFixed(1).replace(".", ",") + ' %</div><div class="muted">de ' + eur(impTot) + ' de montajes</div></div>' +
+    '<div class="tile"><div class="k">Queda para ALMMA</div><div class="v">' + eur(impTot - T.tot) + '</div><div class="muted">antes de sueldos y demás gastos</div></div></div>';
+  h += '<div class="tw"><table><tr><th>' + (porEq ? "Equipo" : "Montador") + '</th><th class="n">' + (porEq ? "Importe montajes" : "Su parte") + '</th><th class="n">% que le sale</th><th class="n">Pago montajes</th><th class="n">Pago servicios</th><th class="n">Total</th></tr>' +
+    filas.map(f => '<tr><td><b>' + esc(f.g.nombre) + '</b></td><td class="n">' + eur(f.base) + '</td><td class="n">' + (f.base ? (f.pm / f.base * 100).toFixed(1).replace(".", ",") + " %" : "") + '</td><td class="n">' + eur(f.pm) + '</td><td class="n">' + eur(f.ps) + '</td><td class="n"><b>' + eur(f.tot) + '</b></td></tr>').join("") +
+    '<tr class="total"><td>Total</td><td class="n">' + eur(T.base) + '</td><td class="n">' + (T.base ? (T.pm / T.base * 100).toFixed(1).replace(".", ",") + " %" : "") + '</td><td class="n">' + eur(T.pm) + '</td><td class="n">' + eur(T.ps) + '</td><td class="n">' + eur(T.tot) + '</td></tr></table></div>';
+  h += '<div class="muted" style="margin-top:8px">Los tramos se miden sobre las fechas elegidas arriba: si piensas pagar por meses, elige un mes. ' +
+    (porEq ? "Es lo que cobraría el equipo entero (luego se reparte entre sus montadores)." : "Por montador, la base es «su parte» y los servicios se reparten entre los montadores de la orden.") +
+    ' Las órdenes sin montadores apuntados no entran.</div></details>';
+  return h;
+}
+function anadeTramo() { const ts = SIM.tramos, pen = ts[ts.length - 2]; ts.splice(ts.length - 1, 0, { hasta: (pen ? nume(pen.hasta) : 0) + 3000, pct: ts[ts.length - 1].pct }); guardaSim(); pintar(); }
+function quitaTramo(i) { SIM.tramos.splice(i, 1); SIM.tramos[SIM.tramos.length - 1].hasta = null; guardaSim(); pintar(); }
 
 function exportar() {
   if (!D) return;

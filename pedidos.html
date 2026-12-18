@@ -1550,6 +1550,7 @@ function codigoLegadoTienda(tiendaId) {
    se hacen con los artículos de la tarifa de la tienda: al elegirlo se ponen importe y %. Quien no es Arturo o José
    no puede cambiarlos (la base de datos también lo comprueba). Sin el SQL 148 todo sigue como antes. */
 let TARIFA_CFG;              // undefined = sin mirar; null = no hay SQL 148 / sin fecha
+let TARIFA_DESDE_TIENDA = {}; // tienda_id → fecha propia de inicio de las tarifas nuevas (SQL 195); sin ella, la general
 let PUEDE_TARIFAS = false;
 let tarifaLinea = null;      // { id, nombre, precios[] } mientras se edita una línea de importes con tarifa nueva
 const preciosTarifaCache = {};
@@ -1559,6 +1560,7 @@ async function cargarCfgTarifas() {
     const [c, p] = await Promise.all([client.from("tarifas_config").select("desde, tarifa_defecto").eq("id", 1).maybeSingle(), client.rpc("puede_tarifas")]);
     TARIFA_CFG = c.error ? null : (c.data || null);
     PUEDE_TARIFAS = !p.error && p.data === true;
+    try { const d = await client.from("tarifas_tienda_desde").select("tienda_id, desde"); if (!d.error) (d.data || []).forEach(x => TARIFA_DESDE_TIENDA[x.tienda_id] = x.desde); } catch (e) {}
   } catch (e) { TARIFA_CFG = null; }
   return TARIFA_CFG;
 }
@@ -1566,7 +1568,8 @@ function fechaRefOrden() {
   return document.getElementById("ch_fecha_montaje").value || document.getElementById("ch_fecha_prev_montaje").value
     || new Date().toLocaleDateString("sv-SE", { timeZone: "Europe/Madrid" });
 }
-function usaTarifaNueva() { return !!(TARIFA_CFG && TARIFA_CFG.desde && fechaRefOrden() >= TARIFA_CFG.desde); }
+function desdeTarifaNueva() { const t = document.getElementById("ch_tienda").value; return (t && TARIFA_DESDE_TIENDA[t]) || (TARIFA_CFG && TARIFA_CFG.desde) || null; }
+function usaTarifaNueva() { const d = desdeTarifaNueva(); return !!(TARIFA_CFG !== null && d && fechaRefOrden() >= d); }
 async function prepararTarifaLinea() {
   tarifaLinea = null;
   await cargarCfgTarifas();
