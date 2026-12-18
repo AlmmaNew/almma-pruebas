@@ -677,5 +677,19 @@ iniciar();
 iniciarCampana(client, "tienda");
 
 </script>
+<script>
+/* Pinchar en cualquier parte de la fila abre la orden (Arturo, 18-12-2026: salía la mano en toda la fila pero solo abría el número).
+   Escucha en el documento (no rowClick de Tabulator: falso clic al seleccionar texto en Mac). No actúa sobre enlaces, botones,
+   casillas ni si se está seleccionando texto; las filas con su propio clic (clase «fila», detalle de montajes) siguen igual. */
+document.addEventListener("click", e => {
+  if (e.button !== 0 || e.target.closest("a,button,input,select,textarea,label,summary,.fila")) return;
+  if (String(window.getSelection ? getSelection() : "").trim()) return;
+  const fila = e.target.closest(".tabulator-row, tr");
+  const a = fila && fila.querySelector('a[href*="orden_tienda.html?"]');
+  if (!a) return;
+  if (e.ctrlKey || e.metaKey) window.open(a.href, "_blank"); else location.href = a.href;
+});
+</script>
+<style>.tabulator-row:has(a[href*="orden_tienda.html?"]), tr:has(> td a[href*="orden_tienda.html?"]){cursor:pointer;}</style>
 <div style="position:fixed;left:0;right:0;bottom:0;z-index:2147483647;background:#ea580c;color:#fff;font:700 12px/1.6 sans-serif;text-align:center;pointer-events:none;opacity:.92">BASE DE PRUEBAS · datos inventados · aquí se puede probar sin miedo</div></body>
 </html>

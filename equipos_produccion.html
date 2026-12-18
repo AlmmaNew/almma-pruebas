@@ -1,0 +1,213 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ALMMA - Producción por equipo</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="sesion.js"></script>
+<script src="calendario.js"></script>
+<style>
+/* ALMMA · Producción por equipo (18-12-2026, petición de Arturo: pagar a los equipos por volumen montado y servicios hechos).
+   Solo lectura. Solo con staff.acceso_finanzas (como Contabilidad y el Panel de dirección).
+   - Montajes: órdenes con fecha_montaje en el periodo (sin las cerradas por anulación).
+   - Equipo: los montadores de la orden (ordenes_montadores); si coinciden con un equipo de Planificar (equipos_montaje), su nombre.
+   - Importe de los montajes: suma de importe_cobrar de las líneas de importes (tipo 4) de esas órdenes = lo que ALMMA cobra
+     por ese montaje (sin IVA). «Ya facturado» = las de esas líneas que ya están en una factura.
+   - Servicios adicionales: servicios_orden de esas órdenes (lo que apunta el montador en Mi día), por concepto y cantidad.
+   - Por montador: cada montador cuenta la orden entera; «su parte» = importe ÷ nº de montadores de la orden. */
+:root{--primary:#2563eb;--bg:#f1f5f9;--card:#fff;--border:#e2e8f0;--text:#0f172a;--muted:#64748b;}
+*{box-sizing:border-box;}
+body{margin:0;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Arial,sans-serif;background:var(--bg);color:var(--text);}
+#toolbar{display:flex;align-items:center;flex-wrap:wrap;gap:8px;padding:8px 20px;background:#fff;border-bottom:1px solid var(--border);}
+#toolbar h1{font-size:17px;margin:0 10px 0 0;}
+#toolbar label{font-size:13px;color:#475569;display:flex;align-items:center;gap:6px;}
+#toolbar .spacer{flex:1;}
+button,select,input{font:inherit;font-size:14px;}
+button{cursor:pointer;border-radius:8px;border:1px solid var(--border);background:#fff;padding:7px 12px;}
+button.primario{background:var(--primary);border-color:var(--primary);color:#fff;font-weight:700;}
+input[type=date]{padding:6px 8px;border:1px solid var(--border);border-radius:8px;background:#fff;}
+main{max-width:1300px;margin:0 auto;padding:18px 20px 60px;}
+.muted{color:var(--muted);font-size:13px;}
+#estado{font-size:13px;color:var(--muted);margin-bottom:12px;min-height:18px;}
+#bloqueo{display:none;}
+.tarjeta{background:var(--card);border:1px solid var(--border);border-radius:12px;padding:14px 16px;margin-bottom:16px;box-shadow:0 1px 2px rgba(15,23,42,.04);}
+.tiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:12px;margin-bottom:16px;}
+.tile{background:var(--card);border:1px solid var(--border);border-radius:12px;padding:12px 14px;}
+.tile .k{font-size:12px;font-weight:700;color:#475569;text-transform:uppercase;}
+.tile .v{font-size:24px;font-weight:800;margin-top:4px;font-variant-numeric:tabular-nums;}
+.pestanas{display:flex;gap:6px;margin-bottom:10px;flex-wrap:wrap;}
+.pestanas button.on{background:#1e293b;color:#fff;border-color:#1e293b;}
+.tw{overflow:auto;}
+table{border-collapse:collapse;width:100%;font-size:13.5px;background:#fff;}
+th,td{padding:7px 9px;border-bottom:1px solid #eef2f7;text-align:left;white-space:nowrap;}
+th{background:#f8fafc;font-size:12px;color:#475569;text-transform:uppercase;position:sticky;top:0;}
+td.n,th.n{text-align:right;font-variant-numeric:tabular-nums;}
+tr.grupo{cursor:pointer;} tr.grupo:hover td{background:#f1f5ff;}
+tr.total td{font-weight:800;border-top:2px solid #cbd5e1;background:#f8fafc;}
+tr.det td{background:#fbfdff;font-size:12.5px;}
+.chip{display:inline-block;padding:1px 7px;border-radius:999px;font-size:11.5px;background:#eef2ff;color:#3730a3;margin:1px 2px;}
+.sin{color:#b45309;font-weight:700;}
+@media print{#toolbar button,#toolbar input,#toolbar label{display:none!important;} body{background:#fff;} .pestanas{display:none;}}
+</style>
+<link rel="stylesheet" href="estilo_oficina.css">
+<script src="volver.js" defer></script>
+<script src="fondo_tienda.js?v=6" defer></script>
+</head>
+<body>
+<div id="toolbar">
+  <h1>👷 Producción por equipo</h1>
+  <label>Montados desde <input type="date" id="f_desde"></label>
+  <label>hasta <input type="date" id="f_hasta"></label>
+  <button onclick="ponerMes(0)">Este mes</button>
+  <button onclick="ponerMes(-1)">Mes anterior</button>
+  <span class="spacer"></span>
+  <button onclick="exportar()">⬇ Excel (CSV)</button>
+  <button onclick="window.print()">🖨 Imprimir</button>
+  <button class="primario" onclick="cargar()">↻ Ver</button>
+</div>
+<main>
+  <div id="bloqueo" class="tarjeta"><b>No tienes acceso a Producción por equipo.</b><br>Solo pueden verlo quienes tienen acceso a Contabilidad. <a href="inicio.html">Volver al inicio</a></div>
+  <div id="estado"></div>
+  <div id="panel"></div>
+</main>
+<script>
+const client = supabase.createClient(
+  "https://gdwrbhcklpemxseudchu.supabase.co",
+  "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Imdkd3JiaGNrbHBlbXhzZXVkY2h1Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTYyMzAzNjYsImV4cCI6MjExMTgwNjM2Nn0.p-TuVZbvDFs4WcYtzMXnzBIxidwH5fNpW_K76vjhBJ0"
+);
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;", "'":"&#39;" }[c]));
+const fEur = new Intl.NumberFormat("es-ES", { style: "currency", currency: "EUR" });
+const eur = x => fEur.format(Math.round((x || 0) * 100) / 100);
+const fDia = s => s ? new Date(String(s).slice(0, 10) + "T12:00").toLocaleDateString("es-ES", { day: "2-digit", month: "2-digit", year: "numeric" }) : "";
+const isoLocal = d => d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
+const CONCEPTOS = ["Agujeros", "Elementos", "Cierres", "Cortes", "Tacos", "Recogida", "Otros"];
+let D = null, vista = "equipo", abiertos = new Set();
+
+function ponerMes(delta) {
+  const h = new Date(), a = new Date(h.getFullYear(), h.getMonth() + delta, 1), b = new Date(a.getFullYear(), a.getMonth() + 1, 0);
+  $("f_desde").value = isoLocal(a); $("f_hasta").value = isoLocal(b); cargar();
+}
+// trae todas las filas de una consulta (de 1000 en 1000)
+async function todas(hacer) {
+  let out = [], i = 0;
+  for (;;) { const { data, error } = await hacer().range(i, i + 999); if (error) throw error; out = out.concat(data || []); if (!data || data.length < 1000) return out; i += 1000; }
+}
+// consulta por trozos de órdenes (anyo + lista de números)
+async function porOrdenes(tabla, campos, pares, extra) {
+  const porA = {}; pares.forEach(([a, n]) => (porA[a] ||= []).push(n));
+  const peticiones = [];
+  Object.entries(porA).forEach(([a, ns]) => { for (let i = 0; i < ns.length; i += 200) {
+    const trozo = ns.slice(i, i + 200);
+    peticiones.push(todas(() => { let q = client.from(tabla).select(campos).eq("anyo", a).in("orden", trozo); return extra ? extra(q) : q; }));
+  } });
+  return (await Promise.all(peticiones)).flat();
+}
+
+async function cargar() {
+  const desde = $("f_desde").value, hasta = $("f_hasta").value;
+  if (!desde || !hasta) return;
+  $("estado").textContent = "Cargando…"; $("panel").innerHTML = "";
+  try {
+    const fin = isoLocal(new Date(new Date(hasta + "T12:00").getTime() + 86400000));
+    const ords = await todas(() => client.from("ordenes").select("anyo, orden, nombre_cli, localidad_cli, fecha_montaje, facturada, tiendas(nombre)")
+      .gte("fecha_montaje", desde).lt("fecha_montaje", fin).is("cierre_motivo", null).order("fecha_montaje").order("anyo").order("orden"));
+    const pares = ords.map(o => [o.anyo, o.orden]);
+    const [om, lin, serv, mon, eqs] = await Promise.all([
+      porOrdenes("ordenes_montadores", "anyo, orden, montador_id", pares),
+      porOrdenes("linorden", "anyo, orden, importe_cobrar, facturada", pares, q => q.eq("tipolinea", 4)),
+      porOrdenes("servicios_orden", "anyo, orden, concepto, cantidad, descripcion", pares),
+      todas(() => client.from("montadores").select("id, nombre")),
+      todas(() => client.from("equipos_montaje").select("id, nombre, montadores"))]);
+    const nomM = {}; mon.forEach(m => nomM[m.id] = m.nombre);
+    const k = (a, n) => a + "/" + n;
+    const mOrd = {}; om.forEach(r => (mOrd[k(r.anyo, r.orden)] ||= []).push(r.montador_id));
+    const imp = {}, fac = {}; lin.forEach(l => { const x = k(l.anyo, l.orden); imp[x] = (imp[x] || 0) + Number(l.importe_cobrar || 0); if (l.facturada === "S") fac[x] = (fac[x] || 0) + Number(l.importe_cobrar || 0); });
+    const sOrd = {}; serv.forEach(s => (sOrd[k(s.anyo, s.orden)] ||= []).push(s));
+    const nomEquipo = ids => {
+      if (!ids || !ids.length) return { clave: "-", nombre: "Sin montadores apuntados", gente: "" };
+      const s = [...ids].sort().join(","), e = eqs.find(q => [...(q.montadores || [])].sort().join(",") === s);
+      const gente = ids.map(i => nomM[i] || "?").sort((a, b) => a.localeCompare(b, "es")).join(" / ");
+      return { clave: s, nombre: e ? e.nombre : gente, gente: e ? gente : "" };
+    };
+    D = { desde, hasta, ords: ords.map(o => {
+      const x = k(o.anyo, o.orden), ids = mOrd[x] || [];
+      return { ...o, clave: x, ids, eq: nomEquipo(ids), imp: imp[x] || 0, fac: fac[x] || 0, serv: sOrd[x] || [] };
+    }), nomM };
+    $("estado").textContent = ords.length + " montajes entre el " + fDia(desde) + " y el " + fDia(hasta) + ".";
+    pintar();
+  } catch (e) { $("estado").textContent = "No se pudo cargar: " + (e.message || e); }
+}
+
+// agrupa: por equipo (clave = montadores) o por montador (cada uno cuenta la orden entera; «su parte» = importe ÷ nº de montadores)
+function grupos() {
+  const G = {};
+  const nuevo = (clave, nombre, gente) => G[clave] ||= { clave, nombre, gente, n: 0, imp: 0, fac: 0, parte: 0, serv: {}, nserv: 0, ords: [] };
+  D.ords.forEach(o => {
+    const dest = vista === "equipo" ? [nuevo(o.eq.clave, o.eq.nombre, o.eq.gente)]
+      : (o.ids.length ? o.ids.map(i => nuevo(i, D.nomM[i] || "?", "")) : [nuevo("-", "Sin montadores apuntados", "")]);
+    dest.forEach(g => {
+      g.n++; g.imp += o.imp; g.fac += o.fac; g.parte += o.imp / Math.max(1, o.ids.length); g.ords.push(o);
+      o.serv.forEach(s => { const c = CONCEPTOS.includes(s.concepto) ? s.concepto : "Otros"; g.serv[c] = (g.serv[c] || 0) + Number(s.cantidad || 1); g.nserv++; });
+    });
+  });
+  return Object.values(G).sort((a, b) => (a.clave === "-") - (b.clave === "-") || b.imp - a.imp);
+}
+const txtServ = s => (s.concepto === "Recogida" ? "Recogida: " + (s.descripcion || "") : s.concepto === "Otros" || !s.concepto ? (s.descripcion || "Otros") : s.concepto) + " × " + (s.cantidad ?? 1);
+
+function pintar() {
+  if (!D) return;
+  const gs = grupos(), cs = CONCEPTOS.filter(c => gs.some(g => g.serv[c]));
+  const tot = { n: D.ords.length, imp: D.ords.reduce((a, o) => a + o.imp, 0), fac: D.ords.reduce((a, o) => a + o.fac, 0), serv: D.ords.reduce((a, o) => a + o.serv.length, 0) };
+  const porEq = vista === "equipo";
+  let h = '<div class="tiles">' +
+    '<div class="tile"><div class="k">Montajes</div><div class="v">' + tot.n + '</div></div>' +
+    '<div class="tile"><div class="k">Importe de los montajes</div><div class="v">' + eur(tot.imp) + '</div><div class="muted">sin IVA</div></div>' +
+    '<div class="tile"><div class="k">Ya facturado</div><div class="v">' + eur(tot.fac) + '</div><div class="muted">falta ' + eur(tot.imp - tot.fac) + '</div></div>' +
+    '<div class="tile"><div class="k">Servicios adicionales</div><div class="v">' + tot.serv + '</div><div class="muted">apuntes del montador</div></div></div>';
+  h += '<div class="pestanas"><button class="' + (porEq ? "on" : "") + '" onclick="vista=\'equipo\';abiertos.clear();pintar()">👷 Por equipo</button><button class="' + (!porEq ? "on" : "") + '" onclick="vista=\'montador\';abiertos.clear();pintar()">🧑‍🔧 Por montador</button></div>';
+  h += '<div class="tarjeta tw"><table><tr><th>' + (porEq ? "Equipo" : "Montador") + '</th><th class="n">Montajes</th><th class="n">Importe montajes</th>' + (porEq ? "" : '<th class="n">Su parte</th>') +
+    '<th class="n">Ya facturado</th>' + cs.map(c => '<th class="n">' + esc(c) + '</th>').join("") + '<th class="n">Servicios</th></tr>';
+  gs.forEach(g => {
+    const ab = abiertos.has(g.clave);
+    h += '<tr class="grupo" onclick="abrir(\'' + g.clave + '\')"><td>' + (ab ? "▾ " : "▸ ") + '<b class="' + (g.clave === "-" ? "sin" : "") + '">' + esc(g.nombre) + '</b>' + (g.gente ? ' <span class="muted">(' + esc(g.gente) + ')</span>' : "") + '</td>' +
+      '<td class="n">' + g.n + '</td><td class="n">' + eur(g.imp) + '</td>' + (porEq ? "" : '<td class="n">' + eur(g.parte) + '</td>') + '<td class="n">' + eur(g.fac) + '</td>' +
+      cs.map(c => '<td class="n">' + (g.serv[c] || "") + '</td>').join("") + '<td class="n">' + (g.nserv || "") + '</td></tr>';
+    if (ab) g.ords.forEach(o => {
+      h += '<tr class="det"><td colspan="2">&nbsp;&nbsp;<a href="pedidos.html?anyo=' + o.anyo + '&orden=' + o.orden + '" target="_blank">' + o.clave + '</a> · ' + fDia(o.fecha_montaje) + ' · ' + esc(o.nombre_cli || "") +
+        (o.localidad_cli ? ' · ' + esc(o.localidad_cli) : "") + ' · <span class="muted">' + esc(o.tiendas?.nombre || "") + '</span>' + (!porEq && o.ids.length > 1 ? ' <span class="muted">(' + esc(o.eq.gente || o.eq.nombre) + ')</span>' : "") + '</td>' +
+        '<td class="n">' + eur(o.imp) + '</td>' + (porEq ? "" : '<td class="n">' + eur(o.imp / Math.max(1, o.ids.length)) + '</td>') + '<td class="n">' + (o.fac ? eur(o.fac) : "") + '</td>' +
+        '<td colspan="' + (cs.length + 1) + '">' + o.serv.map(s => '<span class="chip">' + esc(txtServ(s)) + '</span>').join("") + '</td></tr>';
+    });
+  });
+  h += '<tr class="total"><td>Total</td><td class="n">' + tot.n + '</td><td class="n">' + eur(tot.imp) + '</td>' + (porEq ? "" : '<td class="n">' + eur(tot.imp) + '</td>') + '<td class="n">' + eur(tot.fac) + '</td>' +
+    cs.map(c => '<td class="n">' + (D.ords.reduce((a, o) => a + o.serv.filter(s => (CONCEPTOS.includes(s.concepto) ? s.concepto : "Otros") === c).reduce((b, s) => b + Number(s.cantidad || 1), 0), 0) || "") + '</td>').join("") + '<td class="n">' + tot.serv + '</td></tr></table></div>';
+  h += '<div class="muted">Pincha en un ' + (porEq ? "equipo" : "montador") + ' para ver sus montajes. «Importe de los montajes» = lo que se cobra por cada montaje (líneas de importes, sin IVA). ' +
+    (porEq ? "" : "Cada montador cuenta la orden entera; «Su parte» la reparte a partes iguales entre los montadores de la orden. Los servicios se cuentan a cada montador de la orden. ") +
+    'Las órdenes sin montadores apuntados salen aparte.</div>';
+  $("panel").innerHTML = h;
+}
+function abrir(c) { abiertos.has(c) ? abiertos.delete(c) : abiertos.add(c); pintar(); }
+
+function exportar() {
+  if (!D) return;
+  const q = v => '"' + String(v ?? "").replace(/"/g, '""') + '"', num = x => (Math.round((x || 0) * 100) / 100).toString().replace(".", ",");
+  const filas = [["Orden", "Fecha montaje", "Cliente", "Población", "Tienda", "Equipo", "Montadores", "Importe montaje", "Ya facturado", "Servicios adicionales"]];
+  D.ords.forEach(o => filas.push([o.clave, fDia(o.fecha_montaje), o.nombre_cli, o.localidad_cli, o.tiendas?.nombre, o.eq.nombre, o.ids.map(i => D.nomM[i] || "?").join(" / "), num(o.imp), num(o.fac), o.serv.map(txtServ).join("; ")]));
+  const blob = new Blob(["﻿" + filas.map(f => f.map(q).join(";")).join("\r\n")], { type: "text/csv;charset=utf-8" });
+  const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = "produccion_equipos_" + D.desde + "_" + D.hasta + ".csv"; a.click();
+}
+
+(async function init() {
+  const { data: { user } } = await client.auth.getUser();
+  if (!user) { location.href = "login.html"; return; }
+  let st = null;
+  try { st = (await client.from("staff").select("acceso_finanzas, solo_montajes, solo_deca").eq("user_id", user.id).maybeSingle()).data; } catch (e) {}
+  if (!st || !st.acceso_finanzas || st.solo_montajes || st.solo_deca) { $("bloqueo").style.display = "block"; document.querySelectorAll("#toolbar label, #toolbar button").forEach(e => e.style.display = "none"); return; }
+  $("f_desde").addEventListener("change", cargar); $("f_hasta").addEventListener("change", cargar);
+  ponerMes(0);
+})();
+</script>
+<div style="position:fixed;left:0;right:0;bottom:0;z-index:2147483647;background:#ea580c;color:#fff;font:700 12px/1.6 sans-serif;text-align:center;pointer-events:none;opacity:.92">BASE DE PRUEBAS · datos inventados · aquí se puede probar sin miedo</div></body>
+</html>

@@ -2154,14 +2154,35 @@ async function cargarAvisoServicios(){
   if (error || !data || !data.length) { box.style.display = "none"; return; }
   const por = {}; data.forEach(x => (por[x.anyo + "/" + x.orden] ||= []).push(x));
   const claves = Object.keys(por);
+  // equipo que hizo el montaje (Arturo, 18-12-2026)
+  const equipo = await equiposDeOrdenes(claves.map(k => k.split("/").map(Number)));
   document.getElementById("aviso_servicios_t").textContent = "🔧 Órdenes con servicios adicionales (" + claves.length + ")";
   document.getElementById("aviso_servicios_l").innerHTML = claves.map(k => {
     const [a, n] = k.split("/");
     return '<div style="padding:3px 0"><a href="pedidos.html?anyo=' + a + '&orden=' + n + '"><b>' + k + '</b></a> — ' +
       por[k].map(x => escMont((x.concepto === "Recogida" ? "Recogida: " + (x.descripcion || "Otros") : x.concepto === "Otros" || !x.concepto ? (x.descripcion || "Otros") : x.concepto) + " × " + (x.cantidad ?? 1))).join(", ") +
+      (equipo[k] ? ' <span style="color:#475569">· 👷 ' + escMont(equipo[k]) + '</span>' : ' <span style="color:#94a3b8">· sin equipo</span>') +
       ' <button class="secondary" style="padding:2px 8px;font-size:12px" onclick="marcarServiciosVistos(' + a + ',' + n + ')">Marcar visto</button></div>';
   }).join("");
   box.style.display = "block";
+}
+/* Equipo de cada orden: {"aaaa/n": "Equipo 1 (Luis / Pepe)"} o solo los nombres si no coincide con un equipo (ordenes_montadores + equipos_montaje) */
+async function equiposDeOrdenes(pares){
+  const out = {}; if (!pares.length) return out;
+  const anyos = [...new Set(pares.map(p => p[0]))], nums = [...new Set(pares.map(p => p[1]))];
+  const [om, mo, eq] = await Promise.all([
+    client.from("ordenes_montadores").select("anyo, orden, montador_id").in("anyo", anyos).in("orden", nums),
+    client.from("montadores").select("id, nombre"),
+    client.from("equipos_montaje").select("nombre, montadores")]);
+  const nom = {}; (mo.data || []).forEach(m => nom[m.id] = m.nombre);
+  const por = {}; (om.data || []).forEach(r => (por[r.anyo + "/" + r.orden] ||= []).push(r.montador_id));
+  Object.entries(por).forEach(([k, ids]) => {
+    const s = [...ids].sort().join(",");
+    const e = (eq.data || []).find(x => [...(x.montadores || [])].sort().join(",") === s);
+    const gente = ids.map(i => nom[i] || "?").join(" / ");
+    out[k] = e ? e.nombre + " (" + gente + ")" : gente;
+  });
+  return out;
 }
 async function marcarServiciosVistos(anyo, orden){
   await client.from("servicios_orden").update({ revisado: true }).eq("anyo", anyo).eq("orden", orden);
