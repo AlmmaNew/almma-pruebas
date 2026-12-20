@@ -2010,10 +2010,7 @@ async function abrirPanel(orden) {
     if (cb && cb.length) document.getElementById("ch_cobros_montador").textContent = "Cobrado por el montador: " + cb.map(c => Number(c.importe).toFixed(2) + " € " + (c.forma === "efectivo" ? "efectivo" : "datáfono") + " (" + new Date(c.cobrado_en).toLocaleDateString("es-ES") + ")").join(" · ");
   });
   document.getElementById("ch_servicios").textContent = "-";
-  client.from("servicios_orden").select("id, concepto, cantidad, descripcion, creado_en, revisado").eq("anyo", o.anyo).eq("orden", o.orden).order("creado_en").then(({ data: sv }) => {
-    if (sv && sv.length) document.getElementById("ch_servicios").innerHTML = sv.map(x => "<b>" + escMont(x.concepto === "Recogida" ? "Recogida: " + (x.descripcion || "Otros") : x.concepto === "Otros" || !x.concepto ? (x.descripcion || "Otros") : x.concepto) + "</b> × " + (x.cantidad ?? 1) + " <span class='muted'>(" + new Date(x.creado_en).toLocaleDateString("es-ES") + ")</span>").join("<br>");
-    if (sv && sv.some(x => !x.revisado)) client.from("servicios_orden").update({ revisado: true }).eq("anyo", o.anyo).eq("orden", o.orden).then(() => refrescarAvisos());
-  });
+  pintarServicios(o.anyo, o.orden);
   document.getElementById("ch_tipo_cobro").value = o.tipo_cobro || "";
   pintarFacturasOrden(o);   // el nº de factura llega con cargarFacturasOrden()
   document.getElementById("ch_pendiente_facturar").checked = !!o.pendiente_facturar;
@@ -3867,6 +3864,27 @@ async function cargarHistorial(o) {
       `</details>`);
   }
   cont.innerHTML = partes.join("") || '<div class="meta">Sin historial.</div>';
+}
+
+// --- servicios adicionales del montador: abrir la orden ya NO quita el aviso; se quita (o se devuelve) con su botón ---
+async function pintarServicios(anyo, orden) {
+  const { data: sv } = await client.from("servicios_orden").select("id, concepto, cantidad, descripcion, creado_en, revisado").eq("anyo", anyo).eq("orden", orden).order("creado_en");
+  if (!pedidoActivo || pedidoActivo.anyo !== anyo || pedidoActivo.orden !== orden || !sv || !sv.length) return;
+  const sinVer = sv.filter(x => !x.revisado), ids = (sinVer.length ? sinVer : sv).map(x => x.id);
+  const caja = document.getElementById("ch_servicios");
+  caja.innerHTML = sv.map(x => "<b>" + escMont(x.concepto === "Recogida" ? "Recogida: " + (x.descripcion || "Otros") : x.concepto === "Otros" || !x.concepto ? (x.descripcion || "Otros") : x.concepto) + "</b> × " + (x.cantidad ?? 1) + " <span class='muted'>(" + new Date(x.creado_en).toLocaleDateString("es-ES") + ")</span>").join("<br>") +
+    '<div style="margin-top:8px;display:flex;gap:10px;align-items:center;flex-wrap:wrap;"></div>';
+  const pie = caja.lastElementChild, b = document.createElement("button"), t = document.createElement("span");
+  b.type = "button"; b.className = "secondary btn-mini"; t.className = "muted"; t.style.fontSize = "13px";
+  b.textContent = sinVer.length ? "✔ Visto" : "↩ Marcar como no visto";
+  t.textContent = sinVer.length ? "🔔 Sigue en los avisos de toda la oficina hasta pulsar Visto." : "Ya visto: no sale en los avisos.";
+  b.onclick = async () => {
+    b.disabled = true;
+    const { error } = await client.from("servicios_orden").update({ revisado: sinVer.length > 0 }).in("id", ids);
+    if (error) { b.disabled = false; alert("No se ha podido cambiar: " + error.message); return; }
+    pintarServicios(anyo, orden); refrescarAvisos();
+  };
+  pie.append(b, t);
 }
 
 async function irAOrden(anyo, orden, tab) {
