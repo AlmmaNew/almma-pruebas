@@ -651,7 +651,7 @@ async function subirDocumentos(anyo, orden) {
     try {
       const archivo = await prepararArchivo(original);
       const ruta = anyo + "/" + orden + "/documentos/" + Date.now() + "_" + n + "_" + nombreSeguroArchivo(archivo);
-      const { error: e1 } = await client.storage.from("ordenes-adjuntos").upload(ruta, archivo, { contentType: archivo.type });
+      const { error: e1 } = await client.storage.from("ordenes-adjuntos").upload(ruta, archivo, { contentType: archivo.type || "application/pdf" });
       if (e1) throw new Error(e1.message);
       const { error: e2 } = await client.from("documentos_orden").insert({ anyo, orden, storage_path: ruta, nombre: original.name });
       if (e2) throw new Error(e2.message);

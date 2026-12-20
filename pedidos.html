@@ -1046,7 +1046,7 @@ async function llenarSelectEstado(selectId, valorActual) {
   const sel = document.getElementById(selectId);
   const conTodas = selectId === "filtro_estado";
   sel.innerHTML = (conTodas ? '<option value="">Todos los estados</option>' : "") +
-    situaciones.map(s => `<option value="${s.codigo}">${s.descripcion}</option>`).join("");
+    situaciones.map(s => `<option value="${s.codigo}">${escMont(s.descripcion)}</option>`).join("");
   if (valorActual !== undefined) sel.value = valorActual;
 }
 
@@ -1055,7 +1055,7 @@ async function llenarSelectTiendaCabecera(tiendaIdActual) {
   const tiendas = soloTiendasActivas(await cargarTodasTiendas(), await idsTiendasActivas(client), tiendaIdActual);
   const sel = document.getElementById("ch_tienda");
   sel.innerHTML = '<option value="">-- sin asignar --</option>' +
-    tiendas.map(t => `<option value="${t.id}">${t.nombre}</option>`).join("");
+    tiendas.map(t => `<option value="${t.id}">${escMont(t.nombre)}</option>`).join("");
   sel.value = tiendaIdActual || "";
 }
 
@@ -1070,7 +1070,7 @@ async function llenarSelectDependiente(tiendaId, dependienteIdActual, selectId =
   }
   const { data } = await query;
   sel.innerHTML = '<option value="">-- sin asignar --</option>' +
-    (data || []).map(d => `<option value="${d.id}">${d.nombre || d.id}</option>`).join("");
+    (data || []).map(d => `<option value="${d.id}">${escMont(d.nombre || d.id)}</option>`).join("");
   sel.value = dependienteIdActual || "";
 }
 
@@ -1353,7 +1353,7 @@ async function guardarPdfEnOrdenNueva(anyo, orden) {
   }
   if (pdfNuevaOrden) {
     const ruta = `${anyo}/${orden}/documentos/${Date.now()}_${nombreSeguroArchivo(pdfNuevaOrden)}`;
-    const { error: e1 } = await client.storage.from("ordenes-adjuntos").upload(ruta, pdfNuevaOrden, { contentType: pdfNuevaOrden.type });
+    const { error: e1 } = await client.storage.from("ordenes-adjuntos").upload(ruta, pdfNuevaOrden, { contentType: pdfNuevaOrden.type || "application/pdf" });
     if (e1) fallos.push("el documento (" + e1.message + ")");
     else {
       const { error: e2 } = await client.from("documentos_orden").insert({ anyo, orden, storage_path: ruta, nombre: pdfNuevaOrden.name });
@@ -1529,7 +1529,7 @@ async function completarConPedido(input) {
     await resolverFabricantesLineas(cambios.lineas);   // antes de tocar nada: si se cancela, no se cambia la orden
     await CompletarPedido.aplicar(client, anyo, orden, cambios);
     const ruta = `${anyo}/${orden}/documentos/${Date.now()}_${nombreSeguroArchivo(archivo)}`;
-    const up = await client.storage.from("ordenes-adjuntos").upload(ruta, archivo, { contentType: archivo.type });
+    const up = await client.storage.from("ordenes-adjuntos").upload(ruta, archivo, { contentType: archivo.type || "application/pdf" });
     if (!up.error) await client.from("documentos_orden").insert({ anyo, orden, storage_path: ruta, nombre: file.name });
     estado.textContent = "Pedido aplicado.";
     await abrirPanel({ anyo, orden });
@@ -1543,7 +1543,7 @@ async function completarConPedido(input) {
 async function llenarSelectTipoLinea() {
   const tipos = await cargarTiposLinea();
   const sel = document.getElementById("ln_tipo");
-  sel.innerHTML = tipos.map(t => `<option value="${t.codigo}">${t.codigo} - ${t.descripcion}</option>`).join("");
+  sel.innerHTML = tipos.map(t => `<option value="${t.codigo}">${t.codigo} - ${escMont(t.descripcion)}</option>`).join("");
   document.getElementById("campo_fabricante").style.display = "";
   document.getElementById("label_articulo").textContent = "Artículo";
 }
@@ -2922,6 +2922,8 @@ async function trasCambioReserva() {
   pintarMontadores(pedidoActivo);
 }
 
+// texto que va dentro de un botón: onclick="f('${escJs(x)}')"
+function escJs(s) { return escMont(String(s ?? "").replace(/\\/g, "\\\\").replace(/'/g, "\\'")); }
 function escMont(s) { return String(s ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#39;"); }
 
 async function pintarMontadores(o) {
@@ -3065,7 +3067,7 @@ async function cargarDetallesMontaje() {
   contFotos.innerHTML = ((fotos || []).length ? `<div style="margin-bottom:8px;">${botonBajarFotos(anyoF, ordenF, fotos, { clase: "secondary btn-mini", estilo: "font-size:13px;padding:7px 14px;" })}</div>` : "") + (fotos || []).map((f, i) => `
     <div class="item">
       <strong>${esRutaVideo(f.storage_path) ? "🎥" : "📷"} ${escMont(CAT_FOTO[f.categoria] || "Foto")}</strong> ${f.comentario ? "— " + escMont(f.comentario) : ""}
-      <div class="meta">${new Date(f.created_at).toLocaleString("es-ES")} — <a href="#" onclick="verFotoMontaje('${f.storage_path}');return false;">ver</a> — <a href="#" onclick="almmaBajar('${anyoF}/${ordenF}', ${i});return false;">descargar</a>${f.subida_por && f.subida_por === staffUserId ? ` — <a href="#" style="color:#dc2626;" onclick="borrarFotoMontaje('${f.id}', '${f.storage_path}');return false;">borrar</a>` : ""}</div>
+      <div class="meta">${new Date(f.created_at).toLocaleString("es-ES")} — <a href="#" onclick="verFotoMontaje('${escJs(f.storage_path)}');return false;">ver</a> — <a href="#" onclick="almmaBajar('${anyoF}/${ordenF}', ${i});return false;">descargar</a>${f.subida_por && f.subida_por === staffUserId ? ` — <a href="#" style="color:#dc2626;" onclick="borrarFotoMontaje('${f.id}', '${escJs(f.storage_path)}');return false;">borrar</a>` : ""}</div>
     </div>`).join("");
   if (!(fotos || []).length) contFotos.innerHTML = '<div class="meta">Sin fotos ni vídeos del montaje.</div>';
 
@@ -3139,7 +3141,7 @@ async function subirDocumentoOrden() {
     try {
       const archivo = await prepararArchivo(original);
       const ruta = `${anyo}/${orden}/documentos/${Date.now()}_${n}_${nombreSeguroArchivo(archivo)}`;
-      const { error: e1 } = await client.storage.from("ordenes-adjuntos").upload(ruta, archivo, { contentType: archivo.type });
+      const { error: e1 } = await client.storage.from("ordenes-adjuntos").upload(ruta, archivo, { contentType: archivo.type || "application/pdf" });
       if (e1) throw new Error(e1.message);
       const { error: e2 } = await client.from("documentos_orden").insert({ anyo, orden, storage_path: ruta, nombre: original.name, visible_montador: visible });
       if (e2) throw new Error(e2.message);
@@ -3222,10 +3224,10 @@ async function cargarLineas() {
         <td>${l.importe ?? ""}</td>
         <td>${l.porcentaje !== null && l.porcentaje !== undefined ? Math.round(l.porcentaje * 100) / 100 : ""}</td>
         <td>${l.importe_cobrar ?? ""}</td>
-        <td>${l.ubicacion || ""} <button class="secondary btn-mini" onclick="editarUbicacion(${l.linea}, '${(l.ubicacion || '').replace(/'/g, "\\'")}')">✎</button></td>
+        <td>${escMont(l.ubicacion || "")} <button class="secondary btn-mini" onclick="editarUbicacion(${l.linea}, '${escJs(l.ubicacion || "")}')">✎</button></td>
         <td>${l.bultos ?? ""}</td>
         <td>${l.peso_kg ?? ""}</td>
-        <td>${l.albaran || ""}</td>
+        <td>${escMont(l.albaran || "")}</td>
         <td>${boton}</td>
         <td><button class="secondary btn-mini" onclick="editarLinea(${l.linea})">Editar</button></td>
       </tr>`;
@@ -3424,7 +3426,7 @@ function buscarArticulosLinea(texto, espera) {
     const { data } = await consulta;
     caja.innerHTML = (data || []).map(a =>
       `<div data-art="${escMont(a.articulo)}" data-desc="${escMont(a.descripcion || "")}" data-imp="${a.importe ?? ""}" data-por="${a.porcentaje ?? ""}">${escMont(a.articulo)} — ${escMont(a.descripcion || "")}${a.importe ? " — " + a.importe + " €" : ""}${a.porcentaje !== null && a.porcentaje !== undefined ? " · " + (Math.round(a.porcentaje * 100) / 100) + " %" : ""}</div>`
-    ).join("") || (tienda ? `<div style="padding:8px 10px;color:#6b7280;font-size:12px;">${tienda.nombre} no tiene artículos${texto ? " con ese texto" : ""}. Se pueden dar de alta en Sistema → Artículos.</div>` : "");
+    ).join("") || (tienda ? `<div style="padding:8px 10px;color:#6b7280;font-size:12px;">${escMont(tienda.nombre)} no tiene artículos${texto ? " con ese texto" : ""}. Se pueden dar de alta en Sistema → Artículos.</div>` : "");
     // si mientras tanto se eligió uno o se cambió el texto, no se enseña
     if (articuloSeleccionado || document.getElementById("ln_articulo_buscar").value.trim() !== texto) return;
     caja.style.display = caja.innerHTML ? "block" : "none";
@@ -3471,7 +3473,7 @@ document.getElementById("ln_fabricante_buscar").addEventListener("input", (e) =>
   debounceFab = setTimeout(async () => {
     const { data } = await client.from("fabricantes").select("codigo, nombre").ilike("nombre", patronBusq(texto)).limit(15);
     caja.innerHTML = (data || []).map(f =>
-      `<div data-cod="${f.codigo}" data-nom="${(f.nombre || "").replace(/"/g, "&quot;")}">${f.nombre}</div>`
+      `<div data-cod="${f.codigo}" data-nom="${escMont(f.nombre || "")}">${escMont(f.nombre)}</div>`
     ).join("");
     caja.style.display = data && data.length ? "block" : "none";
   }, 250);
@@ -3999,8 +4001,8 @@ async function cargarLlamadas() {
   const filas = await Promise.all((data || []).map(async l => {
     const autor = await nombrePorUserId(l.creado_por);
     return `<div class="item">
-      <strong>${new Date(l.fecha).toLocaleString("es-ES")}</strong> — ${l.canal || ""} ${autor ? "· " + autor : ""}
-      <div class="meta">${l.notas || ""}</div>
+      <strong>${new Date(l.fecha).toLocaleString("es-ES")}</strong> — ${escMont(l.canal || "")} ${autor ? "· " + escMont(autor) : ""}
+      <div class="meta">${escMont(l.notas || "")}</div>
     </div>`;
   }));
   cont.innerHTML = filas.join("") || '<div class="meta">Sin contactos registrados.</div>';

@@ -501,7 +501,7 @@ async function buscarPedido() {
   resultadosPedidoActuales = data;
   resultadoBox.textContent = `${data.length} órdenes coinciden — elige la correcta:`;
   listaBox.innerHTML = data.map((o, i) => `
-    <div class="item" style="cursor:pointer;" onclick="activarPedido(resultadosPedidoActuales[${i}], '${numPedido.replace(/'/g, "\\'")}')">
+    <div class="item" style="cursor:pointer;" onclick="activarPedido(resultadosPedidoActuales[${i}], '${escAlb(numPedido.replace(/\\/g, "\\\\").replace(/'/g, "\\'"))}')">
       <strong>${o.anyo}/${o.orden}</strong> — Referencia "${escAlb(o.num_pedido || "")}"${o.nombre_cli ? " — " + escAlb(o.nombre_cli) : ""}${o.tiendas?.nombre ? " (" + escAlb(o.tiendas.nombre) + ")" : ""}
     </div>`).join("");
 }
@@ -553,7 +553,7 @@ async function cargarLineasPedido() {
     return;
   }
 
-  const esc = (v) => (v ?? "").toString().replace(/"/g, "&quot;");
+  const esc = (v) => (v ?? "").toString().replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
   // una línea está recibida si se marcó aquí (recibido_at) o ya venía recibida del programa antiguo (recibido = 'S')
   const estaRecibida = (l) => !!l.recibido_at || l.recibido === "S";
   const pendientes = lineasMercancia.filter(l => !estaRecibida(l));
@@ -701,7 +701,7 @@ document.getElementById("ent_fabricante_buscar").addEventListener("input", (e) =
   debounceFab = setTimeout(async () => {
     const { data } = await client.from("fabricantes").select("codigo, nombre").ilike("nombre", patronBusq(texto)).limit(15);
     caja.innerHTML = (data || []).map(f =>
-      `<div data-cod="${f.codigo}" data-nom="${(f.nombre || "").replace(/"/g, "&quot;")}">${f.nombre}</div>`
+      `<div data-cod="${f.codigo}" data-nom="${escAlb(f.nombre || "")}">${escAlb(f.nombre)}</div>`
     ).join("");
     caja.style.display = data && data.length ? "block" : "none";
   }, 250);

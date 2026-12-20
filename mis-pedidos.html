@@ -395,7 +395,7 @@ function nombreSeguroArchivo(file) {
 // devuelve null si fue bien, o el motivo del fallo
 async function guardarPdfSoporte(anyo, orden, file) {
   const ruta = `${anyo}/${orden}/documentos/${Date.now()}_${nombreSeguroArchivo(file)}`;
-  const { error: errSub } = await client.storage.from("ordenes-adjuntos").upload(ruta, file, { contentType: file.type });
+  const { error: errSub } = await client.storage.from("ordenes-adjuntos").upload(ruta, file, { contentType: file.type || "application/pdf" });
   if (errSub) return errSub.message;
   const { error: errFila } = await client.from("documentos_orden").insert({ anyo, orden, storage_path: ruta, nombre: file.name });
   return errFila ? errFila.message : null;

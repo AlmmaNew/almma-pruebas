@@ -561,7 +561,7 @@ async function renderFormulario(cfg, registro) {
       const tiendas = soloTiendasActivas(await cargarTiendas(), await idsTiendasActivas(client), valor);   // activas + la que ya tiene
       html += `<div class="campo"><label>${campo.label}</label><select id="f_${campo.id}">
         <option value="">-- sin asignar --</option>
-        ${tiendas.map(t => `<option value="${t.id}" ${t.id === valor ? "selected" : ""}>${t.nombre}</option>`).join("")}
+        ${tiendas.map(t => `<option value="${t.id}" ${t.id === valor ? "selected" : ""}>${String(t.nombre ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;")}</option>`).join("")}
       </select></div>`;
     } else {
       const soloLectura = campo.soloLectura ? "readonly" : "";

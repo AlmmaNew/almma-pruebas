@@ -430,7 +430,7 @@ async function cargarDocumentos() {
   cont.innerHTML = (data || []).map(d => `
     <div class="item">
       <strong>${String(d.nombre || "documento").replace(/&/g, "&amp;").replace(/</g, "&lt;")}</strong>
-      <div class="meta"><a href="#" onclick="verFoto('${d.storage_path.replace(/'/g, "\\'")}');return false;">abrir</a></div>
+      <div class="meta"><a href="#" onclick="verFoto('${escM(d.storage_path.replace(/\\/g, "\\\\").replace(/'/g, "\\'"))}');return false;">abrir</a></div>
     </div>`).join("") || '<div class="meta">Sin documentos.</div>';
 }
 
@@ -444,7 +444,7 @@ async function cargarFotos() {
   cont.innerHTML = (data || []).map(f => `
     <div class="item">
       <strong>${escM(f.categoria || "foto")}</strong> ${f.comentario ? "— " + escM(f.comentario) : ""}
-      <div class="meta">${new Date(f.created_at).toLocaleString("es-ES")} — <a href="#" onclick="verFoto('${f.storage_path}');return false;">ver</a></div>
+      <div class="meta">${new Date(f.created_at).toLocaleString("es-ES")} — <a href="#" onclick="verFoto('${escM(f.storage_path.replace(/\\/g, "\\\\").replace(/'/g, "\\'"))}');return false;">ver</a></div>
     </div>`).join("") || '<div class="meta">Sin fotos todavía.</div>';
 }
 
