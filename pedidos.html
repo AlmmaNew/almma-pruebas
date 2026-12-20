@@ -234,7 +234,7 @@ input.bloq-tarifa{background:#e5e7eb;color:#374151;cursor:not-allowed;}
 <link rel="stylesheet" href="estilo_oficina.css">
 <script src="volver.js" defer></script>
 <script src="fondo_tienda.js?v=6" defer></script>
-<script src="avisos_oficina.js?v=1" defer></script>
+<script src="avisos_oficina.js?v=2" defer></script>
 </head>
 <body>
 
@@ -2329,9 +2329,9 @@ function pintarE2448(formulario) {
   const paso = (ok, t) => '<div style="padding:2px 0;' + (ok ? "" : "color:var(--muted)") + '">' + (ok ? "✅ " : "⬜ ") + t + '</div>';
   h += paso(true, (e.tipo_precio === "recargo" ? "Condición puesta" : "Precio puesto") + " el " + fhE(e.propuesta_at));
   if (e.solicitada_at) h = '<div class="meta" style="margin-bottom:4px">🙋 La pidió la tienda' + (e.solicitada_quien ? " (" + escMont(e.solicitada_quien) + ")" : "") + ' el ' + fhE(e.solicitada_at) + (e.solicitada_nota ? ": «" + escMont(e.solicitada_nota) + "»" : "") + '</div>' + h;
-  const enPantalla = !!e.solicitada_at && !!e.respondida_at;   // respuesta a su solicitud: la tienda lo ve en su pantalla y en la campana
+  const enPantalla = !!e.solicitada_at && !!e.respondida_at;   // respuesta a su solicitud: la tienda lo ve en su pantalla y en sus avisos
   h += paso(!!e.enviada_at || enPantalla || !!e.aceptada_at, e.enviada_at ? "Precio enviado a la tienda por " + (e.enviada_canal === "email" ? "correo" : "WhatsApp") + (e.enviada_a ? " (" + escMont(e.enviada_a) + ")" : "") + " el " + fhE(e.enviada_at)
-    : enPantalla ? (e.tipo_precio === "recargo" ? "Condición" : "Precio") + " comunicada a la tienda en su pantalla (aviso en su campana 🔔) el " + fhE(e.respondida_at) + (e.respuesta_oficina ? ": «" + escMont(e.respuesta_oficina) + "»" : "") : "Enviar el precio a la tienda (WhatsApp o correo)");
+    : enPantalla ? (e.tipo_precio === "recargo" ? "Condición" : "Precio") + " comunicada a la tienda en su pantalla (le sale en sus avisos 🚚) el " + fhE(e.respondida_at) + (e.respuesta_oficina ? ": «" + escMont(e.respuesta_oficina) + "»" : "") : "Enviar el precio a la tienda (WhatsApp o correo)");
   if (e.estado === "propuesta" && (e.enviada_at || enPantalla))
     h += '<div class="e2448-pend">⏳ <b>Pendiente de respuesta de la tienda</b> desde hace ' + haceE(e.enviada_at || e.respondida_at) + '. ' + (enPantalla ? "Puede aceptarlo ella misma desde su pantalla; si te contesta por otro lado, apúntalo abajo." : "Cuando conteste, apúntalo abajo: «✅ La tienda acepta el precio» o «✗ No lo acepta».") + '</div>';
   else if (e.estado === "propuesta")
@@ -3682,9 +3682,9 @@ async function cargarConMensaje() {
   const { data } = await client.rpc("ordenes_con_chat_sin_leer");
   conMensaje = new Set((data || []).map(r => r.anyo + "/" + r.orden));
 }
-const globo = (a, o) => conMensaje.has(a + "/" + o) ? ' <span title="Mensaje sin leer en el chat" style="background:#dc2626;color:#fff;border-radius:10px;padding:0 6px;font-size:11px">💬</span>' : "";
+const globo = (a, o) => conMensaje.has(a + "/" + o) ? ' <span data-globo="💬 Mensaje sin leer\nLa tienda ha escrito en el chat de esta orden." style="background:#dc2626;color:#fff;border-radius:10px;padding:0 6px;font-size:11px">💬</span>' : "";
 // Icono rojo de incidencia junto al nº de orden (orden en incidencia, o completada con incidencia)
-const iconoIncid = d => !d.cierre_motivo && (d.con_incidencia || d.estado === "incidencia" || d.estado === "terminado_incidencia") ? ' <span title="Tiene incidencia" style="background:#dc2626;color:#fff;border-radius:10px;padding:0 6px;font-size:11px">⚠</span>' : "";
+const iconoIncid = d => !d.cierre_motivo && (d.con_incidencia || d.estado === "incidencia" || d.estado === "terminado_incidencia") ? ' <span data-globo="⚠ Incidencia\nEsta orden tiene una incidencia." style="background:#dc2626;color:#fff;border-radius:10px;padding:0 6px;font-size:11px">⚠</span>' : "";
 async function avisoChat() {
   const { data } = await client.rpc("chat_sin_leer", { p_anyo: pedidoActivo.anyo, p_orden: pedidoActivo.orden });
   const b = document.getElementById("chat_aviso");

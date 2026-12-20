@@ -44,9 +44,9 @@ table{width:100%;border-collapse:collapse;font-size:13px;} th{background:#dbeafe
 .e48-esp{background:#fef3c7;border:1px solid #f59e0b;color:#78350f}.e48-si{background:#dcfce7;border:1px solid #22c55e;color:#14532d}.e48-no{background:#fee2e2;border:1px solid #f87171;color:#7f1d1d}
 </style>
 <link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="apple-touch-icon.png"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="ALMMA"><script src="pwa.js" defer></script>
-<script src="campana.js"></script>
 <script src="volver.js" defer></script>
 <script src="fondo_tienda.js?v=6" defer></script>
+<script src="avisos_oficina.js?v=2" defer></script>
 <link rel="stylesheet" href="estilo_oficina.css">
 <link rel="stylesheet" href="estilo_tienda.css?v=1">
 </head>
@@ -79,6 +79,7 @@ async function cargarChat(anyo, orden, soy) {
     '</div>' + esc(m.texto) + '</div>').join("") || '<div class="muted">Aún no hay mensajes. Escribe el primero.</div>';
   cont.scrollTop = cont.scrollHeight;
   await client.rpc("marcar_chat_leido", { p_anyo: anyo, p_orden: orden });
+  refrescarAvisos();   // ya está leído: fuera de la bandeja de avisos
 }
 async function enviarChat(anyo, orden, soy) {
   const ta = document.getElementById("chat_texto"), texto = ta.value.trim();
@@ -154,6 +155,9 @@ function volver(){ location.href = destino; }
     alert(error ? "No se pudo marcar: " + error.message : "Hecho: el chat queda como NO LEÍDO para tus compañeros. No vuelvas a abrir esta orden hasta que lo lean, o se marcará como leído otra vez.");
   };
   await cargarChat(anyo, orden, "tienda");
+  // viniendo de la bandeja de avisos, baja hasta lo que toca (?ir=chat, incid o urg)
+  const ir = { chat: "chat_lista", incid: "incid_cont", urg: "e2448_cont" }[p.get("ir")];
+  if (ir) { const el = document.getElementById(ir); (el.closest(".card") || el).scrollIntoView({ block: "center" }); }
   const btnSubir = document.getElementById("docs_subir");   // no existe si la orden está cerrada
   if (btnSubir) btnSubir.onclick = () => subirDocumentos(anyo, orden);
   await cargarDocumentos(anyo, orden);
@@ -177,7 +181,7 @@ function volver(){ location.href = destino; }
 
 // --- 🚚 entrega urgente en 24 h o 48 h pedida por la tienda (migracion/163, 07-12-2026) ---
 // La tienda la solicita (sabiendo que tiene un coste adicional) → ALMMA responde sí o no según su carga →
-// la tienda acepta o no la condición → ALMMA la confirma y empieza el plazo. Cada paso llega a la campana del otro.
+// la tienda acepta o no la condición → ALMMA la confirma y empieza el plazo. Cada paso llega a los avisos del otro.
 // Condición (migracion/171 y 172, 08-12-2026, Arturo): recargo del 30 % sobre la tarifa del cliente = sobre todos los servicios (líneas de
 // importe) de la orden, en una línea aparte, redondeado al euro, con un MÍNIMO de 100 € (24 h) o 60 € (48 h); lo que se añada después también lo lleva.
 // El % y el mínimo salen de la tarifa de la tienda (artículos X02 y X03): condicion_24_48().
@@ -259,7 +263,7 @@ function pintarE2448Tienda(formulario) {
         '<div style="margin-top:10px;display:flex;gap:8px;flex-wrap:wrap"><button class="az" id="e48_btn" onclick="solicitarE2448Tienda()">🚚 Enviar la solicitud a ALMMA</button><button onclick="pintarE2448Tienda()">Cancelar</button></div></div>';
     }
   } else if (e.estado === "solicitada") {
-    h += '<div class="e48-esp">⏳ <b>Solicitada la entrega en ' + plz + ' horas</b> el ' + fh(e.solicitada_at) + (e.solicitada_quien ? ' por ' + esc(e.solicitada_quien) : "") + '. ALMMA la está mirando según su carga de trabajo y te responderá. Te llegará un aviso en la campana 🔔.' +
+    h += '<div class="e48-esp">⏳ <b>Solicitada la entrega en ' + plz + ' horas</b> el ' + fh(e.solicitada_at) + (e.solicitada_quien ? ' por ' + esc(e.solicitada_quien) : "") + '. ALMMA la está mirando según su carga de trabajo y te responderá. Te saldrá en los avisos 🚚 Urgentes y reservas.' +
       (e.solicitada_nota ? '<div style="margin-top:4px">Tu nota: «' + esc(e.solicitada_nota) + '»</div>' : "") + '</div>';
   } else if (e.estado === "propuesta") {
     h += '<div class="e48-si">✅ <b>ALMMA puede hacer la entrega en ' + plz + ' horas.</b> Coste: ' + precio + '.' + (e.respuesta_oficina ? '<div style="margin-top:4px">ALMMA: «' + esc(e.respuesta_oficina) + '»</div>' : "") + '</div>' +
@@ -288,7 +292,7 @@ async function solicitarE2448Tienda() {
   const { data, error } = await client.rpc("solicitar_entrega_24_48", { p_anyo: E48.o.anyo, p_orden: E48.o.orden, p_nota: document.getElementById("e48_nota").value.trim() || null, p_plazo: plz, p_importe: imp });
   if (error) { alert("No se ha podido enviar: " + error.message); b.disabled = false; b.textContent = "🚚 Enviar la solicitud a ALMMA"; return; }
   if (imp) await cargarE2448Tienda(E48.o); else { E48.e = data; pintarE2448Tienda(); }   // con importe nuevo, recalcular el coste
-  alert("Solicitud enviada. ALMMA te responderá; te llegará un aviso en la campana 🔔.");
+  alert("Solicitud enviada. ALMMA te responderá; te saldrá en los avisos 🚚 Urgentes y reservas.");
 }
 async function responderPrecioE2448(acepta) {
   let txt = null;
@@ -347,7 +351,7 @@ function pintarReservaTienda(formulario) {
         '<div style="margin-top:10px;display:flex;gap:8px;flex-wrap:wrap"><button class="az" style="background:#0891b2;border-color:#0e7490;color:#fff" id="rt_btn" onclick="pedirReservaTienda()">📅 Enviar la petición a ALMMA</button><button onclick="pintarReservaTienda()">Cancelar</button></div>';
     }
   } else if (r.estado === "solicitada") {
-    h += '<div class="e48-esp">⏳ <b>Pedida la fecha: ' + diaRT(r) + '</b> (' + fh(r.solicitada_at) + (r.solicitada_quien ? ', ' + esc(r.solicitada_quien) : "") + '). ALMMA lo mira según su carga y te responderá; te llegará un aviso en la campana 🔔.' +
+    h += '<div class="e48-esp">⏳ <b>Pedida la fecha: ' + diaRT(r) + '</b> (' + fh(r.solicitada_at) + (r.solicitada_quien ? ', ' + esc(r.solicitada_quien) : "") + '). ALMMA lo mira según su carga y te responderá; te saldrá en los avisos 🚚 Urgentes y reservas.' +
       (r.solicitada_nota ? '<div style="margin-top:4px">Tu nota: «' + esc(r.solicitada_nota) + '»</div>' : "") + '</div>' +
       '<div style="margin-top:8px"><button onclick="anularReservaTienda()">✖ Ya no la necesito</button></div>';
   } else {
@@ -370,7 +374,7 @@ async function pedirReservaTienda() {
     p_franja: document.getElementById("rt_franja").value || null, p_nota: document.getElementById("rt_nota").value.trim() || null });
   if (error) { alert("No se ha podido enviar: " + error.message); b.disabled = false; b.textContent = "📅 Enviar la petición a ALMMA"; return; }
   RES = { o: RES.o, ...data }; pintarReservaTienda();
-  alert("Petición enviada. ALMMA te responderá; te llegará un aviso en la campana 🔔.");
+  alert("Petición enviada. ALMMA te responderá; te saldrá en los avisos 🚚 Urgentes y reservas.");
 }
 async function anularReservaTienda() {
   const r = RES.reserva;
@@ -568,8 +572,6 @@ async function subirDocumentos(anyo, orden) {
   }
 }
 
-// campanita de avisos (campana.js; migracion/114): incluye los mensajes de chat sin leer
-iniciarCampana(client, "tienda");
 
 </script>
 <div style="position:fixed;left:0;right:0;bottom:0;z-index:2147483647;background:#ea580c;color:#fff;font:700 12px/1.6 sans-serif;text-align:center;pointer-events:none;opacity:.92">BASE DE PRUEBAS · datos inventados · aquí se puede probar sin miedo</div></body>

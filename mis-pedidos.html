@@ -88,6 +88,7 @@ body.emb{background:transparent;} body.emb > *:not(#modal_nuevo):not(.emergente)
 <link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="apple-touch-icon.png"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="ALMMA"><script src="pwa.js" defer></script>
 <script src="volver.js" defer></script>
 <script src="fondo_tienda.js?v=6" defer></script>
+<script src="avisos_oficina.js?v=2" defer></script>
 <link rel="stylesheet" href="estilo_oficina.css">
 <link rel="stylesheet" href="estilo_tienda.css?v=1">
 </head>
@@ -103,6 +104,7 @@ body.emb{background:transparent;} body.emb > *:not(#modal_nuevo):not(.emergente)
   </div>
 </div>
 
+<div id="avisos_oficina"></div>
 <div class="tabs">
   <button class="tab activa">Mis pedidos</button>
   <button class="tab" onclick="location.href='montajes_tienda.html'">Montajes</button>
@@ -224,9 +226,9 @@ async function cargarConMensaje() {
   const { data } = await client.rpc("ordenes_con_chat_sin_leer");
   conMensaje = new Set((data || []).map(r => r.anyo + "/" + r.orden));
 }
-const globo = (a, o) => conMensaje.has(a + "/" + o) ? ' <span title="Mensaje sin leer en el chat" style="background:#dc2626;color:#fff;border-radius:10px;padding:0 6px;font-size:11px">💬</span>' : "";
+const globo = (a, o) => conMensaje.has(a + "/" + o) ? ' <span data-globo="💬 Mensaje sin leer\nALMMA ha escrito en el chat de este pedido." style="background:#dc2626;color:#fff;border-radius:10px;padding:0 6px;font-size:11px">💬</span>' : "";
 // Icono rojo de incidencia junto al nº de orden (orden en incidencia, o completada con incidencia)
-const iconoIncid = d => !d.cierre_motivo && (d.con_incidencia || d.estado === "incidencia" || d.estado === "terminado_incidencia") ? ' <span title="Tiene incidencia" style="background:#dc2626;color:#fff;border-radius:10px;padding:0 6px;font-size:11px">⚠</span>' : "";
+const iconoIncid = d => !d.cierre_motivo && (d.con_incidencia || d.estado === "incidencia" || d.estado === "terminado_incidencia") ? ' <span data-globo="⚠ Incidencia\nEste pedido tiene una incidencia." style="background:#dc2626;color:#fff;border-radius:10px;padding:0 6px;font-size:11px">⚠</span>' : "";
 async function cargarPedidos() {
   await cargarConMensaje();
   const { data, error } = await client.from("ordenes")

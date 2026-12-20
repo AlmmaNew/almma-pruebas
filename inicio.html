@@ -58,7 +58,7 @@ a.boton.primero{background:#eff6ff;outline:2px solid #93c5fd;}
 </style>
 <link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="apple-touch-icon.png"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="ALMMA"><script src="pwa.js" defer></script>
 <script src="fondo_tienda.js?v=6" defer></script>
-<script src="avisos_oficina.js?v=1" defer></script>
+<script src="avisos_oficina.js?v=2" defer></script>
 </head>
 <body>
 <header><div class="logo">ALMMA</div><div class="quien" id="quien"></div><button onclick="logout()">Salir</button></header>
@@ -256,6 +256,7 @@ async function logoInicio(tiendaId) {
   if (!h1) return;
   const caja = document.createElement("div"); caja.id = "logo_ini"; caja.setAttribute("aria-hidden", "true");
   const img = document.createElement("img"); img.alt = ""; img.src = data.logo; caja.appendChild(img);
+  fila.after(document.getElementById("avisos_oficina"));   // los avisos, debajo: encima los tapaba el logo
   h1.style.flex = "0 1 auto";
   h1.after(caja);   // en la misma fila: pregunta · logo (centrado en el hueco) · buscador; si no cabe, el buscador baja
   const colocar = () => {   // que la mitad de arriba quede sobre la franja blanca
