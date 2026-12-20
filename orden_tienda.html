@@ -205,13 +205,13 @@ function formAnadir(o) {
   try {
     const [fo, en] = await Promise.all([
       client.from("fotos_orden").select("storage_path, categoria, comentario, created_at").eq("anyo", anyo).eq("orden", orden).order("created_at"),
-      client.from("entregas").select("firmante_nombre, firmado_at, firma_storage_path").eq("anyo", anyo).eq("orden", orden)
+      client.from("entregas").select("firmante_nombre, firmante_dni, firmado_at, firma_storage_path").eq("anyo", anyo).eq("orden", orden)
     ]);
     const rutas = [...(fo.data || []).map(x => x.storage_path), ...(en.data || []).map(x => x.firma_storage_path)].filter(Boolean);
     const urls = {};
     if (rutas.length) { const { data } = await client.storage.from("ordenes-adjuntos").createSignedUrls(rutas, 3600); (data || []).forEach(d => urls[d.path] = d.signedUrl); }
     const img = (r, t) => urls[r] && /\.(mp4|mov|webm|m4v|3gp)$/i.test(r) ? '<div style="display:inline-block;width:240px;margin:0 8px 8px 0;vertical-align:top"><video src="'+urls[r]+'" controls preload="metadata" playsinline style="width:240px;border-radius:8px;border:1px solid #cbd5e1;background:#000"></video>'+(t ? '<div style="font-size:11px">'+esc(t)+'</div>' : "")+'</div>' : urls[r] ? '<a href="'+urls[r]+'" target="_blank"><div style="display:inline-block;width:120px;margin:0 8px 8px 0;vertical-align:top"><img src="'+urls[r]+'" style="width:120px;height:120px;object-fit:cover;border-radius:8px;border:1px solid #cbd5e1">'+(t ? '<div style="font-size:11px">'+esc(t)+'</div>' : "")+'</div></a>' : "";
-    const firmas = (en.data || []).map(x => '<div style="margin-bottom:8px">Firmado por <b>'+esc(x.firmante_nombre)+'</b> · '+(x.firmado_at ? new Date(x.firmado_at).toLocaleString("es-ES") : "")+'<br>'+img(x.firma_storage_path)+'</div>').join("");
+    const firmas = (en.data || []).map(x => '<div style="margin-bottom:8px">Firmado por <b>'+esc(x.firmante_nombre)+'</b>'+(x.firmante_dni ? " · DNI <b>"+esc(x.firmante_dni)+"</b>" : "")+' · '+(x.firmado_at ? new Date(x.firmado_at).toLocaleString("es-ES") : "")+'<br>'+img(x.firma_storage_path)+'</div>').join("");
     const fotosL = fo.data || [];
     const fotos = (fotosL.length ? '<div style="margin:4px 0 10px">' + botonBajarFotos(anyo, orden, fotosL) + '</div>' : "") +
       fotosL.map((x, i) => '<div style="display:inline-block;vertical-align:top;margin-right:8px;margin-bottom:10px">' + img(x.storage_path, x.comentario) + '<div>' + botonBajarUna(anyo, orden, fotosL, i, { estilo:"padding:4px 10px;font-size:12px" }) + '</div></div>').join("");

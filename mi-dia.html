@@ -173,6 +173,8 @@ header .quien{font-size:.8rem;opacity:.85;flex:1;white-space:nowrap;overflow:hid
   <div id="f_cliente" style="color:var(--gris);margin-bottom:6px"></div>
   <label for="f_nombre">Nombre de quien firma</label>
   <input type="text" id="f_nombre" autocomplete="off">
+  <label for="f_dni">DNI de quien firma</label>
+  <input type="text" id="f_dni" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="20" placeholder="12345678Z" style="text-transform:uppercase">
   <label>Firma (con el dedo)</label>
   <canvas id="lienzo"></canvas>
   <button class="btn pl" style="margin-top:10px;width:100%" onclick="borrarLienzo()">Borrar y empezar de nuevo</button>
@@ -356,7 +358,7 @@ async function cargarPaquete(){
     if (yo) { nombreMontador = yo.nombre; await kvSet("nombre", yo.nombre); document.getElementById("quien").textContent = yo.nombre; }
     else { document.getElementById("quien").textContent = "Oficina"; if (!verTodos) verEquipos(true); }
     // los montadores solo reciben lo suyo (lo decide la seguridad de la base de datos); el administrador recibe todos los equipos
-    const sel = "anyo, orden, importe_pendiente, nombre_cli, domicilio_cli, localidad_cli, telefono_cli, telefono2_cli, num_pedido, estado, con_incidencia, fecha_prev_montaje, horamont, obs_albaran, equipo:ordenes_montadores(montador_id, montadores(nombre)), entregas(id, firmante_nombre, firmado_at, firma_storage_path), incidencias(id, tipo, descripcion, created_at), fotos:fotos_orden(id, storage_path, categoria, comentario, created_at)";
+    const sel = "anyo, orden, importe_pendiente, nombre_cli, domicilio_cli, localidad_cli, telefono_cli, telefono2_cli, num_pedido, estado, con_incidencia, fecha_prev_montaje, horamont, obs_albaran, equipo:ordenes_montadores(montador_id, montadores(nombre)), entregas(id, firmante_nombre, firmante_dni, firmado_at, firma_storage_path), incidencias(id, tipo, descripcion, created_at), fotos:fotos_orden(id, storage_path, categoria, comentario, created_at)";
     const rangos = [[diaN(-1), diaN(diaSig() + 1)]];   // ayer … último día de «Mañana»
     if (esAdmin && fechaLibre && (fechaLibre < rangos[0][0] || fechaLibre >= rangos[0][1])) { const f2 = new Date(fechaLibre + "T12:00:00"); f2.setDate(f2.getDate() + 1); rangos.push([fechaLibre, ISO(f2)]); }
     let data = [], error = null;
@@ -400,7 +402,7 @@ async function cargarPaquete(){
       mio:!!yo && (o.equipo || []).some(e => e.montador_id === yo.id),
       hecho:(o.entregas || []).length > 0,
       incidencias:(o.incidencias || []).sort((a,b) => String(a.created_at).localeCompare(String(b.created_at))),
-      firmas:(o.entregas || []).filter(e => e.firma_storage_path).sort((a,b) => String(a.firmado_at).localeCompare(String(b.firmado_at))).map(e => ({ ruta:e.firma_storage_path, nombre:e.firmante_nombre, cuando:e.firmado_at })),
+      firmas:(o.entregas || []).filter(e => e.firma_storage_path).sort((a,b) => String(a.firmado_at).localeCompare(String(b.firmado_at))).map(e => ({ ruta:e.firma_storage_path, nombre:(e.firmante_nombre || "") + (e.firmante_dni ? " · DNI " + e.firmante_dni : ""), cuando:e.firmado_at })),
       fotos:(o.fotos || []).sort((a,b) => String(a.created_at).localeCompare(String(b.created_at))),
       docs:docs[o.anyo + "/" + o.orden] || [], servicios:servicios[o.anyo + "/" + o.orden] || [], lineas:lineas[o.anyo + "/" + o.orden] || [],
       instr:instruccionesPara(o, lineas[o.anyo + "/" + o.orden], instr)   // { deOrden, generales, fabricantes }
@@ -838,15 +840,16 @@ function fin(){ dibujando = false; }
 function abrirFirma(k){
   ordenFirma = buscar(k);
   document.getElementById("f_cliente").textContent = ordenFirma.nombre_cli + " · " + ordenFirma.domicilio_cli;
-  document.getElementById("f_nombre").value = ordenFirma.nombre_cli || ""; document.getElementById("f_obs").value = "";
+  document.getElementById("f_nombre").value = ordenFirma.nombre_cli || ""; document.getElementById("f_dni").value = ""; document.getElementById("f_obs").value = "";
   document.getElementById("p_firma").style.display = "block"; prepararLienzo();
 }
 async function guardarFirma(){
-  const nombre = document.getElementById("f_nombre").value.trim();
+  const { nombre, dni, aviso } = leerFirmante(document.getElementById("f_nombre").value, document.getElementById("f_dni").value);
   if (!nombre) { toast("Escribe el nombre de quien firma"); return; }
   if (!pintado) { toast("Falta la firma del cliente"); return; }
+  if (aviso && !confirm(aviso + "\n\n¿Guardar así?")) { document.getElementById("f_dni").focus(); return; }
   const blob = await new Promise(r => lienzo.toBlob(r, "image/png")), o = ordenFirma;
-  await colaAdd({ tipo:"firma", anyo:o.anyo, orden:o.orden, blob, path:o.anyo + "/" + o.orden + "/firma/" + Date.now() + ".png", nombre, obs:document.getElementById("f_obs").value.trim() || null, ts:Date.now() });
+  await colaAdd({ tipo:"firma", anyo:o.anyo, orden:o.orden, blob, path:o.anyo + "/" + o.orden + "/firma/" + Date.now() + ".png", nombre, dni, obs:document.getElementById("f_obs").value.trim() || null, ts:Date.now() });
   cola = await colaAll(); cerrarPantalla("p_firma"); pintar(); estadoBarra();
   toast(navigator.onLine ? "✔ ¡Montaje terminado!" : "✔ Terminado. Guardado en el móvil, se enviará cuando haya cobertura", 5000);
   enviarCola(false);
@@ -906,6 +909,7 @@ async function enviarUno(it){
       // firmado_at = momento real de la firma (si se envía más tarde por falta de cobertura, no vale la hora del envío):
       // con esa hora se miden los tiempos reales de montaje en Planificar montajes
       const fila = { anyo:it.anyo, orden:it.orden, firmante_nombre:it.nombre, firma_storage_path:it.path, observaciones:it.obs, montador_id:uid };
+      if (it.dni) fila.firmante_dni = it.dni;
       if (it.ts) fila.firmado_at = new Date(it.ts).toISOString();
       const { error } = await client.from("entregas").insert(fila);
       if (error) throw error;

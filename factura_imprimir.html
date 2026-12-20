@@ -9,7 +9,7 @@
 <script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
-<script src="albaran_hoja.js?v=2"></script>
+<script src="albaran_hoja.js?v=3"></script>
 <style>
 :root{--text:#1f2430;--muted:#6b7280;--line:#cfd6e4;}
 *{box-sizing:border-box;}
@@ -194,7 +194,7 @@ async function anyadirAlbaranes(facturas, lins) {
       const [{ data: o }, { data: ls }, { data: en }] = await Promise.all([
         client.from("ordenes").select("*").eq("anyo", a).eq("orden", n).maybeSingle(),
         client.from("linorden").select("linea, tipolinea, articulo, descripcion, cantidad, bultos, peso_kg, ubicacion").eq("anyo", a).eq("orden", n).neq("tipolinea", 4).order("linea"),
-        client.from("entregas").select("firmante_nombre, firmado_at, firma_storage_path").eq("anyo", a).eq("orden", n).order("firmado_at", { ascending: false }).limit(1).maybeSingle(),
+        client.from("entregas").select("firmante_nombre, firmante_dni, firmado_at, firma_storage_path").eq("anyo", a).eq("orden", n).order("firmado_at", { ascending: false }).limit(1).maybeSingle(),
       ]);
       if (!o) continue;
       const { data: t } = o.tienda_id ? await client.from("tiendas").select("*").eq("id", o.tienda_id).maybeSingle() : { data: null };

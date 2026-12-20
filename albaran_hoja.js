@@ -23,7 +23,7 @@
 .hoja.alb .firmas{margin-top:auto;padding-top:30px;display:flex;gap:20px;break-inside:avoid;}
 .hoja.alb .firma{width:50%;border:1px solid var(--text);border-radius:4px;height:38mm;padding:6px 10px;font-size:12px;overflow:hidden;}
 .hoja.alb .firma .sub{color:var(--muted);font-size:11px;margin-top:2px;}
-.hoja.alb .firma img{display:block;max-height:22mm;max-width:100%;object-fit:contain;margin-top:2px;}
+.hoja.alb .firma img{display:block;max-height:17mm;max-width:100%;object-fit:contain;margin-top:2px;}
 .hoja.alb .nota{margin-top:10px;font-size:11px;color:var(--muted);}
 .hoja.alb .tienda .lema{margin-top:4px;font-size:12px;color:var(--muted);white-space:pre-line;}
 .hoja.alb .pie-tienda{margin-top:10px;padding-top:8px;border-top:1px solid #e6eaf2;break-inside:avoid;}
@@ -86,9 +86,9 @@
     const fechaDoc = entrega && entrega.firmado_at ? String(entrega.firmado_at).slice(0, 10) : (o.fecha_prev_montaje ? String(o.fecha_prev_montaje).slice(0, 10) : "");
     const firmaHtml = entrega
       ? `<div class="firma">Firma del cliente${firmaImg ? `<img src="${firmaImg}" alt="Firma">` : ""}
-          <div class="sub">Nombre: <b>${esc(entrega.firmante_nombre || "")}</b></div>
+          <div class="sub">Nombre: <b>${esc(entrega.firmante_nombre || "")}</b>${entrega.firmante_dni ? ` · DNI: <b>${esc(entrega.firmante_dni)}</b>` : ""}</div>
           <div class="sub">Firmado el ${entrega.firmado_at ? new Date(entrega.firmado_at).toLocaleString("es-ES") : ""}</div></div>`
-      : `<div class="firma">Firma y DNI de quien recoge / recibe la mercancía<div class="sub">Nombre:</div></div>`;
+      : `<div class="firma">Firma de quien recoge / recibe la mercancía<div class="sub">Nombre:</div><div class="sub">DNI:</div></div>`;
     return `<div class="hoja alb">
     <div class="cab">
       <div class="tienda">${t._logo && String(t._logo).startsWith("data:image/") ? `<img class="logo" src="${t._logo}" alt="">` : ""}<strong>${esc(t.nombre_comercial || t.nombre || "")}</strong>

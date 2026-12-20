@@ -91,5 +91,21 @@
     });
   }
 
-  Object.assign(window, { subirArchivo, tipoArchivo, esVideoArchivo, esFotoArchivo, extArchivo, reducirFoto, MAX_MB_ARCHIVO: MAX_MB });
+  // DNI de quien firma la entrega (SQL 206; lo usan mi-dia.html y montador.html). Devuelve { nombre, dni, aviso }:
+  // - si lo han escrito pegado al nombre, como antes, lo pasa a su sitio;
+  // - «aviso» = qué falta o qué no cuadra (la letra). No impide guardar: puede ser un pasaporte o que el cliente no lo quiera dar.
+  function leerFirmante(nombre, dni) {
+    nombre = String(nombre || "").trim(); dni = String(dni || "").toUpperCase().replace(/[\s.\-\/]/g, "");
+    const pegado = nombre.match(/^(.*?)[\s,;:·\-(]*(?:(?:DNI|NIE|NIF)[\s:.]*)?\b([XYZ]?\d[\d.]{6,10}[\s\-]?[A-Z])\)?$/i);
+    if (!dni && pegado && pegado[1].trim()) { nombre = pegado[1].trim(); dni = pegado[2].toUpperCase().replace(/[\s.\-]/g, ""); }
+    let aviso = "";
+    const m = dni.match(/^([XYZ]?)(\d+)([A-Z]?)$/);
+    if (!dni) aviso = "No has puesto el DNI de quien firma.";
+    else if (m && (m[1] ? m[2].length !== 7 : m[2].length !== 8 && m[2].length !== 7)) aviso = "El DNI " + dni + " no tiene los números justos.";
+    else if (m && !m[3]) aviso = "Al DNI " + dni + " le falta la letra.";
+    else if (m && "TRWAGMYFPDXBNJZSQVHLCKE"[Number((m[1] ? "XYZ".indexOf(m[1]) : "") + m[2]) % 23] !== m[3]) aviso = "La letra del DNI " + dni + " no corresponde a ese número.";
+    return { nombre, dni: dni || null, aviso };
+  }
+
+  Object.assign(window, { leerFirmante, subirArchivo, tipoArchivo, esVideoArchivo, esFotoArchivo, extArchivo, reducirFoto, MAX_MB_ARCHIVO: MAX_MB });
 })();

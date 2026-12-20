@@ -342,7 +342,7 @@ async function abrirMontaje(i){
   document.getElementById("det_t").textContent = "Orden " + o.anyo + "/" + o.orden;
   const c = document.getElementById("det_c"); c.innerHTML = '<span class="muted">Cargando...</span>';
   const [en, fo, li, inc] = await Promise.all([
-    client.from("entregas").select("firmante_nombre, firmado_at, firma_storage_path, observaciones").eq("anyo", o.anyo).eq("orden", o.orden).order("firmado_at", { ascending:false }),
+    client.from("entregas").select("firmante_nombre, firmante_dni, firmado_at, firma_storage_path, observaciones").eq("anyo", o.anyo).eq("orden", o.orden).order("firmado_at", { ascending:false }),
     client.from("fotos_orden").select("storage_path, categoria, comentario, created_at").eq("anyo", o.anyo).eq("orden", o.orden).order("created_at"),
     client.from("linorden").select("linea, tipolinea, descripcion, cantidad").neq("tipolinea", 4).eq("anyo", o.anyo).eq("orden", o.orden).order("linea"),
     client.from("incidencias").select("tipo, descripcion, estado, created_at").eq("anyo", o.anyo).eq("orden", o.orden).order("created_at")
@@ -355,7 +355,7 @@ async function abrirMontaje(i){
     k("Montaje realizado", o.fecha_montaje ? '<span class="ok">'+new Date(o.fecha_montaje).toLocaleString("es-ES")+'</span>' : "Aún no realizado") +
     '<div class="k">Artículos</div><div class="v">'+((li.data||[]).map(l => (l.cantidad ?? "")+" × "+esc(l.descripcion)).join("<br>") || "—")+'</div>' +
     '<div class="k">Incidencias del montaje</div>' + htmlIncidencias(inc.data) +
-    '<div class="k">Firma del cliente</div>' + (ents.length ? ents.map(e => '<div class="firma v">'+(e.u ? '<img src="'+e.u+'" alt="Firma" style="max-width:360px">' : '')+'<div class="muted">'+esc(e.firmante_nombre || "")+' · '+new Date(e.firmado_at).toLocaleString("es-ES")+(e.observaciones ? '<br>'+esc(e.observaciones) : '')+'</div></div>').join("") : '<div class="v muted">Sin firma todavía.</div>') +
+    '<div class="k">Firma del cliente</div>' + (ents.length ? ents.map(e => '<div class="firma v">'+(e.u ? '<img src="'+e.u+'" alt="Firma" style="max-width:360px">' : '')+'<div class="muted">'+esc(e.firmante_nombre || "")+(e.firmante_dni ? " · DNI "+esc(e.firmante_dni) : "")+' · '+new Date(e.firmado_at).toLocaleString("es-ES")+(e.observaciones ? '<br>'+esc(e.observaciones) : '')+'</div></div>').join("") : '<div class="v muted">Sin firma todavía.</div>') +
     '<div class="k">Fotos</div>' + (fots.length ? '<div style="margin:4px 0 10px">'+botonBajarFotos(o.anyo, o.orden, fots)+'</div><div class="fotos">'+fots.map((f, i) => '<div>'+(/\.(mp4|mov|webm|m4v|3gp)$/i.test(f.storage_path) ? '<video src="'+f.u+'" controls preload="metadata" playsinline style="width:100%;border-radius:6px;background:#000"></video>' : '<a href="'+f.u+'" target="_blank"><img src="'+f.u+'" alt="'+esc(f.categoria||"foto")+'"></a>')+'<div class="muted">'+esc(f.categoria||"")+' '+esc(f.comentario||"")+'</div>'+botonBajarUna(o.anyo, o.orden, fots, i, { estilo:"padding:4px 10px;font-size:12px;margin-top:4px" })+'</div>').join("")+'</div>' : '<div class="v muted">Sin fotos.</div>');
 }
 
@@ -529,7 +529,7 @@ async function verPrevAlb(id){
   const css = ':root{--text:#1f2430;--muted:#6b7280;--line:#cfd6e4;}*{box-sizing:border-box;}body{margin:0;background:#e8ebf2;color:var(--text);font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Arial,sans-serif;font-size:13px;}' +
     '.hoja{width:210mm;min-height:297mm;margin:16px auto;background:#fff;padding:16mm 16mm 14mm;box-shadow:0 2px 14px rgba(0,0,0,.18);display:flex;flex-direction:column;}' +
     '.cab{display:flex;justify-content:space-between;gap:20px;align-items:flex-start;}.titulo{text-align:right;}.titulo .tipo{font-size:22px;font-weight:800;letter-spacing:.5px;}.titulo .num{font-weight:700;margin-top:2px;}';
-  document.getElementById("pa_if").srcdoc = '<!DOCTYPE html><html><head><meta charset="UTF-8"><base href="' + esc(base) + '"><style>' + css + '</style><script src="albaran_hoja.js"><\/script></head><body><div id="h"></div><script>' +
+  document.getElementById("pa_if").srcdoc = '<!DOCTYPE html><html><head><meta charset="UTF-8"><base href="' + esc(base) + '"><style>' + css + '</style><script src="albaran_hoja.js?v=3"><\/script></head><body><div id="h"></div><script>' +
     'const d=' + JSON.stringify(datos).replace(/</g, "\\u003c") + ';document.getElementById("h").innerHTML=hojaAlbaran(d.o,d.t,d.lins,null,null);<\/script></body></html>';
   ["pa_fondo", "pa_prev"].forEach(x => { const el = document.getElementById(x); if (el.parentNode !== document.body) document.body.appendChild(el); });
   document.getElementById("pa_fondo").style.display = "block";

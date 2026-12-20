@@ -3069,14 +3069,14 @@ async function cargarDetallesMontaje() {
   if (!(fotos || []).length) contFotos.innerHTML = '<div class="meta">Sin fotos ni vídeos del montaje.</div>';
 
   const { data: entrega } = await client.from("entregas")
-    .select("firmante_nombre, firmado_at, firma_storage_path, observaciones")
+    .select("firmante_nombre, firmante_dni, firmado_at, firma_storage_path, observaciones")
     .eq("anyo", pedidoActivo.anyo).eq("orden", pedidoActivo.orden)
     .order("firmado_at", { ascending: false }).limit(1).maybeSingle();
 
   const contFirma = document.getElementById("ch_firma_montaje");
   if (!entrega) { contFirma.innerHTML = '<div class="meta">Sin firma de entrega todavía.</div>'; return; }
 
-  contFirma.innerHTML = `<div class="item">Firmado por <strong>${escMont(entrega.firmante_nombre || "-")}</strong> el ${new Date(entrega.firmado_at).toLocaleString("es-ES")}${entrega.observaciones ? `<div class="meta">${escMont(entrega.observaciones)}</div>` : ""}</div>`;
+  contFirma.innerHTML = `<div class="item">Firmado por <strong>${escMont(entrega.firmante_nombre || "-")}</strong>${entrega.firmante_dni ? " · DNI <strong>" + escMont(entrega.firmante_dni) + "</strong>" : ""} el ${new Date(entrega.firmado_at).toLocaleString("es-ES")}${entrega.observaciones ? `<div class="meta">${escMont(entrega.observaciones)}</div>` : ""}</div>`;
   if (entrega.firma_storage_path) {
     const { data: signed } = await client.storage.from("ordenes-adjuntos").createSignedUrl(entrega.firma_storage_path, 300);
     if (signed) contFirma.innerHTML += `<img src="${signed.signedUrl}" alt="Firma" style="max-width:100%;border:1px solid var(--border);border-radius:8px;margin-top:6px;">`;

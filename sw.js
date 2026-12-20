@@ -6,7 +6,7 @@
 // si no hay cobertura o va muy lenta, usa lo guardado.
 // 20-12-2026: el icono de ALMMA abre login.html, que no está guardada → sin cobertura se responde con SIN_RED, que lleva a Mi día
 // si en este móvil se usa. La librería se guarda al instalar (antes nunca: al venir de otra web llega «opaca» y no se guardaba).
-const V = "almma-mi-dia-v13";
+const V = "almma-mi-dia-v14";
 const PROPIOS = ["mi-dia.html", "subir_archivos.js", "reducir_video.js", "mediabunny.min.js", "instrucciones_orden.js", "calendario.js", "sesion.js", "volver.js", "fondo_tienda.js?v=6", "manifest.webmanifest", "icon-192.png", "icon-512.png", "apple-touch-icon.png"];
 const RUTAS = PROPIOS.map(p => "/" + p.split("?")[0]);
 // la MISMA dirección que en mi-dia.html: si se cambia allí, cambiarla aquí

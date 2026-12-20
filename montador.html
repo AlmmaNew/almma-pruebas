@@ -221,6 +221,10 @@ canvas#firma_canvas{border:1px solid var(--border);border-radius:8px;width:100%;
       <label>Nombre de quien firma</label>
       <input id="firma_nombre">
     </div>
+    <div class="campo">
+      <label>DNI de quien firma</label>
+      <input id="firma_dni" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="20" placeholder="12345678Z" style="text-transform:uppercase">
+    </div>
     <label>Firma</label>
     <canvas id="firma_canvas" width="400" height="160"></canvas>
     <button type="button" class="secondary btn-mini" style="margin-top:6px;" onclick="limpiarFirma()">Borrar trazo</button>
@@ -387,6 +391,7 @@ async function abrirPanel(orden) {
   }
   document.getElementById("d_telefono").textContent = orden.telefono_cli || "-";
   document.getElementById("firma_nombre").value = orden.nombre_cli || "";
+  document.getElementById("firma_dni").value = "";
 
   await cargarLineas();
   await cargarFotos();
@@ -545,7 +550,7 @@ let entregaActivaId = null;
 
 async function cargarEntregaPrevia() {
   const { data } = await client.from("entregas")
-    .select("id, firmante_nombre, firmado_at, firma_storage_path")
+    .select("id, firmante_nombre, firmante_dni, firmado_at, firma_storage_path")
     .eq("anyo", pedidoActivo.anyo).eq("orden", pedidoActivo.orden)
     .order("firmado_at", { ascending: false }).limit(1).maybeSingle();
 
@@ -559,7 +564,7 @@ async function cargarEntregaPrevia() {
     return;
   }
 
-  cont.innerHTML = `<div class="item">Ya firmado por <strong>${escM(data.firmante_nombre || "-")}</strong> el ${new Date(data.firmado_at).toLocaleString("es-ES")}</div>`;
+  cont.innerHTML = `<div class="item">Ya firmado por <strong>${escM(data.firmante_nombre || "-")}</strong>${data.firmante_dni ? " · DNI " + escM(data.firmante_dni) : ""} el ${new Date(data.firmado_at).toLocaleString("es-ES")}</div>`;
 
   if (data.firma_storage_path) {
     const { data: signed } = await client.storage.from("ordenes-adjuntos").createSignedUrl(data.firma_storage_path, 300);
@@ -590,9 +595,10 @@ async function confirmarEntrega() {
   errorBox.style.display = "none";
   avisoBox.style.display = "none";
 
-  const firmante_nombre = document.getElementById("firma_nombre").value.trim();
+  const { nombre: firmante_nombre, dni: firmante_dni, aviso } = leerFirmante(document.getElementById("firma_nombre").value, document.getElementById("firma_dni").value);
   if (!firmante_nombre) { errorBox.textContent = "Falta el nombre de quien firma."; errorBox.style.display = "block"; return; }
   if (firmaVacia()) { errorBox.textContent = "Falta capturar la firma."; errorBox.style.display = "block"; return; }
+  if (aviso && !confirm(aviso + "\n\n¿Guardar así?")) { document.getElementById("firma_dni").focus(); return; }
 
   const canvas = document.getElementById("firma_canvas");
   const blob = await new Promise(resolve => canvas.toBlob(resolve, "image/png"));
@@ -604,7 +610,7 @@ async function confirmarEntrega() {
   const observaciones = document.getElementById("entrega_observaciones").value.trim();
   const { error: errEntrega } = await client.from("entregas").insert({
     anyo: pedidoActivo.anyo, orden: pedidoActivo.orden,
-    firmante_nombre, firma_storage_path: path,
+    firmante_nombre, firmante_dni, firma_storage_path: path,
     observaciones: observaciones || null, montador_id: montadorUserId,
   });
   if (errEntrega) { errorBox.textContent = "No se pudo registrar la entrega: " + errEntrega.message; errorBox.style.display = "block"; return; }
