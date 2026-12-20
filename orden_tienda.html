@@ -169,7 +169,7 @@ function formAnadir(o) {
     (["completado","terminado_incidencia"].includes(o.estado)
       ? '<div class="muted" style="margin-top:10px">Esta orden está cerrada: ya no se pueden adjuntar archivos. Si necesitas algo, escríbelo en el chat con ALMMA.</div></div>'
       : '<div style="margin-top:10px"><input type="file" id="docs_archivo" accept="application/pdf,image/*" multiple> <button id="docs_subir">Adjuntar</button></div></div>')+
-    '<div class="card"><b>Agendar el montaje</b><div class="muted" style="margin:4px 0 10px">Cuando el pedido esté listo para que ALMMA fije fecha de montaje, márcalo aquí y les llegará un aviso.</div>'+
+    '<div class="card"'+(o.cierre_motivo ? ' hidden' : '')+'><b>Agendar el montaje</b><div class="muted" style="margin:4px 0 10px">Cuando el pedido esté listo para que ALMMA fije fecha de montaje, márcalo aquí y les llegará un aviso.</div>'+
       '<label style="display:flex;gap:8px;align-items:center"><input type="checkbox" id="listo_agendar" style="width:auto"> Se puede agendar el pedido</label></div>'+
     '<div class="card"><b>Chat con ALMMA</b><div class="muted" style="margin:4px 0 10px">Escribe aquí comentarios sobre esta orden; el personal de ALMMA te responderá.</div><div class="chat" id="chat_lista"></div>'+
     '<div class="chat-form"><textarea id="chat_texto" maxlength="2000" placeholder="Escribe un mensaje..."></textarea><button id="chat_enviar">Enviar</button></div>'+
@@ -437,12 +437,12 @@ function opcion(id, boton) {
 }
 async function pintarIncidencia(o, lineas) {
   const box = document.getElementById("incid_cont");
-  const montada = ["completado", "terminado_incidencia"].includes(o.estado) || !!o.fecha_montaje;
+  const montada = !o.cierre_motivo && (["completado", "terminado_incidencia"].includes(o.estado) || !!o.fecha_montaje);   // una anulada no está montada
   INC = { o, lineas, montada };
   opcion("incid", "");
   try {
     // ser continuación de otra orden no basta: tiene que estar marcada como incidencia o tener su registro
-    const enlazada = o.orden_ant && !o.partida;
+    const enlazada = o.orden_ant && !o.partida && !o.cierre_motivo;
     const esInc = enlazada && (o.estado === "incidencia" || (!montada && o.con_incidencia) ||
       !!((await client.from("incidencias_orden").select("orden").eq("anyo", o.anyo).eq("orden", o.orden).maybeSingle()).data));
     if (esInc) {   // esta orden ES una incidencia

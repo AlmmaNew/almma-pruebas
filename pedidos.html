@@ -494,6 +494,7 @@ body #panel_detalle .ph-top .estado-pill.claro{color:#422006;}
     <div class="ph-meta" id="d_meta"></div>
     <div class="ph-pasos" id="d_pasos"></div>
     <div class="ph-auditoria" id="d_auditoria"></div>
+    <div id="d_anulada" style="display:none;margin-top:10px;background:#f1f5f9;border:2px solid #64748b;border-radius:12px;padding:12px 16px;font-size:14.5px;color:#1e293b;"></div>
     <div id="d_cambios_tienda" style="display:none;"></div>
     <div id="d_incid_tienda" style="display:none;margin-top:10px;background:#fff7ed;border:2px solid #f97316;border-radius:12px;padding:8px 14px;font-size:14.5px;color:#431407;"></div>
   </div>
@@ -573,10 +574,16 @@ body #panel_detalle .ph-top .estado-pill.claro{color:#422006;}
       <div class="tarjeta-titulo">📅 Reserva de fecha sin mercancía <span class="meta" style="font-weight:normal;font-size:12px;">· la tienda también puede pedirla desde su pantalla</span></div>
       <div id="reserva_cuerpo" style="font-size:13px;"></div>
     </div>
+    <div class="tarjeta" id="tarjeta_anular">
+      <div class="tarjeta-titulo">🚫 Anular la orden</div>
+      <p class="meta" style="font-size:13px;margin:0 0 10px;">Para un pedido que ya no se va a entregar. No se borra nada: queda en gris, con <b>quién la anuló, cuándo y por qué</b>, y se puede recuperar.</p>
+      <button class="secondary" onclick="abrirAnular()">🚫 Anular la orden</button>
+      <div id="caja_anular" style="display:none;margin-top:12px;font-size:14px;"></div>
+    </div>
     <!-- Eliminar: lejos del botón de cerrar para que no se pulse sin querer (petición de Arturo) -->
     <div class="tarjeta tarjeta-peligro">
       <div class="tarjeta-titulo">Eliminar la orden</div>
-      <p class="meta" style="font-size:13px;margin:0 0 10px;">Borra para siempre la orden con todas sus líneas, citas, incidencias, fotos y llamadas. No se puede deshacer: te pedirá escribir el número de orden para confirmar.</p>
+      <p class="meta" style="font-size:13px;margin:0 0 10px;">Borra para siempre la orden con todas sus líneas, citas, incidencias, fotos y llamadas. La tienda no recibe ningún aviso: el pedido desaparece de su lista. Úsalo para las creadas por error; si el pedido se ha anulado, usa <b>🚫 Anular la orden</b>. No se puede deshacer: te pedirá escribir el número de orden para confirmar.</p>
       <button class="secondary ph-del" onclick="eliminarOrdenActiva()">🗑 Eliminar esta orden</button>
     </div>
   </div>
@@ -890,7 +897,7 @@ function pintarResumenOrden(o) {
   if (o.cierre_motivo) document.getElementById("panel_detalle").style.setProperty("--est", "#6b7280");
   const badges = [];
   if (o.cierre_motivo) badges.push('<span class="ph-badge" style="background:#f3f4f6;color:#374151;border:1px solid #d1d5db" title="Cerrada sin montar el ' + (o.cierre_at ? new Date(o.cierre_at).toLocaleDateString("es-ES") : "") + '. Si se reabre (cambiando el estado), la marca se quita sola.">' +
-    ({ anulada: "Anulada", sustituida: "Sustituida por otra orden", antigua: "Antigua sin noticias", montada_otra: "Montada con otra orden", otro: "Cerrada" }[o.cierre_motivo] || "Cerrada") + " · ver observaciones</span>");
+    ({ anulada: "Anulada", sustituida: "Sustituida por otra orden", antigua: "Antigua sin noticias", montada_otra: "Montada con otra orden", otro: "Cerrada" }[o.cierre_motivo] || "Cerrada") + "</span>");
   if (o.con_incidencia && estado !== "incidencia" && !conIncid) badges.push('<span class="ph-badge" style="background:#fee2e2;color:#b91c1c">⚠ Con incidencia</span>');
   const enFacturas = facturasPed.length && pedidoActivo && pedidoActivo.anyo === o.anyo && pedidoActivo.orden === o.orden
     ? " · " + facturasPed.map(enlaceFactura).join(", ") : "";
@@ -1935,6 +1942,7 @@ async function abrirPanel(orden) {
   pedidoActivo = { anyo: o.anyo, orden: o.orden };
   facturasPed = [];
   pintarCambiosTiendaFicha(o.anyo, o.orden);   // recuadro rojo si una tienda la cambió estando agendada (SQL 147)
+  pintarAnulada(o);   // 🚫 quién la anuló, cuándo y por qué (SQL 201)
   pintarIncidenciaFicha(o);   // incidencia: qué ha pasado, aceptada por la tienda y registro de cambios (SQL 160)
   // la caja del albarán de salida de la orden anterior no debe quedarse abierta
   document.getElementById("caja_partir").style.display = "none";
@@ -2080,6 +2088,83 @@ function cerrarPanel() {
   document.getElementById("panel_detalle").style.display = "none";
   document.getElementById("overlay").style.display = "none";
   pedidoActivo = null;
+}
+
+/* ---------- 🚫 Anular la orden (SQL 201) ----------
+   No borra nada: la orden queda cerrada en gris, con quién, cuándo y por qué, y se puede recuperar. Eliminar es otra cosa: borra del todo y la tienda no se entera. */
+async function abrirAnular() {
+  const c = document.getElementById("caja_anular"), { anyo, orden } = pedidoActivo;
+  const q = (t, s) => client.from(t).select(s).eq("anyo", anyo).eq("orden", orden);
+  const [{ data: o, error }, li, co, re, hi] = await Promise.all([
+    q("ordenes", "estado, fecha_montaje, cierre_motivo, fecha_prev_montaje, horamont, tienda_id, nombre_cli, anyo_ant, orden_ant").maybeSingle(),
+    q("linorden", "tipolinea, descripcion, cantidad, recibido, recibido_at, ubicacion, facturada, borrador_id"), q("cobros_orden", "importe"),
+    q("reservas_fecha", "estado").in("estado", ["solicitada", "reservada"]),
+    client.from("ordenes").select("anyo, orden, estado, tienda_id").eq("anyo_ant", anyo).eq("orden_ant", orden).is("cierre_motivo", null).is("fecha_montaje", null).neq("estado", "completado")]);
+  if (!pedidoActivo || pedidoActivo.anyo !== anyo || pedidoActivo.orden !== orden) return;
+  if (error || !o || li.error) { alert("No se pudo leer la orden: " + ((error || li.error || {}).message || "")); return; }
+  const no = o.cierre_motivo ? "Esta orden ya está anulada o cerrada." : o.fecha_montaje || ["completado", "terminado_incidencia"].includes(o.estado) ? "Esta orden ya está montada: no se puede anular."
+    : li.data.some(l => l.facturada || l.borrador_id) ? "Esta orden tiene importes facturados o en un borrador de factura. Quítalos antes (rectificativa o cancelar el borrador)."
+    : (re.data || []).length ? "Esta orden tiene una reserva de fecha en marcha, que puede tener coste. Anúlala antes, en el recuadro 📅 de esta misma pestaña." : "";
+  if (no) { alert(no); return; }
+  const rec = li.data.filter(l => l.tipolinea !== 4 && (l.recibido_at || l.recibido === "S")), cob = (co.data || []).reduce((s, x) => s + Number(x.importe || 0), 0), av = [];
+  if (rec.length) av.push("📦 <b>Hay mercancía recibida</b>: " + rec.map(l => (l.cantidad ?? 1) + " × " + escMont(l.descripcion || "") + (l.ubicacion ? " (" + escMont(l.ubicacion) + ")" : "")).join(", ") + ". Decide qué se hace con ella; no se mueve sola.");
+  if (o.fecha_prev_montaje) av.push("📅 <b>Tiene cita el " + new Date(o.fecha_prev_montaje).toLocaleDateString("es-ES") + (o.horamont ? " · " + escMont(o.horamont) : "") + "</b>: se quitará. Al cliente no se le avisa solo.");
+  if (cob > 0) av.push("💶 <b>Hay " + eurE(cob) + " cobrados</b>: no se devuelven solos.");
+  const mias = (hi.data || []).filter(h => h.tienda_id === o.tienda_id);
+  if (mias.length) av.push("🔗 <b>Hay otra orden abierta que viene de esta</b>: " + mias.map(h => h.anyo + "/" + h.orden).join(", ") + ". Si el pedido entero está anulado, anúlala también.");
+  c.innerHTML = (av.length ? '<div style="background:#fef3c7;border-radius:8px;padding:10px 12px;margin-bottom:10px">' + av.map(x => "<div style='margin:3px 0'>" + x + "</div>").join("") + "</div>" : "") +
+    `<div style="display:flex;gap:12px;flex-wrap:wrap">
+      <label style="flex:1 1 220px"><b>Motivo *</b><br><select id="an_causa" style="width:100%"><option value="">Elige…</option>${["El cliente ha anulado la compra", "La tienda lo anula", "Orden duplicada", "El fabricante no lo sirve", "El cliente lo recoge o lo monta por su cuenta", "Otro motivo"].map(x => "<option>" + x + "</option>").join("")}</select></label>
+      <label style="flex:1 1 220px"><b>¿Quién ha pedido anularla? *</b><br><input id="an_pide" type="text" maxlength="120" placeholder="Por ejemplo: Marta, de la tienda" style="width:100%"></label></div>
+    <label style="display:block;margin-top:10px"><b>Explicación</b><br><textarea id="an_det" rows="2" maxlength="1500" style="width:100%" placeholder="Lo que convenga recordar"></textarea></label>
+    <label style="display:flex;gap:8px;align-items:flex-start;margin-top:10px"><input type="checkbox" id="an_avisar" checked style="width:auto;margin-top:3px"><span><b>Decírselo a la tienda</b>: le llega un mensaje con el motivo y sigue viendo el pedido, en gris.<br><span class="meta">Sin marcar, la tienda no recibe nada y deja de ver el pedido. En la oficina queda el registro igual.</span></span></label>
+    <div id="an_error" role="alert" style="color:#b91c1c;font-weight:700;margin-top:6px"></div>
+    <div style="display:flex;gap:8px;margin-top:10px;flex-wrap:wrap"><button id="an_ok" style="background:#475569" onclick="anularOrden()">🚫 Anular la orden</button><button class="secondary" onclick="document.getElementById('caja_anular').style.display='none'">Cancelar</button></div>`;
+  c.style.display = "block"; c.scrollIntoView({ behavior: "smooth", block: "nearest" });
+}
+async function anularOrden() {
+  const v = i => document.getElementById(i).value.trim(), falla = t => { document.getElementById("an_error").textContent = t ? "⚠ " + t : ""; };
+  const { anyo, orden } = pedidoActivo, causa = v("an_causa"), pide = v("an_pide"), det = v("an_det"), avisar = document.getElementById("an_avisar").checked;
+  if (!causa) return falla("Elige el motivo.");
+  if (!pide) return falla("Escribe quién ha pedido anularla.");
+  if (causa === "Otro motivo" && !det) return falla("Explica el motivo.");
+  if (!confirm("¿Anular la orden " + anyo + "/" + orden + "?\n\n" + (avisar ? "La tienda recibirá un mensaje con el motivo." : "La tienda NO recibirá nada y dejará de ver el pedido.") + "\n\nSe puede recuperar después.")) return;
+  falla(""); const b = document.getElementById("an_ok"); b.disabled = true;
+  const { error } = await client.rpc("anular_orden", { p_anyo: anyo, p_orden: orden, p_causa: causa, p_pedido_por: pide, p_detalle: det || null, p_avisar: avisar });
+  b.disabled = false;
+  if (error) return falla("No se ha podido anular: " + error.message);
+  refrescarAvisos(); cargarPedidos(); await irAOrden(anyo, orden);
+  document.getElementById("panel_detalle").scrollTop = 0;
+}
+async function recuperarOrden() {
+  const { anyo, orden } = pedidoActivo;
+  const t = prompt("La orden " + anyo + "/" + orden + " vuelve a estar en marcha. La cita y los montadores no vuelven: hay que agendarla otra vez.\n\n¿Por qué se recupera? (opcional)", "");
+  if (t === null) return;
+  const { error } = await client.rpc("recuperar_orden", { p_anyo: anyo, p_orden: orden, p_motivo: t.trim() || null });
+  if (error) { alert("No se ha podido recuperar: " + error.message); return; }
+  refrescarAvisos(); cargarPedidos(); await irAOrden(anyo, orden);
+}
+// recuadro gris de la ficha: quién la anuló, cuándo y por qué (y las veces que se anuló y se recuperó)
+async function pintarAnulada(o) {
+  const box = document.getElementById("d_anulada");
+  box.style.display = "none"; document.getElementById("caja_anular").style.display = "none";
+  document.getElementById("tarjeta_anular").style.display = o.cierre_motivo || o.fecha_montaje || ["completado", "terminado_incidencia"].includes(o.estado) ? "none" : "block";
+  const { data } = await client.from("ordenes_cierres").select("*").eq("anyo", o.anyo).eq("orden", o.orden).order("id", { ascending: false });
+  if (!pedidoActivo || pedidoActivo.anyo !== o.anyo || pedidoActivo.orden !== o.orden) return;
+  const l = data || [], c = o.cierre_motivo ? l.find(x => !x.deshecho_at) : null, fh = d => d ? new Date(d).toLocaleString("es-ES", { day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit" }) : "";
+  const viejas = l.filter(x => x.deshecho_at);
+  if (!o.cierre_motivo && !viejas.length) return;
+  const MOT = { anulada: "Anulada", sustituida: "Sustituida por otra orden", antigua: "Antigua sin noticias", montada_otra: "Montada con otra orden", otro: "Cerrada" };
+  const dato = (k, v) => v ? '<div style="margin-top:4px"><b>' + k + ':</b> ' + escMont(v) + '</div>' : "";
+  const a = (c && c.antes) || {};
+  box.innerHTML = (o.cierre_motivo ? '<div style="display:flex;gap:10px;justify-content:space-between;align-items:flex-start;flex-wrap:wrap"><b style="font-size:16px;text-transform:uppercase">🚫 ' + (c && c.causa ? "Orden anulada" : MOT[o.cierre_motivo] || "Cerrada") +
+      '</b><button class="secondary" onclick="recuperarOrden()">↩ Recuperar la orden</button></div>' +
+      dato("Motivo", c && (c.causa || c.detalle)) + (c && c.causa ? dato("La pidió", c.pedido_por) + dato("Explicación", c.detalle) : "") +
+      dato("Anulada por", [c && c.cerrada_quien, fh((c && c.cerrada_at) || o.cierre_at)].filter(Boolean).join(" · ")) +
+      dato("Tenía cita", a.fecha_prev_montaje ? new Date(a.fecha_prev_montaje).toLocaleDateString("es-ES") + (a.horamont ? " · " + a.horamont : "") + (a.montadores ? " · " + a.montadores : "") : "") +
+      '<div class="meta" style="margin-top:6px">' + (o.cierre_tienda ? "La tienda lo sabe y ve el pedido en gris." : "La tienda no ve este pedido.") + '</div>' : "") +
+    viejas.map(x => '<div class="meta" style="margin-top:6px">↩ Estuvo ' + (x.causa ? "anulada" : "cerrada") + ' desde el ' + fh(x.cerrada_at) + (x.cerrada_quien ? " (" + escMont(x.cerrada_quien) + ")" : "") + (x.causa ? ": " + escMont(x.causa) : "") + '. Recuperada el ' + fh(x.deshecho_at) + (x.deshecho_quien ? " por " + escMont(x.deshecho_quien) : "") + '.</div>').join("");
+  box.style.display = "block";
 }
 
 async function eliminarOrdenActiva() {
