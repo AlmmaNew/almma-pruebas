@@ -219,10 +219,6 @@ input.bloq-tarifa{background:#e5e7eb;color:#374151;cursor:not-allowed;}
 /* 🚚 24h–48h: pendiente de respuesta de la tienda y ventana de envío */
 .e2448-pend{margin:6px 0 4px;padding:8px 12px;border-radius:8px;background:#fef3c7;border:1px solid #f59e0b;color:#78350f;}
 .e2448-pend.gris{background:#eef2ff;border-color:#a5b4fc;color:#3730a3;}
-#aviso_e2448.con-espera{background:#fffbeb;border-color:#f59e0b;}
-#aviso_e2448.con-espera summary{color:#92400e;}
-#aviso_e2448.con-solicitud{background:#f5f3ff;border-color:#7c3aed;}
-#aviso_e2448.con-solicitud summary{color:#5b21b6;}
 .e2448-sol{padding:10px 12px;border-radius:8px;background:#f5f3ff;border:1px solid #a78bfa;color:#3b0764;}
 .e2448-carga{margin-top:10px;padding:8px 10px;border:1px solid var(--border);border-radius:8px;}
 .e2448-carga table{width:100%;border-collapse:collapse;font-size:12.5px;}
@@ -235,10 +231,10 @@ input.bloq-tarifa{background:#e5e7eb;color:#374151;cursor:not-allowed;}
 .e2448-op input{width:auto;}
 .e2448-op:has(input:checked){outline:2px solid #2563eb;background:#eff6ff;}</style>
 <link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="apple-touch-icon.png"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="ALMMA"><script src="pwa.js" defer></script>
-<script src="campana.js"></script>
 <link rel="stylesheet" href="estilo_oficina.css">
 <script src="volver.js" defer></script>
 <script src="fondo_tienda.js?v=6" defer></script>
+<script src="avisos_oficina.js?v=1" defer></script>
 </head>
 <body>
 
@@ -289,23 +285,8 @@ input.bloq-tarifa{background:#e5e7eb;color:#374151;cursor:not-allowed;}
   <button class="secondary" onclick="logout()">Salir</button>
 </div>
 
-<details id="aviso_reservas" style="display:none;margin:12px 24px 0;background:#ecfeff;border:1px solid #0891b2;border-radius:8px;padding:8px 14px;">
-  <summary style="cursor:pointer;font-weight:600;color:#155e75;" id="aviso_reservas_t"></summary>
-  <div id="aviso_reservas_l" style="margin-top:8px;font-size:13px;"></div>
-</details>
-<details id="aviso_e2448" style="display:none;margin:12px 24px 0;background:#eff6ff;border:1px solid #3b82f6;border-radius:8px;padding:8px 14px;">
-  <summary style="cursor:pointer;font-weight:600;color:#1e3a8a;" id="aviso_e2448_t"></summary>
-  <div id="aviso_e2448_l" style="margin-top:8px;font-size:13px;"></div>
-</details>
-<!-- una tienda ha cambiado una orden YA AGENDADA (SQL 147): rojo y abierto, hasta «Marcar visto» -->
-<div id="aviso_cambios_tienda" style="display:none;margin:12px 24px 0;background:#fee2e2;border:2px solid #dc2626;border-radius:8px;padding:10px 14px;">
-  <div style="font-weight:700;color:#991b1b;font-size:15px;" id="aviso_cambios_tienda_t"></div>
-  <div id="aviso_cambios_tienda_l" style="margin-top:6px;font-size:13px;color:#7f1d1d;"></div>
-</div>
-<details id="aviso_servicios"style="display:none;margin:12px 24px 0;background:#fffbeb;border:1px solid #f59e0b;border-radius:8px;padding:8px 14px;">
-  <summary style="cursor:pointer;font-weight:600;color:#92400e;" id="aviso_servicios_t"></summary>
-  <div id="aviso_servicios_l" style="margin-top:8px;font-size:13px;"></div>
-</details>
+<!-- bandeja de avisos por tipos (avisos_oficina.js, 20-12-2026): sustituye a los cuatro recuadros de antes y a la campana -->
+<div id="avisos_oficina"></div>
 
 <div class="barra">
   <div class="campo-mini" style="max-width:90px;">
@@ -844,6 +825,7 @@ function proximamente(nombre) {
   alert(`"${nombre}" todavía no está construido en la app nueva — próximamente.`);
 }
 
+let tabAlAbrir = "";   // pestaña en la que se abre la ficha viniendo de la bandeja de avisos (pedidos.html?...&tab=)
 function cambiarTab(id) {
   document.querySelectorAll(".tab-panel").forEach(p => p.classList.remove("activa"));
   document.querySelectorAll(".tab-btn").forEach(b => b.classList.remove("activa"));
@@ -926,10 +908,6 @@ async function comprobarSesion() {
   staffUserId = staffRow.user_id;
   await llenarSelectEstado("filtro_estado", "");
   await llenarFiltroTiendas();
-  cargarAvisoServicios();
-  cargarAvisoCambiosTienda();
-  cargarAvisoE2448();
-  cargarAvisoReservas();
   await cargarPedidos();   // sin filtros no carga nada: avisa de que hay que buscar
   document.getElementById("anyo_desde").value = new Date().getFullYear();   // "Año desde" ya puesto; solo hay que pulsar Buscar
 
@@ -938,7 +916,7 @@ async function comprobarSesion() {
   const ordenParam = parseInt(params.get("orden"), 10);
   if (anyoParam && ordenParam) {
     const { data } = await client.from("ordenes").select("*").eq("anyo", anyoParam).eq("orden", ordenParam).maybeSingle();
-    if (data) abrirPanel(data);
+    if (data) { tabAlAbrir = params.get("tab") || ""; abrirPanel(data); }
   }
 }
 
@@ -1916,6 +1894,7 @@ async function abrirPanel(orden) {
 
   document.getElementById("d_titulo").textContent = `ORDEN ${o.anyo}/${o.orden}`;
   cambiarTab("tab_cliente");
+  if (tabAlAbrir) { const b = [...document.querySelectorAll(".tab-btn")].find(x => x.dataset.tab === tabAlAbrir); tabAlAbrir = ""; if (b) b.click(); }
 
   // auditoría (quién creó / modificó): no hace falta esperarla para enseñar la ficha
   const auditoriaBox = document.getElementById("d_auditoria");
@@ -1976,7 +1955,7 @@ async function abrirPanel(orden) {
   document.getElementById("ch_servicios").textContent = "-";
   client.from("servicios_orden").select("id, concepto, cantidad, descripcion, creado_en, revisado").eq("anyo", o.anyo).eq("orden", o.orden).order("creado_en").then(({ data: sv }) => {
     if (sv && sv.length) document.getElementById("ch_servicios").innerHTML = sv.map(x => "<b>" + escMont(x.concepto === "Recogida" ? "Recogida: " + (x.descripcion || "Otros") : x.concepto === "Otros" || !x.concepto ? (x.descripcion || "Otros") : x.concepto) + "</b> × " + (x.cantidad ?? 1) + " <span class='muted'>(" + new Date(x.creado_en).toLocaleDateString("es-ES") + ")</span>").join("<br>");
-    if (sv && sv.some(x => !x.revisado)) client.from("servicios_orden").update({ revisado: true }).eq("anyo", o.anyo).eq("orden", o.orden).then(() => cargarAvisoServicios());
+    if (sv && sv.some(x => !x.revisado)) client.from("servicios_orden").update({ revisado: true }).eq("anyo", o.anyo).eq("orden", o.orden).then(() => refrescarAvisos());
   });
   document.getElementById("ch_tipo_cobro").value = o.tipo_cobro || "";
   pintarFacturasOrden(o);   // el nº de factura llega con cargarFacturasOrden()
@@ -2141,7 +2120,7 @@ async function guardarCabecera() {
     pintarResumenOrden(ordNueva);
   }
   cargarPedidos();
-  cargarAvisoCambiosTienda();   // si se ha cambiado la tienda, la base de datos deja un aviso (SQL 194)
+  refrescarAvisos();   // si se ha cambiado la tienda, la base de datos deja un aviso (SQL 194)
   pintarCambiosTiendaFicha(pedidoActivo.anyo, pedidoActivo.orden);
   alert("Cambios grabados.");
 }
@@ -2149,70 +2128,12 @@ async function guardarCabecera() {
 // --- equipo de montadores de la orden (varias personas, con casillas) ---
 let montadoresAsignadosOriginal = [];
 
-/* Aviso encima de los filtros: órdenes donde el montador ha apuntado servicios adicionales que la oficina aún no ha visto.
-   Se quita solo al abrir la orden (o con «Marcar visto»). */
-async function cargarAvisoServicios(){
-  const box = document.getElementById("aviso_servicios");
-  const { data, error } = await client.from("servicios_orden").select("anyo, orden, concepto, cantidad, descripcion").eq("revisado", false).order("creado_en");
-  if (error || !data || !data.length) { box.style.display = "none"; return; }
-  const por = {}; data.forEach(x => (por[x.anyo + "/" + x.orden] ||= []).push(x));
-  const claves = Object.keys(por);
-  // equipo que hizo el montaje (Arturo, 18-12-2026)
-  const equipo = await equiposDeOrdenes(claves.map(k => k.split("/").map(Number)));
-  document.getElementById("aviso_servicios_t").textContent = "🔧 Órdenes con servicios adicionales (" + claves.length + ")";
-  document.getElementById("aviso_servicios_l").innerHTML = claves.map(k => {
-    const [a, n] = k.split("/");
-    return '<div style="padding:3px 0"><a href="pedidos.html?anyo=' + a + '&orden=' + n + '"><b>' + k + '</b></a> — ' +
-      por[k].map(x => escMont((x.concepto === "Recogida" ? "Recogida: " + (x.descripcion || "Otros") : x.concepto === "Otros" || !x.concepto ? (x.descripcion || "Otros") : x.concepto) + " × " + (x.cantidad ?? 1))).join(", ") +
-      (equipo[k] ? ' <span style="color:#475569">· 👷 ' + escMont(equipo[k]) + '</span>' : ' <span style="color:#94a3b8">· sin equipo</span>') +
-      ' <button class="secondary" style="padding:2px 8px;font-size:12px" onclick="marcarServiciosVistos(' + a + ',' + n + ')">Marcar visto</button></div>';
-  }).join("");
-  box.style.display = "block";
-}
-/* Equipo de cada orden: {"aaaa/n": "Equipo 1 (Luis / Pepe)"} o solo los nombres si no coincide con un equipo (ordenes_montadores + equipos_montaje) */
-async function equiposDeOrdenes(pares){
-  const out = {}; if (!pares.length) return out;
-  const anyos = [...new Set(pares.map(p => p[0]))], nums = [...new Set(pares.map(p => p[1]))];
-  const [om, mo, eq] = await Promise.all([
-    client.from("ordenes_montadores").select("anyo, orden, montador_id").in("anyo", anyos).in("orden", nums),
-    client.from("montadores").select("id, nombre"),
-    client.from("equipos_montaje").select("nombre, montadores")]);
-  const nom = {}; (mo.data || []).forEach(m => nom[m.id] = m.nombre);
-  const por = {}; (om.data || []).forEach(r => (por[r.anyo + "/" + r.orden] ||= []).push(r.montador_id));
-  Object.entries(por).forEach(([k, ids]) => {
-    const s = [...ids].sort().join(",");
-    const e = (eq.data || []).find(x => [...(x.montadores || [])].sort().join(",") === s);
-    const gente = ids.map(i => nom[i] || "?").join(" / ");
-    out[k] = e ? e.nombre + " (" + gente + ")" : gente;
-  });
-  return out;
-}
-async function marcarServiciosVistos(anyo, orden){
-  await client.from("servicios_orden").update({ revisado: true }).eq("anyo", anyo).eq("orden", orden);
-  cargarAvisoServicios();
-}
-
 /* Aviso en rojo: una TIENDA ha cambiado datos o añadido mercancía en una orden que ya estaba agendada (SQL 147,
    completar_orden_con_pedido). No se quita al abrir la orden: hay que revisar la cita y pulsar «Marcar visto». */
 const fechaHoraAviso = s => s ? new Date(s).toLocaleString("es-ES", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }) : "";
 const citaAviso = x => x.fecha_prev_montaje ? new Date(x.fecha_prev_montaje).toLocaleDateString("es-ES", { day: "numeric", month: "short" }) + (x.horamont ? " " + x.horamont : "") : "";
 const textoAviso = x => '<div style="white-space:pre-line;margin:2px 0 0 10px">' + escMont(x.detalle) + "</div>" +
   '<div style="font-size:12px;color:#991b1b;margin-left:10px">' + escMont((x.quien ? x.quien + " · " : "") + fechaHoraAviso(x.creado_at) + (citaAviso(x) ? " · cita que tenía: " + citaAviso(x) : "")) + "</div>";
-async function cargarAvisoCambiosTienda(){
-  const box = document.getElementById("aviso_cambios_tienda");
-  const { data, error } = await client.from("avisos_cambios_tienda").select("id, anyo, orden, detalle, quien, creado_at, fecha_prev_montaje, horamont").eq("visto", false).order("creado_at");
-  if (error || !data || !data.length) { box.style.display = "none"; return; }   // sin el SQL 147, la tabla no existe: no sale nada
-  const por = {}; data.forEach(x => (por[x.anyo + "/" + x.orden] ||= []).push(x));
-  const claves = Object.keys(por);
-  document.getElementById("aviso_cambios_tienda_t").textContent = "⚠ Avisos en " + (claves.length === 1 ? "una orden" : claves.length + " órdenes") + " (cambios de la tienda en citas, incidencias o importes, o tienda cambiada): revísalos";
-  document.getElementById("aviso_cambios_tienda_l").innerHTML = claves.map(k => {
-    const [a, n] = k.split("/");
-    return '<div style="padding:5px 0;border-top:1px solid #fecaca"><a href="pedidos.html?anyo=' + a + '&orden=' + n + '" style="color:#991b1b"><b>' + k + "</b></a>" +
-      ' <button class="secondary" style="padding:2px 8px;font-size:12px;margin-left:6px" onclick="marcarCambiosTiendaVistos(' + a + "," + n + ')">✔ Marcar visto</button>' +
-      por[k].map(textoAviso).join("") + "</div>";
-  }).join("");
-  box.style.display = "block";
-}
 // recuadro rojo dentro de la ficha de la orden
 async function pintarCambiosTiendaFicha(anyo, orden){
   const box = document.getElementById("d_cambios_tienda");
@@ -2264,7 +2185,7 @@ async function marcarCambiosTiendaVistos(anyo, orden){
   const { data: { user } } = await client.auth.getUser();
   const { error } = await client.from("avisos_cambios_tienda").update({ visto: true, visto_at: new Date().toISOString(), visto_por: user ? user.id : null }).eq("anyo", anyo).eq("orden", orden).eq("visto", false);
   if (error) { alert("No se pudo marcar: " + error.message); return; }
-  cargarAvisoCambiosTienda();
+  refrescarAvisos();
   if (pedidoActivo && pedidoActivo.anyo === anyo && pedidoActivo.orden === orden) pintarCambiosTiendaFicha(anyo, orden);
 }
 /* ---------- 🚚 Entrega 24h–48h (SQL 136) ----------
@@ -2517,7 +2438,7 @@ async function responderSolicitudE2448(si) {
   }
   const { data, error } = await client.rpc("responder_solicitud_24_48", p);
   if (error) { alert("No se ha podido responder: " + error.message); return; }
-  e2448 = data; pintarE2448(); etqE2448(); cargarLlamadas(); cargarAvisoE2448();
+  e2448 = data; pintarE2448(); etqE2448(); cargarLlamadas(); refrescarAvisos();
   if (data && data.estado === "confirmada") { cargarLineas(); cargarReserva(pedidoActivo, aperturaPanel); }   // SQL 176: ya lleva la línea del recargo; 178: ya no se puede reservar fecha
 }
 function haceE(v) {
@@ -2605,7 +2526,7 @@ async function enviarE2448() {
   } else e2448 = { ...e2448, enviada_at: ahora, enviada_canal: por, enviada_a: a };   // sin el SQL 162: solo en pantalla (y en Llamadas)
   await client.from("llamadas_orden").insert({ anyo: o.anyo, orden: o.orden, canal: por, creado_por: staffUserId,
     notas: "📤 Entrega 24h-48h: " + (e2448.tipo_precio === "recargo" ? "condición (montaje +" + pctTxt(e2448.porcentaje) + " % y " + eurE(e2448.minimo) + " de urgencia; recargo ahora " + eurE(e2448.importe) + ")" : "precio de " + eurE(e2448.importe)) + " enviada a la tienda (" + a + "). Pendiente de su respuesta." });
-  cerrarEnvioE2448(); pintarE2448(); cargarLlamadas(); cargarAvisoE2448();
+  cerrarEnvioE2448(); pintarE2448(); cargarLlamadas(); refrescarAvisos();
 }
 function recalcE2448(separar) {
   const pct = pctE2448(true), min = minE2448(true), base = separar ? 0 : serviciosE2448();
@@ -2649,7 +2570,7 @@ async function guardarPropuestaE2448() {
   if (e2448 && e2448.solicitada_at) Object.assign(fila, { respondida_at: new Date().toISOString(), respondida_por: staffUserId });
   const { data, error } = await client.from("entregas_24_48").upsert(fila).select().single();
   if (error) { alert("No se ha podido guardar: " + error.message); return; }
-  e2448 = data; pintarE2448(); cargarAvisoE2448();
+  e2448 = data; pintarE2448(); refrescarAvisos();
 }
 // ✂ Separar: las líneas marcadas pasan a una orden nueva (mismo cliente) que nace con la propuesta de entrega 24h–48h
 async function separarE2448() {
@@ -2666,7 +2587,7 @@ async function separarE2448() {
     p_importe: null, p_mercancia: document.getElementById("e2448_merc").value || null, p_notas: document.getElementById("e2448_notas").value.trim() || null });
   if (error) { alert("No se ha podido separar: " + error.message); return; }
   const nueva = Array.isArray(data) ? data[0] : data;
-  cargarAvisoE2448();
+  refrescarAvisos();
   alert("✅ Creada la orden " + nueva.anyo + "/" + nueva.orden + " con las líneas separadas y la propuesta de entrega 24h–48h.\n\nAhora se abre. Acuérdate de repartir el importe del montaje entre las dos órdenes (pestaña Líneas).");
   irAOrden(nueva.anyo, nueva.orden);
 }
@@ -2677,7 +2598,7 @@ async function aceptarE2448() {
   if (error) { alert("No se ha podido guardar: " + error.message); return; }
   await client.from("llamadas_orden").insert({ anyo: pedidoActivo.anyo, orden: pedidoActivo.orden, canal, creado_por: staffUserId,
     notas: "🚚 Entrega 24h-48h: la tienda" + (quien ? " (" + quien + ")" : "") + " acepta " + (data.tipo_precio === "recargo" ? "el montaje +" + pctTxt(data.porcentaje) + " % y " + eurE(data.minimo) + " de urgencia (recargo ahora " + eurE(data.importe) + ")" : "el precio de " + eurE(data.importe)) + "." });
-  e2448 = data; pintarE2448(); cargarLlamadas(); cargarAvisoE2448();
+  e2448 = data; pintarE2448(); cargarLlamadas(); refrescarAvisos();
 }
 async function confirmarE2448() {
   if (e2448.tipo_precio === "recargo" && !(serviciosE2448() > 0)) { alert("Esta orden no tiene importe de venta: pon primero el importe en las líneas de importes antes de confirmar la entrega urgente."); return; }
@@ -2687,14 +2608,14 @@ async function confirmarE2448() {
     : "Se añade a la orden la línea «SERVICIO ENTREGA 24-48H» de " + eurE(e2448.importe) + "."))) return;
   const { data, error } = await client.rpc("confirmar_entrega_24_48", { p_anyo: pedidoActivo.anyo, p_orden: pedidoActivo.orden });
   if (error) { alert("No se ha podido confirmar: " + error.message); return; }
-  e2448 = data; pintarE2448(); cargarLineas(); cargarLlamadas(); cargarAvisoE2448(); cargarReserva(pedidoActivo, aperturaPanel);
+  e2448 = data; pintarE2448(); cargarLineas(); cargarLlamadas(); refrescarAvisos(); cargarReserva(pedidoActivo, aperturaPanel);
 }
 async function cancelarE2448(rechazada) {
   const motivo = prompt(rechazada ? "La tienda no acepta la condición. ¿Algún comentario? (opcional)" : "¿Anular la entrega 24h–48h?" + (e2448.estado === "confirmada" ? (e2448.tipo_precio === "recargo" ? " Se quitará el recargo de la orden." : " Se quitará la línea «SERVICIO ENTREGA 24-48H» de la orden.") : "") + "\nMotivo (opcional):", "");
   if (motivo === null) return;
   const { data, error } = await client.rpc("cancelar_entrega_24_48", { p_anyo: pedidoActivo.anyo, p_orden: pedidoActivo.orden, p_motivo: motivo, p_rechazada: !!rechazada });
   if (error) { alert("No se ha podido anular: " + error.message); return; }
-  e2448 = data; pintarE2448(); cargarLineas(); cargarLlamadas(); cargarAvisoE2448(); cargarReserva(pedidoActivo, aperturaPanel);
+  e2448 = data; pintarE2448(); cargarLineas(); cargarLlamadas(); refrescarAvisos(); cargarReserva(pedidoActivo, aperturaPanel);
 }
 /* ✖ No se pudo hacer (SQL 179, Arturo 09-12-2026): si fue por la mercancía o por otra causa ajena a ALMMA se cobran SOLO 120 € (X05 de la tarifa)
    en lugar del recargo; si fue culpa de ALMMA, nada. La orden sigue para montarla en el plazo normal. */
@@ -2716,45 +2637,7 @@ async function guardarNoRealizadaE2448() {
   const { data, error } = await client.rpc("entrega_24_48_no_realizada", { p_anyo: pedidoActivo.anyo, p_orden: pedidoActivo.orden, p_causa: c,
     p_motivo: document.getElementById("e2448_noreal_mot").value.trim() || null });
   if (error) { alert("No se ha podido guardar: " + error.message); return; }
-  e2448 = data; pintarE2448(); cargarLineas(); cargarLlamadas(); cargarAvisoE2448(); cargarReserva(pedidoActivo, aperturaPanel);
-}
-/* Aviso encima de los filtros: entregas 24h–48h en marcha (solicitudes de las tiendas, propuestas sin respuesta, aceptadas sin confirmar y confirmadas sin montar). */
-async function cargarAvisoE2448() {
-  const box = document.getElementById("aviso_e2448");
-  const sel = "anyo, orden, estado, importe, propuesta_at, limite_desde, limite_hasta, ordenes(nombre_cli, fecha_montaje, tiendas(nombre))";
-  const pide = (s, est) => client.from("entregas_24_48").select(s).in("estado", est).order("limite_hasta", { nullsFirst: false });
-  const VIVOS = ["propuesta", "aceptada", "confirmada"];
-  // con el SQL 163 también las solicitudes de las tiendas; con el 162, si se envió el precio; si no, lo de siempre
-  let { data, error } = await pide(sel + ", enviada_at, enviada_canal, solicitada_at, solicitada_quien, respondida_at", ["solicitada", ...VIVOS]);
-  if (error) ({ data, error } = await pide(sel + (await comprobarEnvioE2448() ? ", enviada_at, enviada_canal" : ""), VIVOS));
-  if (error) ({ data, error } = await pide(sel, VIVOS));
-  const vivas = (data || []).filter(e => !(e.estado === "confirmada" && e.ordenes?.fecha_montaje))
-    .sort((a, b) => (b.estado === "solicitada") - (a.estado === "solicitada"));
-  if (error || !vivas.length) { box.style.display = "none"; return; }
-  await cargarFestivos2448();
-  const conf = vivas.filter(e => e.estado === "confirmada");
-  const pasadas = conf.filter(e => new Date(e.limite_hasta) < Date.now()).length;
-  const comunicada = e => e.enviada_at || (e.solicitada_at && e.respondida_at);
-  const solicitudes = vivas.filter(e => e.estado === "solicitada").length;
-  const esperando = vivas.filter(e => e.estado === "propuesta" && comunicada(e)).length, sinEnviar = vivas.filter(e => e.estado === "propuesta" && !comunicada(e)).length;
-  document.getElementById("aviso_e2448_t").textContent = "🚚 Entregas 24h–48h en marcha (" + vivas.length + ")" +
-    (solicitudes ? " · 🙋 " + solicitudes + " solicitud" + (solicitudes > 1 ? "es" : "") + " de tienda sin responder" : "") +
-    (esperando ? " · ⏳ " + esperando + " pendiente" + (esperando > 1 ? "s" : "") + " de respuesta de la tienda" : "") +
-    (sinEnviar ? " · 📤 " + sinEnviar + " sin enviar" : "") + (pasadas ? " · ⛔ " + pasadas + " fuera de plazo" : "");
-  box.classList.toggle("con-espera", !!esperando && !solicitudes);
-  box.classList.toggle("con-solicitud", !!solicitudes);
-  if (solicitudes && !box.dataset.abiertoSolo) { box.open = true; box.dataset.abiertoSolo = "1"; }   // la primera vez se abre solo
-  const est = { propuesta: "Precio puesto, falta enviárselo a la tienda", aceptada: "Aceptada por la tienda, falta confirmársela" };
-  const estDe = e => e.estado === "solicitada" ? '<b style="color:#6d28d9">🙋 La tienda la solicita' + (e.solicitada_quien ? " (" + escMont(e.solicitada_quien) + ")" : "") + ' hace ' + haceE(e.solicitada_at) + ': responde sí o no</b>'
-    : e.estado === "propuesta" && comunicada(e) ? '<b style="color:#b45309">⏳ Pendiente de respuesta de la tienda</b> (' + (e.enviada_at ? "enviado por " + (e.enviada_canal === "email" ? "correo" : "WhatsApp") + " hace " + haceE(e.enviada_at) : "en su pantalla desde hace " + haceE(e.respondida_at)) + ')'
-    : '<span class="meta">' + est[e.estado] + '</span>';
-  document.getElementById("aviso_e2448_l").innerHTML = vivas.map(e => {
-    const p = e.estado === "confirmada" ? plazoE2448(e, e.ordenes) : null;
-    return '<div style="padding:3px 0"><a href="#" onclick="irAOrden(' + e.anyo + ',' + e.orden + ');return false"><b>' + e.anyo + '/' + e.orden + '</b></a> — ' +
-      escMont(e.ordenes?.nombre_cli || "") + (e.ordenes?.tiendas?.nombre ? ' · ' + escMont(e.ordenes.tiendas.nombre) : "") + (e.importe != null ? ' · ' + eurE(e.importe) : "") + ' · ' +
-      (p ? '<b style="color:' + p.color + '">' + p.txt + '</b> (hasta el ' + fhE(e.limite_hasta) + ')' : estDe(e)) + '</div>';
-  }).join("");
-  box.style.display = "block";
+  e2448 = data; pintarE2448(); cargarLineas(); cargarLlamadas(); refrescarAvisos(); cargarReserva(pedidoActivo, aperturaPanel);
 }
 /* 📅 RESERVA DE FECHA SIN MERCANCÍA (SQL 173, 08-12-2026, Arturo): la tienda pide un día (mañana o tarde) desde su pantalla o lo apunta la oficina;
    la oficina acepta eligiendo el equipo (la orden queda agendada ese día) y se crea una orden de cobro vinculada con los 20 € de la tarifa (X04),
@@ -2833,7 +2716,7 @@ async function pedirReserva() {
   const { error } = await client.rpc("solicitar_reserva_fecha", { p_anyo: reservaOrden.anyo, p_orden: reservaOrden.orden, p_fecha: f,
     p_franja: document.getElementById("rs_franja").value || null, p_nota: document.getElementById("rs_nota").value.trim() || null });
   if (error) { alert("No se ha podido apuntar: " + error.message); return; }
-  await cargarReserva(reservaOrden, aperturaPanel); cargarLlamadas(); cargarAvisoReservas();
+  await cargarReserva(reservaOrden, aperturaPanel); cargarLlamadas(); refrescarAvisos();
   if (reserva && reserva.estado === "solicitada") pintarReserva("si");   // la oficina la acepta a continuación
 }
 async function responderReserva(si) {
@@ -2880,7 +2763,7 @@ async function noLlegoReserva() {
 }
 async function trasCambioReserva() {
   const o = reservaOrden;
-  await cargarReserva(o, aperturaPanel); cargarLlamadas(); cargarAvisoReservas();
+  await cargarReserva(o, aperturaPanel); cargarLlamadas(); refrescarAvisos();
   // la orden cambia de fecha y estado: se refresca la cabecera
   const { data } = await client.from("ordenes").select("*").eq("anyo", o.anyo).eq("orden", o.orden).maybeSingle();
   // (si no, «💾 Grabar cambios» volvería a poner la fecha, la franja, el estado y el equipo de antes)
@@ -2892,23 +2775,6 @@ async function trasCambioReserva() {
   document.getElementById("ch_estado").value = data.estado;
   pintarResumenOrden(pedidoActivo);
   pintarMontadores(pedidoActivo);
-}
-// desplegable de arriba: reservas pedidas, reservadas y las que tienen el aviso de mercancía
-async function cargarAvisoReservas() {
-  const box = document.getElementById("aviso_reservas");
-  const { data, error } = await client.rpc("reservas_fecha_oficina");
-  const vivas = (data || []).filter(r => ["solicitada", "reservada"].includes(r.estado) && !r.fecha_montaje);
-  if (error || !vivas.length) { box.style.display = "none"; return; }
-  const pedidas = vivas.filter(r => r.estado === "solicitada").length, avisos = vivas.filter(r => r.aviso).length;
-  document.getElementById("aviso_reservas_t").textContent = "📅 Reservas de fecha (" + vivas.length + ")" + (pedidas ? " · 🙋 " + pedidas + " por responder" : "") + (avisos ? " · 📦 " + avisos + " con mercancía sin llegar" : "");
-  if ((pedidas || avisos) && !box.dataset.abiertoSolo) { box.open = true; box.dataset.abiertoSolo = "1"; }
-  box.style.borderColor = avisos ? "#dc2626" : "#0891b2";
-  document.getElementById("aviso_reservas_l").innerHTML = vivas.map(r => '<div style="padding:3px 0"><a href="#" onclick="irAOrden(' + r.anyo + ',' + r.orden + ');return false"><b>' + r.anyo + '/' + r.orden + '</b></a> — ' +
-    escMont(r.nombre_cli || "") + (r.localidad_cli ? ' · ' + escMont(r.localidad_cli) : "") + ' · ' + diaR(r) + (r.equipo ? ' · ' + escMont(r.equipo) : "") + ' · ' +
-    (r.estado === "solicitada" ? '<b style="color:#6d28d9">🙋 ' + escMont(r.solicitada_quien || "La tienda") + ' la pide: responde</b>'
-      : r.aviso ? '<b style="color:#dc2626">📦 Falta mercancía y es mañana o antes: cobra o mueve la fecha</b>'
-      : r.falta_mercancia ? '<span class="meta">⏳ Falta mercancía (aviso el ' + fechaR(r.dia_aviso) + ')</span>' : '<span style="color:#15803d">✅ Mercancía en el almacén</span>') + '</div>').join("");
-  box.style.display = "block";
 }
 
 function escMont(s) { return String(s ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#39;"); }
@@ -3766,9 +3632,9 @@ async function cargarHistorial(o) {
   cont.innerHTML = partes.join("") || '<div class="meta">Sin historial.</div>';
 }
 
-async function irAOrden(anyo, orden) {
+async function irAOrden(anyo, orden, tab) {
   const { data } = await client.from("ordenes").select("*").eq("anyo", anyo).eq("orden", orden).maybeSingle();
-  if (data) abrirPanel(data);
+  if (data) { tabAlAbrir = tab || ""; abrirPanel(data); }
 }
 
 
@@ -3797,6 +3663,7 @@ async function cargarChat(anyo, orden, soy) {
     '</div>' + escMont(m.texto) + '</div>').join("") || '<div class="muted">Aún no hay mensajes. Escribe el primero.</div>';
   cont.scrollTop = cont.scrollHeight;
   await client.rpc("marcar_chat_leido", { p_anyo: anyo, p_orden: orden });
+  refrescarAvisos();   // el mensaje ya está leído: fuera de la bandeja
 }
 async function marcarChatNoLeido(anyo, orden) {
   const { error } = await client.rpc("marcar_chat_no_leido", { p_anyo: anyo, p_orden: orden });
@@ -3890,8 +3757,8 @@ comprobarSesion();
 const{data}=await client.from("staff").select("es_admin, es_montador").eq("user_id",user.id).maybeSingle();
 if(data&&data.es_admin)document.getElementById("btn_admin").style.display="";if(data&&data.es_montador){const bm=document.getElementById("btn_modo_mont");if(bm)bm.style.display="";}}catch(e){}})();
 
-// campanita de avisos (campana.js; migracion/114): incluye los mensajes de chat sin leer
-iniciarCampana(client, "staff");
+// «✔ Visto» en la bandeja de avisos: quita también el recuadro rojo de la ficha abierta
+window.alQuitarAvisos = () => { if (pedidoActivo) pintarCambiosTiendaFicha(pedidoActivo.anyo, pedidoActivo.orden); };
 
 </script>
 <div style="position:fixed;left:0;right:0;bottom:0;z-index:2147483647;background:#ea580c;color:#fff;font:700 12px/1.6 sans-serif;text-align:center;pointer-events:none;opacity:.92">BASE DE PRUEBAS · datos inventados · aquí se puede probar sin miedo</div></body>
