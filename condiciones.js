@@ -3,7 +3,7 @@
    - Si se cambia el texto, hay que subir VERSION_CONDICIONES: así la web lo vuelve a pedir a todos.
    - Solo la pide al ADMINISTRADOR de la tienda (aceptar en nombre de la tienda); Arturo y José ven quién ha aceptado en Administración → Condiciones.
    - Cada página de tienda llama a:  await exigirCondiciones(client);  tras comprobar quién ha entrado. */
-const VERSION_CONDICIONES = "2.0 (01-11-2026)";
+const VERSION_CONDICIONES = "2.1 (20-12-2026)";
 const EMAIL_CONTACTO = "info@almma.es";
 
 const CONDICIONES_HTML = `
@@ -12,6 +12,8 @@ const CONDICIONES_HTML = `
 <p class="c-resumen"><b>En resumen:</b> esta web sirve para que tu tienda haga pedidos a ALMMA y siga cómo van (recepción en almacén, montaje y facturas).
 Los datos de tus clientes son de tu tienda: ALMMA solo los usa para entregar y montar, no los cede ni los vende. Tú te encargas de cuidar tus claves
 y de informar a tus clientes. Aquí tienes el detalle.</p>
+<p class="c-resumen c-novedad"><b>Qué cambia en esta versión:</b> se añade el <b>DNI de la persona que firma la entrega</b> a los datos que trata ALMMA (apartado 5) y a lo que la tienda
+debe contar a sus clientes (apartado 7). Lo demás sigue igual.</p>
 
 <h3>1. Quiénes somos</h3>
 <p><b>ALMMA</b>. Titular: Arturo Vera Sierra, NIF 22690383D, C/ San Isidro, 73, 46133 Meliana (Valencia). Contacto: <b>${EMAIL_CONTACTO}</b>.
@@ -45,7 +47,8 @@ Reglamento General de Protección de Datos (RGPD) y la Ley Orgánica 3/2018.</li
 
 <h3>5. Datos de los clientes finales: qué se trata, para qué y cuánto tiempo</h3>
 <ul>
-<li><b>Datos:</b> nombre, dirección y teléfonos del cliente final; referencia y contenido del pedido; observaciones; fotos del montaje; y firma del cliente al recibir y dar conformidad.</li>
+<li><b>Datos:</b> nombre, dirección y teléfonos del cliente final; referencia y contenido del pedido; observaciones; fotos del montaje; y <b>nombre, DNI (o NIE o pasaporte) y firma de la persona que recibe la mercancía</b> y da su conformidad.</li>
+<li><b>Para qué el DNI:</b> solo para dejar constancia de quién recibió la mercancía. Se anota el número junto a la firma y sale en el albarán de entrega, que pueden ver la tienda y ALMMA.</li>
 <li><b>Finalidad:</b> únicamente recibir, almacenar, entregar y montar la mercancía, atender incidencias y facturar el servicio a la tienda. Ni publicidad, ni ninguna otra cosa.</li>
 <li><b>Duración:</b> mientras dure la relación entre la tienda y ALMMA, y después lo que obliguen los plazos legales (apartado 8).</li>
 </ul>
@@ -65,7 +68,7 @@ Reglamento General de Protección de Datos (RGPD) y la Ley Orgánica 3/2018.</li
 
 <h3>7. Qué se compromete a hacer la tienda</h3>
 <ul>
-<li>Tener derecho a usar los datos que introduce y <b>informar a sus clientes</b> de que los comparte con ALMMA y con el montador para entregar y montar su pedido.</li>
+<li>Tener derecho a usar los datos que introduce y <b>informar a sus clientes</b> de que los comparte con ALMMA y con el montador para entregar y montar su pedido, y de que <b>a quien firme la entrega se le pedirá el DNI</b>.</li>
 <li>Introducir <b>solo los datos necesarios</b> y ninguno especialmente sensible (salud, ideología, religión…).</li>
 <li>Mantener sus <b>claves en secreto</b>, no compartirlas y avisar a ALMMA enseguida si se pierden o alguien las conoce. Dar de baja a quien deje de trabajar en la tienda.</li>
 <li>Revisar que lo que escribe es correcto.</li>
@@ -108,7 +111,7 @@ ajenas a su control. La responsabilidad sobre la mercancía y el montaje se rige
 const CONDICIONES_CSS = `
 .c-caja h2{font-size:18px;margin:0 0 4px;color:#1e3a8a} .c-caja h3{font-size:14px;margin:16px 0 4px;color:#1e3a8a}
 .c-caja p,.c-caja li{font-size:13px;line-height:1.5;margin:4px 0} .c-caja ul,.c-caja ol{margin:4px 0;padding-left:22px}
-.c-caja .c-version{color:#6b7280;font-size:12px} .c-caja .c-resumen{background:#eff6ff;border:1px solid #bfdbfe;border-radius:6px;padding:8px 12px}`;
+.c-caja .c-version{color:#6b7280;font-size:12px} .c-caja .c-resumen{background:#eff6ff;border:1px solid #bfdbfe;border-radius:6px;padding:8px 12px} .c-caja .c-novedad{background:#fffbeb;border-color:#fcd34d}`;
 
 /* Pregunta a la base de datos si esta persona ya aceptó la versión actual; si no, muestra la ventana y
    no devuelve hasta que acepta. Si NO acepta, cierra la sesión. Si la comprobación falla (p. ej. todavía no
