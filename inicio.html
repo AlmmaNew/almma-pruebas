@@ -22,7 +22,8 @@ main{max-width:1000px;margin:0 auto;padding:24px 20px;}
 /* Logo de la tienda en Inicio (14-12-2026, Arturo): pequeño, a caballo entre la franja blanca de arriba y «¿Qué quieres hacer?» */
 #logo_ini{position:relative;z-index:20;pointer-events:none;flex:0 0 auto;margin:0 auto;align-self:flex-start;background:#fff;border:1px solid var(--border);border-radius:12px;padding:6px 10px;box-shadow:0 4px 14px rgba(15,23,42,.10);display:flex;align-items:center;justify-content:center;}
 #logo_ini img{display:block;height:64px;max-width:220px;object-fit:contain;}
-@media (max-width:700px){#logo_ini{padding:4px 8px;margin:0 0 0 auto;}#logo_ini img{height:34px;max-width:96px;}}
+#logo_ini{flex-direction:column;gap:4px;} #logo_ini span{font-size:14px;font-weight:600;color:var(--text);max-width:240px;text-align:center;overflow-wrap:anywhere;} #logo_ini.solo{align-self:center;box-shadow:none;}
+@media (max-width:700px){#logo_ini{padding:4px 8px;margin:0 0 0 auto;}#logo_ini img{height:34px;max-width:96px;}#logo_ini span{font-size:12px;max-width:120px;}}
 @media print{#logo_ini{display:none}}
 h1{font-size:20px;margin:0;flex:1 1 220px;}
 #buscar{flex:0 1 300px;width:100%;padding:10px 12px;border:1px solid var(--border);border-radius:10px;font-size:15px;background:#fff;}
@@ -58,7 +59,7 @@ a.boton.primero{background:#eff6ff;outline:2px solid #93c5fd;}
 </style>
 <link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="apple-touch-icon.png"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="ALMMA"><script src="pwa.js" defer></script>
 <script src="fondo_tienda.js?v=6" defer></script>
-<script src="avisos_oficina.js?v=2" defer></script>
+<script src="avisos_oficina.js?v=3" defer></script>
 </head>
 <body>
 <header><div class="logo">ALMMA</div><div class="quien" id="quien"></div><button onclick="logout()">Salir</button></header>
@@ -140,8 +141,7 @@ async function init() {
   } else {
     const { data: dep } = await client.from("dependientes").select("es_admin_tienda, nombre, tienda_id").eq("user_id", user.id).maybeSingle();
     if (!dep) { await client.auth.signOut(); location.href = "login.html"; return; }
-    document.getElementById("quien").textContent = dep.nombre || "";
-    logoInicio(dep.tienda_id);
+    logoInicio(dep.tienda_id, dep.nombre);   // el nombre de quien entra va debajo del logo de su tienda, no al lado de «ALMMA» (20-12-2026)
     const adm = dep.es_admin_tienda;
     grupos = [
       G("📋 Pedidos", "#2563eb", [
@@ -247,24 +247,26 @@ const raizBus = t => t.length > 4 ? t.replace(/(es|s)$/, "") : t;
 const htmlBoton = b => '<a class="boton" href="' + b.href + '" data-t="' + escB(normBusqDato(b.t + " " + b.d + " " + (b.claves || ""))) + '"><div class="ico">' + b.ico + '</div><div><b>' + b.t + '</b><span>' + b.d + '</span></div></a>';
 /* Logo de la tienda en Inicio (14-12-2026, petición de Arturo): pequeño, con la mitad sobre la franja blanca de arriba
    (donde sale quién ha entrado) y la otra mitad a la altura de «¿Qué quieres hacer?». En el ordenador, en el centro; en el móvil, a la derecha. */
-async function logoInicio(tiendaId) {
-  if (!tiendaId) return;
+async function logoInicio(tiendaId, nombre) {
   let data = null;
-  try { ({ data } = await client.from("tiendas_logo").select("logo").eq("tienda_id", tiendaId).maybeSingle()); } catch (e) {}
-  if (!data || !data.logo) return;
+  if (tiendaId) try { ({ data } = await client.from("tiendas_logo").select("logo").eq("tienda_id", tiendaId).maybeSingle()); } catch (e) {}
+  const logo = data && data.logo;
+  if (!logo && !nombre) return;
   const fila = document.querySelector(".cabini"), h1 = fila && fila.querySelector("h1");
   if (!h1) return;
-  const caja = document.createElement("div"); caja.id = "logo_ini"; caja.setAttribute("aria-hidden", "true");
-  const img = document.createElement("img"); img.alt = ""; img.src = data.logo; caja.appendChild(img);
+  const caja = document.createElement("div"); caja.id = "logo_ini"; if (!logo) caja.className = "solo";
+  const img = document.createElement("img"); img.alt = ""; if (logo) { img.src = logo; caja.appendChild(img); }
+  if (nombre) { const n = document.createElement("span"); n.textContent = nombre; caja.appendChild(n); }
   fila.after(document.getElementById("avisos_oficina"));   // los avisos, debajo: encima los tapaba el logo
   h1.style.flex = "0 1 auto";
   h1.after(caja);   // en la misma fila: pregunta · logo (centrado en el hueco) · buscador; si no cabe, el buscador baja
+  if (!logo) return;   // sin logo, el nombre solo, en la misma fila
   const colocar = () => {   // que la mitad de arriba quede sobre la franja blanca
     caja.style.marginTop = "0px";
     const cab = document.querySelector("header").getBoundingClientRect();
     const r = caja.getBoundingClientRect();
     // en el móvil solo roza la franja (si no, tapaba el nombre de quien ha entrado)
-    const solape = innerWidth <= 700 ? Math.min(10, r.height / 2) : r.height / 2;
+    const solape = innerWidth <= 700 ? Math.min(10, r.height / 2) : img.getBoundingClientRect().height / 2 + 7;   // la mitad del logo (sin contar el nombre)
     caja.style.marginTop = Math.round(cab.bottom - solape - r.top) + "px";
   };
   img.onload = colocar; colocar();

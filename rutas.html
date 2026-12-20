@@ -62,7 +62,7 @@ tr.tot td{background:#dbeafe;font-weight:700;border-top:2px solid #2563eb;}
 <link rel="stylesheet" href="estilo_oficina.css">
 <script src="volver.js" defer></script>
 <script src="fondo_tienda.js?v=6" defer></script>
-<script src="avisos_oficina.js?v=2" defer></script>
+<script src="avisos_oficina.js?v=3" defer></script>
 </head>
 <body>
 <div id="toolbar">
@@ -367,6 +367,13 @@ async function imprimirHoja(dia, equipo, btn, enviar){
         .eq("anyo", +a).in("orden", lst);
       if (error) throw error; det.push(...data);
     }
+    // avisos de la tienda o del cliente que la oficina ha marcado para la hoja de carga (SQL 197)
+    const avisosCarga = {};
+    for (const [a, lst] of Object.entries(porAnyo)) {
+      const { data, error } = await client.from("notas_montador").select("orden, origen, texto").eq("anyo", +a).in("orden", lst).eq("en_carga", true).order("creado_at");
+      if (error) { if (["PGRST205", "42P01"].includes(error.code)) break; throw error; }
+      data.forEach(n => (avisosCarga[a + "/" + n.orden] ||= []).push(n));
+    }
     det.sort((a,b) => porHora(b,a));   // al revés que la entrega: lo primero que se carga en el camión es lo último que se entrega
     const codigos = [...new Set(det.flatMap(o => o.linorden.map(l => l.proveedor)).filter(Boolean))];
     const fab = {};
@@ -425,7 +432,9 @@ async function imprimirHoja(dia, equipo, btn, enviar){
       const dir = envolver(F, 8.5, [o.domicilio_cli, o.localidad_cli].filter(Boolean).join(" - "), 232);
       const obs = o.obs_albaran || o.observaciones ? envolver(F, 8.5, "Observaciones: " + (o.obs_albaran || o.observaciones), 232) : [];
       const lineas = o.linorden.filter(l => l.tipolinea !== 4).sort((a,b) => a.linea - b.linea).map(l => ({ ubi: l.ubicacion || "", desc: envolver(F, 8.5, l.descripcion || "", 320), cant: l.cantidad ?? "", fab: envolver(F, 8.5, fab[l.proveedor] || "", 210), bul: l.bultos ?? "" }));
-      const hCab = 12 + (nom.length + dir.length + obs.length) * 10.5, hLin = lineas.reduce((s,l) => s + Math.max(l.desc.length, l.fab.length) * 10.5, 0);
+      const sinIconos = s => String(s).replace(/[\p{Extended_Pictographic}\u{FE0F}\u{200D}]/gu, "").replace(/€/g, " EUR");   // la letra del PDF no los tiene
+      const avs = (avisosCarga[o.anyo + "/" + o.orden] || []).flatMap(n => envolver(B, 9.5, "AVISO" + ({ tienda: " DE LA TIENDA", cliente: " DEL CLIENTE" }[n.origen] || "") + ": " + sinIconos(n.texto), W - 2*M - 20));
+      const hCab = 12 + (nom.length + dir.length + obs.length) * 10.5 + (avs.length ? avs.length * 12 + 12 : 0), hLin = lineas.reduce((s,l) => s + Math.max(l.desc.length, l.fab.length) * 10.5, 0);
       if (y - (hCab + hLin + 30) < 36 && y < H-130) nueva();
       t(horaPdf(o.horamont), COL.hora, y, 9, B); t(o.anyo + "/" + o.orden, COL.orden, y, 9, B);
       ped.forEach((s,i) => t(s, COL.pedido, y - i*10.5, 8.5));
@@ -434,6 +443,13 @@ async function imprimirHoja(dia, equipo, btn, enviar){
       envolver(F, 8.5, o.tiendas?.nombre || "", 245).slice(0,2).forEach((s,i) => t(s, COL.prov, y - i*10.5, 8.5));
       let yy = y - nom.length * 10.5 - 1; [...dir, ...obs].forEach((s,i) => { t(s, COL.cli, yy, 8.5, i >= dir.length ? B : F); yy -= 10.5; });
       y = Math.min(yy, y - Math.max(ped.length, 2) * 10.5 - 2);
+      for (let i = 0; i < avs.length;) {   // recuadro amarillo con letra roja, para que no se pase por alto
+        if (y < 70) nueva();
+        const n = Math.min(avs.length - i, Math.floor((y - 40) / 12)), alto = n * 12 + 5;
+        page.drawRectangle({ x: M, y: y + 9 - alto, width: W-2*M, height: alto, color: rgb(1,.9,.35), borderColor: rgb(.8,.1,.1), borderWidth: 1.2 });
+        avs.slice(i, i + n).forEach((s, k) => t(s, M+8, y - k*12 - 1, 9.5, B, rgb(.7,0,0)));
+        i += n; y -= alto + 6;
+      }
       for (const l of lineas) {
         if (y < 40) nueva();
         t(String(l.bul), L.bul, y, 9, B, ROJO_BULTOS); t(l.ubi, L.ubi, y); t(String(l.cant), L.cant, y);

@@ -7,7 +7,7 @@
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="sesion.js"></script>
 <script src="imprimir_movil.js"></script>
-<script src="albaran_hoja.js"></script>
+<script src="albaran_hoja.js?v=2"></script>
 <style>
 :root{--text:#1f2430;--muted:#6b7280;--line:#cfd6e4;}
 *{box-sizing:border-box;}
@@ -61,7 +61,7 @@ let datosAlb = null;
 function pintarAlbaran() {
   if (!datosAlb) return;
   const d = datosAlb;
-  document.getElementById("hojas").innerHTML = hojaAlbaran(d.o, d.t, d.lins, d.entrega, d.firmaImg, { agrupar: document.getElementById("chk_agrupar").checked });
+  document.getElementById("hojas").innerHTML = hojaAlbaran(d.o, d.t, d.lins, d.entrega, d.firmaImg, { agrupar: document.getElementById("chk_agrupar").checked, notas: d.notas });
 }
 async function iniciar() {
   const { data: { user } } = await client.auth.getUser();
@@ -82,7 +82,10 @@ async function iniciar() {
   const { data: entrega } = await client.from("entregas").select("firmante_nombre, firmado_at, firma_storage_path")
     .eq("anyo", anyo).eq("orden", orden).order("firmado_at", { ascending: false }).limit(1).maybeSingle();
   const firmaImg = await firmaEntregaDataUrl(client, entrega);   // si el montador ya recogió la firma, sale en el albarán
-  datosAlb = { o, t: { ...(t || {}), ...pers }, lins: lins || [], entrega, firmaImg };
+  // avisos para los montadores que la oficina ha marcado para el albarán (SQL 197)
+  const nm = await client.from("notas_montador").select("origen, texto").eq("anyo", anyo).eq("orden", orden).eq("en_albaran", true).order("creado_at");
+  if (nm.error && !["PGRST205", "42P01"].includes(nm.error.code)) alert("No se han podido cargar los avisos para los montadores: el albarán sale sin ellos.\n" + nm.error.message);
+  datosAlb = { notas: nm.data || [], o, t: { ...(t || {}), ...pers }, lins: lins || [], entrega, firmaImg };
   pintarAlbaran();
   const ref = `${anyo}/${orden}`;
   document.title = "Albarán de entrega " + ref;

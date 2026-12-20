@@ -234,7 +234,7 @@ input.bloq-tarifa{background:#e5e7eb;color:#374151;cursor:not-allowed;}
 <link rel="stylesheet" href="estilo_oficina.css">
 <script src="volver.js" defer></script>
 <script src="fondo_tienda.js?v=6" defer></script>
-<script src="avisos_oficina.js?v=2" defer></script>
+<script src="avisos_oficina.js?v=3" defer></script>
 </head>
 <body>
 
@@ -488,6 +488,7 @@ input.bloq-tarifa{background:#e5e7eb;color:#374151;cursor:not-allowed;}
     <button class="tab-btn" data-tab="tab_urgente" id="btn_tab_urgente" onclick="cambiarTab('tab_urgente')">⚡ Urgente</button>
     <button class="tab-btn" data-tab="tab_lineas" onclick="cambiarTab('tab_lineas')">📦 Líneas</button>
     <button class="tab-btn" data-tab="tab_montaje" onclick="cambiarTab('tab_montaje')">🔧 Montaje</button>
+    <button class="tab-btn" data-tab="tab_montadores" onclick="cambiarTab('tab_montadores'); cargarNotasMont()">👷 Para montadores <span id="nm_num" style="display:none;background:#d97706;color:#fff;border-radius:10px;padding:0 7px;font-size:11px"></span></button>
     <button class="tab-btn" data-tab="tab_importes" onclick="cambiarTab('tab_importes')">💶 Importes</button>
     <button class="tab-btn" data-tab="tab_observaciones" onclick="cambiarTab('tab_observaciones')">📝 Observaciones</button>
     <button class="tab-btn" data-tab="tab_documentos" onclick="cambiarTab('tab_documentos')">📎 Documentos</button>
@@ -715,11 +716,19 @@ input.bloq-tarifa{background:#e5e7eb;color:#374151;cursor:not-allowed;}
     <div id="caja_albaran_salida" style="display:none;margin-top:10px;padding:14px;border:1px solid #93c5fd;border-radius:10px;background:#f5f9ff;">
       <h4 style="margin-top:0;">Albarán de salida: marca las líneas que salen</h4>
       <div id="lista_albaran_salida"></div>
+      <div class="meta" id="alb_avisos" style="margin-top:8px"></div>
       <div style="margin-top:10px;">
         <button class="btn-mini" style="font-size:14px;padding:8px 16px;" onclick="generarAlbaranSalida()">Generar albarán (PDF)</button>
         <button class="secondary btn-mini" style="font-size:14px;padding:8px 16px;" onclick="document.getElementById('caja_albaran_salida').style.display='none'">Cancelar</button>
       </div>
     </div>
+  </div>
+
+  <!-- AVISOS PARA LOS MONTADORES (SQL 197): qué se imprime en el albarán y en la hoja de carga -->
+  <div class="tab-panel" id="tab_montadores">
+    <div class="meta" style="margin-bottom:10px">Lo que han dicho la tienda y el cliente. Marca dónde quieres que salga; puedes retocar el texto antes (el mensaje original no cambia). Se guarda solo.<br><b>Ojo:</b> el albarán lo lee y lo firma el cliente.</div>
+    <div id="nm_lista"></div>
+    <button class="secondary" onclick="nuevaNotaMont()">➕ Escribir otro aviso</button>
   </div>
 
   <!-- OBSERVACIONES -->
@@ -1987,6 +1996,7 @@ async function abrirPanel(orden) {
     cargarIncidencias(),
     cargarHistorial(o),
     cargarLlamadas(),
+    cargarNotasMont(),
     avisoChat(),
   ].map(p => p.catch(e => console.error("abrirPanel:", e))));
   if (miApertura === aperturaPanel) btnGrabar.disabled = false;
@@ -3108,6 +3118,7 @@ function abrirAlbaranSalida() {
     return `<label style="display:flex;gap:8px;align-items:center;padding:4px 0;"><input type="checkbox" class="chk-alb-salida" value="${l.linea}" style="width:auto;"> ${txt} <span class="meta">· Cant. ${l.cantidad ?? ""}${l.recibido_at ? " · recibida" : " · sin recibir"}</span></label>`;
   }).join("");
   document.getElementById("caja_albaran_salida").style.display = "block";
+  pintarNumNotas();
 }
 
 function generarAlbaranSalida() {
@@ -3689,6 +3700,69 @@ async function avisoChat() {
   const { data } = await client.rpc("chat_sin_leer", { p_anyo: pedidoActivo.anyo, p_orden: pedidoActivo.orden });
   const b = document.getElementById("chat_aviso");
   b.textContent = data || ""; b.style.display = data ? "inline" : "none";
+}
+
+// --- avisos para los montadores (SQL 197): de lo que dicen la tienda y el cliente, qué sale en el albarán y en la hoja de carga ---
+let versionNotas = 0;   // sube con cada carga y cada cambio: una carga que llega tarde no pisa lo recién marcado
+let notasMont = [];   // { anyo, orden, ref, origen, de, fecha, texto, alb, car }
+async function cargarNotasMont() {
+  const { anyo, orden } = pedidoActivo, v = ++versionNotas;
+  if (notasMont.some(n => n.anyo !== anyo || n.orden !== orden)) { notasMont = []; document.getElementById("nm_lista").innerHTML = '<div class="meta">Cargando…</div>'; pintarNumNotas(); }
+  const q = (t, c) => client.from(t).select(c).eq("anyo", anyo).eq("orden", orden);
+  const [gu, ch, ll, ur, re, inc] = await Promise.all([q("notas_montador", "origen, origen_ref, texto, en_albaran, en_carga, creado_at").order("creado_at"),
+    q("mensajes_orden", "id, autor_nombre, texto, creado_en").neq("autor_tipo", "almma").order("creado_en"),
+    q("llamadas_orden", "id, notas, fecha").like("notas", "El cliente %").order("fecha"),
+    q("entregas_24_48", "solicitada_nota, solicitada_at"), q("reservas_fecha", "id, solicitada_nota, solicitada_at"),
+    q("incidencias_orden", "que_paso, creado_at")]);
+  if (v !== versionNotas) return;
+  if (gu.error) { notasMont = []; document.getElementById("nm_lista").innerHTML = '<div class="meta">No se han podido cargar: ' + escMont(gu.error.message) + '</div>'; return pintarNumNotas(); }
+  const l = [], pon = (ref, origen, de, fecha, texto) => { texto = String(texto || "").trim().slice(0, 1000); if (texto) l.push({ anyo, orden, ref, origen, de, fecha, texto, alb: false, car: false }); };
+  (ch.data || []).filter(m => !/^📎 Ha adjuntado/.test(m.texto || "")).forEach(m => pon("chat:" + m.id, "tienda", "🏬 " + (m.autor_nombre || "Tienda") + " · chat", m.creado_en, m.texto));
+  (ur.data || []).forEach(u => pon("urgente", "tienda", "🏬 Tienda · al pedir la entrega urgente", u.solicitada_at, u.solicitada_nota));
+  (re.data || []).forEach(r => pon("reserva:" + r.id, "tienda", "🏬 Tienda · al reservar la fecha", r.solicitada_at, r.solicitada_nota));
+  (inc.data || []).forEach(i => pon("incidencia", "oficina", "⚠ Qué ha pasado (incidencia)", i.creado_at, i.que_paso));
+  // «avisa (…): texto» → el texto; «dice (…) que NO le va bien…» → solo su comentario entre comillas
+  (ll.data || []).forEach(x => { const a = /^El cliente avisa \([^)]*\): ([\s\S]+)$/.exec(x.notas) || /^El cliente dice [\s\S]*?«([\s\S]+)»/.exec(x.notas); if (a) pon("llamada:" + x.id, "cliente", "🙋 Cliente", x.fecha, a[1]); });
+  (gu.data || []).forEach(g => { let n = l.find(x => x.ref === g.origen_ref); if (!n) l.push(n = { anyo, orden, ref: g.origen_ref, origen: g.origen, de: g.origen === "oficina" ? "✍ Escrito por la oficina" : g.origen === "tienda" ? "🏬 Tienda" : "🙋 Cliente", fecha: g.creado_at }); n.texto = g.texto; n.alb = g.en_albaran; n.car = g.en_carga; });
+  notasMont = l; pintarNotasMont();
+}
+function pintarNumNotas() {
+  const a = notasMont.filter(n => n.alb).length, t = notasMont.filter(n => n.alb || n.car).length, b = document.getElementById("nm_num");
+  b.textContent = t; b.style.display = t ? "inline" : "none";
+  document.getElementById("alb_avisos").innerHTML = (a ? "👷 Saldrá" + (a > 1 ? "n " + a + " avisos" : " 1 aviso") + " para los montadores. " : notasMont.length ? "👷 La tienda o el cliente han dicho algo y no sale en el albarán. " : "") + (notasMont.length ? '<a href="#" onclick="cambiarTab(\'tab_montadores\');return false">Ver y elegir</a>' : "");
+}
+function pintarNotasMont() {
+  document.getElementById("nm_lista").innerHTML = notasMont.map((n, i) => `<div style="border:1px solid ${n.alb || n.car ? "#f59e0b" : "var(--border)"};background:${n.alb || n.car ? "#fffbeb" : "#fff"};border-radius:10px;padding:10px 12px;margin-bottom:10px">
+    <div class="meta" style="margin-bottom:6px"><b>${escMont(n.de)}</b>${n.fecha ? " · " + new Date(n.fecha).toLocaleString("es-ES", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" }) : ""}</div>
+    <textarea rows="${Math.min(6, Math.max(2, n.texto.split("\n").length))}" maxlength="1000" style="width:100%" aria-label="Texto del aviso" placeholder="Por ejemplo: llamar 10 minutos antes; subir por la escalera" onchange="guardarNotaMont(${i},'texto',this.value)">${escMont(n.texto)}</textarea>
+    <div style="display:flex;gap:18px;flex-wrap:wrap;margin-top:6px;align-items:center">
+      <label style="display:flex;gap:6px;align-items:center;margin:0"><input type="checkbox" style="width:auto" ${n.alb ? "checked" : ""} onchange="guardarNotaMont(${i},'alb',this.checked)"> 📄 Albarán</label>
+      <label style="display:flex;gap:6px;align-items:center;margin:0"><input type="checkbox" style="width:auto" ${n.car ? "checked" : ""} onchange="guardarNotaMont(${i},'car',this.checked)"> 🚚 Hoja de carga</label>
+      <span class="meta" id="nm_ok_${i}"></span></div></div>`).join("") || '<div class="meta" style="margin-bottom:10px">Ni la tienda ni el cliente han dicho nada en esta orden.</div>';
+  pintarNumNotas();
+}
+function nuevaNotaMont() {
+  versionNotas++;
+  notasMont.push({ anyo: pedidoActivo.anyo, orden: pedidoActivo.orden, ref: "oficina:" + crypto.randomUUID(), origen: "oficina", de: "✍ Escrito por la oficina", texto: "", alb: true, car: true });
+  pintarNotasMont(); const t = document.querySelectorAll("#nm_lista textarea"); t[t.length - 1].focus();
+}
+let colaNotas = Promise.resolve();   // de uno en uno: al marcar dos casillas seguidas, la última manda
+function guardarNotaMont(i, campo, valor) {
+  const n = notasMont[i]; if (!n) return;
+  const { anyo, orden } = n; versionNotas++;
+  n[campo] = campo === "texto" ? valor.trim() : valor;
+  if (!n.texto && campo !== "texto" && valor) { alert("Escribe primero el aviso."); }
+  const ok = document.getElementById("nm_ok_" + i); if (ok) ok.textContent = n.texto ? "Guardando…" : "Escribe el aviso para guardarlo";
+  const fila = { anyo, orden, origen: n.origen, origen_ref: n.ref, texto: n.texto, en_albaran: n.alb, en_carga: n.car };
+  colaNotas = colaNotas.then(async () => {
+    // sin marcar en ningún sitio (o sin texto) no se guarda nada
+    const r = fila.texto && (fila.en_albaran || fila.en_carga) ? await client.from("notas_montador").upsert(fila, { onConflict: "anyo,orden,origen_ref" })
+      : await client.from("notas_montador").delete().eq("anyo", anyo).eq("orden", orden).eq("origen_ref", n.ref);
+    if (r.error) { alert("No se pudo guardar el aviso: " + r.error.message); if (pedidoActivo && pedidoActivo.anyo === anyo && pedidoActivo.orden === orden) await cargarNotasMont(); return; }
+    if (ok && fila.texto) ok.textContent = fila.en_albaran || fila.en_carga ? "✔ Guardado" : "No saldrá en ningún sitio";
+  }).catch(e => alert("No se pudo guardar el aviso: " + (e.message || e)));
+  const caja = ok && ok.closest("div").parentElement; if (caja) { const s = n.texto && (n.alb || n.car); caja.style.background = s ? "#fffbeb" : "#fff"; caja.style.borderColor = s ? "#f59e0b" : "var(--border)"; }
+  pintarNumNotas();
 }
 
 // --- llamadas ---

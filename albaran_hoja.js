@@ -17,6 +17,9 @@
 .hoja.alb td{padding:7px 8px;border-bottom:1px solid #e6eaf2;vertical-align:top;}
 .hoja.alb td.num,.hoja.alb th.num{text-align:right;white-space:nowrap;}
 .hoja.alb .obs{margin-top:14px;padding:8px 12px;border:1px solid var(--line);border-radius:6px;}
+.hoja.alb .av-mont{margin-top:14px;padding:9px 12px;border:2px solid #d97706;border-left-width:8px;border-radius:6px;background:#fef3c7;line-height:1.45;break-inside:avoid;-webkit-print-color-adjust:exact;print-color-adjust:exact;}
+.hoja.alb .av-mont .t{font-weight:800;color:#9a3412;}
+.hoja.alb .av-mont p{margin:4px 0 0;font-weight:600;white-space:pre-line;overflow-wrap:anywhere;}
 .hoja.alb .firmas{margin-top:auto;padding-top:30px;display:flex;gap:20px;break-inside:avoid;}
 .hoja.alb .firma{width:50%;border:1px solid var(--text);border-radius:4px;height:38mm;padding:6px 10px;font-size:12px;overflow:hidden;}
 .hoja.alb .firma .sub{color:var(--muted);font-size:11px;margin-top:2px;}
@@ -68,9 +71,11 @@
   };
 
   // o = orden, t = tienda (con _logo y _alb opcionales), lins = líneas, entrega = fila de `entregas` (o null), firmaImg = data URL (o null)
+  // opciones.notas = avisos elegidos por la oficina para los montadores (SQL 197): [{ origen, texto }]
   // opciones.agrupar = true -> las líneas iguales se juntan en una
   window.hojaAlbaran = function (o, t, lins, entrega, firmaImg, opciones) {
     if (opciones && opciones.agrupar) lins = window.agruparLineasAlbaran(lins);
+    const notas = (opciones && opciones.notas) || [], DE = { tienda: "Tienda: ", cliente: "Cliente: ", oficina: "" };
     // personalización de la tienda (SQL 183): texto bajo sus datos, iconos y texto legal al pie
     const alb = t._alb || {};
     const iconos = (Array.isArray(alb.iconos) ? alb.iconos : []).filter(i => /^data:image\/(png|jpeg|webp);base64,/.test(String(i)));
@@ -107,6 +112,7 @@
       <tbody>${filas}</tbody>
     </table>
     ${o.obs_albaran ? `<div class="obs"><b>Observaciones:</b> ${esc(o.obs_albaran)}</div>` : ""}
+    ${notas.length ? `<div class="av-mont"><div class="t">⚠ AVISOS PARA EL MONTAJE</div>${notas.map(n => `<p>${DE[n.origen] || ""}${esc(n.texto)}</p>`).join("")}</div>` : ""}
     <div class="firmas">${firmaHtml}</div>
     <div class="nota">Con su firma, el firmante confirma haber recibido la mercancía relacionada en buen estado, salvo anotación en contrario.</div>
     ${iconos.length || alb.texto_legal ? `<div class="pie-tienda">
