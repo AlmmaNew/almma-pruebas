@@ -65,7 +65,7 @@
     if ((m = /^Tienda cambiada: (.*) → (.*)$/.exec(t))) return r("🏬 Tienda cambiada", "rojo", antesAhora(m[1], m[2]) + "<p>Comprueba que el pedido, los albaranes y el cliente son de la tienda nueva.</p>");
     if (tipo === "cambio") return /^Entrega urgente: /.test(t)
       ? r("💶 Precio puesto por la tienda", "morado", cuerpoAviso(t.replace(/^Entrega urgente: l/, "L")))
-      : r("🔄 Orden agendada cambiada", "rojo", cuerpoAviso(t));
+      : r("🔄 La tienda ha cambiado la orden", "rojo", cuerpoAviso(t));
     if ((m = /^([\s\S]*?) ha adjuntado: ([\s\S]*)$/.exec(t))) return r("📎 Archivo nuevo", "naranja", campo("Archivo", "<b>" + eh(m[2]) + "</b>") + campo("Lo ha subido", eh(m[1])));
     if (tipo === "listo_agendar") return r("📅 Ya se puede agendar", "azul", "<p>" + marca(t) + "</p>");
     if (tipo === "orden_completa") return r("📦 Mercancía completa", "verde", "<p>" + marca(t.replace(/: orden completa\./, ".")) + "</p>");
@@ -78,6 +78,8 @@
   // recuadro completo, para la ficha: franja de color con el título y la fecha, el cuerpo, quién, y los botones
   window.recuadroAviso = (a, d) => '<div class="avz" style="--t:' + TONO[a.tono] + '"><div class="avz-c"><b>' + eh(a.tit) + "</b><time>" + cuando(d.fecha) + '</time></div><div class="avz-b">' + a.cuerpo + "</div>" +
     (d.quien || d.extra || d.botones ? '<div class="avz-p">' + (d.quien ? "<span>👤 <b>" + eh(d.quien) + "</b></span>" : "") + (d.extra || "") + "<i></i>" + (d.botones || "") + "</div>" : "") + "</div>";
+  // etiqueta de una línea que la tienda añadió cuando la orden ya existía (linorden.tienda_anadio_*, SQL 198)
+  window.lineaDeTienda = l => l.tienda_anadio_quien ? '<div class="avz-lt">🏬 Añadido por la tienda<span>' + eh(l.tienda_anadio_quien) + (l.tienda_anadio_at ? " · " + cuando(l.tienda_anadio_at) : "") + "</span></div>" : "";
   // conversación del chat: separador por día, nombre en mayúsculas con su color, y la hora
   window.chatClaro = function (lista, soy) {
     let dia = "";
@@ -98,6 +100,8 @@
     ".avz-q{border-left:4px solid #94a3b8;background:#f1f5f9;border-radius:0 8px 8px 0;padding:8px 12px;white-space:pre-line;overflow-wrap:anywhere;font-size:15px}" +
     ".avz-ba{display:grid;grid-template-columns:1fr 1fr;gap:8px}.avz-ba h6{grid-column:1/-1;margin:0}.avz-ba>div{border-radius:8px;padding:8px 12px;white-space:pre-line;overflow-wrap:anywhere}.avz-ba .a{background:#fef2f2;border:1px solid #fecaca;color:#7f1d1d}.avz-ba .b{background:#f0fdf4;border:1px solid #86efac;color:#14532d;font-weight:600}.avz-ba .a span{color:#b91c1c}.avz-ba .b span{color:#15803d}" +
     ".avz-t{display:flex;gap:4px 10px;align-items:center;justify-content:space-between;flex-wrap:wrap}.avz-t b{background:var(--t);color:#fff;border-radius:6px;padding:4px 10px;font-size:12.5px;font-weight:800;text-transform:uppercase;letter-spacing:.04em}.avz-t time{color:#475569;font-size:13px;font-weight:600}" +
+    ".avz-lt{display:table;margin-top:5px;background:#c2410c;color:#fff;border-radius:6px;padding:3px 8px;font-size:11px;line-height:1.35;font-weight:800;text-transform:uppercase;letter-spacing:.03em}.avz-lt span{font-weight:600;text-transform:none;letter-spacing:0;margin-left:6px;display:inline-block}" +
+    ".avz-h{margin-top:10px;border:1px solid #94a3b8;border-radius:12px;padding:8px 14px;background:#f8fafc}.avz-h summary{cursor:pointer;font-weight:800;font-size:13.5px;text-transform:uppercase;letter-spacing:.03em;color:#334155}" +
     ".avz-dia{display:flex;align-items:center;gap:10px;color:#475569;font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:.05em;margin:8px 0 2px}.avz-dia:before,.avz-dia:after{content:'';flex:1;border-top:1px solid #cbd5e1}" +
     ".avz-m{max-width:82%;align-self:flex-start;padding:9px 14px 11px;border-radius:12px;font-size:15px;line-height:1.45;white-space:pre-wrap;overflow-wrap:anywhere;color:#0f172a;border:1px solid #fdba74;border-left:5px solid #ea580c;background:#fff7ed}.avz-m.al{border-color:#93c5fd;border-left-color:#2563eb;background:#eff6ff}.avz-m.mio{align-self:flex-end}" +
     ".avz-m .q{display:flex;gap:16px;justify-content:space-between;align-items:baseline;margin-bottom:3px}.avz-m .q b{font-size:12px;font-weight:800;text-transform:uppercase;letter-spacing:.04em;color:#c2410c}.avz-m.al .q b{color:#1d4ed8}.avz-m .q time{font-size:12.5px;font-weight:600;color:#475569}" +
@@ -109,7 +113,7 @@
     { id: "incid", ico: "⚠️", t: "Incidencias", c: "#dc2626", d: "Incidencias que abre, acepta o cambia una tienda." },
     { id: "chat", ico: "💬", t: "Mensajes", c: "#2563eb", d: "Mensajes de las tiendas sin leer. Se quitan solos al leerlos en la orden." },
     { id: "urg", ico: "🚚", t: "Urgentes y reservas", c: "#7c3aed", d: "Entregas en 24–48 h y reservas de fecha." },
-    { id: "cambios", ico: "✏️", t: "Cambios y archivos", c: "#c2410c", d: "Cambios en órdenes agendadas, importes o tienda, y archivos que suben las tiendas." },
+    { id: "cambios", ico: "✏️", t: "Cambios y archivos", c: "#c2410c", d: "Lo que las tiendas cambian o añaden en las órdenes, cambios de tienda y archivos que suben." },
     { id: "listas", ico: "📦", t: "Completas y por agendar", c: "#15803d", d: "Ha llegado toda la mercancía, o la tienda dice que ya se puede agendar." },
     { id: "cli", ico: "🙋", t: "Clientes", c: "#0f766e", d: "Respuestas a la cita del montaje y valoraciones bajas." },
     { id: "serv", ico: "🔧", t: "Servicios del montador", c: "#a16207", d: "Lo que el montador ha hecho de más. Se quitan solos al abrir la orden." },

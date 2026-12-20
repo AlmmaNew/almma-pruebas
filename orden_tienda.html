@@ -44,7 +44,7 @@ table{width:100%;border-collapse:collapse;font-size:14.5px;} th{background:#dbea
 <link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="apple-touch-icon.png"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="ALMMA"><script src="pwa.js" defer></script>
 <script src="volver.js" defer></script>
 <script src="fondo_tienda.js?v=6" defer></script>
-<script src="avisos_oficina.js?v=4" defer></script>
+<script src="avisos_oficina.js?v=5" defer></script>
 <link rel="stylesheet" href="estilo_oficina.css">
 <link rel="stylesheet" href="estilo_tienda.css?v=1">
 </head>
@@ -105,7 +105,7 @@ function volver(){ location.href = destino; }
   if (error || !o) { document.getElementById("cont").innerHTML = '<span class="muted">No se encuentra esa orden o no tienes acceso a ella.</span>'; return; }
   document.getElementById("titulo").textContent = "Orden " + o.anyo + "/" + o.orden;
   const [li, ci, lf, inc] = await Promise.all([
-    client.from("linorden").select("linea, tipolinea, articulo, descripcion, cantidad, recibido, ubicacion").neq("tipolinea", 4).eq("anyo", anyo).eq("orden", orden).order("linea"),
+    client.from("linorden").select("linea, tipolinea, articulo, descripcion, cantidad, recibido, ubicacion, tienda_anadio_quien, tienda_anadio_at").neq("tipolinea", 4).eq("anyo", anyo).eq("orden", orden).order("linea"),
     client.from("citas_montaje").select("fecha_hora, estado").eq("anyo", anyo).eq("orden", orden).neq("estado", "cancelada").order("fecha_hora"),
     client.from("linfacturas").select("anyo, serie, factura").eq("anyoord", anyo).eq("numeroord", orden),   // solo el administrador de la tienda las ve (RLS), sin proformas
     client.from("incidencias").select("tipo, descripcion, estado, created_at").eq("anyo", anyo).eq("orden", orden).order("created_at")
@@ -124,7 +124,7 @@ function volver(){ location.href = destino; }
     '<div id="e2448_cont"></div>'+
     '<div id="reserva_cont"></div>'+
     '<div class="card"><b>Artículos</b><table style="margin-top:8px"><tr><th>Artículo</th><th>Descripción</th><th>Cant.</th><th>Recibido</th></tr>'+
-      (lineas.map(l => '<tr><td>'+esc(l.articulo)+'</td><td>'+esc(l.descripcion)+'</td><td>'+(l.cantidad ?? "")+'</td><td>'+(l.recibido === "S" ? "Sí" : "No")+'</td></tr>').join("") || '<tr><td colspan="4" class="muted">Sin líneas.</td></tr>')+'</table></div>'+
+      (lineas.map(l => '<tr><td>'+esc(l.articulo)+'</td><td>'+esc(l.descripcion)+lineaDeTienda(l)+'</td><td>'+(l.cantidad ?? "")+'</td><td>'+(l.recibido === "S" ? "Sí" : "No")+'</td></tr>').join("") || '<tr><td colspan="4" class="muted">Sin líneas.</td></tr>')+'</table></div>'+
     ((ci.data || []).length ? '<div class="card"><b>Citas de montaje</b><table style="margin-top:8px"><tr><th>Fecha y hora</th><th>Estado</th></tr>'+ci.data.map(c => '<tr><td>'+new Date(c.fecha_hora).toLocaleString("es-ES")+'</td><td>'+esc(c.estado)+'</td></tr>').join("")+'</table></div>' : "") +
     ((inc.data || []).length ? '<div class="card"><b>Incidencias del montaje</b><div style="margin-top:8px">'+htmlIncidencias(inc.data)+'</div></div>' : '') +
     '<div class="card"><b>Montaje</b><div id="montaje_cont" class="muted" style="margin-top:8px">Cargando…</div></div>'+

@@ -246,7 +246,7 @@ body #panel_detalle .ph-top .estado-pill.claro{color:#422006;}
 <link rel="stylesheet" href="estilo_oficina.css">
 <script src="volver.js" defer></script>
 <script src="fondo_tienda.js?v=6" defer></script>
-<script src="avisos_oficina.js?v=4" defer></script>
+<script src="avisos_oficina.js?v=5" defer></script>
 </head>
 <body>
 
@@ -2171,12 +2171,16 @@ const citaAviso = x => x.fecha_prev_montaje ? new Date(x.fecha_prev_montaje).toL
 async function pintarCambiosTiendaFicha(anyo, orden){
   const box = document.getElementById("d_cambios_tienda");
   box.style.display = "none";
-  const { data, error } = await client.from("avisos_cambios_tienda").select("id, detalle, quien, creado_at, fecha_prev_montaje, horamont").eq("anyo", anyo).eq("orden", orden).eq("visto", false).order("creado_at");
+  const { data, error } = await client.from("avisos_cambios_tienda").select("id, detalle, quien, creado_at, fecha_prev_montaje, horamont, visto").eq("anyo", anyo).eq("orden", orden).order("creado_at");
   if (error || !data || !data.length || !pedidoActivo || pedidoActivo.anyo !== anyo || pedidoActivo.orden !== orden) return;
+  const todos = data, nuevos = todos.filter(x => !x.visto), vistos = todos.filter(x => x.visto).reverse();
   // un recuadro por aviso, con su color y su título (leerAviso y recuadroAviso: avisos_oficina.js); el botón, para todos, va en el último
-  const boton = '<button onclick="marcarCambiosTiendaVistos(' + anyo + "," + orden + ')">✔ Marcar visto' + (data.length > 1 ? " (los " + data.length + ")" : "") + "</button>";
-  box.innerHTML = data.map((x, i) => recuadroAviso(leerAviso(x.detalle, "cambio"), { fecha: x.creado_at, quien: x.quien,
-    extra: citaAviso(x) ? "<span>📅 Revisa la cita que tenía: <b>" + escMont(citaAviso(x)) + "</b></span>" : "", botones: i === data.length - 1 ? boton : "" })).join("");
+  const boton = '<button onclick="marcarCambiosTiendaVistos(' + anyo + "," + orden + ')">✔ Marcar visto' + (nuevos.length > 1 ? " (los " + nuevos.length + ")" : "") + "</button>";
+  const caja = (x, b) => recuadroAviso(leerAviso(x.detalle, "cambio"), { fecha: x.creado_at, quien: x.quien,
+    extra: citaAviso(x) ? "<span>📅 " + (x.visto ? "Cita que tenía" : "Revisa la cita que tenía") + ": <b>" + escMont(citaAviso(x)) + "</b></span>" : "", botones: b });
+  // lo ya visto no se pierde: queda plegado debajo, del más nuevo al más antiguo
+  box.innerHTML = nuevos.map((x, i) => caja(x, i === nuevos.length - 1 ? boton : "")).join("") +
+    (vistos.length ? '<details class="avz-h"><summary>🏬 Cambios anteriores en esta orden (' + vistos.length + ') · ver</summary>' + vistos.map(x => caja(x, "")).join("") + "</details>" : "");
   box.style.display = "block";
 }
 // --- incidencia (SQL 160): «qué ha pasado» (lo ve la tienda), si la tienda la aceptó y el registro de cambios ---
@@ -3067,7 +3071,7 @@ async function verFotoMontaje(path) {
 
 async function cargarLineas() {
   const { data: lineas } = await client.from("linorden")
-    .select("linea, tipolinea, articulo, descripcion, cantidad, importe, porcentaje, importe_cobrar, ubicacion, albaran, bultos, peso_kg, control_stock, recibido, recibido_at")
+    .select("linea, tipolinea, articulo, descripcion, cantidad, importe, porcentaje, importe_cobrar, ubicacion, albaran, bultos, peso_kg, control_stock, recibido, recibido_at, tienda_anadio_quien, tienda_anadio_at")
     .eq("anyo", pedidoActivo.anyo).eq("orden", pedidoActivo.orden).order("linea");
 
   // albarán del transportista con el que se casó cada línea (si se registró con "Entrada por albarán")
@@ -3108,7 +3112,7 @@ async function cargarLineas() {
       return `<tr class="${claseTipo} ${pendiente ? "lin-pendiente" : ""}">
         <td><button class="secondary btn-mini" style="color:#dc2626;" data-d="${escMont(l.descripcion || l.articulo || "")}" onclick="borrarLinea(${l.linea}, this.dataset.d)">Borrar</button></td>
         <td>${{ 1: "Mercancía", 2: "Devolución", 3: "Texto", 4: "Servicio" }[l.tipolinea] || ""}</td>
-        <td>${escMont(l.descripcion || l.articulo || "")}${l.control_stock === 'S' ? ' <span class="meta" style="color:var(--muted);font-size:11px;">(stock)</span>' : ''}</td>
+        <td>${escMont(l.descripcion || l.articulo || "")}${l.control_stock === 'S' ? ' <span class="meta" style="color:var(--muted);font-size:11px;">(stock)</span>' : ''}${lineaDeTienda(l)}</td>
         <td>${l.cantidad ?? ""}</td>
         <td>${l.importe ?? ""}</td>
         <td>${l.porcentaje !== null && l.porcentaje !== undefined ? Math.round(l.porcentaje * 100) / 100 : ""}</td>
