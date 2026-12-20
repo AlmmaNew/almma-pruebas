@@ -67,44 +67,60 @@ input.bloq-tarifa{background:#e5e7eb;color:#374151;cursor:not-allowed;}
 @media (max-width:1100px){#visor_tarifa{right:0;}}
 /* --- ficha de la orden: cabecera con resumen --- */
 #panel_detalle{background:#f8fafc;}
-#panel_detalle .panel-head{padding:16px 24px 12px;background:#fff;border-top:6px solid var(--est,#94a3b8);border-bottom:1px solid var(--border);}
+#panel_detalle{overflow-y:auto;}
+#panel_detalle > *{flex-shrink:0;}
+#panel_detalle .panel-head{position:sticky;top:0;z-index:4;padding:12px 24px 10px;background:#fff;border-top:7px solid var(--est,#94a3b8);}
+#d_datos{background:#fff;padding:0 24px 14px;border-bottom:1px solid var(--border);}
 .ph-top{display:flex;align-items:center;gap:10px;flex-wrap:wrap;}
-.ph-num{font-size:13px;font-weight:700;color:var(--muted);letter-spacing:.3px;}
+.ph-num{font-size:17px;font-weight:800;color:#0f172a;letter-spacing:.3px;}
+body #panel_detalle .ph-top .estado-pill{font-size:13px;font-weight:800;text-transform:uppercase;letter-spacing:.04em;padding:5px 14px;background:var(--est);color:#fff;box-shadow:none;}
+body #panel_detalle .ph-top .estado-pill.claro{color:#422006;}
 .ph-spacer{flex:1;}
 .ph-btn{padding:6px 12px;font-size:13px;}
 .ph-del{color:#dc2626 !important;border-color:#fca5a5 !important;}
 .ph-del:hover{background:#fef2f2 !important;}
 .tarjeta-peligro{border-color:#fecaca;margin-top:24px;}
 .tarjeta-peligro .tarjeta-titulo{color:#b91c1c;}
-.ph-badge{display:inline-block;padding:3px 10px;border-radius:999px;font-size:12px;font-weight:600;margin-right:4px;}
-.ph-cliente{font-size:24px;font-weight:700;margin:8px 0 4px;line-height:1.2;}
-.ph-cliente.vacio{color:var(--muted);font-weight:500;font-style:italic;}
-.ph-meta{display:flex;flex-wrap:wrap;gap:6px 18px;font-size:13px;color:#374151;}
-.ph-meta a{color:var(--primary);text-decoration:none;}
-.ph-meta b{color:var(--muted);font-weight:600;}
-.ph-pasos{display:flex;gap:0;margin:14px 0 4px;}
-.ph-paso{flex:1;position:relative;padding:0 6px 0 0;}
-.ph-paso .barra-p{height:6px;border-radius:3px;background:#e5e7eb;margin-bottom:6px;}
-.ph-paso.hecho .barra-p{background:var(--est,#2563eb);}
-.ph-paso.parcial .barra-p{background:linear-gradient(90deg,var(--est,#2563eb) 50%,#e5e7eb 50%);}
-.ph-paso .t{font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.4px;color:var(--muted);}
-.ph-paso.hecho .t,.ph-paso.parcial .t{color:var(--text);}
-.ph-paso .v{font-size:13px;margin-top:1px;}
-.ph-paso .v.nada{color:#9ca3af;}
-.ph-auditoria{color:var(--muted);font-size:11px;margin-top:6px;}
-#panel_detalle .tabs{display:flex;gap:4px;padding:8px 20px;background:#fff;border-bottom:1px solid var(--border);flex-wrap:wrap;}
-#panel_detalle .tab-btn{background:none;border:1px solid transparent;color:#4b5563;padding:6px 11px;font-size:13px;font-weight:600;border-radius:8px;}
+.ph-badge{display:inline-block;padding:4px 11px;border-radius:999px;font-size:13px;font-weight:700;margin-right:4px;}
+.ph-cliente{font-size:26px;font-weight:800;margin:6px 0 0;line-height:1.2;text-transform:uppercase;color:#0f172a;}
+.ph-cliente.vacio{text-transform:none;color:var(--muted);font-weight:500;font-style:italic;}
+.ph-meta{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));border:1px solid #cbd5e1;border-radius:10px;overflow:hidden;background:#cbd5e1;gap:1px;}
+.ph-meta > div{background:#f8fafc;padding:8px 12px;}
+.ph-meta .k{font-size:11.5px;font-weight:700;text-transform:uppercase;letter-spacing:.05em;color:#475569;}
+.ph-meta .v{font-size:16px;font-weight:700;color:#0f172a;margin-top:2px;overflow-wrap:anywhere;}
+.ph-meta a{color:#1d4ed8;text-decoration:none;}
+.ph-pasos{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin:10px 0 4px;}
+.ph-paso{border:1px solid #cbd5e1;border-top:6px solid #cbd5e1;border-radius:8px;padding:6px 10px 8px;background:#fff;}
+.ph-paso.hecho{border-color:#86efac;border-top-color:#16a34a;background:#f0fdf4;}
+.ph-paso.parcial{border-color:#fcd34d;border-top-color:#f59e0b;background:#fffbeb;}
+.ph-paso .t{font-size:12px;font-weight:800;text-transform:uppercase;letter-spacing:.04em;color:#475569;}
+.ph-paso.hecho .t{color:#15803d;}
+.ph-paso.parcial .t{color:#b45309;}
+.ph-paso .v{font-size:15px;font-weight:700;margin-top:2px;color:#0f172a;}
+.ph-paso .v.nada{color:#64748b;font-weight:500;}
+@media (max-width:700px){.ph-pasos{grid-template-columns:1fr 1fr;}.ph-cliente{font-size:20px;}#panel_detalle .panel-head{padding:10px 14px 8px;}#d_datos{padding:0 14px 12px;}.ph-meta{grid-template-columns:1fr 1fr;}}
+.ph-auditoria{color:#475569;font-size:12.5px;margin-top:8px;}
+#panel_detalle .tabs{position:sticky;top:var(--alto-cab,90px);z-index:3;display:flex;gap:4px;padding:8px 20px;background:#fff;border-bottom:1px solid var(--border);flex-wrap:wrap;}
+#panel_detalle .tab-btn{background:none;border:1px solid transparent;color:#334155;padding:6px 11px;font-size:13.5px;font-weight:700;border-radius:8px;}
 #panel_detalle .tab-btn:hover{background:#f1f5f9;opacity:1;}
-#panel_detalle .tab-btn.activa{background:#eff6ff;color:#1d4ed8;border-color:#bfdbfe;}
-#panel_detalle .tab-panel{display:none;padding:18px 24px;overflow-y:auto;flex:1;}
+#panel_detalle .tab-btn.activa{background:#1d4ed8;color:#fff;border-color:#1d4ed8;}
+#panel_detalle .tab-panel{display:none;padding:18px 24px;overflow-x:auto;flex:1 0 auto;}
+#panel_detalle .campo label{color:#334155;font-size:12.5px;font-weight:700;}
+#panel_detalle .campo input,#panel_detalle .campo select,#panel_detalle .campo textarea{font-size:15px;color:#0f172a;font-weight:600;border-color:#94a3b8;}
+#panel_detalle .campo input::placeholder,#panel_detalle .campo textarea::placeholder{font-weight:400;}
+#panel_detalle .tarjeta-titulo{font-size:14px;font-weight:800;border-bottom:2px solid #dbeafe;padding-bottom:6px;}
+#panel_detalle .mini-list{font-size:14.5px;line-height:1.45;}
+#panel_detalle .mini-list .item{padding:10px 14px;}
+#panel_detalle .mini-list .item .meta{color:#334155;font-size:13px;margin-top:4px;}
 #panel_detalle .tab-panel.activa{display:block;}
+@media (max-width:700px){#panel_detalle{left:0;right:auto;width:100vw;}#panel_detalle .tabs{flex-wrap:nowrap;overflow-x:auto;padding:6px 10px;}#panel_detalle .tab-btn{flex:none;}#panel_detalle .tab-panel{padding:14px;}.ph-top{padding-right:46px;}.ph-top .ph-btn{position:absolute;top:8px;right:12px;}.ph-spacer{display:none;}}
 .tarjeta{background:#fff;border:1px solid var(--border);border-radius:12px;padding:14px 16px 4px;margin-bottom:14px;box-shadow:0 1px 2px rgba(0,0,0,.03);}
 .tarjeta > button{margin-bottom:12px;}
 .tarjeta-titulo{font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:.5px;color:#1e3a8a;margin-bottom:10px;}
 .dato{font-size:14px;padding:8px 0;font-weight:600;}
 .casilla{display:flex !important;align-items:center;gap:6px;font-size:14px !important;color:var(--text) !important;padding:8px 0;}
 .casilla input{width:auto !important;}
-#pie_grabar{display:none;align-items:center;gap:12px;justify-content:flex-end;padding:10px 96px 10px 24px;background:#fff;border-top:1px solid var(--border);}
+#pie_grabar{position:sticky;bottom:0;z-index:3;display:none;align-items:center;gap:12px;justify-content:flex-end;padding:10px 96px 10px 24px;background:#fff;border-top:1px solid var(--border);}
 #pie_grabar.ver{display:flex;}
 #pie_grabar .meta{font-size:12px;color:var(--muted);}
 #pie_grabar button{padding:9px 20px;font-weight:600;}
@@ -205,11 +221,7 @@ input.bloq-tarifa{background:#e5e7eb;color:#374151;cursor:not-allowed;}
 .item-pendiente{border-left:5px solid #d97706 !important;background:#fffbeb !important;}
 .linea-recibida{border-left:5px solid #16a34a !important;background:#f6fef9 !important;}
 
-.chat{max-height:340px;overflow-y:auto;display:flex;flex-direction:column;gap:8px;padding:4px 2px;margin-bottom:10px}
-.msg{max-width:78%;padding:8px 12px;border-radius:10px;font-size:13px;line-height:1.4;white-space:pre-wrap;word-break:break-word}
-.msg .quien{font-size:11px;font-weight:600;opacity:.75;margin-bottom:2px}
-.msg.mio{align-self:flex-end;background:#dbeafe;color:#1e3a8a}
-.msg.otro{align-self:flex-start;background:#f1f5f9;color:#1f2430;border:1px solid #e2e4eb}
+.chat{max-height:480px;overflow-y:auto;display:flex;flex-direction:column;gap:8px;padding:4px 2px;margin-bottom:10px}
 .chat-form{display:flex;gap:8px}.chat-form textarea{flex:1;padding:8px;border:1px solid #93c5fd;border-radius:6px;font:inherit;font-size:13px;resize:vertical;min-height:40px}
 .muted{color:#6b7280}
 .tr-tipo{border:2px solid #fcd34d;background:#fffbeb;border-radius:10px;padding:10px 12px;margin:10px 0;}
@@ -234,7 +246,7 @@ input.bloq-tarifa{background:#e5e7eb;color:#374151;cursor:not-allowed;}
 <link rel="stylesheet" href="estilo_oficina.css">
 <script src="volver.js" defer></script>
 <script src="fondo_tienda.js?v=6" defer></script>
-<script src="avisos_oficina.js?v=3" defer></script>
+<script src="avisos_oficina.js?v=4" defer></script>
 </head>
 <body>
 
@@ -475,11 +487,13 @@ input.bloq-tarifa{background:#e5e7eb;color:#374151;cursor:not-allowed;}
       <button class="secondary ph-btn" onclick="cerrarPanel()" title="Cerrar">✕</button>
     </div>
     <div class="ph-cliente" id="d_cliente"></div>
+  </div>
+  <div id="d_datos">
     <div class="ph-meta" id="d_meta"></div>
     <div class="ph-pasos" id="d_pasos"></div>
     <div class="ph-auditoria" id="d_auditoria"></div>
-    <div id="d_cambios_tienda" style="display:none;margin-top:8px;background:#fee2e2;border:2px solid #dc2626;border-radius:8px;padding:8px 12px;font-size:13px;color:#7f1d1d;"></div>
-    <div id="d_incid_tienda" style="display:none;margin-top:8px;background:#fff7ed;border:1px solid #fdba74;border-left:4px solid #f97316;border-radius:8px;padding:5px 10px;font-size:13px;color:#7c2d12;"></div>
+    <div id="d_cambios_tienda" style="display:none;"></div>
+    <div id="d_incid_tienda" style="display:none;margin-top:10px;background:#fff7ed;border:2px solid #f97316;border-radius:12px;padding:8px 14px;font-size:14.5px;color:#431407;"></div>
   </div>
 
   <div class="tabs">
@@ -839,9 +853,20 @@ function cambiarTab(id) {
   document.querySelectorAll(".tab-panel").forEach(p => p.classList.remove("activa"));
   document.querySelectorAll(".tab-btn").forEach(b => b.classList.remove("activa"));
   document.getElementById(id).classList.add("activa");
-  document.querySelector(`.tab-btn[data-tab="${id}"]`).classList.add("activa");
+  const bt = document.querySelector(`.tab-btn[data-tab="${id}"]`); bt.classList.add("activa");
+  bt.parentElement.scrollLeft = bt.offsetLeft - 40;   // en el móvil las pestañas van en una fila que se desliza
+  // si se había bajado dentro de la pestaña anterior, la nueva empieza por arriba
+  const pan = document.getElementById("panel_detalle"), alto = document.getElementById("d_datos").offsetHeight; if (pan.scrollTop > alto) pan.scrollTop = alto;
   document.getElementById("pie_grabar").classList.toggle("ver", ["tab_cliente", "tab_pedido", "tab_montaje", "tab_importes"].includes(id));
 }
+
+// el número, el estado, el cliente y las pestañas se quedan fijos arriba; los datos y los avisos suben al bajar
+new ResizeObserver(() => document.getElementById("panel_detalle").style.setProperty("--alto-cab", document.getElementById("d_head").offsetHeight + "px")).observe(document.getElementById("d_head"));
+// viniendo de un aviso a una pestaña concreta, la ficha baja hasta ella aunque los recuadros de arriba lleguen un instante después (se para si se toca la pantalla)
+let seguirPestana = false;
+new ResizeObserver(() => { if (!seguirPestana) return; document.getElementById("panel_detalle").scrollTop = document.getElementById("d_datos").offsetHeight;
+  const bt = document.querySelector("#panel_detalle .tab-btn.activa"); bt.parentElement.scrollLeft = bt.offsetLeft - 40; }).observe(document.getElementById("d_datos"));
+["wheel", "touchstart", "mousedown", "keydown"].forEach(x => document.getElementById("panel_detalle").addEventListener(x, () => seguirPestana = false, { passive: true }));
 
 /* Cabecera de la ficha: resumen de un vistazo (cliente, tienda, contacto y en qué punto está la orden).
    Lee lo que ya está escrito en los campos, así refleja también lo recién grabado. */
@@ -854,11 +879,11 @@ function pintarResumenOrden(o) {
   const selEst = document.getElementById("ch_estado");
   const nomEstado = selEst.selectedOptions[0] ? selEst.selectedOptions[0].textContent : estado;
   const conIncid = estado === "terminado_incidencia" || (estado === "completado" && o.con_incidencia);
-  document.getElementById("d_head").style.setProperty("--est", COLOR_ESTADO[estado] || "#94a3b8");
+  document.getElementById("panel_detalle").style.setProperty("--est", COLOR_ESTADO[estado] || "#94a3b8");
   document.getElementById("d_estado_pill").innerHTML = o.cierre_motivo   // SQL 153: cerrada sin montar
-    ? '<span class="estado-pill" style="background:#e5e7eb;color:#374151;border:1px solid #9ca3af">🚫 Cerrada por anulación</span>'
-    : `<span class="estado-pill estado-${esc(conIncid ? "conincid" : estado)}">${conIncid ? "⚠ " : ""}${esc(nomEstado)}</span>`;
-  if (o.cierre_motivo) document.getElementById("d_head").style.setProperty("--est", "#6b7280");
+    ? '<span class="estado-pill">🚫 Cerrada por anulación</span>'
+    : `<span class="estado-pill${estado === "recepcionado_parcial" ? " claro" : ""}">${conIncid ? "⚠ " : ""}${esc(nomEstado)}</span>`;
+  if (o.cierre_motivo) document.getElementById("panel_detalle").style.setProperty("--est", "#6b7280");
   const badges = [];
   if (o.cierre_motivo) badges.push('<span class="ph-badge" style="background:#f3f4f6;color:#374151;border:1px solid #d1d5db" title="Cerrada sin montar el ' + (o.cierre_at ? new Date(o.cierre_at).toLocaleDateString("es-ES") : "") + '. Si se reabre (cambiando el estado), la marca se quita sola.">' +
     ({ anulada: "Anulada", sustituida: "Sustituida por otra orden", antigua: "Antigua sin noticias", montada_otra: "Montada con otra orden", otro: "Cerrada" }[o.cierre_motivo] || "Cerrada") + " · ver observaciones</span>");
@@ -879,11 +904,11 @@ function pintarResumenOrden(o) {
   const tienda = selT.value && selT.selectedOptions[0] ? selT.selectedOptions[0].textContent : "";
   const dir = [v("ch_domicilio_cli"), v("ch_localidad_cli")].filter(Boolean).join(", ");
   const tels = [v("ch_telefono_cli"), v("ch_telefono2_cli")].filter(Boolean);
-  const meta = [];
-  if (dir) meta.push(`📍 <a href="https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(dir)}" target="_blank" rel="noopener">${esc(dir)}</a>`);
-  if (tels.length) meta.push("📞 " + tels.map(t => `<a href="tel:${esc(t.replace(/\s/g, ""))}">${esc(t)}</a>`).join(" · "));
-  meta.push(`🏬 ${tienda ? esc(tienda) : '<span style="color:#9ca3af">Sin tienda</span>'}`);
-  if (v("ch_num_pedido")) meta.push(`<span><b>Ref.</b> ${esc(v("ch_num_pedido"))}</span>`);
+  const meta = [], dato = (k, valor) => meta.push(`<div><div class="k">${k}</div><div class="v">${valor || '<span style="color:#64748b;font-weight:500">Sin poner</span>'}</div></div>`);
+  dato("📍 Dirección", dir && `<a href="https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(dir)}" target="_blank" rel="noopener">${esc(dir)}</a>`);
+  dato("📞 Teléfono", tels.map(t => `<a href="tel:${esc(t.replace(/\s/g, ""))}">${esc(t)}</a>`).join(" · "));
+  dato("🏬 Tienda", esc(tienda));
+  dato("🧾 Ref. del pedido", esc(v("ch_num_pedido")));
   document.getElementById("d_meta").innerHTML = meta.join("");
 
   // los cuatro pasos de la orden: pedido → mercancía → cita → montaje
@@ -893,7 +918,7 @@ function pintarResumenOrden(o) {
   const fPrevMont = v("ch_fecha_prev_montaje"), hora = v("ch_horamont");
   const fMont = v("ch_fecha_montaje");
   const equipo = [...document.querySelectorAll("#ch_montadores input:checked")].map(i => i.parentElement.textContent.trim()).join(" / ");
-  const paso = (t, clase, texto) => `<div class="ph-paso ${clase}"><div class="barra-p"></div><div class="t">${t}</div><div class="v ${texto ? "" : "nada"}">${texto || "—"}</div></div>`;
+  const paso = (t, clase, texto) => `<div class="ph-paso ${clase}"><div class="t">${clase === "hecho" ? "✔ " : clase === "parcial" ? "◐ " : ""}${t}</div><div class="v ${texto ? "" : "nada"}">${texto || "Pendiente"}</div></div>`;
   // cita de Planificar sin confirmar todavía (la orden aún no tiene fecha prevista)
   const cp = citaPendiente;
   const textoCitaPend = cp ? `<span style="color:#b45309">${cp.estado === "avisada" ? "📲 Avisado, sin confirmar" : "Propuesta, sin avisar"}</span><br>` +
@@ -903,7 +928,7 @@ function pintarResumenOrden(o) {
     paso("Pedido", "hecho", esc(fechaCorta(o.fecha_creacion))) +
     paso("Mercancía", recibidoTotal ? "hecho" : recibidoParcial ? "parcial" : "",
       recibidoTotal ? "Recibida" + (fRec ? " · " + esc(fechaCorta(fRec)) : "") : recibidoParcial ? "Parte recibida" : fPrevRec ? "Prevista " + esc(fechaCorta(fPrevRec)) : "") +
-    paso("Cita", fPrevMont || fMont ? "hecho" : cp ? "parcial" : "", fPrevMont ? esc(fechaCorta(fPrevMont)) + (hora ? " · " + esc(hora) : "") + (equipo ? "<br><span style='color:var(--muted)'>" + esc(equipo) + "</span>" : "") : textoCitaPend) +
+    paso("Cita", fPrevMont || fMont ? "hecho" : cp ? "parcial" : "", fPrevMont ? esc(fechaCorta(fPrevMont)) + (hora ? " · " + esc(hora) : "") + (equipo ? "<br><span style='color:#334155;font-size:13px'>👷 " + esc(equipo) + "</span>" : "") : textoCitaPend) +
     paso("Montaje", fMont ? "hecho" : "", fMont ? "Montada · " + esc(fechaCorta(fMont)) : "");
 }
 
@@ -1903,7 +1928,7 @@ async function abrirPanel(orden) {
 
   document.getElementById("d_titulo").textContent = `ORDEN ${o.anyo}/${o.orden}`;
   cambiarTab("tab_cliente");
-  if (tabAlAbrir) { const b = [...document.querySelectorAll(".tab-btn")].find(x => x.dataset.tab === tabAlAbrir); tabAlAbrir = ""; if (b) b.click(); }
+  if (tabAlAbrir) { const b = [...document.querySelectorAll(".tab-btn")].find(x => x.dataset.tab === tabAlAbrir); tabAlAbrir = ""; if (b) { b.click(); seguirPestana = true; setTimeout(() => seguirPestana = false, 4000); } }
 
   // auditoría (quién creó / modificó): no hace falta esperarla para enseñar la ficha
   const auditoriaBox = document.getElementById("d_auditoria");
@@ -1977,6 +2002,7 @@ async function abrirPanel(orden) {
   pintarResumenOrden(o);
   pintarAvisosTienda(o);
   document.getElementById("panel_detalle").style.display = "flex";
+  if (!seguirPestana) document.getElementById("panel_detalle").scrollTop = 0;
   document.getElementById("overlay").style.display = "block";
 
   // el resto se carga a la vez, por detrás
@@ -2140,18 +2166,17 @@ let montadoresAsignadosOriginal = [];
 
 /* Aviso en rojo: una TIENDA ha cambiado datos o añadido mercancía en una orden que ya estaba agendada (SQL 147,
    completar_orden_con_pedido). No se quita al abrir la orden: hay que revisar la cita y pulsar «Marcar visto». */
-const fechaHoraAviso = s => s ? new Date(s).toLocaleString("es-ES", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }) : "";
 const citaAviso = x => x.fecha_prev_montaje ? new Date(x.fecha_prev_montaje).toLocaleDateString("es-ES", { day: "numeric", month: "short" }) + (x.horamont ? " " + x.horamont : "") : "";
-const textoAviso = x => '<div style="white-space:pre-line;margin:2px 0 0 10px">' + escMont(x.detalle) + "</div>" +
-  '<div style="font-size:12px;color:#991b1b;margin-left:10px">' + escMont((x.quien ? x.quien + " · " : "") + fechaHoraAviso(x.creado_at) + (citaAviso(x) ? " · cita que tenía: " + citaAviso(x) : "")) + "</div>";
 // recuadro rojo dentro de la ficha de la orden
 async function pintarCambiosTiendaFicha(anyo, orden){
   const box = document.getElementById("d_cambios_tienda");
   box.style.display = "none";
   const { data, error } = await client.from("avisos_cambios_tienda").select("id, detalle, quien, creado_at, fecha_prev_montaje, horamont").eq("anyo", anyo).eq("orden", orden).eq("visto", false).order("creado_at");
   if (error || !data || !data.length || !pedidoActivo || pedidoActivo.anyo !== anyo || pedidoActivo.orden !== orden) return;
-  box.innerHTML = '<b style="font-size:14px;color:#991b1b">' + (data.every(x => /^Tienda cambiada/.test(x.detalle)) ? "🏬 Se ha cambiado la tienda de esta orden: comprueba que es la correcta (pedido, albaranes y cliente)." : data.every(x => /^Incidencia/.test(x.detalle)) ? "⚠ La tienda ha abierto, aceptado o cambiado esta incidencia." : "⚠ La tienda ha cambiado esta orden cuando ya estaba agendada: revisa la cita.") + '</b>' + data.map(textoAviso).join("") +
-    '<div style="margin-top:6px"><button class="secondary" style="padding:3px 10px;font-size:12px" onclick="marcarCambiosTiendaVistos(' + anyo + "," + orden + ')">✔ Marcar visto</button></div>';
+  // un recuadro por aviso, con su color y su título (leerAviso y recuadroAviso: avisos_oficina.js); el botón, para todos, va en el último
+  const boton = '<button onclick="marcarCambiosTiendaVistos(' + anyo + "," + orden + ')">✔ Marcar visto' + (data.length > 1 ? " (los " + data.length + ")" : "") + "</button>";
+  box.innerHTML = data.map((x, i) => recuadroAviso(leerAviso(x.detalle, "cambio"), { fecha: x.creado_at, quien: x.quien,
+    extra: citaAviso(x) ? "<span>📅 Revisa la cita que tenía: <b>" + escMont(citaAviso(x)) + "</b></span>" : "", botones: i === data.length - 1 ? boton : "" })).join("");
   box.style.display = "block";
 }
 // --- incidencia (SQL 160): «qué ha pasado» (lo ve la tienda), si la tienda la aceptó y el registro de cambios ---
@@ -2166,12 +2191,15 @@ async function pintarIncidenciaFicha(o){
   if (io.error || !pedidoActivo || pedidoActivo.anyo !== o.anyo || pedidoActivo.orden !== o.orden) return;   // sin el SQL 160: no sale
   const i = io.data || {}, fh = d => new Date(d).toLocaleString("es-ES", { day:"2-digit", month:"2-digit", year:"numeric", hour:"2-digit", minute:"2-digit" });
   const ACC = { creada:"Creada", aceptada:"Aceptada", modificada:"Modificada" };
+  const etq = (c, t) => '<span style="background:' + c + ';color:#fff;border-radius:6px;padding:2px 9px;font-size:12px;font-weight:800;text-transform:uppercase;white-space:nowrap">' + t + '</span>';
+  // añadir solo artículos no quita la aceptación (SQL 160): se dice, para que no parezca que está todo conforme
+  const despues = i.aceptada_at && (ca.data || []).some(c => c.accion === "modificada" && c.de_tienda && new Date(c.cuando) > new Date(i.aceptada_at));
   // plegado en una línea (Arturo, 07-12-2026: ocupaba demasiado); se despliega para ver o cambiar el texto y el registro
   const n = o.anyo + "/" + o.orden, resumen = String(i.que_paso || "").replace(/\s+/g, " ").trim();
   box.innerHTML = '<details' + (incidFichaAbierta.has(n) ? " open" : "") + ' ontoggle="this.open ? incidFichaAbierta.add(\'' + n + '\') : incidFichaAbierta.delete(\'' + n + '\')">' +
-    '<summary style="cursor:pointer;display:flex;gap:8px;align-items:baseline;flex-wrap:wrap;list-style:none"><b style="white-space:nowrap">⚠ Incidencia de la ' + o.anyo_ant + '/' + o.orden_ant + '</b>' +
-    '<span style="flex:1;min-width:120px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:#9a3412">' + escMont(resumen || "Sin texto") + '</span>' +
-    (i.aceptada_at ? '<span style="color:#15803d;font-weight:600;white-space:nowrap">✔ Aceptada por la tienda</span>' : '<span style="white-space:nowrap">⏳ La tienda no la ha aceptado</span>') +
+    '<summary style="cursor:pointer;display:flex;gap:8px;align-items:baseline;flex-wrap:wrap;list-style:none"><b style="white-space:nowrap;text-transform:uppercase;letter-spacing:.03em;color:#c2410c">⚠ Incidencia del pedido ' + o.anyo_ant + '/' + o.orden_ant + '</b>' +
+    '<span style="flex:1;min-width:120px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:600">' + escMont(resumen || "Sin texto") + '</span>' +
+    (despues ? etq('#c2410c', '✎ Cambiada por la tienda') : i.aceptada_at ? etq('#15803d', '✔ Aceptada por la tienda') : etq('#475569', '⏳ Sin aceptar por la tienda')) +
     '<span style="white-space:nowrap;color:#c2410c;font-size:12px">▸ ver y cambiar</span></summary>' +
     (i.abierta_por_tienda ? '<div style="font-size:12px;margin-top:4px">Abierta por la tienda (' + escMont(i.creado_quien || "") + ')</div>' : "") +
     (i.reponer === true ? '<div style="font-size:12px">Hay que reponer algo</div>' : i.reponer === false ? '<div style="font-size:12px">Hay que ir a arreglarlo</div>' : "") +
@@ -3669,9 +3697,7 @@ async function avisarTiendaCompleta() {
 async function cargarChat(anyo, orden, soy) {
   const { data } = await client.from("mensajes_orden").select("id, autor_tipo, autor_nombre, texto, creado_en").eq("anyo", anyo).eq("orden", orden).order("creado_en");
   const cont = document.getElementById("chat_lista");
-  cont.innerHTML = (data || []).map(m => '<div class="msg ' + (m.autor_tipo === soy ? "mio" : "otro") + '"><div class="quien">' +
-    escMont(m.autor_tipo === "almma" ? "ALMMA" + (m.autor_nombre ? " · " + m.autor_nombre : "") : (m.autor_nombre || "Tienda")) + " · " + new Date(m.creado_en).toLocaleString("es-ES") +
-    '</div>' + escMont(m.texto) + '</div>').join("") || '<div class="muted">Aún no hay mensajes. Escribe el primero.</div>';
+  cont.innerHTML = chatClaro(data, soy) || '<div class="muted">Aún no hay mensajes. Escribe el primero.</div>';
   cont.scrollTop = cont.scrollHeight;
   await client.rpc("marcar_chat_leido", { p_anyo: anyo, p_orden: orden });
   refrescarAvisos();   // el mensaje ya está leído: fuera de la bandeja

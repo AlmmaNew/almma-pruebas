@@ -18,24 +18,22 @@ button{background:#dbeafe;color:#1e3a8a;border:1px solid #93c5fd;font-weight:600
 .wrap{max-width:1000px;margin:0 auto;padding:20px 16px;}
 .card{background:var(--card);border:1px solid #bfdbfe;border-radius:8px;padding:16px;margin-bottom:16px;}
 .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px;}
-.k{font-size:11px;color:var(--muted);font-weight:600;text-transform:uppercase;} .v{font-size:14px;margin-top:2px;}
-table{width:100%;border-collapse:collapse;font-size:13px;} th{background:#dbeafe;color:#1e3a8a;text-align:left;padding:8px;} td{padding:8px;border-top:1px solid #dbeafe;}
-.muted{color:var(--muted);font-size:13px;}
-.est{display:inline-block;padding:3px 10px;border-radius:12px;background:#dbeafe;color:#1e3a8a;font-weight:600;font-size:12px;}
+.k{font-size:11.5px;color:#475569;font-weight:700;text-transform:uppercase;letter-spacing:.05em;} .v{font-size:16px;font-weight:700;color:#0f172a;margin-top:2px;overflow-wrap:anywhere;}
+.card>b:first-child{display:block;font-size:15px;font-weight:800;text-transform:uppercase;letter-spacing:.03em;color:#1e3a8a;border-bottom:2px solid #dbeafe;padding-bottom:6px;margin-bottom:8px;} .card.incid>b:first-child{color:#c2410c;border-color:#fdba74;}
+.grid>div{border-left:3px solid #bfdbfe;padding-left:10px;}
+table{width:100%;border-collapse:collapse;font-size:14.5px;} th{background:#dbeafe;color:#1e3a8a;text-align:left;padding:8px;} td{padding:8px;border-top:1px solid #dbeafe;}
+.muted{color:#475569;font-size:14px;font-weight:400;}
+.est{display:inline-block;padding:5px 14px;border-radius:14px;background:#dbeafe;color:#1e3a8a;font-weight:800;font-size:13px;text-transform:uppercase;letter-spacing:.03em;}
 .est-en_proceso{background:#f1f5f9;color:#475569;} .est-recepcionado_parcial{background:#fef9c3;color:#a16207;} .est-recepcionado_total{background:#ffedd5;color:#c2410c;} .est-agendado{background:#dbeafe;color:#1d4ed8;}
 .est-completado{background:#bbf7d0;color:#166534;} .est-incidencia{background:#fee2e2;color:#b91c1c;} .est-conincid,.est-terminado_incidencia{background:#bbf7d0;color:#b91c1c;}
 
-.chat{max-height:340px;overflow-y:auto;display:flex;flex-direction:column;gap:8px;padding:4px 2px;margin-bottom:10px}
-.msg{max-width:78%;padding:8px 12px;border-radius:10px;font-size:13px;line-height:1.4;white-space:pre-wrap;word-break:break-word}
-.msg .quien{font-size:11px;font-weight:600;opacity:.75;margin-bottom:2px}
-.msg.mio{align-self:flex-end;background:#dbeafe;color:#1e3a8a}
-.msg.otro{align-self:flex-start;background:#f1f5f9;color:#1f2430;border:1px solid #e2e4eb}
+.chat{max-height:480px;overflow-y:auto;display:flex;flex-direction:column;gap:8px;padding:4px 2px;margin-bottom:10px}
 .chat-form{display:flex;gap:8px}.chat-form textarea{flex:1;padding:8px;border:1px solid #93c5fd;border-radius:6px;font:inherit;font-size:13px;resize:vertical;min-height:40px}
 .incid{border:2px solid #f97316;background:#fff7ed}
 .incid textarea,.incid input[type=text],.incid input[type=number]{width:100%;padding:8px;border:1px solid #fdba74;border-radius:6px;font:inherit;font-size:14px}
-.incid .q{background:#fff;border:1px solid #fed7aa;border-radius:8px;padding:10px 12px;white-space:pre-wrap;margin:6px 0}
+.incid .q{background:#fff;border:1px solid #fed7aa;border-left:5px solid #f97316;border-radius:8px;padding:10px 14px;white-space:pre-wrap;margin:6px 0;font-size:15.5px;color:#0f172a}
 .incid .ok{background:#16a34a;color:#fff;border-color:#15803d}.incid .nar{background:#ea580c;color:#fff;border-color:#c2410c}
-.incid .log{font-size:12px;color:var(--muted);border-top:1px dashed #fdba74;margin-top:10px;padding-top:6px}
+.incid .log{font-size:13.5px;color:#334155;border-top:1px dashed #fdba74;margin-top:10px;padding-top:6px}
 .incid label.op{display:flex;gap:8px;align-items:flex-start;margin:4px 0;font-size:14px}.incid label.op input{width:auto;margin-top:3px}
 .e48{border:2px solid #3b82f6;background:#f8fbff}
 .e48 label.op{display:flex;gap:8px;align-items:flex-start;font-size:14px}.e48 label.op input{width:auto;margin-top:3px}
@@ -46,7 +44,7 @@ table{width:100%;border-collapse:collapse;font-size:13px;} th{background:#dbeafe
 <link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="apple-touch-icon.png"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="ALMMA"><script src="pwa.js" defer></script>
 <script src="volver.js" defer></script>
 <script src="fondo_tienda.js?v=6" defer></script>
-<script src="avisos_oficina.js?v=3" defer></script>
+<script src="avisos_oficina.js?v=4" defer></script>
 <link rel="stylesheet" href="estilo_oficina.css">
 <link rel="stylesheet" href="estilo_tienda.css?v=1">
 </head>
@@ -74,9 +72,7 @@ function facturaTienda(o, filas) {
 async function cargarChat(anyo, orden, soy) {
   const { data } = await client.from("mensajes_orden").select("id, autor_tipo, autor_nombre, texto, creado_en").eq("anyo", anyo).eq("orden", orden).order("creado_en");
   const cont = document.getElementById("chat_lista");
-  cont.innerHTML = (data || []).map(m => '<div class="msg ' + (m.autor_tipo === soy ? "mio" : "otro") + '"><div class="quien">' +
-    esc(m.autor_tipo === "almma" ? "ALMMA" + (m.autor_nombre ? " · " + m.autor_nombre : "") : (m.autor_nombre || "Tienda")) + " · " + new Date(m.creado_en).toLocaleString("es-ES") +
-    '</div>' + esc(m.texto) + '</div>').join("") || '<div class="muted">Aún no hay mensajes. Escribe el primero.</div>';
+  cont.innerHTML = chatClaro(data, soy) || '<div class="muted">Aún no hay mensajes. Escribe el primero.</div>';
   cont.scrollTop = cont.scrollHeight;
   await client.rpc("marcar_chat_leido", { p_anyo: anyo, p_orden: orden });
   refrescarAvisos();   // ya está leído: fuera de la bandeja de avisos
