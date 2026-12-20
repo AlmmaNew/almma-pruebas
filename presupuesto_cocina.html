@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>ALMMA - Presupuesto de cocina</title>
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.1/dist/umd/supabase.js" integrity="sha384-FwcSWLQVADltHPNUvAcFYVAWQOxfo21+ooyn1d4/w2k41CctUzs4Fn9o3nO11RE7" crossorigin="anonymous"></script>
 <script src="sesion.js"></script>
 <style>
 :root{--primary:#2563eb;--bg:#f5f6fa;--card:#fff;--border:#e2e4eb;--text:#1f2430;--muted:#6b7280;}
@@ -36,6 +36,8 @@ tr.tot td{font-weight:700;font-size:15px;background:#e0f2fe;border-top:2px solid
 .aviso{background:#fff7ed;border:1px solid #fdba74;color:#9a3412;padding:8px 12px;border-radius:8px;font-size:13px;margin:8px 0;}
 .libre{display:grid;grid-template-columns:1fr 70px 100px 30px;gap:6px;margin:4px 0;}
 @media print{#toolbar,.paso.entrada,.no-imp,.volver-almma{display:none!important;} .grid{grid-template-columns:1fr;} main{padding:0;}}
+/* móvil (20-12-2026): que nada se salga por la derecha */
+@media (max-width:700px){.grid{grid-template-columns:minmax(0,1fr);} .fila>div{max-width:100%;} .it{grid-template-columns:minmax(0,1fr) 110px 70px;}}
 </style>
 <link rel="stylesheet" href="estilo_oficina.css">
 <script src="volver.js" defer></script>

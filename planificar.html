@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>ALMMA - Planificar montajes</title>
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.1/dist/umd/supabase.js" integrity="sha384-FwcSWLQVADltHPNUvAcFYVAWQOxfo21+ooyn1d4/w2k41CctUzs4Fn9o3nO11RE7" crossorigin="anonymous"></script>
 <script src="sesion.js"></script>
 <script src="calendario.js"></script>
 <script src="tiendas_activas.js"></script>
@@ -331,6 +331,9 @@ table.tt{margin:10px 0;border:1px solid #dbeafe;} table.tt th{background:#dbeafe
 .eqed .monts{display:flex;flex-wrap:wrap;gap:4px 12px;margin-top:6px;font-size:13px;}
 #toast{position:fixed;bottom:20px;left:50%;transform:translateX(-50%);background:#1e3a8a;color:#fff;padding:10px 18px;border-radius:8px;font-size:13px;display:none;z-index:50;max-width:90vw;box-shadow:0 10px 30px -10px rgba(0,0,0,.5);}
 svg text{font-family:inherit;}
+/* móvil (20-12-2026): que nada se salga por la derecha */
+@media (max-width:760px){.cuerpo{grid-template-columns:minmax(0,1fr);} .barra label{max-width:100%;} .barra select{max-width:100%;min-width:0;} #buscar{min-width:0 !important;width:100%;}
+  #lista tbody.ord,#lista tbody.ord tr,#lista tbody.ord td{display:block;width:auto !important;} #lista table{display:block;} #lista tbody.ord td{border-bottom:none;padding:4px 10px;} #lista tbody.ord{border-bottom:1px solid #e2e8f0;padding:6px 0;} #lista .acc-fila{display:inline-block;margin-right:6px;} .agendar{min-width:0;} .agendar .manual{display:flex;flex-wrap:wrap;gap:6px;} #lista .op{max-width:100%;white-space:normal;flex-wrap:wrap;} #derecha{max-width:100%;overflow-x:auto;}}
 </style>
 <link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="apple-touch-icon.png"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="ALMMA"><script src="pwa.js" defer></script>
 <link rel="stylesheet" href="estilo_oficina.css">

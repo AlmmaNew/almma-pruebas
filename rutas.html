@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>ALMMA - Listado de Rutas</title>
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.1/dist/umd/supabase.js" integrity="sha384-FwcSWLQVADltHPNUvAcFYVAWQOxfo21+ooyn1d4/w2k41CctUzs4Fn9o3nO11RE7" crossorigin="anonymous"></script>
 <script src="sesion.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/pdf-lib@1.17.1/dist/pdf-lib.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
@@ -57,6 +57,8 @@ tr.tot td{background:#dbeafe;font-weight:700;border-top:2px solid #2563eb;}
   tr.eq,tr.dia,tr.sub,tr.tot{break-inside:avoid;} tr{break-inside:avoid;}
   @page{size:A4 landscape;margin:10mm;}
 }
+/* móvil (20-12-2026): que nada se salga por la derecha */
+@media (max-width:700px){body table:not(#almcal *){display:block;max-width:100%;overflow-x:auto;}}
 </style>
 <link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="apple-touch-icon.png"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="ALMMA"><script src="pwa.js" defer></script>
 <link rel="stylesheet" href="estilo_oficina.css">

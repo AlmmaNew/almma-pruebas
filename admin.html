@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>ALMMA - Administración</title>
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.1/dist/umd/supabase.js" integrity="sha384-FwcSWLQVADltHPNUvAcFYVAWQOxfo21+ooyn1d4/w2k41CctUzs4Fn9o3nO11RE7" crossorigin="anonymous"></script>
 <script src="sesion.js"></script>
 <script src="calendario.js"></script>
 <script src="festivos.js"></script>
@@ -44,6 +44,8 @@ tr.eq td{background:#eff6ff;border-top:2px solid #93c5fd;}
 #detalle{display:none;position:fixed;top:0;right:0;bottom:0;width:min(780px,100vw);background:var(--card);border-left:1px solid var(--border);box-shadow:-10px 0 30px -20px rgba(0,0,0,.3);z-index:31;padding:20px;overflow-y:auto;}
 .tarjeta{transition:box-shadow .1s;} .tarjeta:hover{box-shadow:0 4px 12px -6px rgba(30,64,175,.6);}
 .caja{background:var(--card);border:1px dashed #93c5fd;border-radius:8px;padding:16px;max-width:760px;line-height:1.5;}
+/* móvil (20-12-2026): que nada se salga por la derecha */
+@media (max-width:700px){body table:not(#almcal *){display:block;max-width:100%;overflow-x:auto;}}
 </style>
 <link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="apple-touch-icon.png"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="ALMMA"><script src="pwa.js" defer></script>
 <link rel="stylesheet" href="estilo_oficina.css">
@@ -133,8 +135,8 @@ tr.eq td{background:#eff6ff;border-top:2px solid #93c5fd;}
   <h3>Accesos</h3>
   <div id="c_accesos"><span class="muted">Cargando...</span></div>
   <h3>Copias de seguridad</h3>
-  <div class="caja"><b>Sin copia automática todavía.</b> La base de datos de ALMMA no se copia sola: hay que montar la copia diaria
-  (necesita un repositorio privado). Mientras tanto, la copia del servidor antiguo en tu Mac es la única de los datos históricos.</div>
+  <div class="caja"><b>Hay dos copias automáticas.</b> El proveedor de la base de datos guarda una copia diaria de los últimos 7 días (solo los datos).
+  Además, el ordenador de la oficina copia cada día a las 14:00 los datos <b>y las fotos, vídeos, firmas y albaranes</b>, si está encendido.</div>
 </div>
 
 <div class="panel" id="p_tarifas">

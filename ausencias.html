@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>ALMMA - Ausencias y vacaciones</title>
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.1/dist/umd/supabase.js" integrity="sha384-FwcSWLQVADltHPNUvAcFYVAWQOxfo21+ooyn1d4/w2k41CctUzs4Fn9o3nO11RE7" crossorigin="anonymous"></script>
 <script src="sesion.js"></script>
 <script src="calendario.js"></script>
 <script src="festivos.js"></script>
@@ -58,6 +58,8 @@ table.lista td.acc{white-space:nowrap;text-align:right;} table.lista td.acc butt
 .etq{display:inline-block;border-radius:999px;padding:2px 9px;font-size:12px;font-weight:700;color:#fff;}
 .vacio{color:var(--muted);font-size:14px;padding:10px 0;}
 @media print{#toolbar,.form,.acc,#avisos,.nav button{display:none!important}}
+/* móvil (20-12-2026): que nada se salga por la derecha */
+@media (max-width:700px){body table:not(#almcal *){display:block;max-width:100%;overflow-x:auto;}}
 </style>
 <link rel="stylesheet" href="estilo_oficina.css">
 <script src="volver.js" defer></script>

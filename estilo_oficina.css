@@ -104,3 +104,18 @@ body h1,body h2,body h3{letter-spacing:-.2px;}
 
 /* ---------- tablas propias (no Tabulator) ---------- */
 body .lineas-table{border-radius:10px;}
+
+/* ---------- MÓVIL (20-12-2026): nada se sale por la derecha y las casillas no hacen zoom en el iPhone ---------- */
+@media (max-width:700px){
+  body #menubar{flex-wrap:wrap;padding:0 10px;}
+  body #menubar .brand{padding-right:12px;}
+  body #menubar .menu-item{position:static;}
+  body #menubar .menu-item > span{padding:6px 9px;margin:6px 1px;}
+  body #menubar .menu-drop{left:8px;right:8px;min-width:0;max-height:70vh;overflow-y:auto;}
+  body #menubar .it{padding:6px 10px;}
+  body #toolbar{padding:8px 10px;}
+  body .barra{margin:12px 10px 10px;padding:12px;}
+  body .pestanas,body .cat-tabs,body .tabs:not(#panel_detalle .tabs){padding:8px 10px !important;}
+  /* iPhone: con letra de menos de 16 px, al tocar una casilla la pantalla se amplía sola */
+  body input:not([type=checkbox]):not([type=radio]):not([type=file]):not([type=button]):not([type=color]),body select,body textarea{font-size:16px !important;max-width:100%;}
+}
