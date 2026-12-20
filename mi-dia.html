@@ -318,7 +318,10 @@ function mensaje(t){ const m = document.getElementById("mensaje"); m.innerHTML =
 async function iniciar(){
   try { if (navigator.storage && navigator.storage.persist) navigator.storage.persist(); } catch(_){}
   if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
-  const { data, error } = await client.auth.getSession();
+  try { localStorage.setItem("almma_usa_midia", "1"); } catch(_){}   // sin cobertura, el icono de ALMMA lleva aquí (sw.js)
+  // sin cobertura no se pregunta nada (la librería lo reintenta medio minuto y la pantalla se quedaba en blanco); con poca, 4 segundos como mucho
+  const red = navigator.onLine, comoMucho = p => Promise.race([p, new Promise(r => setTimeout(() => r({ data: null, error: { message: "timeout" } }), 4000))]);
+  const { data, error } = red ? await comoMucho(client.auth.getSession()) : { data: null, error: null };
   if (data && data.session) { uid = data.session.user.id; await kvSet("uid", uid); }
   else {
     uid = await kvGet("uid");
@@ -327,7 +330,7 @@ async function iniciar(){
     if (error && navigator.onLine && !/fetch|network|timeout/i.test(String(error.message))) { location.href = "login.html"; return; }
   }
   if (!uid) { mensaje("📵 Sin cobertura y sin haber entrado nunca en este móvil.<br>Conéctate una vez para entrar."); return; }
-  try { const { data: st } = await client.from("staff").select("solo_montajes, solo_deca").eq("user_id", uid).maybeSingle();
+  if (red) try { const { data: st } = await comoMucho(client.from("staff").select("solo_montajes, solo_deca").eq("user_id", uid).maybeSingle());
     if (st && !st.solo_montajes && !st.solo_deca) { esAdmin = true; document.getElementById("btn_oficina").style.display = ""; document.getElementById("filtro").style.display = "flex"; document.getElementById("filtro_fecha").style.display = "flex"; document.getElementById("d3").style.display = ""; await kvSet("esAdmin", true); } } catch(_){}
   if (!esAdmin && await kvGet("esAdmin")) { esAdmin = true; document.getElementById("btn_oficina").style.display = ""; document.getElementById("filtro").style.display = "flex"; document.getElementById("filtro_fecha").style.display = "flex"; document.getElementById("d3").style.display = ""; }
   verTodos = esAdmin && !!(await kvGet("verTodos"));
