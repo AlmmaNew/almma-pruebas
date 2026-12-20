@@ -85,4 +85,8 @@ body.pt h3{color:var(--of-texto) !important;}
   body.pt .barra{padding:12px;}
   body.pt #o_tabla,body.pt #f_tabla,body.pt #m_tabla,body.pt #r_tabla,body.pt #e_tabla,body.pt #tabla{overflow-x:auto;}
 }
+/* ficha del pedido: lo que se puede pedir, en botones discretos */
+body.pt .opciones{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:0 0 16px;}
+body.pt .opciones[hidden],body.pt .opciones>span:empty{display:none;}
+@media print{body.pt .opciones{display:none;}}
 @media print{body.pt #toolbar,body.pt #topbar{display:none;}}

@@ -305,7 +305,9 @@
 
   const cuantas = n => n ? n + (tienda ? (n === 1 ? " pedido" : " pedidos") : (n === 1 ? " orden" : " órdenes")) + " por mirar" : "Nada pendiente";
   const globoTipo = t => t.ico + " " + t.t + "\n" + t.d + (cargado ? "\n" + (fallos[t.id] ? "⚠ No se ha podido cargar todo" : cuantas(pendientes(t.id).length)) : "");
-  const botones = () => TIPOS.map(t => { const n = cargado ? numero(t.id) : "…"; return '<button type="button" class="av-b' + (n && n !== "…" ? " hay" : "") + (abierto === t.id ? " sel" : "") + '" style="--c:' + t.c + '" data-tipo="' + t.id + '" data-globo="' + esc(globoTipo(t)) + '">' + t.ico + " " + t.t + " <b>" + n + "</b></button>"; }).join("");
+  // en la tienda solo salen los tipos que tienen algo: una fila de «Incidencias» y «Urgentes» a cero alarma sin motivo (Arturo, 20-12-2026)
+  const aLaVista = () => tienda ? TIPOS.filter(t => cargado && (pendientes(t.id).length || fallos[t.id] || abierto === t.id)) : TIPOS;
+  const botones = () => aLaVista().map(t => { const n = cargado ? numero(t.id) : "…"; return '<button type="button" class="av-b' + (n && n !== "…" ? " hay" : "") + (abierto === t.id ? " sel" : "") + '" style="--c:' + t.c + '" data-tipo="' + t.id + '" data-globo="' + esc(globoTipo(t)) + '">' + t.ico + " " + t.t + " <b>" + n + "</b></button>"; }).join("");
 
   function pintar() {
     if (deQuien && deQuien.closest(".av-b,#av_campana")) quitarGlobo();
@@ -377,7 +379,7 @@
     else {
       const b = document.createElement("button"); b.type = "button"; b.id = "av_campana"; b.className = "secondary"; b.innerHTML = "🔔 Avisos<b></b>";
       // abre el primer tipo que tenga algo
-      b.onclick = () => abrir((TIPOS.find(t => pendientes(t.id).length) || TIPOS[0]).id);
+      b.onclick = () => abrir((TIPOS.find(t => pendientes(t.id).length) || TIPOS[tienda ? 1 : 0]).id);
       const vol = document.getElementById("btn_volver_comun"), barra = ["#toolbar", "#topbar", "header", "#menubar", ".top", "#barra"].map(s => document.querySelector(s)).find(Boolean);
       const antes = barra && barra.querySelector("button, a");
       if (vol) vol.after(b); else if (antes) /Volver/.test(antes.textContent) ? antes.after(b) : antes.before(b); else { b.classList.add("suelta"); document.body.appendChild(b); }

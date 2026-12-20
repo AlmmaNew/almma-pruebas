@@ -49,9 +49,9 @@ table{width:100%;border-collapse:collapse;font-size:14.5px;} th{background:#dbea
 <link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="apple-touch-icon.png"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="ALMMA"><script src="pwa.js" defer></script>
 <script src="volver.js" defer></script>
 <script src="fondo_tienda.js?v=6" defer></script>
-<script src="avisos_oficina.js?v=6" defer></script>
+<script src="avisos_oficina.js?v=7" defer></script>
 <link rel="stylesheet" href="estilo_oficina.css">
-<link rel="stylesheet" href="estilo_tienda.css?v=1">
+<link rel="stylesheet" href="estilo_tienda.css?v=2">
 </head>
 <body class="pt claros">
 <div id="toolbar"><button onclick="volver()">&larr; Volver</button><button onclick="location.href='inicio.html'">🏠 Inicio</button><b id="titulo" style="color:#1e3a8a">Orden</b><span style="flex:1"></span><span class="muted">Consulta (puedes adjuntar documentos)</span></div>
@@ -155,6 +155,7 @@ function formAnadir(o) {
       k("Creada", f(o.fecha_creacion))+k("Recepción prevista", f(o.fecha_prev_recepcion))+k("Recibida en almacén", f(o.fecha_recepcion))+
       k("Montaje previsto", f(o.fecha_prev_montaje) + (o.horamont ? " · " + esc(o.horamont) : ""))+k("Montaje realizado", f(o.fecha_montaje))+facturaTienda(o, lf.data)+
     '</div></div>'+
+    '<div class="opciones" id="opciones" hidden><span class="muted">¿Necesitas algo más con este pedido?</span><span id="op_incid"></span><span id="op_urg"></span><span id="op_res"></span></div>'+
     '<div id="incid_cont"></div>'+
     '<div id="e2448_cont"></div>'+
     '<div id="reserva_cont"></div>'+
@@ -248,7 +249,7 @@ async function cargarE2448Tienda(o) {
   const cerrada = !!o.cierre_motivo, montada = ["completado", "terminado_incidencia"].includes(o.estado) || !!o.fecha_montaje;
   const [{ data, error }, cond] = await Promise.all([client.rpc("entrega_24_48_tienda", { p_anyo: o.anyo, p_orden: o.orden }),
     client.rpc("condicion_24_48", { p_anyo: o.anyo, p_orden: o.orden })]);
-  if (error) { box.innerHTML = ""; return; }   // sin el SQL 163 no sale nada
+  if (error) { box.innerHTML = ""; opcion("urg", ""); return; }   // sin el SQL 163 no sale nada
   E48 = { o, e: data, montada, cerrada, cond: cond && !cond.error ? cond.data : null };
   pintarE2448Tienda();
 }
@@ -260,12 +261,13 @@ function pintarE2448Tienda(formulario) {
        : pct48(e) + ' % de los servicios, mínimo ' + eur48(e.minimo ?? cond48(plz).minimo) + ' (IVA no incluido)')
     : e.importe != null ? '<b>' + eur48(e.importe) + '</b> (IVA no incluido)' : "";
   const vivo = e && ["solicitada", "propuesta", "aceptada", "confirmada"].includes(e.estado);
+  opcion("urg", "");
   if (!vivo && (montada || cerrada)) { box.innerHTML = ""; return; }   // ya entregada o anulada: no se puede pedir
   // SQL 190 (16-12-2026, Arturo): las cocinas no tienen entrega urgente
-  const cocina = E48.cond && E48.cond.cocina;
-  if (!vivo && cocina) {
-    box.innerHTML = cocina === "tienda" ? "" : '<div class="card e48"><b>🚚 Entrega urgente en 24 o 48 horas</b><div class="muted" style="margin-top:6px">No disponible para este pedido: lleva artículos de cocina.</div></div>';
-    return;
+  if (!vivo && E48.cond && E48.cond.cocina) { box.innerHTML = ""; return; }
+  if (!vivo && !formulario) {   // sin pedir: solo el botón, y el recuadro si la última acabó en algo que la tienda tiene que saber
+    opcion("urg", '<button onclick="pintarE2448Tienda(true)">🚚 Pedir entrega urgente</button>');
+    if (!(e && (e.estado === "denegada" || (e.estado === "cancelada" && e.no_realizada_at)))) { box.innerHTML = ""; return; }
   }
   let h = '<div class="card e48"><b>🚚 Entrega urgente en 24 o 48 horas</b>';
   if (!vivo) {
@@ -277,22 +279,15 @@ function pintarE2448Tienda(formulario) {
     else if (e && e.estado === "cancelada") h += '<div class="muted" style="margin-top:6px">La última entrega urgente se anuló (' + fh(e.cerrada_at) + ').</div>';
     // Sin importe de venta (SQL 179, Arturo 09-12-2026): la tienda puede escribir el importe al pedirla; se avisa a la oficina
     const sinImporte = sinImporte48(), sinPvp = sinImporte && mPct48() == null;
-    if (sinPvp) {
-      h += '<div class="muted" style="margin:6px 0 10px">Esta orden aún no tiene el importe de venta. Si necesitas la entrega urgente, pide a la oficina que ponga el importe de esta orden (por el chat o por teléfono).</div>';
-    } else if (sinImporte && !formulario) {
-      h += '<div class="muted" style="margin:6px 0 10px">Esta orden aún no tiene el importe de venta. Si necesitas la entrega urgente, puedes <b>escribir tú el precio del pedido</b> (lo que paga el cliente por los muebles) al pedirla: con él se calcula el montaje según tu tarifa y se lo comunicaremos a la oficina para que lo revise.</div>' +
-        '<button class="az" onclick="pintarE2448Tienda(true)">🚚 Solicitar entrega urgente</button>';
-    } else if (!formulario) {
-      h += '<div class="muted" style="margin:6px 0 10px">Lo que costaría esta orden:' +
-        '<br>· <b>Entrega en 24 horas</b>: ' + COSTE48(24) +
-        '<br>· <b>Entrega en 48 horas</b>: ' + COSTE48(48) +
-        '<br>' + NOTA48.charAt(0).toUpperCase() + NOTA48.slice(1) + '. Solo se cobra si ALMMA te la confirma.</div>' +
-        '<button class="az" onclick="pintarE2448Tienda(true)">🚚 Solicitar entrega urgente</button>';
+    if (!formulario) {   // solo el resultado de la última
+    } else if (sinPvp) {
+      h += '<div class="muted" style="margin:6px 0 10px">Esta orden aún no tiene el importe de venta. Si necesitas la entrega urgente, pide a la oficina que ponga el importe de esta orden (por el chat o por teléfono).</div><button onclick="pintarE2448Tienda()">Cerrar</button>';
     } else {
+      h += '<div class="muted" style="margin:6px 0 0">Es un servicio opcional: solo se cobra si lo pides y ALMMA te lo confirma. Si no, el pedido se monta en el plazo normal con el precio de siempre.</div>';
       if (sinImporte) h += '<div style="font-weight:600;margin:10px 0 4px">Precio del pedido (lo que paga el cliente por los muebles)</div>' +
         '<input id="e48_imp" type="text" inputmode="decimal" placeholder="Por ejemplo: 1.000,00" oninput="okTxt48()" style="width:160px;padding:8px;border:1px solid #93c5fd;border-radius:6px;font:inherit;font-size:15px"> €' +
         '<div class="muted" style="font-size:13px;margin-top:4px">La orden no tenía importe: se añade la línea de montaje de tu tarifa con ese precio y se avisa a la oficina para que lo revise.</div>';
-      h += '<div style="font-weight:600;margin:10px 0 4px">¿En cuánto tiempo?</div>' +
+      h += '<div style="font-weight:600;margin:10px 0 4px">¿En cuánto tiempo? <span class="muted" style="font-weight:400">(lo que costaría esta orden)</span></div>' +
         '<label class="op"><input type="radio" name="e48_plazo" value="24" onchange="okTxt48()"> <span><b>En 24 horas</b> · <span id="e48_c24">' + COSTEF48(24) + '</span></span></label>' +
         '<label class="op" style="margin-top:6px"><input type="radio" name="e48_plazo" value="48" checked onchange="okTxt48()"> <span><b>En 48 horas</b> · <span id="e48_c48">' + COSTEF48(48) + '</span></span></label>' +
         '<div style="margin-top:8px"><label class="op"><input type="checkbox" id="e48_ok"> <span id="e48_ok_txt"></span></label>' +
@@ -309,7 +304,7 @@ function pintarE2448Tienda(formulario) {
     h += '<div class="e48-si">✔ Has aceptado la entrega en ' + plz + ' horas: ' + precio + (e.aceptada_quien ? ' · ' + esc(e.aceptada_quien) + ', ' + fh(e.aceptada_at) : "") + '. ALMMA te la confirmará en breve.</div>';
   } else if (e.estado === "confirmada") {
     h += e.montada ? '<div class="e48-si">✔ Entrega urgente hecha.</div>'
-      : '<div class="e48-si">🚚 <b>Confirmada.</b> La entregaremos ' + (plz === 24 ? 'antes del <b>' + fh(e.limite_hasta) + '</b>' : 'entre el <b>' + fh(e.limite_desde) + '</b> y el <b>' + fh(e.limite_hasta) + '</b>') + '. Coste: ' + precio + '.</div>';
+      : '<div class="e48-si">🚚 <b>Confirmada.</b> La entregaremos ' + (plz === 24 ? 'antes del <b>' + fh(e.limite_hasta) + '</b>' : 'entre el <b>' + fh(e.limite_desde) + '</b> y el <b>' + fh(e.limite_hasta) + '</b>') + '. Coste con la entrega urgente que se pidió: ' + precio + '.</div>';
   }
   box.innerHTML = h + '</div>';
   if (formulario) okTxt48();
@@ -356,14 +351,19 @@ const diaRT = r => fechaRT(r.fecha) + " " + (FRANJA_RT[r.franja] || "(mañana o 
 async function cargarReservaTienda(o) {
   const box = document.getElementById("reserva_cont");
   const { data, error } = await client.rpc("reserva_fecha_tienda", { p_anyo: o.anyo, p_orden: o.orden });
-  if (error || !data) { box.innerHTML = ""; return; }   // sin el SQL 173 no sale nada
+  if (error || !data) { box.innerHTML = ""; opcion("res", ""); return; }   // sin el SQL 173 no sale nada
   RES = { o, ...data };
   pintarReservaTienda();
 }
 function pintarReservaTienda(formulario) {
   const box = document.getElementById("reserva_cont"), r = RES.reserva;
   const vivo = r && ["solicitada", "reservada"].includes(r.estado);
+  opcion("res", "");
   if (!vivo && !RES.se_puede_pedir) { box.innerHTML = ""; return; }
+  if (!vivo && !formulario) {
+    opcion("res", '<button onclick="pintarReservaTienda(true)">📅 Reservar una fecha de montaje</button>');
+    if (!(r && ["denegada", "no_llego"].includes(r.estado))) { box.innerHTML = ""; return; }
+  }
   // Arturo (08-12-2026): texto corto. Las reglas no cambian (anular el mismo día en que se reservó sigue sin coste, aunque no se diga aquí).
   const pRes = Number(RES.precio_reserva || 0), pAnu = Number(RES.precio_anulacion || 0);
   const cond = '<b>Reserva: ' + eur48(pRes) + '</b> (IVA no incluido).' +
@@ -373,10 +373,7 @@ function pintarReservaTienda(formulario) {
   if (!vivo) {
     if (r && r.estado === "denegada") h += '<div class="e48-no">✖ La última vez no pudimos reservar el ' + diaRT(r) + (r.respuesta_oficina ? ': ' + esc(r.respuesta_oficina) : "") + '.</div>';
     if (r && ["anulada", "no_llego"].includes(r.estado)) h += '<div class="muted" style="margin-top:6px">La reserva del ' + diaRT(r) + (r.estado === "no_llego" ? ' se cerró porque la mercancía no llegó a tiempo' : ' se anuló') + ' (' + fh(r.cerrada_at) + ')' + (Number(r.cargo) ? ' · cobrado ' + eur48(r.cargo) : ' · sin coste') + '.</div>';
-    if (!formulario) {
-      h += '<div class="muted" style="margin:6px 0 10px">' + cond + '</div>' +
-        '<button class="az" style="background:#0891b2;border-color:#0e7490;color:#fff" onclick="pintarReservaTienda(true)">📅 Pedir una fecha</button>';
-    } else {
+    if (formulario) {
       const d = new Date(); d.setDate(d.getDate() + 1);
       const min = d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
       h += '<div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:8px"><div><div style="font-weight:600;margin-bottom:4px">Día</div><input type="date" id="rt_fecha" min="' + min + '" style="padding:8px;border:1px solid #67e8f9;border-radius:6px;font:inherit"></div>' +
@@ -428,16 +425,27 @@ async function anularReservaTienda() {
 }
 
 // --- incidencias (migracion/160, 06-12-2026) ---
-// · Orden ya entregada: «⚠ Abrir una incidencia» (si ya hay una abierta, enlace a ella, no se duplica).
+// · Orden ya entregada: botón «🛠 Avisar de un problema con la entrega» (si ya hay una abierta, enlace a ella, no se duplica).
 // · Orden de incidencia: lo que pone + «✔ Es correcto» / «✎ Modificar» + registro de cambios (quién y cuándo).
 const fh = d => d ? new Date(d).toLocaleString("es-ES", { day:"2-digit", month:"2-digit", year:"numeric", hour:"2-digit", minute:"2-digit" }) : "";
 let INC = null;
+// Arturo (20-12-2026): los recuadros de incidencia, entrega urgente y reserva solo salen si el pedido tiene una. Lo que se puede pedir es un botón
+// blanco en «¿Necesitas algo más con este pedido?», sin precios: el precio se ve al pulsarlo. boton vacío = ese no se ofrece.
+function opcion(id, boton) {
+  document.getElementById("op_" + id).innerHTML = boton || "";
+  document.getElementById("opciones").hidden = !["incid", "urg", "res"].some(x => document.getElementById("op_" + x).innerHTML);
+}
 async function pintarIncidencia(o, lineas) {
   const box = document.getElementById("incid_cont");
   const montada = ["completado", "terminado_incidencia"].includes(o.estado) || !!o.fecha_montaje;
   INC = { o, lineas, montada };
+  opcion("incid", "");
   try {
-    if (o.orden_ant && !o.partida) {   // esta orden ES una incidencia
+    // ser continuación de otra orden no basta: tiene que estar marcada como incidencia o tener su registro
+    const enlazada = o.orden_ant && !o.partida;
+    const esInc = enlazada && (o.estado === "incidencia" || (!montada && o.con_incidencia) ||
+      !!((await client.from("incidencias_orden").select("orden").eq("anyo", o.anyo).eq("orden", o.orden).maybeSingle()).data));
+    if (esInc) {   // esta orden ES una incidencia
       const [io, ca, lo] = await Promise.all([
         client.from("incidencias_orden").select("que_paso, reponer, abierta_por_tienda, creado_quien, creado_at, aceptada_at, aceptada_quien").eq("anyo", o.anyo).eq("orden", o.orden).maybeSingle(),
         client.from("incidencias_orden_cambios").select("accion, de_tienda, quien, cuando, antes, ahora").eq("anyo", o.anyo).eq("orden", o.orden).order("cuando"),
@@ -452,14 +460,16 @@ async function pintarIncidencia(o, lineas) {
       const r = await client.rpc("incidencia_abierta_de", { p_anyo: o.anyo, p_orden: o.orden });
       if (r.error) { box.innerHTML = ""; return; }   // sin el SQL 160
       const ab = (r.data || [])[0];
-      box.innerHTML = '<div class="card incid"><b>⚠ ¿Algún problema con esta entrega?</b>' + (ab
-        ? '<div style="margin-top:8px">Ya hay una <b>incidencia abierta</b> de esta orden: la <b>' + ab.anyo + '/' + ab.orden + '</b>. Revisa lo que pone y acéptalo o modifícalo allí.</div><div style="margin-top:10px"><button class="nar" onclick="location.href=\'orden_tienda.html?anyo=' + ab.anyo + '&orden=' + ab.orden + '\'">Ver la incidencia ' + ab.anyo + '/' + ab.orden + ' →</button></div>'
-        : '<div class="muted" style="margin:6px 0 10px">Si algo llegó roto, falta una pieza o hay que volver a casa del cliente, ábrela aquí: se crea una orden de incidencia con los datos de este cliente, ligada a esta orden.</div><div id="inc_form"><button class="nar" onclick="formAbrirIncidencia()">⚠ Abrir una incidencia</button></div>') + '</div>';
+      box.innerHTML = !ab ? "" : '<div class="card incid"><b>⚠ Incidencia abierta</b>' +
+        '<div style="margin-top:8px">Ya hay una <b>incidencia abierta</b> de esta orden: la <b>' + ab.anyo + '/' + ab.orden + '</b>. Revisa lo que pone y acéptalo o modifícalo allí.</div><div style="margin-top:10px"><button class="nar" onclick="location.href=\'orden_tienda.html?anyo=' + ab.anyo + '&orden=' + ab.orden + '\'">Ver la incidencia ' + ab.anyo + '/' + ab.orden + ' →</button></div></div>';
+      if (!ab) opcion("incid", '<button onclick="formAbrirIncidencia()">🛠 Avisar de un problema con la entrega</button>');
     } else box.innerHTML = "";
   } catch (_) { box.innerHTML = ""; }
 }
 function formAbrirIncidencia() {
   const merc = INC.lineas.filter(l => l.tipolinea == null || l.tipolinea === 1);
+  opcion("incid", "");
+  document.getElementById("incid_cont").innerHTML = '<div class="card incid"><b>🛠 Avisar de un problema con la entrega</b><div class="muted" style="margin:6px 0 10px">Si algo llegó roto, falta una pieza o hay que volver a casa del cliente, cuéntalo aquí: se crea una orden de incidencia con los datos de este cliente, ligada a esta orden.</div><div id="inc_form"></div></div>';
   document.getElementById("inc_form").innerHTML =
     '<div style="font-weight:600;margin-bottom:4px">¿Qué ha pasado? *</div><textarea id="inc_txt" rows="3" placeholder="Por ejemplo: el espejo llegó roto; la puerta del armario no cierra bien…"></textarea>' +
     (merc.length ? '<div style="font-weight:600;margin:10px 0 2px">¿Qué artículos están afectados?</div>' + merc.map(l => '<label class="op"><input type="checkbox" class="inc_lin" value="' + l.linea + '"> ' + (l.cantidad ?? "") + ' × ' + esc(l.descripcion) + '</label>').join("") : "") +
