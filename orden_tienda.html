@@ -49,7 +49,7 @@ table{width:100%;border-collapse:collapse;font-size:14.5px;} th{background:#dbea
 <link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="apple-touch-icon.png"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="ALMMA"><script src="pwa.js" defer></script>
 <script src="volver.js" defer></script>
 <script src="fondo_tienda.js?v=6" defer></script>
-<script src="avisos_oficina.js?v=7" defer></script>
+<script src="avisos_oficina.js?v=8" defer></script>
 <link rel="stylesheet" href="estilo_oficina.css">
 <link rel="stylesheet" href="estilo_tienda.css?v=2">
 </head>
@@ -155,7 +155,8 @@ function formAnadir(o) {
       k("Creada", f(o.fecha_creacion))+k("Recepción prevista", f(o.fecha_prev_recepcion))+k("Recibida en almacén", f(o.fecha_recepcion))+
       k("Montaje previsto", f(o.fecha_prev_montaje) + (o.horamont ? " · " + esc(o.horamont) : ""))+k("Montaje realizado", f(o.fecha_montaje))+facturaTienda(o, lf.data)+
     '</div></div>'+
-    '<div class="opciones" id="opciones" hidden><span class="muted">¿Necesitas algo más con este pedido?</span><span id="op_incid"></span><span id="op_urg"></span><span id="op_res"></span></div>'+
+    '<div class="opciones" id="opciones" hidden><span class="muted">¿Necesitas algo más con este pedido?</span><span id="op_incid"></span><span id="op_urg"></span><span id="op_res"></span><span id="op_anu"></span></div>'+
+    '<div id="anu_cont"></div>'+
     '<div id="incid_cont"></div>'+
     '<div id="e2448_cont"></div>'+
     '<div id="reserva_cont"></div>'+
@@ -177,6 +178,7 @@ function formAnadir(o) {
   if (puedeAnadir(o)) document.getElementById("am_abrir").onclick = () => formAnadir(o);
   pintarIncidencia(o, lineas);   // incidencias: abrir una (orden entregada) o aceptar/modificar (orden de incidencia). SQL 160
   cargarE2448Tienda(o);          // entrega 24h–48h: pedirla y aceptar el precio. SQL 163
+  pintarAnulacion(o, ["completado", "terminado_incidencia"].includes(o.estado) || !!o.fecha_montaje);   // 🚫 anular o recuperar. SQL 202
   cargarReservaTienda(o);        // 📅 reservar fecha sin mercancía. SQL 173
   client.from("ordenes").select("listo_agendar").eq("anyo", anyo).eq("orden", orden).maybeSingle().then(r => { if (r.data) document.getElementById("listo_agendar").checked = !!r.data.listo_agendar; });
   document.getElementById("listo_agendar").onchange = async e => {
@@ -216,6 +218,54 @@ function formAnadir(o) {
     document.getElementById("montaje_cont").innerHTML = (firmas || fotos) ? firmas + fotos : "Todavía no hay fotos ni firma del montaje.";
   } catch (_) { document.getElementById("montaje_cont").textContent = "No se pudo cargar."; }
 })();
+
+// --- 🚫 anular y ↩ recuperar el pedido (SQL 202, 20-12-2026) ---
+// La tienda puede anular un pedido sin montar y recuperar uno anulado. Queda registrado quién, cuándo y por qué, y ALMMA recibe un aviso cada vez.
+async function pintarAnulacion(o, montada) {
+  const box = document.getElementById("anu_cont");
+  opcion("anu", !o.cierre_motivo && !montada ? '<button onclick="formAnular()">🚫 Anular el pedido</button>' : "");
+  ANU = o; box.innerHTML = "";
+  const { data, error } = await client.rpc("mi_registro_anulacion", { p_anyo: o.anyo, p_orden: o.orden });
+  if (error) { opcion("anu", ""); return; }   // sin el SQL 202 no sale nada
+  const l = data || [], c = o.cierre_motivo ? l.find(x => !x.recuperada) : null, dato = (a, b) => b ? '<div style="margin-top:4px"><b>' + a + ':</b> ' + esc(b) + '</div>' : "";
+  const viejas = l.filter(x => x.recuperada);
+  if (!o.cierre_motivo && !viejas.length) return;
+  box.innerHTML = '<div class="card" style="background:#f1f5f9;border:2px solid #64748b">' +
+    (o.cierre_motivo ? '<div style="display:flex;gap:10px;justify-content:space-between;align-items:center;flex-wrap:wrap"><b style="font-size:16px">🚫 PEDIDO ANULADO</b><button class="secondary" id="anu_rec" onclick="recuperarPedido()">↩ Recuperar el pedido</button></div>' +
+      (c ? dato("Motivo", c.causa) + dato("Lo pidió", c.pedido_por) + dato("Explicación", c.detalle) + dato("Anulado por", c.quien + " · " + fh(c.cuando)) : "") : "") +
+    viejas.map(x => '<div class="muted" style="margin-top:6px">↩ Estuvo anulado desde el ' + fh(x.cuando) + ' (' + esc(x.quien) + '): ' + esc(x.causa) + '. Recuperado el ' + fh(x.recuperada) + (x.recuperada_quien ? ' por ' + esc(x.recuperada_quien) : "") + '.</div>').join("") + '</div>';
+}
+let ANU = null;
+function formAnular() {
+  const o = ANU, box = document.getElementById("anu_cont");
+  opcion("anu", "");
+  box.innerHTML = '<div class="card"><b>🚫 Anular este pedido</b><div class="muted" style="margin:4px 0 10px">Para un pedido que ya no hay que entregar. No se borra: queda en gris, con tu nombre, el día y el motivo, y se puede recuperar. ALMMA recibe un aviso.</div>' +
+    (o.fecha_prev_montaje ? '<div class="am-cita">📅 Tiene el montaje previsto el <b>' + f(o.fecha_prev_montaje) + (o.horamont ? " · " + esc(o.horamont) : "") + '</b>: se quitará. Al cliente no se le avisa solo.</div>' : "") +
+    '<label style="display:block;margin-top:8px"><b>Motivo</b><br><select id="anu_causa" style="width:100%;max-width:420px"><option value="">Elige…</option>' +
+    ["El cliente ha anulado la compra", "Lo anula la tienda", "Pedido duplicado", "El fabricante no lo sirve", "El cliente lo recoge o lo monta por su cuenta", "Otro motivo"].map(x => "<option>" + x + "</option>").join("") + '</select></label>' +
+    '<label style="display:block;margin-top:10px"><b>Explicación</b> <span class="muted">(si quieres)</span><br><textarea id="anu_det" rows="2" maxlength="1500" style="width:100%"></textarea></label>' +
+    '<div id="anu_error" role="alert" style="color:#b91c1c;font-weight:700;margin-top:6px"></div>' +
+    '<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px"><button id="anu_ok" onclick="anularPedido()">🚫 Anular el pedido</button><button class="secondary" onclick="pintarAnulacion(ANU, false)">Cancelar</button></div></div>';
+  box.scrollIntoView({ block: "center" });
+}
+async function anularPedido() {
+  const o = ANU, causa = document.getElementById("anu_causa").value, det = document.getElementById("anu_det").value.trim(), falla = t => { document.getElementById("anu_error").textContent = t ? "⚠ " + t : ""; };
+  if (!causa) return falla("Elige el motivo.");
+  if (causa === "Otro motivo" && !det) return falla("Explica el motivo.");
+  if (!confirm("¿Anular el pedido " + o.anyo + "/" + o.orden + (o.nombre_cli ? " de " + o.nombre_cli : "") + "?\n\nALMMA recibirá un aviso. Se puede recuperar después.")) return;
+  falla(""); const b = document.getElementById("anu_ok"); b.disabled = true;
+  const { error } = await client.rpc("anular_orden", { p_anyo: o.anyo, p_orden: o.orden, p_causa: causa, p_pedido_por: "La tienda", p_detalle: det || null, p_avisar: true });
+  if (error) { b.disabled = false; return falla("No se ha podido anular: " + error.message); }
+  location.href = "orden_tienda.html?anyo=" + o.anyo + "&orden=" + o.orden;
+}
+async function recuperarPedido() {
+  const o = ANU, t = prompt("El pedido " + o.anyo + "/" + o.orden + " vuelve a estar en marcha y ALMMA recibe un aviso. Si tenía día de montaje, habrá que fijarlo otra vez.\n\n¿Por qué se recupera? (opcional)", "");
+  if (t === null) return;
+  const b = document.getElementById("anu_rec"); b.disabled = true;
+  const { error } = await client.rpc("recuperar_orden", { p_anyo: o.anyo, p_orden: o.orden, p_motivo: t.trim() || null });
+  if (error) { b.disabled = false; alert("No se ha podido recuperar: " + error.message); return; }
+  location.href = "orden_tienda.html?anyo=" + o.anyo + "&orden=" + o.orden;
+}
 
 // --- 🚚 entrega urgente en 24 h o 48 h pedida por la tienda (migracion/163, 07-12-2026) ---
 // La tienda la solicita (sabiendo que tiene un coste adicional) → ALMMA responde sí o no según su carga →
@@ -433,7 +483,7 @@ let INC = null;
 // blanco en «¿Necesitas algo más con este pedido?», sin precios: el precio se ve al pulsarlo. boton vacío = ese no se ofrece.
 function opcion(id, boton) {
   document.getElementById("op_" + id).innerHTML = boton || "";
-  document.getElementById("opciones").hidden = !["incid", "urg", "res"].some(x => document.getElementById("op_" + x).innerHTML);
+  document.getElementById("opciones").hidden = !["incid", "urg", "res", "anu"].some(x => document.getElementById("op_" + x).innerHTML);
 }
 async function pintarIncidencia(o, lineas) {
   const box = document.getElementById("incid_cont");

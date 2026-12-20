@@ -65,6 +65,8 @@
     if ((m = /^Tienda cambiada: (.*) → (.*)$/.exec(t))) return r("🏬 Tienda cambiada", "rojo", antesAhora(m[1], m[2]) + "<p>Comprueba que el pedido, los albaranes y el cliente son de la tienda nueva.</p>");
     if (tipo === "cambio") return /^Entrega urgente: /.test(t)
       ? r("💶 Precio puesto por la tienda", "morado", cuerpoAviso(t.replace(/^Entrega urgente: l/, "L")))
+      : /^Pedido ANULADO/.test(t) ? r("🚫 La tienda ha anulado el pedido", "rojo", cuerpoAviso(t.replace(/^Pedido ANULADO[^.]*\.\s*/, "")))
+      : /^Pedido RECUPERADO/.test(t) ? r("↩ La tienda ha recuperado el pedido", "naranja", cuerpoAviso(t.replace(/^Pedido RECUPERADO[^.]*\.\s*/, "")))
       : /^Mercancía añadida/.test(t) ? r("➕ La tienda ha añadido mercancía", "naranja", cuerpoAviso(t))
       : r("🔄 La tienda ha cambiado la orden", "rojo", cuerpoAviso(t));
     if ((m = /^([\s\S]*?) ha adjuntado: ([\s\S]*)$/.exec(t))) return r("📎 Archivo nuevo", "naranja", campo("Archivo", "<b>" + eh(m[2]) + "</b>") + campo("Lo ha subido", eh(m[1])));
