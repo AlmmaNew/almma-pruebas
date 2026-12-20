@@ -2202,12 +2202,15 @@ async function pintarCambiosTiendaFicha(anyo, orden){
 async function pintarIncidenciaFicha(o){
   const box = document.getElementById("d_incid_tienda");
   box.style.display = "none";
-  if (!o.orden_ant) return;
+  if (!o.orden_ant || o.partida) return;   // partir una orden es una modificación, no una incidencia (Arturo, 20-12-2026)
   const [io, ca] = await Promise.all([
     client.from("incidencias_orden").select("que_paso, reponer, abierta_por_tienda, creado_quien, aceptada_at, aceptada_quien").eq("anyo", o.anyo).eq("orden", o.orden).maybeSingle(),
     client.from("incidencias_orden_cambios").select("accion, de_tienda, quien, cuando, antes").eq("anyo", o.anyo).eq("orden", o.orden).order("cuando")
   ]);
   if (io.error || !pedidoActivo || pedidoActivo.anyo !== o.anyo || pedidoActivo.orden !== o.orden) return;   // sin el SQL 160: no sale
+  // estar enlazada con otra orden no basta: tiene que estar marcada como incidencia o tener su registro (igual que en orden_tienda.html)
+  const montada = !!o.fecha_montaje || ["completado", "terminado_incidencia"].includes(o.estado);
+  if (!io.data && o.estado !== "incidencia" && !(o.con_incidencia && !montada)) return;
   const i = io.data || {}, fh = d => new Date(d).toLocaleString("es-ES", { day:"2-digit", month:"2-digit", year:"numeric", hour:"2-digit", minute:"2-digit" });
   const ACC = { creada:"Creada", aceptada:"Aceptada", modificada:"Modificada" };
   const etq = (c, t) => '<span style="background:' + c + ';color:#fff;border-radius:6px;padding:2px 9px;font-size:12px;font-weight:800;text-transform:uppercase;white-space:nowrap">' + t + '</span>';
@@ -2235,7 +2238,7 @@ async function guardarIncidenciaFicha(anyo, orden){
   const t = document.getElementById("incid_que_paso").value.trim();
   const { error } = await client.rpc("guardar_incidencia_oficina", { p_anyo: anyo, p_orden: orden, p_que_paso: t });
   if (error) { alert("No se pudo guardar: " + error.message); return; }
-  const { data: o } = await client.from("ordenes").select("anyo, orden, anyo_ant, orden_ant").eq("anyo", anyo).eq("orden", orden).maybeSingle();
+  const { data: o } = await client.from("ordenes").select("anyo, orden, anyo_ant, orden_ant, partida, estado, con_incidencia, fecha_montaje").eq("anyo", anyo).eq("orden", orden).maybeSingle();
   if (o) pintarIncidenciaFicha(o);
 }
 async function marcarCambiosTiendaVistos(anyo, orden){
@@ -3713,7 +3716,7 @@ async function cargarHistorial(o) {
 
   // TODAS las órdenes relacionadas (toda la cadena de traspasos a incidencia, hacia atrás y hacia delante)
   const clave = (a, n) => a + "/" + n, vistas = new Set([clave(o.anyo, o.orden)]), relacionadas = [];
-  const cols = "anyo, orden, nombre_cli, estado, anyo_ant, orden_ant, tienda_id, tiendas ( nombre )";
+  const cols = "anyo, orden, nombre_cli, estado, anyo_ant, orden_ant, partida, tienda_id, tiendas ( nombre )";
   // El programa antiguo rellenaba la «orden anterior» de cualquier manera (a veces la que se tenía abierta): ~2.900 enlaces
   // apuntan a una orden de OTRA tienda. Esas se apartan (plegadas al final) y no se sigue la cadena a través de ellas.
   const otras = [];
@@ -3760,8 +3763,9 @@ async function cargarHistorial(o) {
     const k = clave(r.anyo, r.orden), ob = obs[k], li = incs[k] || [];
     if (varias) {
       const etiqueta = r.rel === "ant" ? "⬅ Viene de" : r.rel === "sig" ? "➡ Continúa en" : "📍 Esta orden";
+      const porque = r.partida && r.orden_ant ? ` · ✂ partida de la ${r.anyo_ant}/${r.orden_ant} (no es una incidencia)` : "";
       const enlace = r.rel === "esta" ? `<strong>${r.anyo}/${r.orden}</strong>` : `<a href="#" onclick="irAOrden(${r.anyo},${r.orden});return false;"><strong>${r.anyo}/${r.orden}</strong></a>`;
-      partes.push(`<div class="item" style="background:#f3f4f6;margin-top:8px;">${etiqueta} ${enlace} — ${escMont(r.nombre_cli || "")} (${escMont(r.estado || "")})</div>`);
+      partes.push(`<div class="item" style="background:#f3f4f6;margin-top:8px;">${etiqueta} ${enlace} — ${escMont(r.nombre_cli || "")} (${escMont(r.estado || "")})${porque}</div>`);
     }
     if (ob) partes.push(`<div class="item"${sangria}>📝 <strong>Observaciones</strong><div class="meta" style="white-space:pre-wrap;">${escMont(ob)}</div></div>`);
     li.forEach(i => partes.push(`<div class="item"${sangria}>⚠️ <strong>${escMont(i.tipo) || "Incidencia"}</strong> (${escMont(i.estado)}) — ${new Date(i.created_at).toLocaleString("es-ES")}<div class="meta">${escMont(i.descripcion)}</div></div>`));

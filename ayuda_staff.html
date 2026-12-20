@@ -131,7 +131,7 @@ La ficha sale al momento de pulsar la orden. Las líneas, fotos, documentos e hi
   <ul>
   <li><b>1. Artículos</b>: marca <b>Ahora</b> (se queda en esta orden) o <b>Después</b> (pasa a una orden nueva del mismo cliente). Salen ya marcadas las recibidas en «Ahora» y las demás en «Después».</li>
   <li><b>2. Importe del montaje</b>: cada línea <b>Se queda aquí</b>, pasa entera <b>A la nueva</b> o se puede <b>Repartir</b>: escribe el importe de lo que va después y sale lo que se cobraría en cada orden. Con la línea «Almacén y montaje» de la tarifa se aplica el <b>mínimo en cada orden</b>, y avisa si en total sube. Lo ya facturado no se mueve.</li>
-  <li>Esta orden conserva su número, su cita, su equipo y el cobro pendiente al cliente. La nueva nace sin cita y con su estado correcto, y las líneas se llevan su recepción, ubicación y albarán. Las dos quedan enlazadas en <b>🕘 Historial</b>.</li>
+  <li>Esta orden conserva su número, su cita, su equipo y el cobro pendiente al cliente. La nueva nace sin cita y con su estado correcto, y las líneas se llevan su recepción, ubicación y albarán. Las dos quedan enlazadas en <b>🕘 Historial</b>, con la marca <b>✂ partida de la …</b>. Es una modificación del pedido: ninguna de las dos se marca como incidencia por partirla.</li>
   <li>Con la casilla <b>Avisar a la tienda por el chat</b> marcada, la tienda recibe un mensaje con lo que va en cada orden. Si la cita ya estaba hablada con el cliente, avísale también de que irá en dos veces.</li>
   <li>No hay un botón para volver a juntarlas. Si una línea tiene varias unidades (6 sillas) y solo se entregan algunas, separa antes las cantidades en dos líneas.</li>
   </ul></li>
@@ -390,6 +390,7 @@ Al <b>proponer</b> una cita, <b>proponer la ruta</b> o <b>✅ Confirmar</b> en u
 </ul>
 
 <h2>10. Incidencias</h2>
+<div class="ok"><b>¿Qué es una incidencia?</b> Cuando se hace un trabajo y surge algo que <b>impide terminarlo por completo</b>, o cuando, estando ya <b>completado</b>, hay que cambiar algo <b>dentro de la garantía</b> o <b>porque lo pide la tienda</b>. <b>No</b> es una incidencia partir una orden en dos, añadir mercancía o cambiar datos: eso son <b>modificaciones</b> del pedido.</div>
 <p>Pantalla <b>Gestión de Incidencias</b>. Filtra por orden, cliente, tienda, fechas y estado (abiertas, en proceso, resueltas). Cada una se pasa a <b>«en proceso»</b> y luego a <b>«resuelta»</b>.</p>
 <div class="aviso">Al <b>resolver</b> una incidencia, la orden <b>no vuelve</b> sola a su estado anterior (por ejemplo «recepcionado total»). Hay que cambiarlo a mano en la orden.</div>
 <div class="ok">Al pulsar <b>Traspasar a Incidencias</b> en una orden, la ventana pregunta <b>¿Qué hay que hacer en esta incidencia?</b> (obligatorio): <b>🔧 Un servicio a realizar</b> → la mercancía ya está (en casa del cliente o en el almacén), las líneas copiadas llegan <b>recibidas</b> (si la orden original ya estaba montada, con la ubicación «En casa del cliente») y la incidencia sale sola en <b>📍 Planificar montajes</b> para darle día; <b>📦 Mercancía pendiente de recibir</b> → hay que esperar piezas del fabricante, las líneas llegan <b>sin recibir</b> y, cuando se recibe en Entradas Almacén toda su mercancía, la orden pasa sola a <b>«Recepcionada»</b> (naranja, con el ⚠ de incidencia) y sale en Planificar.</div>
