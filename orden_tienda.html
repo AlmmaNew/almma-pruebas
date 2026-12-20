@@ -136,7 +136,7 @@ function formAnadir(o) {
   if (!dep) { location.href = "login.html"; return; }
   await exigirCondiciones(client);
   if (dep.es_admin_tienda) destino = "tienda.html";
-  const { data: o, error } = await client.from("ordenes").select("anyo, orden, nombre_cli, domicilio_cli, localidad_cli, telefono_cli, telefono2_cli, num_pedido, estado, fecha_creacion, fecha_prev_recepcion, fecha_recepcion, fecha_prev_montaje, horamont, fecha_montaje, con_incidencia, cierre_motivo, dependiente_id, facturada, anyo_ant, orden_ant, tiendas(nombre)").eq("anyo", anyo).eq("orden", orden).maybeSingle();
+  const { data: o, error } = await client.from("ordenes").select("anyo, orden, nombre_cli, domicilio_cli, localidad_cli, telefono_cli, telefono2_cli, num_pedido, estado, fecha_creacion, fecha_prev_recepcion, fecha_recepcion, fecha_prev_montaje, horamont, fecha_montaje, con_incidencia, cierre_motivo, dependiente_id, facturada, anyo_ant, orden_ant, partida, tiendas(nombre)").eq("anyo", anyo).eq("orden", orden).maybeSingle();
   if (error || !o) { document.getElementById("cont").innerHTML = '<span class="muted">No se encuentra esa orden o no tienes acceso a ella.</span>'; return; }
   document.getElementById("titulo").textContent = "Orden " + o.anyo + "/" + o.orden;
   const [li, ci, lf, inc] = await Promise.all([
@@ -437,7 +437,7 @@ async function pintarIncidencia(o, lineas) {
   const montada = ["completado", "terminado_incidencia"].includes(o.estado) || !!o.fecha_montaje;
   INC = { o, lineas, montada };
   try {
-    if (o.orden_ant) {   // esta orden ES una incidencia
+    if (o.orden_ant && !o.partida) {   // esta orden ES una incidencia
       const [io, ca, lo] = await Promise.all([
         client.from("incidencias_orden").select("que_paso, reponer, abierta_por_tienda, creado_quien, creado_at, aceptada_at, aceptada_quien").eq("anyo", o.anyo).eq("orden", o.orden).maybeSingle(),
         client.from("incidencias_orden_cambios").select("accion, de_tienda, quien, cuando, antes, ahora").eq("anyo", o.anyo).eq("orden", o.orden).order("cuando"),

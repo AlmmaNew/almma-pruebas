@@ -140,6 +140,8 @@ body #panel_detalle .ph-top .estado-pill.claro{color:#422006;}
 .form-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:12px 16px;}
 .lineas-table{width:100%;font-size:13px;border-collapse:separate;border-spacing:0;margin-top:8px;border:1px solid #bfdbfe;border-radius:8px;overflow:hidden;}
 .lineas-table th{background:#dbeafe;color:#1e3a8a;font-weight:700;padding:8px 8px;text-align:left;border-bottom:2px solid #93c5fd;}
+.pt-t{font-weight:800;margin:14px 0 4px}.pt-f{display:flex;gap:6px 16px;justify-content:space-between;flex-wrap:wrap;background:#fff;border:1px solid #ddd6fe;border-radius:8px;padding:8px 12px;margin-bottom:6px}.pt-f>div:first-child{flex:1 1 220px}
+.pt-op{display:inline-flex;gap:6px;align-items:center;margin-right:14px;cursor:pointer;font-weight:600}.pt-op input{width:auto;margin:0}
 .lineas-table td{border-bottom:1px solid #dbeafe;padding:9px 8px;text-align:left;vertical-align:middle;}
 .lineas-table tr:last-child td{border-bottom:none;}
 .lineas-table tbody tr:nth-child(even) td{background:#f5f9ff;}
@@ -684,8 +686,10 @@ body #panel_detalle .ph-top .estado-pill.claro{color:#422006;}
       <button id="btn_nueva_linea" onclick="mostrarNuevaLinea(true)">+ Nueva línea</button>
       <button class="secondary" onclick="document.getElementById('cp_archivo').click()" title="Sube el pedido de la tienda: compara los datos con la orden (rellena lo que falta y eliges qué dato se queda si no coinciden) y eliges qué mercancía añadir">📄 Completar con pedido de la tienda</button>
       <input type="file" id="cp_archivo" accept="application/pdf,.pdf,image/*" style="display:none" onchange="completarConPedido(this)">
+      <button class="secondary" id="btn_partir" onclick="abrirPartir()" title="Para entregar ya una parte: lo que falta pasa a otra orden del mismo cliente">✂ Partir la orden</button>
       <span class="meta" id="cp_estado"></span>
     </div>
+    <div id="caja_partir" style="display:none;margin-top:10px;padding:14px 16px;border:2px solid #7c3aed;border-radius:10px;background:#faf5ff;box-sizing:border-box;max-width:calc(100vw - 44px);"></div>
     <div id="caja_nueva_linea" style="display:none;margin-top:10px;padding:14px;border:1px solid #93c5fd;border-radius:10px;background:#f5f9ff;">
     <h4 style="margin-top:0;" id="ln_titulo">Nueva línea</h4>
     <div class="linea-form">
@@ -1933,6 +1937,7 @@ async function abrirPanel(orden) {
   pintarCambiosTiendaFicha(o.anyo, o.orden);   // recuadro rojo si una tienda la cambió estando agendada (SQL 147)
   pintarIncidenciaFicha(o);   // incidencia: qué ha pasado, aceptada por la tienda y registro de cambios (SQL 160)
   // la caja del albarán de salida de la orden anterior no debe quedarse abierta
+  document.getElementById("caja_partir").style.display = "none";
   const cajaAlb = document.getElementById("caja_albaran_salida"); if (cajaAlb) cajaAlb.style.display = "none";
   const listaAlb = document.getElementById("lista_albaran_salida"); if (listaAlb) listaAlb.innerHTML = "";
 
@@ -3152,6 +3157,92 @@ async function cargarLineas() {
     ? `Importe resto de líneas: <strong>${eur(sumaImp)}</strong> · Acumulado líneas tipo 4 (${l4.length}): a cobrar <strong>${eur(sumaCob)}</strong>` : "";
   const totalPeso = (lineas || []).reduce((acc, l) => acc + (Number(l.peso_kg) || 0), 0);
   document.getElementById("ch_peso").textContent = Math.round(totalPeso * 100) / 100;
+}
+
+/* ---------- ✂ Partir la orden (SQL 200) ----------
+   Lo que se entrega ya se queda en esta orden (número, cita y equipo); lo demás pasa a una orden nueva del mismo cliente. Los importes se quedan,
+   pasan enteros o se reparte su PVP; lo que se cobraría en cada una lo calcula la base de datos (partir_orden_importes). */
+let partir = null;
+const recibidaL = l => !!(l.recibido_at || l.recibido === "S");
+const repartible = l => (l.cantidad ?? 1) === 1 && Number(l.importe) > 0 && Number(l.porcentaje) > 0 && Number(l.porcentaje) < 100;
+async function abrirPartir() {
+  const c = document.getElementById("caja_partir"), { anyo, orden } = pedidoActivo;
+  const [{ data: o, error }, { data: lin, error: e2 }] = await Promise.all([
+    client.from("ordenes").select("estado, fecha_montaje, cierre_motivo, fecha_prev_montaje, horamont, importe_pendiente").eq("anyo", anyo).eq("orden", orden).maybeSingle(),
+    client.from("linorden").select("linea, tipolinea, articulo, descripcion, cantidad, importe, porcentaje, importe_cobrar, recibido, recibido_at, facturada, borrador_id, recargo_24_48, cargo_24_48").eq("anyo", anyo).eq("orden", orden).order("linea")]);
+  if (!pedidoActivo || pedidoActivo.anyo !== anyo || pedidoActivo.orden !== orden) return;
+  if (error || e2 || !o) { alert("No se pudo leer la orden: " + ((error || e2 || {}).message || "")); return; }
+  if (o.fecha_montaje || o.cierre_motivo || ["completado", "terminado_incidencia"].includes(o.estado)) { alert("Esta orden ya está montada o cerrada: no se puede partir."); return; }
+  const merc = lin.filter(l => l.tipolinea !== 4), imp = lin.filter(l => l.tipolinea === 4);
+  if (merc.length < 2) { alert("Esta orden solo tiene un artículo: no hay nada que partir.\n\nSi es una línea con varias unidades (por ejemplo, 6 sillas), edítala para dejar las que se entregan ya y añade otra línea con las que faltan."); return; }
+  const fijo = l => l.facturada ? "ya facturada" : l.borrador_id ? "en un borrador de factura" : l.recargo_24_48 || l.cargo_24_48 ? "de la entrega urgente" : "";
+  const hayRec = merc.some(recibidaL);
+  partir = { anyo, orden, merc, imp: imp.filter(l => !fijo(l)), cobros: {}, vuelta: 0 };
+  const op = (n, v, t, si) => `<label class="pt-op"><input type="radio" name="pt_${n}" value="${v}"${si ? " checked" : ""}> ${t}</label>`;
+  c.innerHTML = `<h4 style="margin:0 0 4px;color:#5b21b6;font-size:17px">✂ PARTIR LA ORDEN EN DOS</h4>
+    <p style="margin:0 0 10px">Lo que se entrega <b>AHORA</b> se queda en esta orden, con su número${o.fecha_prev_montaje ? " y su cita del <b>" + new Date(o.fecha_prev_montaje).toLocaleDateString("es-ES") + (o.horamont ? " · " + escMont(o.horamont) : "") + "</b>" : ""}. Lo de <b>DESPUÉS</b> pasa a una <b>orden nueva</b> del mismo cliente.</p>
+    <div class="pt-t">1. Artículos</div>` +
+    merc.map(l => { const ya = l.facturada || l.borrador_id; const ahora = ya || !hayRec || recibidaL(l) || l.tipolinea === 3;
+      return `<div class="pt-f"><div><b>${l.cantidad ?? 1} × ${escMont(l.descripcion || l.articulo || "")}</b><br><span class="meta">${l.tipolinea === 3 ? "Texto" : recibidaL(l) ? "✅ Recibida" : "⏳ Sin recibir"}</span></div><div>` +
+        (ya ? '<span class="meta">🔒 ya facturada: se queda</span>' : op(l.linea, "ahora", "Ahora", ahora) + op(l.linea, "luego", "Después", !ahora)) + "</div></div>"; }).join("") +
+    `<div class="pt-t">2. Importe del montaje</div>` +
+    (imp.length ? imp.map(l => `<div class="pt-f"><div><b>${escMont(l.descripcion || "")}</b><br><span class="meta">${Number(l.importe) ? "Importe " + eurE(l.importe) + (repartible(l) ? " al " + pctTxt(l.porcentaje) + " %" : "") + " · " : ""}a cobrar ${eurE(l.importe_cobrar)}</span></div><div>` +
+        (fijo(l) ? `<span class="meta">🔒 ${fijo(l)}: se queda</span>`
+          : op("i" + l.linea, "queda", "Se queda aquí", true) + op("i" + l.linea, "va", "A la nueva", false) + (repartible(l) ? op("i" + l.linea, "parte", "Repartir", false) +
+            `<div id="pt_p${l.linea}" style="display:none;margin-top:4px">Importe de lo que va <b>después</b>: <input id="pt_v${l.linea}" type="number" min="0.01" step="0.01" max="${Number(l.importe)}" style="width:110px"> €<div class="meta" id="pt_r${l.linea}" aria-live="polite"></div></div>` : "")) + "</div></div>").join("")
+      : '<p class="meta">Esta orden no tiene líneas de importes.</p>') +
+    '<p class="meta" style="margin:6px 0 0">Si no pasas ningún importe, la orden nueva nace con una línea «Montaje» sin importe, para ponerlo después.</p>' +
+    (Number(o.importe_pendiente) > 0 ? `<p style="margin:8px 0 0;background:#fef3c7;border-radius:8px;padding:8px 12px">💶 El cobro pendiente al cliente (<b>${eurE(o.importe_pendiente)}</b>) se queda en <b>esta</b> orden: se cobraría en la primera entrega.</p>` : "") +
+    `<label class="pt-op" style="margin-top:12px"><input type="checkbox" id="pt_avisar" checked> Avisar a la tienda por el chat de que el pedido va en dos entregas</label>
+    <div id="pt_error" role="alert" style="color:#b91c1c;font-weight:700;margin-top:6px"></div>
+    <div style="display:flex;gap:8px;margin-top:10px;flex-wrap:wrap"><button id="pt_ok" style="background:#7c3aed" onclick="hacerPartir()">✂ Partir la orden</button><button class="secondary" onclick="document.getElementById('caja_partir').style.display='none'">Cancelar</button></div>`;
+  c.style.display = "block";
+  c.oninput = calcularPartir;
+  c.scrollIntoView({ behavior: "smooth", block: "start" });
+}
+const marcaPt = n => (document.querySelector(`input[name="pt_${n}"]:checked`) || {}).value;
+// {"línea": PVP que pasa} de las que se reparten; mal = la primera con un importe que no vale
+function repartoPartir() {
+  const r = {}; let mal = null;
+  partir.imp.forEach(l => {
+    if (marcaPt("i" + l.linea) !== "parte") return;
+    const v = Math.round(Number(document.getElementById("pt_v" + l.linea).value) * 100) / 100;
+    if (v > 0 && v < Number(l.importe)) r[l.linea] = v; else mal = mal || l;
+  });
+  return { r, mal };
+}
+async function calcularPartir() {
+  partir.imp.filter(repartible).forEach(l => { document.getElementById("pt_p" + l.linea).style.display = marcaPt("i" + l.linea) === "parte" ? "block" : "none"; });
+  const { r } = repartoPartir(), vuelta = ++partir.vuelta, p = partir;
+  partir.imp.filter(repartible).forEach(l => { if (!r[l.linea]) document.getElementById("pt_r" + l.linea).textContent = ""; });
+  if (!Object.keys(r).length) return;
+  await new Promise(ok => setTimeout(ok, 250));
+  if (partir !== p || p.vuelta !== vuelta) return;
+  const { data } = await client.rpc("partir_orden_importes", { p_anyo: p.anyo, p_orden: p.orden, p_importes: r });
+  if (partir !== p || p.vuelta !== vuelta) return;
+  (data || []).forEach(x => {
+    const l = p.imp.find(y => y.linea === x.linea), sube = Number(x.queda) + Number(x.va) - Number(l.importe_cobrar || 0);
+    document.getElementById("pt_r" + x.linea).innerHTML = `A cobrar: <b>${eurE(x.queda)}</b> en esta y <b>${eurE(x.va)}</b> en la nueva` +
+      (sube > 0.011 ? `<br><b style="color:#b45309">⚠ En total, ${eurE(sube)} más que ahora: se aplica el mínimo de la tarifa en cada orden.</b>` : "");
+  });
+}
+async function hacerPartir() {
+  const falla = t => { document.getElementById("pt_error").textContent = t ? "⚠ " + t : ""; };
+  const p = partir, van = p.merc.filter(l => marcaPt(l.linea) === "luego").map(l => l.linea), { r, mal } = repartoPartir();
+  if (!van.length) return falla("Marca en «Después» lo que pasa a la orden nueva.");
+  if (van.length === p.merc.length) return falla("Deja en «Ahora» lo que se entrega con esta orden.");
+  if (mal) return falla("Escribe cuánto pasa de «" + (mal.descripcion || "") + "»: más de 0 y menos de " + eurE(mal.importe) + ".");
+  const sinLlegar = p.merc.filter(l => !van.includes(l.linea) && l.tipolinea !== 3 && !recibidaL(l)).length;
+  if (!confirm("Se crea una orden nueva con " + van.length + (van.length === 1 ? " artículo, que se quita de esta." : " artículos, que se quitan de esta.") +
+    (sinLlegar ? "\n\n⚠ En esta orden se " + (sinLlegar === 1 ? "queda 1 artículo" : "quedan " + sinLlegar + " artículos") + " sin recibir." : "") + "\n\nNo hay un botón para volver a juntarlas. ¿Seguir?")) return;
+  falla(""); const b = document.getElementById("pt_ok"); b.disabled = true;
+  const { data, error } = await client.rpc("partir_orden", { p_anyo: p.anyo, p_orden: p.orden, p_lineas: van,
+    p_enteras: p.imp.filter(l => marcaPt("i" + l.linea) === "va").map(l => l.linea), p_importes: r, p_avisar: document.getElementById("pt_avisar").checked });
+  b.disabled = false;
+  if (error) return falla("No se ha podido partir: " + error.message);
+  refrescarAvisos(); cargarPedidos();
+  await irAOrden(p.anyo, p.orden, "tab_lineas");
+  if (confirm("✅ Creada la orden " + data.anyo + "/" + data.orden + " con lo de después. Esta, la " + p.anyo + "/" + p.orden + ", se queda con lo que se entrega ya.\n\n¿Abrir ahora la orden nueva?")) irAOrden(data.anyo, data.orden, "tab_lineas");
 }
 
 function abrirAlbaranSalida() {

@@ -677,7 +677,7 @@ async function cargarOrdenes(){
   if(CARGA.ordenes)return;
   estTxt('Cargando órdenes recientes (solo la primera vez)…');
   const desde=new Date();desde.setMonth(desde.getMonth()-9);const ds=desde.toISOString().slice(0,10);
-  const ords=await paginar(()=>client.from("ordenes").select("anyo,orden,estado,nombre_cli,num_pedido,proveedor,tienda_id,fecha_creacion,fecha_montaje,anyo_ant,orden_ant").gte("fecha_creacion",ds).order("anyo").order("orden"));
+  const ords=await paginar(()=>client.from("ordenes").select("anyo,orden,estado,nombre_cli,num_pedido,proveedor,tienda_id,fecha_creacion,fecha_montaje,anyo_ant,orden_ant,partida").gte("fecha_creacion",ds).order("anyo").order("orden"));
   const tiendas=await paginar(()=>client.from("tiendas").select("id,nombre"));
   const fabs=await paginar(()=>client.from("fabricantes").select("codigo,nombre"));
   const minPorAnyo={};ords.forEach(o=>{if(!(o.anyo in minPorAnyo)||o.orden<minPorAnyo[o.anyo])minPorAnyo[o.anyo]=o.orden;});
@@ -686,7 +686,7 @@ async function cargarOrdenes(){
   const tN={};tiendas.forEach(t=>tN[t.id]=t.nombre);const fN={};fabs.forEach(f=>fN[f.codigo]=f.nombre);
   const porOrd={};lins.forEach(l=>{(porOrd[l.anyo+"/"+l.orden]=porOrd[l.anyo+"/"+l.orden]||[]).push(l);});
   ORD=ords.map(o=>{const ls=porOrd[o.anyo+"/"+o.orden]||[];const t=tN[o.tienda_id]||'';
-    const x={i:o.orden,a:o.anyo,tid:o.tienda_id,t,c:o.nombre_cli||'',p:o.num_pedido||'',e:o.estado||'',d:(o.fecha_creacion||'').slice(0,10),fm:(o.fecha_montaje||'').slice(0,10),ant:o.orden_ant?o.anyo_ant+'/'+o.orden_ant:'',
+    const x={i:o.orden,a:o.anyo,tid:o.tienda_id,t,c:o.nombre_cli||'',p:o.num_pedido||'',e:o.estado||'',d:(o.fecha_creacion||'').slice(0,10),fm:(o.fecha_montaje||'').slice(0,10),ant:o.orden_ant&&!o.partida?o.anyo_ant+'/'+o.orden_ant:'',
       l:ls.map(l=>[l.descripcion||l.articulo||'',l.cantidad||1,l.recibido==='S'?'S':'',fN[l.proveedor]||'',l.linea,l.articulo,l.proveedor])};
     x._nums=nums(o.num_pedido);x._toks=ntoks((o.nombre_cli||'')+' '+(o.num_pedido||''));x._tset=tk(t);x._ltoks=ntoks(ls.map(l=>l.descripcion).join(' '));
     x._fabs=new Set([fN[o.proveedor]||'',...x.l.map(l=>l[3])].map(norm).filter(Boolean));return x;});
