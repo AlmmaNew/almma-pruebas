@@ -40,11 +40,16 @@ table{width:100%;border-collapse:collapse;font-size:14.5px;} th{background:#dbea
 .e48 .az{background:#2563eb;color:#fff;border-color:#1d4ed8}.e48 .ok48{background:#16a34a;color:#fff;border-color:#15803d}
 .e48-esp,.e48-si,.e48-no{margin-top:8px;padding:10px 12px;border-radius:8px;font-size:14px}
 .e48-esp{background:#fef3c7;border:1px solid #f59e0b;color:#78350f}.e48-si{background:#dcfce7;border:1px solid #22c55e;color:#14532d}.e48-no{background:#fee2e2;border:1px solid #f87171;color:#7f1d1d}
+.am{border:2px solid #f97316;background:#fff7ed;border-radius:10px;padding:14px 16px}.am>b{font-size:15px;color:#c2410c;text-transform:uppercase}
+.am-t{font-weight:800;margin:14px 0 6px}.am label{display:flex;gap:8px;align-items:baseline;margin:8px 0;font-size:15px}.am label input{width:auto}
+.am-f{display:flex;gap:8px;margin-bottom:8px}.am .am_d{flex:1;min-width:0}.am .am_c{width:72px}.am .am_d,.am .am_c,.am textarea{padding:9px;border:1px solid #fdba74;border-radius:6px;font:inherit;font-size:16px}.am textarea{width:100%;min-height:56px}
+.am-cita{background:#dbeafe;border-radius:8px;padding:8px 12px;margin-top:10px}.am-b{margin-top:12px;display:flex;gap:8px;flex-wrap:wrap}#am_ok{background:#ea580c;color:#fff;border-color:#c2410c}#am_error{color:#b91c1c;font-weight:700;margin-top:8px}
+.am-ok{background:#dcfce7;border:1px solid #22c55e;color:#14532d;font-weight:700;border-radius:8px;padding:10px 12px;margin-bottom:10px}
 </style>
 <link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="apple-touch-icon.png"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="ALMMA"><script src="pwa.js" defer></script>
 <script src="volver.js" defer></script>
 <script src="fondo_tienda.js?v=6" defer></script>
-<script src="avisos_oficina.js?v=5" defer></script>
+<script src="avisos_oficina.js?v=6" defer></script>
 <link rel="stylesheet" href="estilo_oficina.css">
 <link rel="stylesheet" href="estilo_tienda.css?v=1">
 </head>
@@ -93,6 +98,36 @@ function htmlIncidencias(lista){
 }
 let destino = "mis-pedidos.html";
 function volver(){ location.href = destino; }
+// ➕ Añadir mercancía a un pedido sin montar, escribiéndola (SQL 199). En las incidencias se hace con «Modificar».
+const puedeAnadir = o => !o.fecha_montaje && !o.cierre_motivo && !["completado", "terminado_incidencia", "incidencia"].includes(o.estado);
+const filaAnadir = () => '<div class="am-f"><input class="am_d" maxlength="500" placeholder="Artículo (por ejemplo: mesita de noche blanca)"><input class="am_c" type="number" min="1" max="9999" value="1" aria-label="Cantidad"><button type="button" class="secondary am_q" title="Quitar este artículo">✕</button></div>';
+function formAnadir(o) {
+  const c = document.getElementById("am_cont");
+  c.innerHTML = '<div class="am"><b>➕ Añadir mercancía a este pedido</b>' +
+    (o.fecha_prev_montaje ? '<div class="am-cita">📅 Este pedido ya tiene día de montaje: <b>' + f(o.fecha_prev_montaje) + (o.horamont ? " · " + esc(o.horamont) : "") + '</b>. La oficina mirará si se puede llevar también ese día.</div>' : "") +
+    '<div class="am-t">1. Qué hay que añadir</div><div id="am_filas">' + filaAnadir() + '</div><button type="button" class="secondary" id="am_mas">+ Otro artículo</button>' +
+    '<div class="am-t">2. Dónde está</div><label><input type="radio" name="am_donde" value="tienda"><span>📍 Está en mi tienda: hay que venir a recogerla <span class="muted">(la recogida puede tener coste; pregúntalo en el chat)</span></span></label>' +
+    '<label><input type="radio" name="am_donde" value="almacen"><span>🏭 Llegará al almacén de ALMMA</span></label>' +
+    '<div class="am-t">3. Algo más que deba saber la oficina (si quieres)</div><textarea id="am_nota" maxlength="1000" placeholder="Por ejemplo: el cliente lo quiere el mismo día del montaje"></textarea>' +
+    '<div id="am_error" role="alert"></div><div class="am-b"><button id="am_ok">💾 Añadir al pedido y avisar a ALMMA</button> <button type="button" class="secondary" id="am_no">Cancelar</button></div></div>';
+  const $ = i => document.getElementById(i), filas = $("am_filas");
+  filas.querySelector(".am_d").focus();
+  $("am_mas").onclick = () => { filas.insertAdjacentHTML("beforeend", filaAnadir()); filas.lastElementChild.querySelector(".am_d").focus(); };
+  filas.onclick = e => { if (e.target.closest(".am_q")) { if (filas.children.length > 1) e.target.closest(".am-f").remove(); else filas.querySelector(".am_d").value = ""; } };
+  $("am_no").onclick = () => { c.innerHTML = '<button id="am_abrir">➕ Añadir mercancía</button>'; $("am_abrir").onclick = () => formAnadir(o); };
+  $("am_ok").onclick = async () => {
+    const falla = t => { $("am_error").textContent = "⚠ " + t; };
+    const lin = [...filas.children].map(x => ({ descripcion: x.querySelector(".am_d").value.trim(), cantidad: x.querySelector(".am_c").value.trim() })).filter(x => x.descripcion);
+    const donde = c.querySelector("input[name=am_donde]:checked");
+    if (!lin.length) return falla("Escribe qué artículo hay que añadir.");
+    if (lin.some(x => !/^[1-9]\d{0,3}$/.test(x.cantidad))) return falla("Revisa las cantidades: tienen que ser números enteros.");
+    if (!donde) return falla("Marca dónde está la mercancía.");
+    $("am_error").textContent = ""; $("am_ok").disabled = true;
+    const { error } = await client.rpc("anadir_mercancia_tienda", { p_anyo: o.anyo, p_orden: o.orden, p_lineas: lin, p_recoger: donde.value === "tienda", p_nota: $("am_nota").value.trim() || null });
+    if (error) { $("am_ok").disabled = false; return falla("No se pudo añadir: " + error.message); }
+    location.href = "orden_tienda.html?anyo=" + o.anyo + "&orden=" + o.orden + "&ir=art&hecho=1";
+  };
+}
 (async () => {
   const p = new URLSearchParams(location.search), anyo = +p.get("anyo"), orden = +p.get("orden");
   const { data:{ user } } = await client.auth.getUser();
@@ -105,7 +140,7 @@ function volver(){ location.href = destino; }
   if (error || !o) { document.getElementById("cont").innerHTML = '<span class="muted">No se encuentra esa orden o no tienes acceso a ella.</span>'; return; }
   document.getElementById("titulo").textContent = "Orden " + o.anyo + "/" + o.orden;
   const [li, ci, lf, inc] = await Promise.all([
-    client.from("linorden").select("linea, tipolinea, articulo, descripcion, cantidad, recibido, ubicacion, tienda_anadio_quien, tienda_anadio_at").neq("tipolinea", 4).eq("anyo", anyo).eq("orden", orden).order("linea"),
+    client.from("linorden").select("linea, tipolinea, articulo, descripcion, cantidad, recibido, recibido_at, ubicacion, tienda_anadio_quien, tienda_anadio_at, tienda_recoger").neq("tipolinea", 4).eq("anyo", anyo).eq("orden", orden).order("linea"),
     client.from("citas_montaje").select("fecha_hora, estado").eq("anyo", anyo).eq("orden", orden).neq("estado", "cancelada").order("fecha_hora"),
     client.from("linfacturas").select("anyo, serie, factura").eq("anyoord", anyo).eq("numeroord", orden),   // solo el administrador de la tienda las ve (RLS), sin proformas
     client.from("incidencias").select("tipo, descripcion, estado, created_at").eq("anyo", anyo).eq("orden", orden).order("created_at")
@@ -124,7 +159,8 @@ function volver(){ location.href = destino; }
     '<div id="e2448_cont"></div>'+
     '<div id="reserva_cont"></div>'+
     '<div class="card"><b>Artículos</b><table style="margin-top:8px"><tr><th>Artículo</th><th>Descripción</th><th>Cant.</th><th>Recibido</th></tr>'+
-      (lineas.map(l => '<tr><td>'+esc(l.articulo)+'</td><td>'+esc(l.descripcion)+lineaDeTienda(l)+'</td><td>'+(l.cantidad ?? "")+'</td><td>'+(l.recibido === "S" ? "Sí" : "No")+'</td></tr>').join("") || '<tr><td colspan="4" class="muted">Sin líneas.</td></tr>')+'</table></div>'+
+      (lineas.map(l => '<tr><td>'+esc(l.articulo)+'</td><td>'+esc(l.descripcion)+lineaDeTienda(l)+'</td><td>'+(l.cantidad ?? "")+'</td><td>'+(l.recibido === "S" ? "Sí" : "No")+'</td></tr>').join("") || '<tr><td colspan="4" class="muted">Sin líneas.</td></tr>')+'</table>'+
+      (puedeAnadir(o) ? '<div id="am_cont" style="margin-top:12px"><button id="am_abrir">➕ Añadir mercancía</button> <span class="muted">Para entregarle algo más a este cliente con este mismo pedido.</span></div>' : "")+'</div>'+
     ((ci.data || []).length ? '<div class="card"><b>Citas de montaje</b><table style="margin-top:8px"><tr><th>Fecha y hora</th><th>Estado</th></tr>'+ci.data.map(c => '<tr><td>'+new Date(c.fecha_hora).toLocaleString("es-ES")+'</td><td>'+esc(c.estado)+'</td></tr>').join("")+'</table></div>' : "") +
     ((inc.data || []).length ? '<div class="card"><b>Incidencias del montaje</b><div style="margin-top:8px">'+htmlIncidencias(inc.data)+'</div></div>' : '') +
     '<div class="card"><b>Montaje</b><div id="montaje_cont" class="muted" style="margin-top:8px">Cargando…</div></div>'+
@@ -137,6 +173,7 @@ function volver(){ location.href = destino; }
     '<div class="card"><b>Chat con ALMMA</b><div class="muted" style="margin:4px 0 10px">Escribe aquí comentarios sobre esta orden; el personal de ALMMA te responderá.</div><div class="chat" id="chat_lista"></div>'+
     '<div class="chat-form"><textarea id="chat_texto" maxlength="2000" placeholder="Escribe un mensaje..."></textarea><button id="chat_enviar">Enviar</button></div>'+
     '<div style="margin-top:8px"><button class="secondary" id="chat_nolei" title="Devuelve los últimos mensajes a «sin leer» para que los vea tu compañero">Marcar como no leído</button></div></div>';
+  if (puedeAnadir(o)) document.getElementById("am_abrir").onclick = () => formAnadir(o);
   pintarIncidencia(o, lineas);   // incidencias: abrir una (orden entregada) o aceptar/modificar (orden de incidencia). SQL 160
   cargarE2448Tienda(o);          // entrega 24h–48h: pedirla y aceptar el precio. SQL 163
   cargarReservaTienda(o);        // 📅 reservar fecha sin mercancía. SQL 173
@@ -152,8 +189,12 @@ function volver(){ location.href = destino; }
   };
   await cargarChat(anyo, orden, "tienda");
   // viniendo de la bandeja de avisos, baja hasta lo que toca (?ir=chat, incid o urg)
-  const ir = { chat: "chat_lista", incid: "incid_cont", urg: "e2448_cont" }[p.get("ir")];
-  if (ir) { const el = document.getElementById(ir); (el.closest(".card") || el).scrollIntoView({ block: "center" }); }
+  const ir = { chat: "chat_lista", incid: "incid_cont", urg: "e2448_cont", art: "am_cont" }[p.get("ir")];
+  if (p.get("hecho") && document.getElementById("am_cont")) {   // recién añadida la mercancía
+    document.getElementById("am_cont").insertAdjacentHTML("afterbegin", '<div class="am-ok" role="status">✅ Añadido al pedido. ALMMA ya tiene el aviso.</div>');
+    p.delete("hecho"); history.replaceState(null, "", "orden_tienda.html?" + p);
+  }
+  if (ir && document.getElementById(ir)) { const el = document.getElementById(ir); (el.closest(".card") || el).scrollIntoView({ block: "center" }); }
   const btnSubir = document.getElementById("docs_subir");   // no existe si la orden está cerrada
   if (btnSubir) btnSubir.onclick = () => subirDocumentos(anyo, orden);
   await cargarDocumentos(anyo, orden);

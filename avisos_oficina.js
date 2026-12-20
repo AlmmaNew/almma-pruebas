@@ -65,6 +65,7 @@
     if ((m = /^Tienda cambiada: (.*) → (.*)$/.exec(t))) return r("🏬 Tienda cambiada", "rojo", antesAhora(m[1], m[2]) + "<p>Comprueba que el pedido, los albaranes y el cliente son de la tienda nueva.</p>");
     if (tipo === "cambio") return /^Entrega urgente: /.test(t)
       ? r("💶 Precio puesto por la tienda", "morado", cuerpoAviso(t.replace(/^Entrega urgente: l/, "L")))
+      : /^Mercancía añadida/.test(t) ? r("➕ La tienda ha añadido mercancía", "naranja", cuerpoAviso(t))
       : r("🔄 La tienda ha cambiado la orden", "rojo", cuerpoAviso(t));
     if ((m = /^([\s\S]*?) ha adjuntado: ([\s\S]*)$/.exec(t))) return r("📎 Archivo nuevo", "naranja", campo("Archivo", "<b>" + eh(m[2]) + "</b>") + campo("Lo ha subido", eh(m[1])));
     if (tipo === "listo_agendar") return r("📅 Ya se puede agendar", "azul", "<p>" + marca(t) + "</p>");
@@ -79,7 +80,8 @@
   window.recuadroAviso = (a, d) => '<div class="avz" style="--t:' + TONO[a.tono] + '"><div class="avz-c"><b>' + eh(a.tit) + "</b><time>" + cuando(d.fecha) + '</time></div><div class="avz-b">' + a.cuerpo + "</div>" +
     (d.quien || d.extra || d.botones ? '<div class="avz-p">' + (d.quien ? "<span>👤 <b>" + eh(d.quien) + "</b></span>" : "") + (d.extra || "") + "<i></i>" + (d.botones || "") + "</div>" : "") + "</div>";
   // etiqueta de una línea que la tienda añadió cuando la orden ya existía (linorden.tienda_anadio_*, SQL 198)
-  window.lineaDeTienda = l => l.tienda_anadio_quien ? '<div class="avz-lt">🏬 Añadido por la tienda<span>' + eh(l.tienda_anadio_quien) + (l.tienda_anadio_at ? " · " + cuando(l.tienda_anadio_at) : "") + "</span></div>" : "";
+  window.lineaDeTienda = l => l.tienda_anadio_quien ? '<div class="avz-lt">🏬 Añadido por la tienda<span>' + eh(l.tienda_anadio_quien) + (l.tienda_anadio_at ? " · " + cuando(l.tienda_anadio_at) : "") + "</span></div>" +
+    (l.tienda_recoger && l.recibido !== "S" && !l.recibido_at ? '<div class="avz-lt" style="background:#6d28d9">📍 Hay que recogerla en la tienda</div>' : "") : "";
   // conversación del chat: separador por día, nombre en mayúsculas con su color, y la hora
   window.chatClaro = function (lista, soy) {
     let dia = "";

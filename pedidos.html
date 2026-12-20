@@ -246,7 +246,7 @@ body #panel_detalle .ph-top .estado-pill.claro{color:#422006;}
 <link rel="stylesheet" href="estilo_oficina.css">
 <script src="volver.js" defer></script>
 <script src="fondo_tienda.js?v=6" defer></script>
-<script src="avisos_oficina.js?v=5" defer></script>
+<script src="avisos_oficina.js?v=6" defer></script>
 </head>
 <body>
 
@@ -930,6 +930,16 @@ function pintarResumenOrden(o) {
       recibidoTotal ? "Recibida" + (fRec ? " · " + esc(fechaCorta(fRec)) : "") : recibidoParcial ? "Parte recibida" : fPrevRec ? "Prevista " + esc(fechaCorta(fPrevRec)) : "") +
     paso("Cita", fPrevMont || fMont ? "hecho" : cp ? "parcial" : "", fPrevMont ? esc(fechaCorta(fPrevMont)) + (hora ? " · " + esc(hora) : "") + (equipo ? "<br><span style='color:#334155;font-size:13px'>👷 " + esc(equipo) + "</span>" : "") : textoCitaPend) +
     paso("Montaje", fMont ? "hecho" : "", fMont ? "Montada · " + esc(fechaCorta(fMont)) : "");
+  resumenDe = o; pasoMercanciaPendiente();
+}
+// orden agendada a la que le falta mercancía (por ejemplo, la que ha añadido la tienda): que el paso «Mercancía» no diga «Recibida»
+let resumenDe = null;
+function pasoMercanciaPendiente() {
+  const o = resumenDe, el = document.getElementById("d_pasos").children[1];
+  if (!o || !el || o.estado !== "agendado" || o.fecha_montaje || window._lineasDe !== o.anyo + "/" + o.orden) return;
+  const faltan = window._lineasOrden.filter(l => (l.tipolinea ?? 1) === 1 && !l.recibido_at && l.recibido !== "S").length;
+  if (faltan) { el.className = "ph-paso parcial"; el.innerHTML = '<div class="t">◐ Mercancía</div><div class="v">' + (faltan === 1 ? "Falta recibir 1 artículo" : "Falta recibir " + faltan + " artículos") + "</div>"; }
+  else if (el.classList.contains("parcial")) { el.className = "ph-paso hecho"; el.innerHTML = '<div class="t">✔ Mercancía</div><div class="v">Recibida</div>'; }
 }
 
 async function comprobarSesion() {
@@ -3071,7 +3081,7 @@ async function verFotoMontaje(path) {
 
 async function cargarLineas() {
   const { data: lineas } = await client.from("linorden")
-    .select("linea, tipolinea, articulo, descripcion, cantidad, importe, porcentaje, importe_cobrar, ubicacion, albaran, bultos, peso_kg, control_stock, recibido, recibido_at, tienda_anadio_quien, tienda_anadio_at")
+    .select("linea, tipolinea, articulo, descripcion, cantidad, importe, porcentaje, importe_cobrar, ubicacion, albaran, bultos, peso_kg, control_stock, recibido, recibido_at, tienda_anadio_quien, tienda_anadio_at, tienda_recoger")
     .eq("anyo", pedidoActivo.anyo).eq("orden", pedidoActivo.orden).order("linea");
 
   // albarán del transportista con el que se casó cada línea (si se registró con "Entrada por albarán")
@@ -3095,6 +3105,8 @@ async function cargarLineas() {
   window._albPorLinea = albPorLinea;
 
   window._lineasOrden = lineas || [];
+  window._lineasDe = pedidoActivo.anyo + "/" + pedidoActivo.orden;
+  pasoMercanciaPendiente();
   // el recuadro de la entrega urgente depende del importe de las líneas (SQL 175): repintarlo si no hay un formulario abierto
   if (typeof e2448Orden !== "undefined" && e2448Orden && pedidoActivo && e2448Orden.anyo === pedidoActivo.anyo && e2448Orden.orden === pedidoActivo.orden
       && document.getElementById("e2448_cuerpo") && !document.getElementById("e2448_plazo")) pintarE2448();
