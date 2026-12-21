@@ -380,7 +380,19 @@ body .aviso-f .cuando{font-size:17px;line-height:1.35;} body .aviso-f a b{font-s
 body .aviso-f .est{font-size:14px;padding:5px 12px;} body .resp{font-size:15px;padding:6px 11px;margin:6px 6px 0 0;} body .sel-aviso{width:22px;height:22px;}
 @media(max-width:1000px){body .aviso-f{grid-template-columns:130px minmax(0,1fr);} body .aviso-f .bts{grid-column:1/-1;justify-content:flex-start;max-width:none;}} 
 body .rec-cab{font-size:17px;} body .rec-aviso{font-size:15.5px;}
-body .cal{gap:6px;grid-template-columns:repeat(7,minmax(0,1fr));} body .cal .cd{font-size:14px;} body .cal .c{min-height:112px;padding:7px;font-size:13px;} body .cal .c .d{font-size:16px;} body .cal .c .eqb{margin-top:4px;} body .cal .c .eqb i{height:9px;} body .cal .c .eqb span{width:62px;font-size:12.5px;text-overflow:ellipsis;} body .c .fest{font-size:13px;}
+/* calendario: el mes y, al pulsar, un solo día */
+.calnav{flex-wrap:wrap;gap:10px;align-items:center;justify-content:flex-start !important;margin-bottom:12px;} body .calnav b{font-size:24px;color:#0f172a;min-width:0;flex:0 1 auto;} .calnav button{font-size:16px;padding:9px 15px;} .calnav .muted{font-size:15px;} .calnav .agdia{margin-left:auto;}
+.hoyt{background:#2563eb;color:#fff;font-size:12px;font-weight:800;border-radius:99px;padding:2px 9px;}
+.leycal{display:flex;flex-wrap:wrap;gap:6px 18px;font-size:14px;color:#475569;margin-bottom:10px;} .leycal i{display:inline-block;width:14px;height:14px;border-radius:4px;margin-right:6px;vertical-align:-2px;}
+.ce.hueco,.leycal i.hueco{background:#dcfce7;color:#14532d;} .ce.casi,.leycal i.casi{background:#fde68a;color:#713f12;} .ce.pasa,.leycal i.pasa{background:#fecaca;color:#7f1d1d;} .ce.aus{background:#f1f5f9;color:#475569;}
+body .cal{gap:7px;grid-template-columns:repeat(5,minmax(0,1fr)) repeat(2,minmax(0,.62fr));} body .cal .cd{font-size:14.5px;color:#475569;} body .cal .c{min-height:118px;padding:8px;font-size:14px;border-radius:10px;border-color:#dbe3ee;}
+body .cal .c.con{box-shadow:0 1px 3px rgba(15,23,42,.10);} body .cal .c:not(.fuera):hover,body .cal .c:focus-visible{border-color:#2563eb;box-shadow:0 0 0 2px #bfdbfe;outline:none;} body .cal .c.pasado{background:#f8fafc;} body .cal .c.pasado .d{color:#94a3b8;} body .cal .c.fuera{background:none;border-color:transparent;min-height:40px;}
+body .cal .c.festivo{background:#fff1f2;} body .cal .c .ct{display:flex;align-items:center;gap:5px;flex-wrap:wrap;margin-bottom:5px;} body .cal .c .d{font-size:19px;font-weight:800;margin-right:2px;} body .c .fest{font-size:13px;margin-bottom:4px;}
+.cm{font-size:12px;font-weight:700;border-radius:99px;padding:1px 7px;white-space:nowrap;} .cm.conf{background:#ffedd5;color:#9a3412;} .cm.urg{background:#dc2626;color:#fff;}
+.ce{display:flex;align-items:center;gap:7px;border-radius:7px;padding:4px 8px;margin-top:4px;font-size:14px;} .ce b{font-size:16px;min-width:13px;text-align:center;} .ce span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+.cdeq{border:1px solid #dbe3ee;border-left:7px solid #16a34a;border-radius:11px;margin-bottom:14px;padding:12px 16px;background:#fff;} .cdeq.casi{border-left-color:#f59e0b;} .cdeq.pasa{border-left-color:#dc2626;} .cdeq.vacio{border-left-color:#cbd5e1;background:#f8fafc;padding:9px 16px;}
+.cdcab{display:flex;align-items:center;gap:12px;flex-wrap:wrap;} .cdcab b{font-size:19px;} .cdcab .muted{font-size:15px;} .cdcab button{margin-left:auto;font-size:14px;padding:7px 12px;} .cdlibre{color:#15803d;font-weight:700;font-size:15px;}
+.cdpar{display:grid;grid-template-columns:170px minmax(0,1fr);gap:12px;align-items:center;border-top:1px solid #eef2f7;margin-top:9px;padding-top:9px;} .cdz{font-size:14px;color:#475569;font-weight:600;} body .cdpar .ordag{font-size:16px;margin:0;}
 body .aviso-2col textarea{font-size:14.5px !important;} body .burbuja{font-size:14.5px;} body #av_franjas button.franja{font-size:14px;padding:6px 11px;} body #ventana .fila2 button{font-size:14.5px;} body #toast{font-size:15.5px;padding:13px 22px;} body .rc-f{font-size:14.5px;} body .rc-f .bts button,body .rc-f .bts a{font-size:13.5px;padding:6px 9px;}
 @media(max-width:1100px){body .pasos .tx small{display:none;} body .pasos button,body .pasos button.secondary{min-height:52px;}}
 @media(max-width:760px){
@@ -388,7 +400,8 @@ body .aviso-2col textarea{font-size:14.5px !important;} body .burbuja{font-size:
   body .pasos{grid-template-columns:1fr 1fr;margin:0 12px 10px;gap:7px;} body .pasos .tx{font-size:14px;} body .pasos .ico{display:none;}
   body .barra{margin:0 12px 10px;} body .cuerpo{margin:0 12px 30px;} body[data-vista]:not([data-vista=tabla]) .panel{padding:12px;}
   body .aviso-f{grid-template-columns:minmax(0,1fr);} body .aviso-f .cuando br{display:none;} body .aviso-f .bts button,body .aviso-f .bts a.boton-tel{flex:1 1 auto;text-align:center;}
-  body .cal{gap:3px;min-width:0;} body .cal .c{min-height:70px;padding:3px;font-size:11px;} body .cal .c .d{font-size:13px;} body .cal .c .eqb span{display:none;} body .c .fest{font-size:10px;}
+  body .cal{gap:3px;min-width:0;grid-template-columns:repeat(7,minmax(0,1fr));} body .cal .cd span{display:none;} body .cal .c{min-height:74px;padding:3px;font-size:11px;border-radius:7px;} body .cal .c .d{font-size:15px;} body .c .fest{font-size:0;margin:0;} body .c .fest::first-letter{font-size:13px;} .cal .hoyt{display:none;} .cal .cm{padding:0 3px;font-size:10px;} .ce{padding:2px;justify-content:center;margin-top:3px;} .ce span{display:none;} .ce b{font-size:13px;}
+  body .calnav b{font-size:18px;} body .calnav.uno b{order:-1;flex:1 0 100%;} .calnav button{padding:8px 11px;font-size:14px;} .calnav .agdia{margin-left:0;} .cdeq{padding:10px;} .cdpar{grid-template-columns:minmax(0,1fr);gap:4px;}
   body .ops-tit{min-width:0;flex-basis:100%;}
 }
 </style>
@@ -1808,7 +1821,7 @@ async function proponerRuta(){
       if (error) fallos.push(o.n + ": " + error.message); else hechas.push(o.n);
     }
     rutaSel = rutaSel.filter(n => !hechas.includes(n)); lsSet("almma_lista_ruta", rutaSel);
-    sel = { e, f }; lunes = lunesDe(f); if (vista === "cal") vista = "tabla";
+    sel = { e, f }; lunes = lunesDe(f); if (vista === "cal") diaCal = f;
     await recargarCitas();
   } catch (err) { fallos.push(err.message || String(err)); }
   finally {
@@ -2210,35 +2223,57 @@ function pintarBotonRc(n = nResp()){
   document.getElementById("n_resp").textContent = n || ""; b.classList.toggle("hay", n > 0);
 }
 /* ---------- derecha: calendario del mes ---------- */
+let diaCal = null;   // día abierto dentro del calendario (null = el mes entero)
+const DIAS_L = ["domingo","lunes","martes","miércoles","jueves","viernes","sábado"];
 function calendario(){
+  if (diaCal) return diaCalendario(diaCal);
   const [y, m] = mes.split("-").map(Number), ini = lunesDe(mes + "-01");
   const sig = m === 12 ? (y + 1) + "-01" : y + "-" + pad(m + 1), ant = m === 1 ? (y - 1) + "-12" : y + "-" + pad(m - 1);
-  const fe = document.getElementById("f_eq").value, eqs = eqActivos().map(e => e.id).filter(id => !fe || id === fe);
-  let h = '<div class="nav"><button class="secondary peq" onclick="moverMes(\'' + ant + '\')">&larr;</button><b>' + MESES[m - 1] + ' ' + y + '</b><button class="secondary peq" onclick="moverMes(\'' + sig + '\')">&rarr;</button></div>' +
-    '<div class="leyenda"><span><i style="background:#16a34a"></i>con hueco (≥ 2 h)</span><span><i style="background:#f59e0b"></i>casi lleno</span><span><i style="background:#dc2626"></i>se pasa de la jornada</span><span><i style="background:#e5e7eb"></i>libre</span></div>' +
-    '<div class="cal">' + ["Lun","Mar","Mié","Jue","Vie","Sáb","Dom"].map(d => '<div class="cd">' + d + '</div>').join("");
+  let total = 0, h = "";
   for (let i = 0; i < 42; i++) {
     const f = suma(ini, i), d = D(f), fuera = d.getMonth() + 1 !== m, finde = d.getDay() === 0 || d.getDay() === 6;
-    if (i >= 35 && fuera) break;
-    if (fuera) { h += '<div class="c fuera"><div class="d">' + d.getDate() + '</div></div>'; continue; }
-    let barras = "", n = 0, sinConf = 0, nUrg = 0;
-    for (const e of eqs) {
-      const p = dia(e, f); n += p.ps.length; nUrg += p.ps.filter(s => s.estado !== "realizada" && urgentes[s.o.n]).length; sinConf += p.ps.filter(s => s.estado === "propuesta" || s.estado === "avisada").length;
-      if (finde && !p.ps.length) continue;
-      const libre = JORNADA() - p.total, col = !p.ps.length ? "#e5e7eb" : libre < 0 ? "#dc2626" : libre < 120 ? "#f59e0b" : "#16a34a";
-      const au = ausentesEq(e, f);
-      barras += '<div class="eqb" title="' + esc(nomEq(e)) + (au.length ? ' · 🏖 ' + esc(txtAus(au)) : '') + ': ' + (p.ps.length ? hm(p.total) + " h (" + esc([...new Set(p.ps.map(s => s.o.loc))].join(", ")) + ")" : "libre") + '"><span>' + (au.length ? '🏖' : '') + esc(corto(e)) + '</span><i><b style="width:' + (p.ps.length ? Math.min(100, p.total / JORNADA() * 100) : 0) + '%;background:' + col + '"></b></i></div>';
+    if (i >= 35 && i % 7 === 0 && fuera) break;
+    if (fuera) { h += '<div class="c fuera"><span class="d">' + d.getDate() + '</span></div>'; continue; }
+    let filas = "", n = 0, sinConf = 0, nUrg = 0;
+    for (const e of eqsFiltro([f])) {   // también los montadores «sin equipo»: si no, el mes contaba menos que el día
+      const p = dia(e, f), au = ausentesEq(e, f), k = p.ps.length;
+      if (!k && !au.length) continue;
+      n += k; nUrg += p.ps.filter(s => s.estado !== "realizada" && urgentes[s.o.n]).length; sinConf += p.ps.filter(s => s.estado === "propuesta" || s.estado === "avisada").length;
+      const libre = JORNADA() - p.total;
+      filas += '<div class="ce ' + (!k ? "aus" : libre < 0 ? "pasa" : libre < 120 ? "casi" : "hueco") + '" title="' + esc(nomEq(e)) + (au.length ? ' · 🏖 ' + esc(txtAus(au)) : '') + (k ? ': ' + k + ' montaje' + (k > 1 ? "s" : "") + ', ' + hm(p.total) + " h (" + esc([...new Set(p.ps.map(s => s.o.loc))].join(", ")) + ")" : "") + '">' +
+        '<b>' + (k || "🏖") + '</b><span>' + (k && au.length ? "🏖 " : "") + esc(pseudo[e] ? nomEq(e).replace(/\s*\(sin equipo\)\s*$/, "") : corto(e)) + '</span></div>';
     }
-    h += '<div class="c ' + (finde ? "finde " : "") + (festivos[f] ? "festivo " : "") + (f === HOY ? "hoy" : "") + '" onclick="irDia(\'' + f + '\')"><div class="d">' + d.getDate() + (n ? ' <span class="muted">· ' + n + '</span>' : "") + (sinConf ? ' <span title="' + sinConf + ' sin confirmar" style="color:#b45309">●' + sinConf + '</span>' : "") + (nUrg ? ' <span class="etq-urg" title="' + nUrg + ' pedido' + (nUrg > 1 ? "s" : "") + ' urgente' + (nUrg > 1 ? "s" : "") + '">⚡' + nUrg + '</span>' : "") + '</div>' + (festivos[f] ? '<div class="fest" title="' + esc(festivos[f]) + '">🎉 ' + esc(festivos[f]) + '</div>' : '') + barras + '</div>';
+    total += n;
+    const marcas = (sinConf ? '<span class="cm conf" title="' + sinConf + ' sin confirmar">⏳ ' + sinConf + '</span>' : "") + (nUrg ? '<span class="cm urg" title="' + nUrg + ' urgente' + (nUrg > 1 ? "s" : "") + '">⚡ ' + nUrg + '</span>' : "");
+    h += '<div class="c' + (finde ? " finde" : "") + (festivos[f] ? " festivo" : "") + (f === HOY ? " hoy" : f < HOY ? " pasado" : "") + (n ? " con" : "") + '" role="button" tabindex="0" aria-label="' + DIAS_L[d.getDay()] + " " + d.getDate() + ", " + n + ' montajes" onclick="abrirDiaCal(\'' + f + '\')" onkeydown="if(event.key===\'Enter\')abrirDiaCal(\'' + f + '\')">' +
+      '<div class="ct"><span class="d">' + d.getDate() + '</span>' + (f === HOY ? '<span class="hoyt">HOY</span>' : "") + marcas + '</div>' +
+      (festivos[f] ? '<div class="fest" title="' + esc(festivos[f]) + '">🎉 ' + esc(festivos[f]) + '</div>' : '') + filas + '</div>';
   }
-  return h + '</div><div class="muted" style="margin-top:6px">🎉 = festivo o puente. 🏖 = alguien del equipo de vacaciones, ausente o de baja. <span style="color:#b45309">●</span> = citas aún sin confirmar. <span class="etq-urg">⚡</span> = pedidos urgentes. Pulsa un día para verlo en la tabla.</div>';
+  return '<div class="nav calnav"><button class="secondary" title="Mes anterior" onclick="moverMes(\'' + ant + '\')">&larr;</button><b>' + MESES[m - 1] + ' ' + y + '</b><button class="secondary" title="Mes siguiente" onclick="moverMes(\'' + sig + '\')">&rarr;</button>' +
+    (mes !== HOY.slice(0, 7) ? '<button class="secondary" onclick="moverMes(HOY.slice(0,7))">Este mes</button>' : "") + '<span class="muted">' + total + ' montaje' + (total !== 1 ? "s" : "") + ' en el mes · pulsa un día para ver solo ese día</span></div>' +
+    '<div class="leycal"><span><i class="hueco"></i>le queda hueco</span><span><i class="casi"></i>casi lleno (menos de 2 h)</span><span><i class="pasa"></i>se pasa de la jornada</span><span>⏳ sin confirmar</span><span>⚡ urgente</span><span>🏖 falta alguien</span></div>' +
+    '<div class="cal">' + ["Lunes","Martes","Miércoles","Jueves","Viernes","Sáb","Dom"].map(d => '<div class="cd">' + d.slice(0, 3) + '<span>' + d.slice(3) + '</span></div>').join("") + h + '</div>';
 }
+// Un solo día, equipo por equipo (Arturo, 21-12-2026: antes saltaba a la tabla de toda la semana)
+function diaCalendario(f){
+  const d = D(f), todos = eqsFiltro([f]), con = todos.filter(e => dia(e, f).ps.length), sin = todos.filter(e => !dia(e, f).ps.length);
+  const n = con.reduce((s, e) => s + dia(e, f).ps.length, 0), nomD = DIAS_L[d.getDay()];
+  let h = '<div class="nav calnav uno"><button class="secondary" onclick="diaCal=null;pintar()">&larr; Volver al mes</button><button class="secondary" title="Día anterior" onclick="abrirDiaCal(\'' + suma(f, -1) + '\')">&lsaquo;</button><b>' + nomD[0].toUpperCase() + nomD.slice(1) + ", " + d.getDate() + " de " + MESES[d.getMonth()].toLowerCase() + '</b><button class="secondary" title="Día siguiente" onclick="abrirDiaCal(\'' + suma(f, 1) + '\')">&rsaquo;</button>' +
+    '<span class="muted">' + (n ? n + ' montaje' + (n > 1 ? "s" : "") : "Sin montajes") + '</span>' + (f === HOY ? '<span class="hoyt">HOY</span>' : "") + (festivos[f] ? '<span class="fest-dia">🎉 ' + esc(festivos[f]) + '</span>' : "") +
+    (f >= HOY ? '<button class="agdia" onclick="irDia(\'' + f + '\')">📋 Agendar más en este día</button>' : "") + '</div>';
+  const cab = (e, p) => '<div class="cdcab"><b>' + esc(nomEq(e)) + '</b>' + (ausentesEq(e, f).length ? '<span class="aus-eq">🏖 ' + esc(txtAus(ausentesEq(e, f))) + '</span>' : "") +
+    (p ? '<span class="muted">' + p.ps.length + ' montaje' + (p.ps.length > 1 ? "s" : "") + ' · ' + hm(p.total) + ' h · ' + p.km + ' km</span>' + marcaCarga(p) + '<button class="secondary peq" onclick="verMapaRuta(\'' + e + '\',\'' + f + '\')">🗺 Ver en el mapa</button>' : '<span class="cdlibre">Libre</span>') + '</div>';
+  h += con.map(e => { const p = dia(e, f); return '<div class="cdeq ' + (p.total > JORNADA() ? "pasa" : JORNADA() - p.total < 120 ? "casi" : "hueco") + '">' + cab(e, p) + p.ps.map(s => '<div class="cdpar"><span class="cdz">' + esc(zonaDe(s.o)) + '</span>' + paradaHtml(s, e, f) + '</div>').join("") + '</div>'; }).join("");
+  h += sin.map(e => '<div class="cdeq vacio">' + cab(e) + '</div>').join("");
+  return h;
+}
+async function abrirDiaCal(f){ diaCal = f; mes = f.slice(0, 7); editando = null; await cargarAgenda(); pintar(); document.getElementById("tit_panel").scrollIntoView({ block: "nearest" }); }
 function ocultarMini(quitar){   // el minimapa se puede esconder para dejar sitio a la tabla (se recuerda en este navegador)
   const m = document.getElementById("mini"), oc = quitar ?? !m.classList.contains("oculto"); m.classList.toggle("oculto", oc); lsSet("almma_mini_oculto", oc);
   document.getElementById("b_mini").textContent = oc ? "🗺 Enseñar el mapa" : "Ocultar mapa"; if (!oc && mapaMini) setTimeout(() => mapaMini.invalidateSize(), 50);
 }
 if (lsGet("almma_mini_oculto")) ocultarMini(true);
-async function cambiarVista(v){ vista = v; await cargarAgenda(); if (v === "rec") { pintar(); await cargarRecordatorios(); } pintar(); }
+async function cambiarVista(v){ vista = v; diaCal = null; await cargarAgenda(); if (v === "rec") { pintar(); await cargarRecordatorios(); } pintar(); }
 async function moverSemana(n){ lunes = n === 0 ? lunesDe(HOY) : suma(lunes, 7 * n); await cargarAgenda(); pintar(); }
 async function moverMes(m){ mes = m; await cargarAgenda(); pintar(); }
 async function irDia(f){ lunes = lunesDe(f); vista = "tabla"; await cargarAgenda(); const e = eqActivos()[0]; sel = { e: sel ? sel.e : (e ? e.id : null), f }; pintar(); }
@@ -2263,7 +2298,7 @@ async function proponer(anyo, orden, e, f, h){
   if (!aceptaCarga(o, e, f, h)) return;
   const { error } = await client.rpc("proponer_cita", { p_anyo: anyo, p_orden: orden, p_fecha: f, p_hora: h, p_equipo: e });
   if (error) { alert("No se ha podido proponer la cita: " + error.message); return; }
-  sel = { e, f }; lunes = lunesDe(f); if (vista === "cal") vista = "tabla";
+  sel = { e, f }; lunes = lunesDe(f); if (vista === "cal") diaCal = f;
   await yaNoSacada(o.n);
   await recargarCitas();
   toast(o.n + " propuesta para el " + fdia(f) + " a las " + h + " h. Falta avisar al cliente (📲 Avisar).");
@@ -3409,7 +3444,7 @@ async function proponerPropuesta(){
       const { error } = await client.rpc("proponer_cita", { p_anyo: x.o.anyo, p_orden: x.o.orden, p_fecha: s.f, p_hora: x.h, p_equipo: s.e });
       if (error) fallos.push(x.o.n + ": " + error.message); else hechas.push(x.o.n);
     }
-    sel = { e: lotes[0].s.e, f: lotes[0].s.f }; lunes = lunesDe(lotes[0].s.f); if (vista === "cal") vista = "tabla";
+    sel = { e: lotes[0].s.e, f: lotes[0].s.f }; lunes = lunesDe(lotes[0].s.f); if (vista === "cal") diaCal = sel.f;
     await recargarCitas();
   } catch (err) { fallos.push(err.message || String(err)); }
   finally { prTrabajando = false; }
