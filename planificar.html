@@ -446,7 +446,8 @@ const capFrase = s => { s = String(s || "").trim().toLowerCase(); return s ? s[0
 const lsGet = k => { try { return JSON.parse(localStorage.getItem(k)); } catch (e) { return null; } };
 const lsSet = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} };
 function toast(t){ const el = document.getElementById("toast"); el.textContent = t; el.style.display = "block"; clearTimeout(el._t); el._t = setTimeout(() => el.style.display = "none", 5000); }
-function cerrarVentana(){ document.getElementById("ventana").classList.remove("ancha"); document.getElementById("fondo").style.display = document.getElementById("ventana").style.display = "none"; if (colaAviso) terminarCola(); if (colaRec) terminarColaRec(); }
+function cerrarVentana(){ const eraAviso = avisoVisible() && !colaAviso; document.getElementById("ventana").classList.remove("ancha"); document.getElementById("fondo").style.display = document.getElementById("ventana").style.display = "none"; if (colaAviso) terminarCola(); if (colaRec) terminarColaRec();
+  if (eraAviso) recargarCitas().catch(e => console.warn("citas:", e.message)); }   // el cliente ha podido contestar con la ventana abierta (Arturo, 21-12-2026)
 function abrirVentana(html){ const v = document.getElementById("ventana"); v.innerHTML = '<button class="secondary bt-cerrar-v" onclick="cerrarVentana()" title="Cerrar (tecla Esc)">✕ Cerrar</button>' + html; document.getElementById("fondo").style.display = v.style.display = "block"; v.scrollTop = 0; }
 document.addEventListener("keydown", ev => { if (ev.key === "Escape" && document.getElementById("ventana").style.display === "block") cerrarVentana(); });
 async function logout(){ await client.auth.signOut(); location.href = "login.html"; }
@@ -517,7 +518,12 @@ const pseudo = {};   // equipos que no están dados de alta (órdenes agendadas 
   cargarRecordatorios().catch(e => console.warn("recordatorios:", e.message));
   if (new URLSearchParams(location.search).get("vista") === "rec") cambiarVista("rec");
   // cada minuto mira si hay respuestas nuevas de clientes; planificar.html?respuestas=1 abre la ventana
-  if (hayRespuestas) setInterval(() => mirarRespuestas().catch(e => console.warn("respuestas:", e.message)), 60000);
+  // con la ventana de avisar abierta, cada 10 segundos; y siempre al volver a esta pestaña (p. ej. desde WhatsApp)
+  if (hayRespuestas) {
+    const mirar = () => mirarRespuestas().catch(e => console.warn("respuestas:", e.message));
+    setInterval(mirar, 60000); setInterval(() => { if (avisoVisible()) mirar(); }, 10000);
+    document.addEventListener("visibilitychange", () => { if (!document.hidden) mirar(); });
+  }
   if (new URLSearchParams(location.search).get("respuestas")) abrirRespuestas();
 })();
 
@@ -652,7 +658,8 @@ async function cargarCitas(){
     ({ data, error } = await client.from("citas_montaje").select(BASE).in("estado", ["propuesta", "avisada"]));
   }
   if (error) throw error;
-  const conFecha = c => ({ ...c, fecha: iso(new Date(c.fecha_hora)) });
+  // si el cliente ya ha contestado, es que recibió el mensaje: cuenta como avisada aunque nadie pulsara «Marcar como avisado»
+  const conFecha = c => ({ ...c, estado: c.estado === "propuesta" && c.respuesta_cliente ? "avisada" : c.estado, fecha: iso(new Date(c.fecha_hora)) });
   citasAbiertas = (data || []).map(conFecha);
   citasResp = hayRespuestas ? (r.data || []).map(conFecha) : [];
   // órdenes de las citas que no están en la lista de pendientes (p. ej. una agendada a la que se cambia el día)
@@ -1004,7 +1011,8 @@ function pintarDiferido(){ clearTimeout(tPintar); tPintar = setTimeout(pintar, 2
 function pendientesVisibles(sinFiltroTienda){
   const meses = +document.getElementById("f_meses").value, ft = sinFiltroTienda ? "" : document.getElementById("f_tienda").value, soloSin = document.getElementById("solo_sin").checked;
   const lim = meses ? iso(new Date(new Date().setMonth(new Date().getMonth() - Math.abs(meses)))) : null;
-  const conCita = new Set(citasAbiertas.map(c => c.anyo + "/" + c.orden));
+  // también las que se han agendado desde que se cargó la lista (el cliente acaba de decir que sí en el enlace)
+  const conCita = new Set([...citasAbiertas.map(c => c.anyo + "/" + c.orden), ...agenda.filter(o => o.fprev).map(o => o.n)]);
   const verSac = document.getElementById("ver_sacadas").checked;
   return pend.filter(o => !conCita.has(o.n)
     && !!sacadas[o.n] === verSac
@@ -2107,11 +2115,20 @@ async function guardarRc(n){
   await refrescarRc();
   toast(r.value === "si" ? "✅ " + n + " confirmada → «Agendada»." : "✍ Respuesta de " + n + " apuntada.");
 }
-/* cada minuto: ¿ha contestado alguien? Avisa siempre; solo repinta si no se está editando ni hay otra ventana abierta */
+/* ¿está abierta la ventana de «Avisar por WhatsApp»? Si su cliente contesta mientras tanto, se dice ahí mismo (Arturo, 21-12-2026) */
+function avisoVisible(){ const v = document.getElementById("ventana"); return !!avisoAbierto && v.style.display === "block" && !!document.getElementById("av_msg"); }
+function avisoContestado(c){
+  const el = document.getElementById("bts_env"); if (!el || document.getElementById("av_contestado")) return;
+  const si = c.respuesta_cliente === "si", cola = colaAviso && colaAviso.ids[colaAviso.i] === c.id;
+  el.innerHTML = '<div class="resp ' + (si ? "si" : "no") + '" id="av_contestado">' + (si ? "✅ El cliente ya ha contestado que SÍ: la cita está confirmada." : "📆 El cliente ya ha contestado que NO le va bien" + (c.respuesta_preferencia ? ". Prefiere: <b>" + esc(c.respuesta_preferencia) + "</b>" : "") + (c.respuesta_comentario ? " · «" + esc(c.respuesta_comentario) + "»" : "")) + '</div>' +
+    '<div class="fila2"><button class="verde" onclick="marcarAvisado(\'' + c.id + '\', ' + !!cola + ')">✔ Vale' + (cola ? " · siguiente" : "") + '</button></div>';
+}
+/* cada minuto (y al volver de WhatsApp): ¿ha contestado alguien? Avisa siempre; solo repinta si no se está editando ni hay otra ventana abierta */
 async function mirarRespuestas(){
   if (document.hidden || !hayRespuestas) return;
-  const { data, error } = await client.from("citas_montaje").select("id, anyo, orden, respuesta_at, nota_cliente_at, intento_anular_at").eq("respuesta_nueva", true).neq("estado", "cancelada");
+  const { data, error } = await client.from("citas_montaje").select("id, anyo, orden, respuesta_at, nota_cliente_at, intento_anular_at, respuesta_cliente, respuesta_preferencia, respuesta_comentario").eq("respuesta_nueva", true).neq("estado", "cancelada");
   if (error || !data) return;
+  if (avisoVisible()) { const c = data.find(x => x.id === avisoAbierto.id && x.respuesta_cliente); if (c) avisoContestado(c); }
   const k = claveResp(data), antes = new Set((rcClave ?? claveResp(citasResp)).split(","));
   const recien = new Set(data.filter(c => !antes.has(claveResp([c]))).map(c => c.anyo + "/" + c.orden));
   rcClave = k;
@@ -2390,7 +2407,7 @@ async function abrirAviso(id){
     ? '<button class="verde' + btWa(o) + ' onclick="whatsEnCola(\'' + id + '\')">🟢 Abrir WhatsApp</button>' +
       '<button class="ambar" onclick="marcarAvisado(\'' + id + '\', true)">Marcar como avisado y siguiente</button>' +
       '<button class="secondary" onclick="siguienteAviso()">Saltar esta ▸</button><button class="secondary" onclick="cerrarVentana()">Parar</button>'
-    : '<button class="verde' + btWa(o) + ' onclick="abrirWhatsApp()">🟢 Abrir WhatsApp</button>' +
+    : '<button class="verde' + btWa(o) + ' onclick="whatsSolo(\'' + id + '\')">🟢 Abrir WhatsApp</button>' +
       '<button class="ambar" onclick="marcarAvisado(\'' + id + '\')">Marcar como avisado</button><button class="secondary" onclick="cerrarVentana()">Cancelar</button>';
   abrirVentana((enCola ? '<div class="cola-aviso">📲 Avisando en grupo: <b>' + (colaAviso.i + 1) + ' de ' + colaAviso.ids.length + '</b>' + (colaAviso.hechas ? ' · ' + colaAviso.hechas + ' avisada' + (colaAviso.hechas > 1 ? "s" : "") : "") + '</div>' : "") +
     '<h3>📲 Avisar por WhatsApp · ' + esc(o.cli) + '</h3><div class="muted">Orden ' + o.n + ' · ' + esc(nomTienda(o.tiendaId)) + ' · ' + esc(fdia(c.fecha)) + ' ' + esc(c.hora) + ' h · ' + esc(nomEq(c.equipo_id)) + '</div>' +
@@ -2403,7 +2420,7 @@ async function abrirAviso(id){
     '<div id="bts_env"><div class="fila2">' + botones + '</div></div>' +
     '<div class="muted">' + (enCola
       ? "«Abrir WhatsApp» abre WhatsApp con el mensaje de este cliente: pulsa Enviar allí, vuelve a esta pestaña y confirma «✅ Sí, enviado». Hasta entonces no se da por avisada ni se pasa a la siguiente. WhatsApp no deja mandar varios mensajes de golpe: hay que enviarlos de uno en uno."
-      : "«Abrir WhatsApp» abre WhatsApp (o WhatsApp Web) con el número y el mensaje escritos: solo hay que pulsar Enviar. Después, «Marcar como avisado»: queda anotado en la pestaña «Llamadas» de la orden con el texto enviado.") + '</div>');
+      : "«Abrir WhatsApp» abre WhatsApp (o WhatsApp Web) con el número y el mensaje escritos: solo hay que pulsar Enviar. Vuelve aquí y pulsa «✅ Sí, enviado»: queda anotado en la pestaña «Llamadas» de la orden con el texto enviado.") + '</div>');
 }
 /* ---------- WhatsApp de CONFIRMACIÓN (Arturo, 26-11-2026) ----------
    Cuando el cliente acepta (desde el enlace, o contesta «SÍ» y la oficina pulsa ✅ Confirmar), se le confirma la cita con otro WhatsApp,
@@ -2545,6 +2562,10 @@ function whatsEnCola(id){   // WhatsApp se abre ya (si no, el navegador lo bloqu
   if (!abrirWhatsApp()) return;
   preguntarEnviado(telAbierto.o.cli, "marcarAvisado('" + id + "', true)", "whatsEnCola('" + id + "')", "siguienteAviso()", colaAviso && colaAviso.i + 1 < colaAviso.ids.length);
 }
+function whatsSolo(id){
+  if (!abrirWhatsApp()) return;
+  preguntarEnviado(telAbierto.o.cli, "marcarAvisado('" + id + "')", "whatsSolo('" + id + "')", "cerrarVentana()", false);
+}
 function siguienteAviso(){
   if (!colaAviso) return;
   colaAviso.i++;
@@ -2559,20 +2580,36 @@ async function terminarCola(){
   if (os.length) resumenEnvio(q.ids.length, os, "avisarMarcadas(faltanAviso)");
   else toast("✅ Avisados todos: " + q.hechas + " de " + q.ids.length + ".");
 }
+// El cliente ha dicho que SÍ antes de que la oficina marcara el aviso: la cita ya está confirmada y NO se toca; solo se apunta el envío
+async function apuntarSiYaDijoSi(id, texto){
+  const { data: c } = await client.from("citas_montaje").select("anyo, orden, estado, hora, fecha_hora, avisado_at").eq("id", id).maybeSingle();
+  if (!c || c.estado !== "confirmada") return false;
+  if (!c.avisado_at) await client.from("citas_montaje").update({ avisado_at: new Date().toISOString(), avisado_por: user.id }).eq("id", id);
+  const { error } = await client.from("llamadas_orden").insert({ anyo: c.anyo, orden: c.orden, canal: "whatsapp", creado_por: user.id,
+    notas: "Aviso de cita de montaje enviado por WhatsApp (" + iso(new Date(c.fecha_hora)).split("-").reverse().join("/") + " " + c.hora + " h):\n" + texto });
+  if (error) console.warn("llamadas:", error.message);
+  return true;
+}
 async function marcarAvisado(id, enCola){
   if (colaOcupada || (enCola && colaAviso && colaAviso.ids[colaAviso.i] !== id)) return;
   const texto = document.getElementById("av_msg").value;
-  colaOcupada = true; let error;
-  try { await guardarFranja(); ({ error } = await client.rpc("marcar_cita_avisada", { p_id: id, p_texto: texto })); }
+  colaOcupada = true; let error, dijoSi = false;
+  try {
+    dijoSi = await apuntarSiYaDijoSi(id, texto);
+    if (!dijoSi) {
+      await guardarFranja(); ({ error } = await client.rpc("marcar_cita_avisada", { p_id: id, p_texto: texto }));
+      if (error && await apuntarSiYaDijoSi(id, texto)) { error = null; dijoSi = true; }   // ha contestado justo ahora
+    }
+  }
   catch (e) { error = e; } finally { colaOcupada = false; }
   if (error) { alert("No se ha podido marcar: " + error.message); return; }
   selAviso.delete(id);
   if (enCola && colaAviso) {
-    const c = citasAbiertas.find(x => x.id === id); if (c) { c.estado = "avisada"; c.avisado_at = new Date().toISOString(); }
+    const c = citasAbiertas.find(x => x.id === id); if (c) { c.estado = dijoSi ? "confirmada" : "avisada"; c.avisado_at = new Date().toISOString(); }
     colaAviso.hechas++; siguienteAviso(); return;
   }
-  cerrarVentana(); await recargarCitas();
-  toast(avisoAbierto && avisoAbierto.token ? "📲 Avisado. Si el cliente contesta desde el enlace, saldrá aquí arriba (🔔); si contesta por WhatsApp, pulsa ✅ Confirmar o ✖." : "📲 Avisado. Cuando el cliente conteste, pulsa ✅ Confirmar o ✖.");
+  cerrarVentana();   // al cerrarse recarga las citas
+  toast(dijoSi ? "✅ El cliente ya ha dicho que SÍ: la cita está confirmada y la orden agendada." : avisoAbierto && avisoAbierto.token ? "📲 Avisado. Si el cliente contesta desde el enlace, saldrá aquí arriba (🔔); si contesta por WhatsApp, pulsa ✅ Confirmar o ✖." : "📲 Avisado. Cuando el cliente conteste, pulsa ✅ Confirmar o ✖.");
 }
 
 /* ---------- 🔔 RECORDATORIOS DEL DÍA ANTES (Arturo, 07-12-2026) ----------
