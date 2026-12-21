@@ -366,7 +366,7 @@ body .espera{font-size:13px;} body .km{font-size:13px;} body .sindocs{font-size:
 body .bsacar{color:#64748b;} body .apr,body .tot,body .nuevo,body .med{font-size:12.5px;} body .urg-info,body .sacada-info{font-size:13.5px;}
 body tbody.ord .acc-fila{visibility:visible;} body tbody.ord .manual{opacity:1;} body #lista tbody.ord{border-bottom:2px solid #e2e8f0;}
 body tr.ops td{padding:0 10px 12px;} body .ops-tit{font-size:14px;color:#334155;min-width:118px;} body .opciones{gap:6px;} body .op{font-size:14px;padding:4px 5px 4px 10px;} body .op button{font-size:13.5px;padding:4px 12px;}
-body .op-mano{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-top:8px;} body .op-mano .manual{flex-wrap:wrap;gap:6px;} body .op-mano input.pq,body .op-mano select.pq{font-size:14.5px;padding:6px 8px;width:auto;} body .op-mano button{font-size:14px;padding:7px 14px;}
+body .op-por{font-size:13.5px;font-weight:600;color:#15803d} body .op-por.cerca{color:#4d7c0f} body .op-por.lleno{color:#b91c1c} body .op-mano{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-top:8px;} body .op-mano .manual{flex-wrap:wrap;gap:6px;} body .op-mano input.pq,body .op-mano select.pq{font-size:14.5px;padding:6px 8px;width:auto;} body .op-mano button{font-size:14px;padding:7px 14px;}
 body .ya-cita{font-size:15px;padding:12px;}
 body .cab-panel h3{font-size:19px;} body .cab-panel select.pq{font-size:14.5px;padding:7px 10px;} body details.ley summary{font-size:13.5px;color:#64748b;} body .leyenda{font-size:13.5px;}
 body .nav{font-size:16px;} body table.ag th{font-size:12.5px;} body table.ag td{font-size:14px;padding:7px 8px;} body table.ag tr.dia td{font-size:15.5px;} body table.ag td.eq{width:140px;} body table.ag td.zn{width:110px;}
@@ -1358,7 +1358,9 @@ function filaPendiente(o){
   const T = tiempoOrden(o), km = kmTienda(o), d = diasDesde(o.ultRec);
   const defEq = (sel && !String(sel.e).startsWith("x:") ? sel.e : (eqActivos()[0] || {}).id) || "";
   const defF = sel ? sel.f : suma(HOY, 1);
-  const ops = opciones(o), abierto = abiertoOps.has(o.n), vis = abierto ? ops : ops.slice(0, 4);
+  // una sola propuesta, ya puesta en las casillas: el día elegido a la derecha o, si no, el mejor día posible; se cambia ahí mismo
+  const ops = opciones(o), mej = !sel && ops[0];
+  const pF = mej ? mej.f : defF, pE = mej ? mej.e : defEq, pH = mej ? mej.h : (pE ? horaSugerida(o, pE, pF) : "09:00");
   const TIPOX = { zona: "va por su zona", cerca: "pasa cerca", lleno: "va por su zona, pero no cabe" };
   const chip = x => '<div class="op ' + x.tipo + '" title="' + TIPOX[x.tipo] + ': ' + esc(x.pobs) + '"><b>' + fdia(x.f) + '</b> · ' + esc(corto(x.e)) + ' · <span class="op-pob">' + esc(x.pobs) + '</span> · ' +
     (x.libre < 0 ? "+" + hm(-x.libre) + " h" : hm(x.libre) + " libres") + ' · ~' + x.h +
@@ -1383,16 +1385,17 @@ function filaPendiente(o){
     '<td>' + esc(o.lineas.map(l => capFrase(l.desc)).slice(0, 3).join(" + ") + (o.lineas.length > 3 ? " …" : "")) + '<div class="muted">' + esc(nomTienda(o.tiendaId)) + (o.bultos ? " · " + o.bultos + " bultos" : "") + '</div></td>' +
     '<td><button class="tbtn ' + (T.t == null ? "vacio" : "") + '" onclick="abrirTiempo(' + o.anyo + ',' + o.orden + ')" title="Tiempo de montaje: por artículo o total de la orden">⏱ ' + tTxt + '</button>' +
       (T.total ? '<div class="tot" title="Tiempo total de la orden puesto a mano: manda sobre la suma de los artículos">✋ total a mano</div>' : T.med ? '<div class="med">📏 medido</div>' : T.auto ? '<div class="apr">⚡ automático</div>' : "") + (T.falta && T.parcial ? '<div class="nuevo">' + T.falta + ' artículo' + (T.falta > 1 ? "s" : "") + ' sin tiempo</div>' : "") + '</td></tr>';
-  const mano = '<div class="op-mano"><span class="ops-tit">✍ Otra fecha:</span><div class="manual">' +
-      '<input type="date" class="pq" id="f_' + o.anyo + '_' + o.orden + '" value="' + defF + '" min="' + HOY + '" title="Fecha">' +
-      '<input type="time" class="pq" id="h_' + o.anyo + '_' + o.orden + '" value="' + (defEq ? horaSugerida(o, defEq, defF) : "09:00") + '" step="900" title="Hora prevista">' +
-      '<select class="pq" id="e_' + o.anyo + '_' + o.orden + '" title="Equipo">' + eqActivos().map(e => '<option value="' + e.id + '" ' + (e.id === defEq ? "selected" : "") + '>' + esc(e.nombre) + '</option>').join("") + '</select>' +
-      '<button title="Proponer esta fecha, hora y equipo" onclick="proponerManual(' + o.anyo + ',' + o.orden + ')">📅 Proponer</button></div></div>';
-  return fila + '<tr class="ops"><td colspan="3"><div class="opciones"><span class="ops-tit">🚚 Días posibles:</span>' +
-      (!posOrden(o) ? '<span class="muted">Hace falta la población en el mapa para proponer días.</span>' : vis.map(chip).join("") || '<span class="muted">Ningún equipo va por esta zona en las 2 próximas semanas.</span>') +
-      (ops.length > 4 ? '<button class="secondary peq" onclick="verOps(\'' + o.n + '\')">' + (abierto ? "Ver menos" : "+ " + (ops.length - 4) + (ops.length - 4 === 1 ? " opción más" : " opciones más")) + '</button>' : "") +
-      (T.t == null && !T.sinLineas ? '<span class="muted" style="color:#b45309">⚠ Sin tiempo completo: no se sabe bien si cabe.</span>' : "") +
-    '</div>' + mano + '</td></tr></tbody>';
+  const porque = sel ? '<span class="muted">El día que has elegido a la derecha.</span>'
+    : mej ? '<span class="op-por ' + mej.tipo + '">' + (mej.tipo === "lleno" ? "⚠ " : "✔ ") + TIPOX[mej.tipo] + ': ' + esc(mej.pobs) + ' · ' + (mej.libre < 0 ? "se pasa " + hm(-mej.libre) + " h" : hm(mej.libre) + " h libres") + '</span>'
+    : !posOrden(o) ? '<span class="muted">Hace falta la población en el mapa para buscar el mejor día.</span>'
+    : '<span class="muted">Ningún equipo va por esta zona en las 2 próximas semanas: elige tú el día.</span>';
+  const mano = '<div class="op-mano"><span class="ops-tit">📅 Propuesta:</span><div class="manual" onchange="const p = this.parentNode.querySelector(\'.op-por\'); if (p) p.outerHTML = \'<span class=muted>✍ Cambiada a mano</span>\'">' +
+      '<input type="date" class="pq" id="f_' + o.anyo + '_' + o.orden + '" value="' + pF + '" min="' + HOY + '" title="Fecha (puedes cambiarla)">' +
+      '<input type="time" class="pq" id="h_' + o.anyo + '_' + o.orden + '" value="' + pH + '" step="900" title="Hora prevista (puedes cambiarla)">' +
+      '<select class="pq" id="e_' + o.anyo + '_' + o.orden + '" title="Equipo (puedes cambiarlo)">' + eqActivos().map(e => '<option value="' + e.id + '" ' + (e.id === pE ? "selected" : "") + '>' + esc(e.nombre) + '</option>').join("") + '</select>' +
+      '<button title="Proponer esta fecha, hora y equipo" onclick="proponerManual(' + o.anyo + ',' + o.orden + ')">📅 Proponer</button></div>' + porque + '</div>';
+  return fila + '<tr class="ops"><td colspan="3">' + mano +
+      (T.t == null && !T.sinLineas ? '<div class="muted" style="color:#b45309;margin-top:4px">⚠ Sin tiempo completo: no se sabe bien si cabe.</div>' : "") + '</td></tr></tbody>';
 }
 function verOps(n){ abiertoOps.has(n) ? abiertoOps.delete(n) : abiertoOps.add(n); pintar(); }
 
