@@ -35,7 +35,7 @@ h1{font-size:20px;margin:18px 24px 4px;color:#1e3a8a;display:flex;align-items:ce
 .tarjeta.gris .n{color:#475569;}
 .tarjeta.amb .n{color:#b45309;}
 .tarjeta.cero{opacity:.5;} .tarjeta.cero:hover{opacity:1;}
-.tarjeta.clic{cursor:pointer;} .grupo.destello{background:#fde68a;border-radius:6px;padding:4px 8px;} .tarjeta.clic:hover{border-color:#93c5fd;}
+.tarjeta.clic{cursor:pointer;} .tarjeta.clic:hover{border-color:#93c5fd;}
 .barra{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin:0 24px 14px;}
 .barra label{font-size:13px;color:var(--muted);display:flex;gap:6px;align-items:center;}
 .barra:not(.mas) .extra{display:none;}
@@ -334,8 +334,66 @@ svg text{font-family:inherit;}
 /* móvil (20-12-2026): que nada se salga por la derecha */
 @media (max-width:760px){.cuerpo{grid-template-columns:minmax(0,1fr);} .barra label{max-width:100%;} .barra select{max-width:100%;min-width:0;} #buscar{min-width:0 !important;width:100%;}
   #lista tbody.ord,#lista tbody.ord tr,#lista tbody.ord td{display:block;width:auto !important;} #lista table{display:block;} #lista tbody.ord td{border-bottom:none;padding:4px 10px;} #lista tbody.ord{border-bottom:1px solid #e2e8f0;padding:6px 0;} #lista .acc-fila{display:inline-block;margin-right:6px;} .agendar{min-width:0;} .agendar .manual{display:flex;flex-wrap:wrap;gap:6px;} #lista .op{max-width:100%;white-space:normal;flex-wrap:wrap;} #derecha{max-width:100%;overflow-x:auto;}}
+/* ===== Vista cómoda (Arturo, 21-12-2026): una tarea cada vez, letra y botones grandes. Va al final: manda sobre lo de arriba ===== */
+body h1.pl-tit{margin:12px 24px 8px;font-size:22px;}
+body h1.pl-tit .tarjetas{margin:0 0 0 auto;gap:8px;}
+body .tarjeta{padding:6px 12px;} body .tarjeta .n{font-size:18px;} body .tarjeta .t{font-size:14px;font-weight:500;color:#475569;} body .tarjeta.cero{display:none;}
+body .pasos{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:10px;margin:0 24px 12px;}
+body .pasos button,body .pasos button.secondary{display:flex;align-items:center;gap:10px;text-align:left;background:#fff;color:#0f172a;border:2px solid #cbd5e1;border-radius:12px;padding:9px 12px;min-height:62px;box-shadow:0 1px 3px rgba(15,23,42,.06);}
+body .pasos button:hover{border-color:#60a5fa;background:#f8fbff;}
+body .pasos button.on,body .pasos button.on:hover{background:#1d4ed8;border-color:#1d4ed8;color:#fff;}
+body .pasos .ico{font-size:23px;line-height:1;flex:none;}
+body .pasos .tx{flex:1;min-width:0;font-size:16px;font-weight:700;line-height:1.2;} body .pasos .tx small{display:block;font-size:13px;font-weight:500;color:#64748b;margin-top:2px;}
+body .pasos button.on .tx small{color:#dbeafe;}
+body .pasos .num{flex:none;min-width:30px;text-align:center;font-size:17px;font-weight:800;border-radius:999px;padding:3px 9px;background:#e2e8f0;color:#334155;}
+body .pasos .num:empty{display:none;} body .pasos .num.hay{background:#f59e0b;color:#fff;} body .pasos button.on .num{background:#fff;color:#1d4ed8;}
+body .pasos #b_resp.hay{background:#faf5ff;border-color:#7e22ce;color:#581c87;} body .pasos #b_resp.hay .num{background:#7e22ce;color:#fff;}
+body .pasos #b_rec.rec-tarde:not(.on){background:#fee2e2;border-color:#dc2626;color:#991b1b;} body .pasos #b_rec.rec-tarde:not(.on) .num{background:#dc2626;color:#fff;}
+body .barra{margin:0 24px 12px;padding:10px 14px;} body .barra label{font-size:13px;text-transform:none;letter-spacing:0;color:#475569;} body .barra input:not([type=checkbox]),body .barra select{font-size:15px;padding:8px 10px;} body .barra button.peq{font-size:14.5px;padding:8px 14px;}
+body[data-vista]:not([data-vista=tabla]) .barra,body[data-vista]:not([data-vista=tabla]) #col_lista,body[data-vista]:not([data-vista=tabla]) #mini{display:none;}
+body .cuerpo{grid-template-columns:minmax(0,1fr) minmax(0,1fr);}
+body[data-vista]:not([data-vista=tabla]) .cuerpo{grid-template-columns:minmax(0,1fr);}
+body[data-vista]:not([data-vista=tabla]) .lado{position:static;max-height:none;} body[data-vista]:not([data-vista=tabla]) .panel{overflow:visible;padding:16px 20px;}
+@media(max-width:1250px){body .cuerpo{grid-template-columns:minmax(0,1fr);}}
+body #mini.oculto{height:auto;background:none;border:none;box-shadow:none;border-radius:0;overflow:visible;} body #mini.oculto #mini_mapa,body #mini.oculto #mini_info,body #mini.oculto .mini-amp,body #mini.oculto .mini-pie>span{display:none;} body #mini.oculto .mini-pie{position:static;}
+body .mini-pie .mini-ocu{pointer-events:auto;margin-left:auto;background:#fff;color:#1e3a8a;border:1px solid #93c5fd;border-radius:999px;padding:4px 12px;font-size:12.5px;} body .mini-pie .mini-amp{margin-left:0;font-size:12.5px;}
+body .col-tit{font-size:18px;margin:0;} .cab-lista{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:8px;} .cab-lista #selbar{margin:0;flex:1;}
+body .muted{font-size:13.5px;} body button.peq{font-size:13.5px;padding:6px 12px;}
+body .zona-cab{padding:11px 14px;} body .zona-cab b{font-size:16.5px;} body .zona-cab .dato{font-size:13.5px;} body .zona-van,body .pob{font-size:14px;}
+body .zona-cab .bt-pleg{margin-left:auto;font-size:14px;font-weight:700;color:#1d4ed8;}
+body #lista table{font-size:15px;} body #lista tr.fila td{padding:10px;vertical-align:top;} body #lista td.num-ord{width:128px;} body #lista td.num-ord>*{margin-bottom:5px;} body[data-vista]:not([data-vista=tabla]) details.ley{display:none;} body #lista .cli{font-size:16px;font-weight:700;} body #lista tr.fila a b{font-size:16px;}
+body .espera{font-size:13px;} body .km{font-size:13px;} body .sindocs{font-size:12.5px;color:#94a3b8;} body .bdocs,body .tbtn,body .burg,body .bsacar{font-size:13.5px;} body .bdocs,body .tbtn{padding:5px 10px;} body .burg{padding:4px 9px;}
+body .bsacar{color:#64748b;} body .apr,body .tot,body .nuevo,body .med{font-size:12.5px;} body .urg-info,body .sacada-info{font-size:13.5px;}
+body tbody.ord .acc-fila{visibility:visible;} body tbody.ord .manual{opacity:1;} body #lista tbody.ord{border-bottom:2px solid #e2e8f0;}
+body tr.ops td{padding:0 10px 12px;} body .ops-tit{font-size:14px;color:#334155;min-width:118px;} body .opciones{gap:6px;} body .op{font-size:14px;padding:4px 5px 4px 10px;} body .op button{font-size:13.5px;padding:4px 12px;}
+body .op-mano{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-top:8px;} body .op-mano .manual{flex-wrap:wrap;gap:6px;} body .op-mano input.pq,body .op-mano select.pq{font-size:14.5px;padding:6px 8px;width:auto;} body .op-mano button{font-size:14px;padding:7px 14px;}
+body .ya-cita{font-size:15px;padding:12px;}
+body .cab-panel h3{font-size:19px;} body .cab-panel select.pq{font-size:14.5px;padding:7px 10px;} body details.ley summary{font-size:13.5px;color:#64748b;} body .leyenda{font-size:13.5px;}
+body .nav{font-size:16px;} body table.ag th{font-size:12.5px;} body table.ag td{font-size:14px;padding:7px 8px;} body table.ag tr.dia td{font-size:15.5px;} body table.ag td.eq{width:140px;} body table.ag td.zn{width:110px;}
+body .h{font-size:12.5px;} body .marca{font-size:12px;} body input.marca{width:20px;height:20px;} body table.ag td.eq .bt-mapa{font-size:13px;padding:4px 9px;}
+body .ordag{padding:6px 7px;gap:6px;} body .est{font-size:12.5px;padding:2px 9px;} body .etq-urg{font-size:12px;} body .ordag .acc button{font-size:13px;padding:5px 10px;} body .ordag .acc button.ic{font-size:17px;padding:3px 6px;color:#64748b;}
+body .detalle{font-size:14.5px;}
+body .grupo{font-size:17px;color:#0f172a;text-transform:none;letter-spacing:0;margin:20px 0 8px;padding-bottom:5px;border-bottom:2px solid #e2e8f0;} body #derecha>.grupo:first-child{margin-top:4px;}
+body .fila-grupo button.peq{font-size:15px;padding:9px 16px;}
+body .aviso-f{grid-template-columns:165px minmax(0,1fr) minmax(0,auto);gap:8px 18px;font-size:16px;padding:12px 16px;border-left-width:7px;margin-bottom:9px;}
+body .aviso-f .cuando{font-size:17px;line-height:1.35;} body .aviso-f a b{font-size:17px;} body .aviso-f .muted{font-size:14.5px;} body .aviso-f .bts{gap:8px;align-items:center;max-width:780px;} body .aviso-f .bts button,body .aviso-f .bts a.boton-tel{font-size:15px;padding:9px 15px;border-radius:8px;}
+body .aviso-f .est{font-size:14px;padding:5px 12px;} body .resp{font-size:15px;padding:6px 11px;margin:6px 6px 0 0;} body .sel-aviso{width:22px;height:22px;}
+@media(max-width:1000px){body .aviso-f{grid-template-columns:130px minmax(0,1fr);} body .aviso-f .bts{grid-column:1/-1;justify-content:flex-start;max-width:none;}} 
+body .rec-cab{font-size:17px;} body .rec-aviso{font-size:15.5px;}
+body .cal{gap:6px;grid-template-columns:repeat(7,minmax(0,1fr));} body .cal .cd{font-size:14px;} body .cal .c{min-height:112px;padding:7px;font-size:13px;} body .cal .c .d{font-size:16px;} body .cal .c .eqb{margin-top:4px;} body .cal .c .eqb i{height:9px;} body .cal .c .eqb span{width:62px;font-size:12.5px;text-overflow:ellipsis;} body .c .fest{font-size:13px;}
+body .aviso-2col textarea{font-size:14.5px !important;} body .burbuja{font-size:14.5px;} body #av_franjas button.franja{font-size:14px;padding:6px 11px;} body #ventana .fila2 button{font-size:14.5px;} body #toast{font-size:15.5px;padding:13px 22px;} body .rc-f{font-size:14.5px;} body .rc-f .bts button,body .rc-f .bts a{font-size:13.5px;padding:6px 9px;}
+@media(max-width:1100px){body .pasos .tx small{display:none;} body .pasos button,body .pasos button.secondary{min-height:52px;}}
+@media(max-width:760px){
+  body h1.pl-tit{margin:10px 12px 8px;font-size:19px;} body h1.pl-tit .tarjetas{margin:0;}
+  body .pasos{grid-template-columns:1fr 1fr;margin:0 12px 10px;gap:7px;} body .pasos .tx{font-size:14px;} body .pasos .ico{display:none;}
+  body .barra{margin:0 12px 10px;} body .cuerpo{margin:0 12px 30px;} body[data-vista]:not([data-vista=tabla]) .panel{padding:12px;}
+  body .aviso-f{grid-template-columns:minmax(0,1fr);} body .aviso-f .cuando br{display:none;} body .aviso-f .bts button,body .aviso-f .bts a.boton-tel{flex:1 1 auto;text-align:center;}
+  body .cal{gap:3px;min-width:0;} body .cal .c{min-height:70px;padding:3px;font-size:11px;} body .cal .c .d{font-size:13px;} body .cal .c .eqb span{display:none;} body .c .fest{font-size:10px;}
+  body .ops-tit{min-width:0;flex-basis:100%;}
+}
 </style>
-<link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="apple-touch-icon.png"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="ALMMA"><script src="pwa.js" defer></script>
+<link rel="manifest"
+ href="manifest.webmanifest"><link rel="apple-touch-icon" href="apple-touch-icon.png"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="ALMMA"><script src="pwa.js" defer></script>
 <link rel="stylesheet" href="estilo_oficina.css">
 <script src="volver.js" defer></script>
 <script src="fondo_tienda.js?v=6" defer></script>
@@ -355,10 +413,14 @@ svg text{font-family:inherit;}
   <button class="secondary" onclick="logout()">Salir</button>
 </div>
 
-<h1>📍 Planificar montajes <span class="acceso">🔒 Solo oficina y administradores</span> <button id="b_resp" class="secondary" onclick="abrirRespuestas()" title="Lo que han contestado los clientes al WhatsApp de la cita, todo en una ventana">💬 Respuestas de clientes</button></h1>
-<div class="sub">Izquierda: órdenes con <b>toda la mercancía recibida</b> que aún no tienen montaje. Derecha: lo agendado, por día, equipo y zona. Una orden solo pasa a <b>«Agendada»</b> cuando el cliente confirma la cita.</div>
-
-<div class="tarjetas" id="tarjetas"></div>
+<h1 class="pl-tit" title="Solo oficina y administradores">📍 Planificar montajes <span class="tarjetas" id="tarjetas"></span></h1>
+<div class="pasos">
+  <button class="secondary" id="b_tabla" onclick="cambiarVista('tabla')" title="Órdenes con toda la mercancía recibida: elegir día, hora y equipo"><span class="ico">📅</span><span class="tx">1. Agendar<small>Elegir día y equipo</small></span><span class="num" id="n_agendar"></span></button>
+  <button class="secondary" id="b_avisos" onclick="cambiarVista('avisos')" title="WhatsApp al cliente con su cita. La orden solo pasa a «Agendada» cuando el cliente la confirma"><span class="ico">📲</span><span class="tx">2. Avisar y confirmar<small id="n_avisos"></small></span><span class="num" id="n_porhacer"></span></button>
+  <button class="secondary" id="b_resp" onclick="abrirRespuestas()" title="Lo que han contestado los clientes al WhatsApp de la cita, todo en una ventana"><span class="ico">💬</span><span class="tx">3. Respuestas<small>Qué dicen los clientes</small></span><span class="num" id="n_resp"></span></button>
+  <button class="secondary" id="b_rec" onclick="cambiarVista('rec')" title="WhatsApp a los clientes recordándoles la cita del día siguiente"><span class="ico">🔔</span><span class="tx">4. Recordatorios<small>Las citas de mañana</small></span><span class="num" id="n_rec"></span></button>
+  <button class="secondary" id="b_cal" onclick="cambiarVista('cal')" title="El mes entero, con lo que tiene cada equipo"><span class="ico">🗓</span><span class="tx">Calendario<small>El mes de un vistazo</small></span></button>
+</div>
 
 <div class="barra">
   <input id="buscar" placeholder="Buscar nº, cliente, población, tienda…" style="min-width:250px" oninput="filtro=normBusq(this.value);pintarDiferido()">
@@ -373,27 +435,21 @@ svg text{font-family:inherit;}
 <div id="progreso"></div>
 
 <div class="cuerpo">
-  <div>
-    <div class="col-tit" id="tit_lista">🟠 Sin agendar</div>
-    <div id="selbar"></div>
+  <div id="col_lista">
+    <div class="cab-lista"><div class="col-tit" id="tit_lista">🟠 Sin agendar</div>
+    <div id="selbar"></div></div>
     <div id="lista"><span class="muted">Cargando…</span></div>
   </div>
   <div class="lado">
   <div id="mini" title="Arrastra para mover · +/− para acercar · pasa el ratón por un punto para ver sus órdenes · pincha un punto o «Ampliar» para el mapa grande">
     <div id="mini_mapa"></div>
     <div id="mini_info"></div>
-    <div class="mini-pie"><span id="mini_txt">Cargando mapa…</span><span id="n_ruta" class="mini-ruta"></span><button class="mini-amp" onclick="ampliarMini()" title="Abrir el mapa de zonas en grande (buscar zona, fotos, lista de ruta)">⤢ Ampliar</button></div>
+    <div class="mini-pie"><span id="mini_txt">Cargando mapa…</span><span id="n_ruta" class="mini-ruta"></span><button class="mini-ocu" id="b_mini" onclick="ocultarMini()">Ocultar mapa</button><button class="mini-amp" onclick="ampliarMini()" title="Abrir el mapa de zonas en grande (buscar zona, fotos, lista de ruta)">⤢ Ampliar</button></div>
   </div>
   <div class="panel">
     <div class="cab-panel">
-      <h3>📅 Agendadas</h3>
+      <h3 id="tit_panel">📋 Semana por equipos</h3>
       <select class="pq" id="f_eq" onchange="pintar()"><option value="">Todos los equipos</option></select>
-    </div>
-    <div class="vistas">
-      <button class="secondary peq" id="b_tabla" onclick="cambiarVista('tabla')">📋 Tabla</button>
-      <button class="secondary peq" id="b_avisos" onclick="cambiarVista('avisos')">📲 Avisar y confirmar <span id="n_avisos"></span></button>
-      <button class="secondary peq" id="b_rec" onclick="cambiarVista('rec')" title="WhatsApp a los clientes recordándoles la cita del día siguiente">🔔 Recordatorios de mañana <span id="n_rec"></span></button>
-      <button class="secondary peq" id="b_cal" onclick="cambiarVista('cal')">🗓 Calendario</button>
     </div>
     <details class="ley"><summary>Qué significa cada color</summary><div class="leyenda"><span><i style="background:#94a3b8"></i>Propuesta (sin avisar)</span><span><i style="background:#f59e0b"></i>Avisada, esperando respuesta</span><span><i style="background:#2563eb"></i>Confirmada (agendada)</span><span><i style="background:#15803d"></i>Montada</span><span><i style="background:#bbf7d0;border-left:3px solid #dc2626"></i>⚠ Montada con incidencia</span><span><i style="background:#dc2626"></i>Incidencia</span></div></details>
     <div id="derecha"></div>
@@ -481,7 +537,7 @@ let citasResp = [], hayRespuestas = true;   // respuestas de clientes desde cita
 let agendaDesde = null, agendaHasta = null;
 let filtro = "", vista = "tabla", lunes = lunesDe(HOY), mes = HOY.slice(0,7), sel = null, editando = null;
 let zonasVisibles = [];
-const abiertoOps = new Set(), zonasAbiertas = new Set();   // las zonas salen plegadas; al buscar se abren solas
+const abiertoOps = new Set(), zonasAbiertas = new Set(); let zonasTocadas = false;   // las zonas salen plegadas; al buscar se abren solas
 let tiendasFacturadas = null;           // ids de tiendas activas (tiendas_activas.js; null = no se pudo saber: salen todas)
 let docs = {};                       // documentos que ha adjuntado la tienda (pedido, planos, fotos), por "anyo/orden"
 let sacadas = {}, haySacadas = true;   // órdenes sacadas de la lista (SQL 127), por "anyo/orden"
@@ -1028,22 +1084,22 @@ function pintar(){
   const nP = citasAbiertas.filter(c => c.estado === "propuesta").length, nA = citasAbiertas.filter(c => c.estado === "avisada").length;
   const proximas = agenda.filter(o => o.fprev >= HOY).length;
   document.getElementById("tarjetas").innerHTML =
-    '<div class="tarjeta nar"><div class="n">' + vis.length + '</div><div class="t">sin agendar · ' + hm(vis.reduce((s, o) => s + (tiempoOrden(o).t || 0), 0)) + ' h de montaje conocido</div></div>' +
     (vis.some(o => urgentes[o.n]) ? '<div class="tarjeta clic t-urg" onclick="const b=document.getElementById(\'bloque_urg\'); if(b) b.scrollIntoView({behavior:\'smooth\',block:\'start\'})"><div class="n">⚡ ' + vis.filter(o => urgentes[o.n]).length + '</div><div class="t">urgentes sin agendar</div></div>' : "") +
     (vis.some(solo48) ? '<div class="tarjeta clic t-e48" onclick="const b=document.getElementById(\'bloque_48\'); if(b) b.scrollIntoView({behavior:\'smooth\',block:\'start\'})"><div class="n">🚚 ' + vis.filter(solo48).length + '</div><div class="t">entregas 24h–48h sin agendar</div></div>' : "") +
-    '<div class="tarjeta gris clic" onclick="irGrupo(\'g_sinavisar\')"><div class="n">' + nP + '</div><div class="t">propuestas sin avisar al cliente</div></div>' +
-    '<div class="tarjeta amb clic" onclick="irGrupo(\'g_esperando\')"><div class="n">' + nA + '</div><div class="t">avisadas, esperando respuesta</div></div>' +
-    (citasResp.length ? '<div class="tarjeta clic resp-nueva" onclick="abrirRespuestas()"><div class="n">💬 ' + nResp() + '</div><div class="t">respuesta' + (nResp() > 1 ? "s" : "") + ' nueva' + (nResp() > 1 ? "s" : "") + ' de clientes</div></div>' : "") +
-    '<div class="tarjeta"><div class="n">' + proximas + '</div><div class="t">agendadas desde hoy (' + fdia(HOY) + ' en adelante)</div></div>' +
-    '<div class="tarjeta amb"><div class="n">' + vis.filter(o => tiempoOrden(o).t == null).length + '</div><div class="t">sin tiempo de montaje completo</div></div>';
+    '<div class="tarjeta"><div class="n">' + proximas + '</div><div class="t">agendadas desde hoy</div></div>' +
+    '<div class="tarjeta amb"><div class="n">' + vis.filter(o => tiempoOrden(o).t == null).length + '</div><div class="t">sin tiempo de montaje</div></div>';
+  const cuenta = (id, n, hay) => { const el = document.getElementById(id); el.textContent = n || ""; el.classList.toggle("hay", !!hay); };
+  cuenta("n_agendar", vis.length); cuenta("n_porhacer", nP, nP);
   document.querySelectorAll("#tarjetas .tarjeta .n").forEach(n => n.parentNode.classList.toggle("cero", n.textContent.trim() === "0"));
   const nMas = (document.getElementById("f_orden").value !== "dist") + document.getElementById("solo_sin").checked + document.getElementById("ver_sacadas").checked;
   document.getElementById("n_mas").textContent = nMas ? "(" + nMas + ")" : ""; document.getElementById("b_mas").classList.toggle("activo", !!nMas);
-  document.getElementById("n_avisos").textContent = ((nP + nA) ? "(" + (nP + nA) + ")" : "") + (citasResp.length ? " 🔔" + citasResp.length : "");
+  document.getElementById("n_avisos").textContent = nP + " sin avisar · " + nA + " esperando";
   pintarContadorRuta(); pintarSeleccion(vis);
   pintarLista(vis);
   ["tabla", "avisos", "rec", "cal"].forEach(v => document.getElementById("b_" + v).classList.toggle("on", vista === v));
   pintarAvisoRec(); pintarBotonRc();
+  if (document.body.dataset.vista !== vista) { document.body.dataset.vista = vista; if (vista === "tabla" && mapaMini) setTimeout(() => mapaMini.invalidateSize(), 50); }
+  document.getElementById("tit_panel").textContent = { tabla: "📋 Semana por equipos", avisos: "📲 Avisar y confirmar", rec: "🔔 Recordatorios de mañana", cal: "🗓 Calendario" }[vista];
   document.getElementById("derecha").innerHTML = vista === "tabla" ? tabla() : vista === "avisos" ? avisos() : vista === "rec" ? recordatorios() : calendario();
 }
 function pintarLista(vis){
@@ -1059,6 +1115,7 @@ function pintarLista(vis){
   const distZ = z => { if (!nave) return 0; const ds = porZona[z].map(o => kmAprox(nave, posOrden(o))).filter(x => x != null); return ds.length ? Math.min(...ds) : 99999; };
   const especial = z => /^[📭⏳❓]/u.test(z) ? 1 : 0;
   const zs = Object.keys(porZona).sort((a, b) => especial(a) - especial(b) || distZ(a) - distZ(b) || porZona[b].length - porZona[a].length || a.localeCompare(b));
+  if (!zonasTocadas && vis.length <= 15) zs.forEach(z => zonasAbiertas.add(z));   // con pocas órdenes salen ya abiertas
   const cerrada = z => !filtro && !zonasAbiertas.has(z);
   let h = zs.length > 1 && !filtro ? '<div style="text-align:right;margin:0 0 6px"><button class="secondary peq" onclick="plegarTodas(' + (zs.some(cerrada) ? "true" : "false") + ')">' + (zs.some(cerrada) ? "▾ Abrir todas" : "▸ Plegar todas") + '</button></div>' : "";
   zonasVisibles = zs;
@@ -1079,9 +1136,9 @@ function pintarLista(vis){
     for (const p of pobs) {
       let lst = porPob[p];
       lst = [...lst].sort(orden === "espera" ? (a, b) => (a.ultRec || "") < (b.ultRec || "") ? -1 : 1 : (a, b) => a.orden - b.orden);
-      cuerpo += '<div class="pob">📍 ' + esc(p) + ' <span>' + lst.length + ' orden' + (lst.length > 1 ? "es" : "") + ' · ' + hm(lst.reduce((s, o) => s + (tiempoOrden(o).t || 0), 0)) + ' h</span></div><table>' + lst.map(filaPendiente).join("") + '</table>';
+      cuerpo += '<div class="pob">📍 ' + esc(p) + ' <span>' + lst.length + ' orden' + (lst.length > 1 ? "es" : "") + ' · ' + (lst.some(o => tiempoOrden(o).t) ? hm(lst.reduce((s, o) => s + (tiempoOrden(o).t || 0), 0)) + ' h' : 'sin tiempo puesto') + '</span></div><table>' + lst.map(filaPendiente).join("") + '</table>';
     }
-    h += '<div class="zona ' + (cerrada(z) ? "cerrada" : "") + '"><div class="zona-cab" onclick="plegar(this)" data-z="' + esc(z) + '"><b>' + esc(z) + '</b><span class="dato">' + ords.length + ' órdenes</span><span class="dato">⏱ ' + hm(mz) + ' h</span><span class="muted" style="margin-left:auto">' + (cerrada(z) ? "▸ abrir" : "▾ plegar") + '</span></div><div class="zona-cuerpo">' + cuerpo + '</div></div>';
+    h += '<div class="zona ' + (cerrada(z) ? "cerrada" : "") + '"><div class="zona-cab" onclick="plegar(this)" data-z="' + esc(z) + '"><b>' + esc(z) + '</b><span class="dato">' + ords.length + (ords.length === 1 ? ' orden' : ' órdenes') + '</span>' + (mz ? '<span class="dato">⏱ ' + hm(mz) + ' h</span>' : '') + '<span class="bt-pleg">' + (cerrada(z) ? "▸ abrir" : "▾ plegar") + '</span></div><div class="zona-cuerpo">' + cuerpo + '</div></div>';
   }
   document.getElementById("lista").innerHTML = (avisoSacadas() + h) || (document.getElementById("ver_sacadas").checked
     ? '<div class="ya-cita">No hay órdenes sacadas de la lista con estos filtros (mira también «Recibidas: todas»).</div>'
@@ -1119,12 +1176,11 @@ function pintarSeleccion(vis){
   const bar = document.getElementById("selbar");
   if (!haySacadas) { bar.innerHTML = ""; return; }
   const visN = new Set(vis.map(o => o.n)), n = [...marcadas].filter(x => visN.has(x)).length;
-  bar.innerHTML = (vis.length ? '<button class="secondary peq" onclick="marcarTodas()">☑ Marcar todas (' + vis.length + ')</button>' : "") +
+  bar.innerHTML = (vis.length ? '<button class="secondary peq" onclick="marcarTodas()" title="¿Órdenes que no se van a montar nunca? Márcalas y sácalas de la lista. Con «Recibidas: solo antiguas» salen las viejas">☑ Marcar todas (' + vis.length + ')</button>' : "") +
     (n ? '<span class="cuenta">' + n + ' marcada' + (n > 1 ? "s" : "") + '</span>' +
       (verSac ? '<button class="peq" onclick="devolverMarcadas()">↩ Devolver a la lista</button>'
               : '<button class="peq" onclick="rutaDesdeLista()" title="Añadirlas a la lista de ruta y abrir el mapa">🧭 A la lista de ruta</button>' + (hayUrgentes ? '<button class="peq urg" onclick="urgentesMarcadas()">⚡ Pasar a urgentes</button>' : "") + '<button class="peq rojo" onclick="sacarMarcadas()">🚫 Sacar de la lista</button>') +
-      '<button class="secondary peq" onclick="marcadas.clear();pintar()">Desmarcar</button>' : "") +
-    (!verSac && !n ? '<span class="muted">¿Órdenes que no se van a montar nunca? Márcalas (☐) y sácalas de la lista. Con «Recibidas: solo antiguas» salen las viejas.</span>' : "");
+      '<button class="secondary peq" onclick="marcadas.clear();pintar()">Desmarcar</button>' : "");
 }
 function marcar(n, on){ on ? marcadas.add(n) : marcadas.delete(n); pintarSeleccion(pendientesVisibles()); }
 function marcarTodas(){ pendientesVisibles().forEach(o => marcadas.add(o.n)); pintar(); }
@@ -1282,8 +1338,8 @@ async function aceptarUrgente(){
 }
 
 
-function plegar(el){ if (filtro) return; const z = el.dataset.z; zonasAbiertas.has(z) ? zonasAbiertas.delete(z) : zonasAbiertas.add(z); pintar(); }
-function plegarTodas(abrir){ abrir ? zonasVisibles.forEach(z => zonasAbiertas.add(z)) : zonasAbiertas.clear(); pintar(); }
+function plegar(el){ if (filtro) return; zonasTocadas = true; const z = el.dataset.z; zonasAbiertas.has(z) ? zonasAbiertas.delete(z) : zonasAbiertas.add(z); pintar(); }
+function plegarTodas(abrir){ zonasTocadas = true; abrir ? zonasVisibles.forEach(z => zonasAbiertas.add(z)) : zonasAbiertas.clear(); pintar(); }
 const diasDesde = f => f ? Math.round((Date.now() - D(f)) / 864e5) : null;
 function filaPendiente(o){
   const T = tiempoOrden(o), km = kmTienda(o), d = diasDesde(o.ultRec);
@@ -1298,7 +1354,7 @@ function filaPendiente(o){
   const tTxt = T.sinLineas ? "Sin artículos" : T.t != null ? hm(T.t) + " h" : T.parcial ? hm(T.parcial) + " h + ?" : "Poner tiempo";
   const sac = sacadas[o.n], urg = urgentes[o.n], e48 = ent2448[o.n];
   const h48 = e48 ? (new Date(e48.limite_hasta) < new Date() ? -1 : Math.floor(horasLab2448(new Date(e48.limite_hasta)))) : 0;
-  return '<tbody class="ord" data-n="' + o.n + '"><tr class="fila' + (sac ? " sacada" : "") + (urg ? " urgente" : e48 ? " e48" : "") + '"><td style="width:96px" rowspan="2">' +
+  const fila = '<tbody class="ord" data-n="' + o.n + '"><tr class="fila' + (sac ? " sacada" : "") + (urg ? " urgente" : e48 ? " e48" : "") + '"><td class="num-ord" rowspan="2">' +
       (haySacadas ? '<input type="checkbox" class="marca" title="Marcar" ' + (marcadas.has(o.n) ? "checked" : "") + ' onchange="marcar(\'' + o.n + '\', this.checked)">' : "") +
       '<a href="pedidos.html?anyo=' + o.anyo + '&orden=' + o.orden + '" target="_blank"><b>' + o.n + '</b></a>' +
       (o.inc ? '<div><span class="est incidencia" title="Orden de incidencia: ya tiene todo lo necesario (en casa del cliente o en el almacén), se puede hacer">⚠ Incidencia</span></div>' : "") +
@@ -1307,23 +1363,23 @@ function filaPendiente(o){
                                    : '<button class="bsacar" title="Sacar de la lista: no se va a montar" onclick="sacar([\'' + o.n + '\'])">🚫 Sacar</button>') + '</div>' : "") +
       (hayUrgentes && !sac ? '<div class="acc-fila">' + (urg ? '<button class="burg" title="Proponer el primer día posible o elegir día y hora a mano, y avisar al cliente" onclick="abrirUrgenteDia(\'' + o.n + '\')">📅 Buscar día</button><button class="burg quitar" title="Quitar de urgentes: vuelve a su zona" onclick="quitarUrgentes([\'' + o.n + '\'])">Quitar ⚡</button>'
                                             : '<button class="burg" title="Pasar a la tabla de urgentes, arriba del todo" onclick="pasarUrgentes([\'' + o.n + '\'])">⚡ Urgente</button>') + '</div>' : "") + '</td>' +
-    '<td>' + esc(o.cli) + '<div class="muted">' + esc(o.dir) + '</div><div class="km">' + kmTxt + '</div>' + botonDocs(o) +
+    '<td><span class="cli">' + esc(o.cli) + '</span><div class="muted">' + esc(o.dir) + '</div><div class="km">' + kmTxt + '</div>' + botonDocs(o) +
       (urg ? '<div class="urg-info">⚡ Urgente desde el ' + fdia(String(urg.marcada_at).slice(0, 10)) + (urg.motivo ? ": " + esc(urg.motivo) : "") + ' · ' + esc(zonaDe(o)) + '</div>' : "") +
       (e48 ? '<div class="urg-info" style="color:' + (h48 < 0 ? "#dc2626" : "#1d4ed8") + '">🚚 Entrega 24h–48h: hasta el ' + new Date(e48.limite_hasta).toLocaleString("es-ES", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" }) + (h48 < 0 ? " · ⛔ fuera de plazo" : " · quedan " + h48 + " h laborables") + '</div>' : "") +
       (sac ? '<div class="sacada-info">🚫 Sacada el ' + fdia(String(sac.sacada_at).slice(0, 10)) + (sac.motivo ? ": " + esc(sac.motivo) : "") + '</div>' : "") + '</td>' +
     '<td>' + esc(o.lineas.map(l => capFrase(l.desc)).slice(0, 3).join(" + ") + (o.lineas.length > 3 ? " …" : "")) + '<div class="muted">' + esc(nomTienda(o.tiendaId)) + (o.bultos ? " · " + o.bultos + " bultos" : "") + '</div></td>' +
     '<td><button class="tbtn ' + (T.t == null ? "vacio" : "") + '" onclick="abrirTiempo(' + o.anyo + ',' + o.orden + ')" title="Tiempo de montaje: por artículo o total de la orden">⏱ ' + tTxt + '</button>' +
-      (T.total ? '<div class="tot" title="Tiempo total de la orden puesto a mano: manda sobre la suma de los artículos">✋ total a mano</div>' : T.med ? '<div class="med">📏 medido</div>' : T.auto ? '<div class="apr">⚡ automático</div>' : "") + (T.falta && T.parcial ? '<div class="nuevo">' + T.falta + ' artículo' + (T.falta > 1 ? "s" : "") + ' sin tiempo</div>' : "") + '</td>' +
-    '<td><div class="agendar"><div class="muted">✍ Fecha a mano:</div><div class="manual">' +
+      (T.total ? '<div class="tot" title="Tiempo total de la orden puesto a mano: manda sobre la suma de los artículos">✋ total a mano</div>' : T.med ? '<div class="med">📏 medido</div>' : T.auto ? '<div class="apr">⚡ automático</div>' : "") + (T.falta && T.parcial ? '<div class="nuevo">' + T.falta + ' artículo' + (T.falta > 1 ? "s" : "") + ' sin tiempo</div>' : "") + '</td></tr>';
+  const mano = '<div class="op-mano"><span class="ops-tit">✍ Otra fecha:</span><div class="manual">' +
       '<input type="date" class="pq" id="f_' + o.anyo + '_' + o.orden + '" value="' + defF + '" min="' + HOY + '" title="Fecha">' +
       '<input type="time" class="pq" id="h_' + o.anyo + '_' + o.orden + '" value="' + (defEq ? horaSugerida(o, defEq, defF) : "09:00") + '" step="900" title="Hora prevista">' +
       '<select class="pq" id="e_' + o.anyo + '_' + o.orden + '" title="Equipo">' + eqActivos().map(e => '<option value="' + e.id + '" ' + (e.id === defEq ? "selected" : "") + '>' + esc(e.nombre) + '</option>').join("") + '</select>' +
-      '<button title="Proponer esta fecha, hora y equipo" onclick="proponerManual(' + o.anyo + ',' + o.orden + ')">📅</button></div></div></td></tr>' +
-    '<tr class="ops"><td colspan="4"><div class="opciones"><span class="ops-tit">🚚 Días posibles:</span>' +
+      '<button title="Proponer esta fecha, hora y equipo" onclick="proponerManual(' + o.anyo + ',' + o.orden + ')">📅 Proponer</button></div></div>';
+  return fila + '<tr class="ops"><td colspan="3"><div class="opciones"><span class="ops-tit">🚚 Días posibles:</span>' +
       (!posOrden(o) ? '<span class="muted">Hace falta la población en el mapa para proponer días.</span>' : vis.map(chip).join("") || '<span class="muted">Ningún equipo va por esta zona en las 2 próximas semanas.</span>') +
       (ops.length > 4 ? '<button class="secondary peq" onclick="verOps(\'' + o.n + '\')">' + (abierto ? "Ver menos" : "+ " + (ops.length - 4) + (ops.length - 4 === 1 ? " opción más" : " opciones más")) + '</button>' : "") +
       (T.t == null && !T.sinLineas ? '<span class="muted" style="color:#b45309">⚠ Sin tiempo completo: no se sabe bien si cabe.</span>' : "") +
-    '</div></td></tr></tbody>';
+    '</div>' + mano + '</td></tr></tbody>';
 }
 function verOps(n){ abiertoOps.has(n) ? abiertoOps.delete(n) : abiertoOps.add(n); pintar(); }
 
@@ -1941,15 +1997,14 @@ function avisos(){
         (quiereAnular(c) ? "" : '<button class="secondary" title="Quitar la cita: la orden vuelve a «Sin agendar»" onclick="quitar(' + c.anyo + ',' + c.orden + ',\'' + c.id + '\',\'' + c.estado + '\')">↩ Devolver a Sin agendar</button>') + '</div></div>'; };
   const p = lista.filter(c => c.estado === "propuesta"), a = lista.filter(c => c.estado === "avisada");
   const rn = citasResp.filter(c => !fe || c.equipo_id === fe).sort((x, y) => (y.intento_anular_at || y.respuesta_at || y.nota_cliente_at || "").localeCompare(x.intento_anular_at || x.respuesta_at || x.nota_cliente_at || ""));
-  return (rn.length ? '<div class="grupo">🔔 Respuestas nuevas de clientes (' + rn.length + ')</div><div class="muted" style="margin-bottom:4px">Lo que han contestado desde el enlace del WhatsApp. Si dicen «Sí», la cita ya está confirmada sola. Pulsa <b>👁 Visto</b> cuando lo hayas revisado. <button class="secondary peq" onclick="abrirRespuestas()">💬 Verlas todas en una ventana</button></div>' + rn.map(fila).join("") : "") +
-    '<div class="muted" style="margin:6px 0">Citas que aún no ha confirmado el cliente, de la más próxima a la más lejana.</div>' +
-    '<div class="grupo" id="g_sinavisar">Sin avisar (' + p.length + ')</div>' +
+  const resp = rn.length ? '<div class="grupo">🔔 Respuestas nuevas de clientes (' + rn.length + ')</div><div class="muted" style="margin-bottom:4px">Lo que han contestado desde el enlace del WhatsApp. Si dicen «Sí», la cita ya está confirmada sola. Pulsa <b>👁 Visto</b> cuando lo hayas revisado. <button class="secondary peq" onclick="abrirRespuestas()">💬 Verlas todas en una ventana</button></div>' + rn.map(fila).join("") : "";
+  return '<div class="grupo" id="g_sinavisar">📲 Sin avisar (' + p.length + ')</div>' +
     (p.length > 1 ? (() => { const n = p.filter(c => selAviso.has(c.id)).length, todas = n === p.length;
       return '<div class="fila-grupo"><button class="secondary peq" onclick="marcarAvisoTodas([' + p.map(c => "'" + c.id + "'").join(",") + '], ' + !todas + ')">' + (todas ? "☐ Desmarcar todas" : "☑ Marcar todas") + '</button>' +
         '<button class="ambar peq" ' + (n ? "" : "disabled") + ' onclick="avisarMarcadas([' + p.filter(c => selAviso.has(c.id)).map(c => "'" + c.id + "'").join(",") + '])">📲 Avisar las marcadas (' + n + ')</button>' +
-        '<span class="muted">Marca varias (o filtra por equipo arriba y «Marcar todas») y se abren una detrás de otra.</span></div>'; })() : "") +
-    (p.map(fila).join("") || '<div class="muted">Nada pendiente.</div>') +
-    '<div class="grupo" id="g_esperando">Esperando respuesta del cliente (' + a.length + ')</div>' + (a.map(fila).join("") || '<div class="muted">Nada pendiente.</div>');
+        '<span class="muted">Marca varias y se abren una detrás de otra.</span></div>'; })() : "") +
+    (p.map(fila).join("") || '<div class="muted">✔ Todos los clientes con cita están avisados.</div>') + resp +
+    '<div class="grupo" id="g_esperando">⏳ Esperando respuesta del cliente (' + a.length + ')</div>' + (a.map(fila).join("") || '<div class="muted">Nada pendiente.</div>');
 }
 async function otroDiaAviso(id){ const c = citasResp.find(x => x.id === id); if (c) abrirUrgenteDia(c.anyo + "/" + c.orden, c); }
 /* ---------- 💬 RESPUESTAS DE CLIENTES, todas en una ventana (Arturo, 17-12-2026) ----------
@@ -2132,7 +2187,7 @@ async function mirarRespuestas(){
   const k = claveResp(data), antes = new Set((rcClave ?? claveResp(citasResp)).split(","));
   const recien = new Set(data.filter(c => !antes.has(claveResp([c]))).map(c => c.anyo + "/" + c.orden));
   rcClave = k;
-  if (recien.size) toast("💬 " + (recien.size === 1 ? "Ha contestado el cliente de " + [...recien][0] : "Han contestado " + recien.size + " clientes") + ". Míralo en «Respuestas de clientes».");
+  if (recien.size) toast("💬 " + (recien.size === 1 ? "Ha contestado el cliente de " + [...recien][0] : "Han contestado " + recien.size + " clientes") + ". Míralo en «💬 Respuestas».");
   pintarBotonRc(new Set(data.map(c => c.anyo + "/" + c.orden)).size);
   if (k === claveResp(citasResp) || editando) return;
   if (rcAbierta()) { if (!document.querySelector(".rc-form")) await refrescarRc(); }
@@ -2140,7 +2195,7 @@ async function mirarRespuestas(){
 }
 function pintarBotonRc(n = nResp()){
   const b = document.getElementById("b_resp"); if (!b) return;
-  b.innerHTML = "💬 Respuestas de clientes" + (n ? ' <span class="rc-n">' + n + '</span>' : ""); b.classList.toggle("hay", n > 0);
+  document.getElementById("n_resp").textContent = n || ""; b.classList.toggle("hay", n > 0);
 }
 /* ---------- derecha: calendario del mes ---------- */
 function calendario(){
@@ -2166,14 +2221,12 @@ function calendario(){
   }
   return h + '</div><div class="muted" style="margin-top:6px">🎉 = festivo o puente. 🏖 = alguien del equipo de vacaciones, ausente o de baja. <span style="color:#b45309">●</span> = citas aún sin confirmar. <span class="etq-urg">⚡</span> = pedidos urgentes. Pulsa un día para verlo en la tabla.</div>';
 }
-async function cambiarVista(v){ vista = v; await cargarAgenda(); if (v === "rec") { pintar(); await cargarRecordatorios(); } pintar(); }
-// recuadros de arriba: abren «Avisar y confirmar» y bajan hasta su grupo (antes, con esa pestaña ya abierta, parecía que no hacían nada)
-async function irGrupo(id){
-  document.getElementById("f_eq").value = "";   // el número del recuadro cuenta todos los equipos
-  await cambiarVista("avisos");
-  const g = document.getElementById(id); if (!g) return;
-  g.scrollIntoView({ behavior: "smooth", block: "start" }); g.classList.add("destello"); setTimeout(() => g.classList.remove("destello"), 2500);
+function ocultarMini(quitar){   // el minimapa se puede esconder para dejar sitio a la tabla (se recuerda en este navegador)
+  const m = document.getElementById("mini"), oc = quitar ?? !m.classList.contains("oculto"); m.classList.toggle("oculto", oc); lsSet("almma_mini_oculto", oc);
+  document.getElementById("b_mini").textContent = oc ? "🗺 Enseñar el mapa" : "Ocultar mapa"; if (!oc && mapaMini) setTimeout(() => mapaMini.invalidateSize(), 50);
 }
+if (lsGet("almma_mini_oculto")) ocultarMini(true);
+async function cambiarVista(v){ vista = v; await cargarAgenda(); if (v === "rec") { pintar(); await cargarRecordatorios(); } pintar(); }
 async function moverSemana(n){ lunes = n === 0 ? lunesDe(HOY) : suma(lunes, 7 * n); await cargarAgenda(); pintar(); }
 async function moverMes(m){ mes = m; await cargarAgenda(); pintar(); }
 async function irDia(f){ lunes = lunesDe(f); vista = "tabla"; await cargarAgenda(); const e = eqActivos()[0]; sel = { e: sel ? sel.e : (e ? e.id : null), f }; pintar(); }
@@ -2645,7 +2698,7 @@ async function cargarRecordatorios(forzar){
 }
 const recPend = () => recOrd.filter(o => !recEnv.has(o.n));
 function pintarAvisoRec(){
-  const n = recPend().length, el = document.getElementById("n_rec"); if (el) el.textContent = n ? "(" + n + ")" : (recOrd.length ? "✔" : "");
+  const n = recPend().length, el = document.getElementById("n_rec"); if (el) { el.textContent = n || (recOrd.length ? "✔" : ""); el.classList.toggle("hay", !!n); }
   const b = document.getElementById("b_rec"); if (b) b.classList.toggle("rec-tarde", !!n && new Date().getHours() >= 17);
 }
 // «🕘 Llegamos de 16:00 a 18:00 h» con la franja de la orden (horamont: «16:00-18:00» o una hora)
