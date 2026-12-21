@@ -2395,6 +2395,14 @@ async function guardarTel(){
 async function abrirAviso(id){
   const c = citasAbiertas.find(x => x.id === id), o = c && buscarOrden(c.anyo, c.orden);
   if (!o) { if (colaAviso && colaAviso.ids[colaAviso.i] === id) siguienteAviso(); return; }   // en grupo: no se queda parada; sale al final como pendiente
+  // antes de abrir: ¿sigue pendiente? (el cliente ha podido contestar, u otra persona cambiarla, desde que se cargó la lista)
+  const { data: ya, error: eYa } = await client.from("citas_montaje").select("estado").eq("id", id).maybeSingle();
+  if (!eYa && (!ya || !["propuesta", "avisada"].includes(ya.estado))) {
+    const enGrupo = colaAviso && colaAviso.ids[colaAviso.i] === id;
+    toast(ya && ya.estado === "confirmada" ? "✅ " + o.cli + " (" + o.n + "): la cita ya está confirmada. No hace falta avisar." : "La cita de " + o.cli + " (" + o.n + ") ya no está pendiente. Lista actualizada.");
+    if (enGrupo) siguienteAviso(); else { selAviso.delete(id); await cargarTodo(); }
+    return;
+  }
   let token = null;
   if (hayRespuestas) {   // sin el SQL 131 el mensaje sigue como antes («responda a este mensaje»)
     const { data, error } = await client.rpc("token_cita", { p_id: id, p_franja: franjaDe(c) });
@@ -2602,7 +2610,7 @@ async function marcarAvisado(id, enCola){
     }
   }
   catch (e) { error = e; } finally { colaOcupada = false; }
-  if (error) { alert("No se ha podido marcar: " + error.message); return; }
+  if (error) { alert("No se ha podido marcar: " + error.message); if (/ya no está pendiente/.test(error.message || "")) { selAviso.delete(id); if (enCola && colaAviso) siguienteAviso(); else { cerrarVentana(); await cargarTodo(); } } return; }
   selAviso.delete(id);
   if (enCola && colaAviso) {
     const c = citasAbiertas.find(x => x.id === id); if (c) { c.estado = dijoSi ? "confirmada" : "avisada"; c.avisado_at = new Date().toISOString(); }
