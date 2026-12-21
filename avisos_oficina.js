@@ -118,7 +118,7 @@
     { id: "chat", ico: "💬", t: "Mensajes", c: "#2563eb", d: "Mensajes de las tiendas sin leer. Se quitan solos al leerlos en la orden." },
     { id: "urg", ico: "🚚", t: "Urgentes y reservas", c: "#7c3aed", d: "Entregas en 24–48 h y reservas de fecha." },
     { id: "cambios", ico: "✏️", t: "Cambios y archivos", c: "#c2410c", d: "Lo que las tiendas cambian o añaden en las órdenes, cambios de tienda y archivos que suben." },
-    { id: "listas", ico: "📦", t: "Completas: avisar a la tienda", c: "#15803d", d: "Ha llegado toda la mercancía y falta decírselo a la tienda. Se quitan solas cuando la orden tiene día de montaje. No es el número de órdenes sin agendar: ese está en Planificar." },
+    { id: "listas", ico: "📦", t: "Completas: avisar a la tienda", c: "#15803d", d: "Ha llegado toda la mercancía y falta decírselo a la tienda. Pulsa «📣 Avisar a la tienda»: «✔ Visto» solo quita el aviso, no le manda nada. Se quitan solas cuando la orden tiene día de montaje. No es el número de órdenes sin agendar: ese está en Planificar." },
     { id: "cli", ico: "🙋", t: "Clientes", c: "#0f766e", d: "Respuestas a la cita del montaje y valoraciones bajas." },
     { id: "serv", ico: "🔧", t: "Servicios del montador", c: "#a16207", d: "Lo que el montador ha hecho de más. Se quitan con «✔ Visto»." },
   ];
@@ -215,9 +215,10 @@
 
   async function cargarOficina(de) {
     // cada tipo depende de sus consultas: si una falla, solo se marca ese tipo
-    const pAvisos = ok(cli.from("avisos").select("id, tipo, anyo, orden, texto, creado_en, ordenes(fecha_prev_montaje, fecha_montaje, estado, cierre_motivo)").eq("para", "staff").is("atendido_en", null).order("creado_en", { ascending: false }).limit(500));
+    const pAvisos = ok(cli.from("avisos").select("id, tipo, anyo, orden, texto, creado_en, ordenes(fecha_prev_montaje, fecha_montaje, estado, cierre_motivo, tienda_avisada_completa_en)").eq("para", "staff").is("atendido_en", null).order("creado_en", { ascending: false }).limit(500));
     const pCambios = ok(cli.from("avisos_cambios_tienda").select("id, anyo, orden, detalle, quien, creado_at, fecha_prev_montaje, horamont").eq("visto", false).order("creado_at", { ascending: false }).limit(500));
-    const ponAvisos = (g, lista, tipos) => lista.filter(a => tipos.includes(a.tipo)).forEach(a => g.pon(a, limpio(a.texto), a.creado_en, { id: ["avisos", a.id], tipo: a.tipo }));
+    const ponAvisos = (g, lista, tipos) => lista.filter(a => tipos.includes(a.tipo)).forEach(a => { const f = g.pon(a, limpio(a.texto), a.creado_en, { id: ["avisos", a.id], tipo: a.tipo });
+      if (a.tipo === "orden_completa" && !(a.ordenes && a.ordenes.tienda_avisada_completa_en)) f.sinAvisar = true; });   // nadie se lo ha dicho a la tienda
     const ponCambio = (g, x) => {
       g.pon(x, x.detalle, x.creado_at, { id: ["cambios", x.id], tipo: "cambio", quien: x.quien, pie: x.fecha_prev_montaje ? "📅 Cita que tenía: " + dia(x.fecha_prev_montaje) + (x.horamont ? " · " + x.horamont : "") : "" });
     };
@@ -304,7 +305,7 @@
     ".av-f .q{font-size:18px;font-weight:800;color:#0f172a;text-transform:uppercase;line-height:1.25}.av-f .s{display:flex;flex-wrap:wrap;gap:4px 0;color:#334155;font-size:14px;margin-top:4px}.av-f .s>span+span{border-left:1px solid #94a3b8;margin-left:10px;padding-left:10px}.av-f .s .n{font-weight:800;color:#0f172a;text-transform:uppercase}" +
     ".av-f .x{margin-top:12px;padding-top:12px;border-top:1px solid #cbd5e1;font-size:15px;color:#0f172a}.av-f .x.sigue{border-top-style:dashed;margin-top:8px;padding-top:8px}.av-f .avz-x{margin-top:8px}.av-f .x.sigue .avz-x{margin-top:2px}.av-f .pie{display:flex;flex-wrap:wrap;gap:4px 16px;color:#334155;font-size:14px;font-weight:600}" +
     ".av-f .bs{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}" +
-    "#av_panel .bt{border:1px solid #cbd5e1;background:#fff;color:#334155;border-radius:8px;padding:7px 13px;font:600 13px -apple-system,'Segoe UI',Arial,sans-serif;cursor:pointer;text-decoration:none;margin:0;width:auto}#av_panel .bt.p{background:#2563eb;border-color:#2563eb;color:#fff}#av_panel .bt:disabled{opacity:.5}" +
+    "#av_panel .bt{border:1px solid #cbd5e1;background:#fff;color:#334155;border-radius:8px;padding:7px 13px;font:600 13px -apple-system,'Segoe UI',Arial,sans-serif;cursor:pointer;text-decoration:none;margin:0;width:auto}#av_panel .bt.p{background:#2563eb;border-color:#2563eb;color:#fff}#av_panel .bt.av{background:#15803d;border-color:#15803d;color:#fff}#av_panel .bt:disabled{opacity:.5}" +
     "#av_panel .vacio{text-align:center;color:#64748b;padding:44px 10px;font-size:15px}#av_panel .mal{background:#fef2f2;border:1px solid #fecaca;color:#991b1b;border-radius:8px;padding:9px 12px;margin:8px 0}" +
     "@media(max-width:700px){#avisos_oficina{margin:10px 12px 0}.av-b{padding:6px 10px!important;font-size:13px!important}}@media print{#avisos_oficina,#av_campana,#av_velo{display:none!important}}";
 
@@ -357,6 +358,7 @@
       bloques(f.textos) +
       '<div class="bs"><a class="bt p" data-abrir="' + k + '" data-tab="' + pestana(f) + '" href="' + enlace(f) + '">' + (abierto === "chat" ? "💬 Leer y contestar" : tienda && abierto === "incid" ? "Aceptar o modificar" : tienda ? "Abrir el pedido" : "Abrir la orden") + '</a>' + (f.enlace ? '<a class="bt" href="' + f.enlace + '">💬 Respuestas de clientes</a>' : "") +
       (!tienda && ["chat", "cli", "urg", "incid"].includes(abierto) ? '<a class="bt" data-abrir="' + k + '" data-tab="tab_montadores" href="pedidos.html?anyo=' + f.anyo + "&orden=" + f.orden + '&tab=tab_montadores" data-globo="👷 Para montadores\nElige si este aviso sale en el albarán o en la hoja de carga.">👷 Para montadores</a>' : "") +
+      (f.sinAvisar ? '<button type="button" class="bt av" data-avisar="' + k + '">📣 Avisar a la tienda</button>' : "") +
       (sePuedeQuitar(f) ? '<button type="button" class="bt" data-visto="' + k + '">✔ Visto</button>' : f.candado ? '<span style="align-self:center;color:#475569;font-size:13px" data-globo="🔒 No lo puedes quitar\nSolo el vendedor de este pedido o el administrador de la tienda.">🔒 Lo quita su vendedor o el administrador</span>' : "") + "</div></div>";
   }
   function abrir(id) { abierto = id; filtro = ""; document.getElementById("av_velo").classList.add("ver"); pintar(); document.getElementById("av_lista").scrollTop = 0; }
@@ -371,6 +373,26 @@
     ci.forEach(id => ps.push(cli.rpc("marcar_respuesta_vista", { p_id: id })));
     const mal = (await Promise.all(ps)).find(r => r.error);
     if (mal) alert("No se ha podido quitar: " + mal.error.message);
+    await cargar();
+  }
+
+  // manda a la tienda el aviso y el mensaje del chat (la misma función que la ficha → 🔔 Avisos tienda) y quita este aviso
+  async function avisarTienda(f, b) {
+    const o = fichas[clave(f)] || {}, nom = o.tienda || "la tienda", antes = b.textContent;
+    b.disabled = true; b.textContent = "Un momento…";
+    const fin = () => { b.disabled = false; b.textContent = antes; };
+    // se mira otra vez: otra persona puede haberla avisado hace un momento, y le llegaría dos veces
+    const { data: d, error: e1 } = await cli.from("ordenes").select("tienda_id, tienda_avisada_completa_en, estado").eq("anyo", f.anyo).eq("orden", f.orden).maybeSingle();
+    if (e1 || !d) { fin(); return alert("No se ha podido avisar: " + (e1 ? e1.message : "no encuentro la orden")); }
+    if (d.tienda_avisada_completa_en) { alert("A " + nom + " ya se le ha avisado el " + cuando(d.tienda_avisada_completa_en) + ". Se quita de la lista."); return quitar([f]); }
+    if (d.estado !== "recepcionado_total") { fin(); return alert("Esta orden ya no está completa (ha cambiado después del aviso). Ábrela y compruébalo antes de avisar a la tienda."); }
+    // sin usuario en la web, la tienda no vería el aviso
+    const { data: us, error: e2 } = await cli.from("dependientes").select("id").eq("tienda_id", d.tienda_id).not("user_id", "is", null).is("baja_at", null).limit(1);
+    if (!e2 && !(us || []).length) { fin(); return alert(nom + " no tiene ningún usuario en la web: no vería el aviso.\n\nLlámala o escríbele y después pulsa «✔ Visto»."); }
+    if (!confirm("¿Avisar a " + nom + " de que la orden " + clave(f) + (o.cli ? " (" + o.cli + ")" : "") + " está completa?\n\nLe llega un aviso y un mensaje en el chat del pedido.")) return fin();
+    b.textContent = "Avisando…";
+    const { error } = await cli.rpc("avisar_tienda_orden_completa", { p_anyo: f.anyo, p_orden: f.orden });
+    if (error) { fin(); return alert("No se ha podido avisar: " + error.message); }
     await cargar();
   }
 
@@ -394,10 +416,14 @@
       const t = e.target.closest("[data-tipo]"); if (t) { abierto = t.dataset.tipo; filtro = ""; pintar(); document.getElementById("av_lista").scrollTop = 0; return; }
       const a = e.target.closest("[data-abrir]");
       if (a && typeof window.irAOrden === "function" && !e.ctrlKey && !e.metaKey && !e.shiftKey) { e.preventDefault(); const [y, n] = a.dataset.abrir.split("/").map(Number); const tab = a.dataset.tab; cerrar(); window.irAOrden(y, n, tab); return; }
+      const av = e.target.closest("[data-avisar]");
+      if (av) { const f = (listas[abierto] || []).find(x => clave(x) === av.dataset.avisar); if (f) await avisarTienda(f, av); return; }
       const vi = e.target.closest("[data-visto]"), todos = e.target.closest("[data-todos]"); if (!vi && !todos) return;
       const ver = (listas[abierto] || []).filter(f => sePuedeQuitar(f) && (vi ? clave(f) === vi.dataset.visto : !filtro || (fichas[clave(f)] || {}).tienda === filtro));
       if (!ver.length) return;
-      if (!confirm(vi ? "¿Marcar como visto? Este aviso dejará de salir para toda la " + (tienda ? "tienda." : "oficina.") : "¿Marcar como vistos los avisos de " + ver.length + (tienda ? " pedidos" : " órdenes") + (filtro ? " de " + filtro : "") + "? Dejarán de salir para toda la " + (tienda ? "tienda." : "oficina."))) return;
+      const sin = ver.filter(f => f.sinAvisar).length;
+      const ojo = !sin ? "" : vi ? "⚠ No consta que se haya avisado a la tienda. «Visto» no le manda nada.\n\nSi pulsas Aceptar, se quita sin avisarla.\n\n" : "⚠ En " + sin + " de estas órdenes no consta que se haya avisado a la tienda. «Visto» no les manda nada.\n\n";
+      if (!confirm(ojo + (vi ? "¿Marcar como visto? Este aviso dejará de salir para toda la " + (tienda ? "tienda." : "oficina.") : "¿Marcar como vistos los avisos de " + ver.length + (tienda ? " pedidos" : " órdenes") + (filtro ? " de " + filtro : "") + "? Dejarán de salir para toda la " + (tienda ? "tienda." : "oficina.")))) return;
       const b = vi || todos; b.disabled = true; b.textContent = "Guardando…"; await quitar(ver);
       if (typeof window.alQuitarAvisos === "function") window.alQuitarAvisos(ver);
     });
