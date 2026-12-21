@@ -118,9 +118,9 @@
     { id: "chat", ico: "💬", t: "Mensajes", c: "#2563eb", d: "Mensajes de las tiendas sin leer. Se quitan solos al leerlos en la orden." },
     { id: "urg", ico: "🚚", t: "Urgentes y reservas", c: "#7c3aed", d: "Entregas en 24–48 h y reservas de fecha." },
     { id: "cambios", ico: "✏️", t: "Cambios y archivos", c: "#c2410c", d: "Lo que las tiendas cambian o añaden en las órdenes, cambios de tienda y archivos que suben." },
-    { id: "listas", ico: "📦", t: "Completas y por agendar", c: "#15803d", d: "Ha llegado toda la mercancía, o la tienda dice que ya se puede agendar." },
+    { id: "listas", ico: "📦", t: "Completas: avisar a la tienda", c: "#15803d", d: "Ha llegado toda la mercancía y falta decírselo a la tienda. Se quitan solas cuando la orden tiene día de montaje. No es el número de órdenes sin agendar: ese está en Planificar." },
     { id: "cli", ico: "🙋", t: "Clientes", c: "#0f766e", d: "Respuestas a la cita del montaje y valoraciones bajas." },
-    { id: "serv", ico: "🔧", t: "Servicios del montador", c: "#a16207", d: "Lo que el montador ha hecho de más. Se quitan solos al abrir la orden." },
+    { id: "serv", ico: "🔧", t: "Servicios del montador", c: "#a16207", d: "Lo que el montador ha hecho de más. Se quitan con «✔ Visto»." },
   ];
   // lo que ve una TIENDA (administrador y vendedores; qué órdenes, lo decide la base de datos)
   const TIPOS_TIENDA = [
@@ -215,7 +215,7 @@
 
   async function cargarOficina(de) {
     // cada tipo depende de sus consultas: si una falla, solo se marca ese tipo
-    const pAvisos = ok(cli.from("avisos").select("id, tipo, anyo, orden, texto, creado_en").eq("para", "staff").is("atendido_en", null).order("creado_en", { ascending: false }).limit(500));
+    const pAvisos = ok(cli.from("avisos").select("id, tipo, anyo, orden, texto, creado_en, ordenes(fecha_prev_montaje, fecha_montaje, estado, cierre_motivo)").eq("para", "staff").is("atendido_en", null).order("creado_en", { ascending: false }).limit(500));
     const pCambios = ok(cli.from("avisos_cambios_tienda").select("id, anyo, orden, detalle, quien, creado_at, fecha_prev_montaje, horamont").eq("visto", false).order("creado_at", { ascending: false }).limit(500));
     const ponAvisos = (g, lista, tipos) => lista.filter(a => tipos.includes(a.tipo)).forEach(a => g.pon(a, limpio(a.texto), a.creado_en, { id: ["avisos", a.id], tipo: a.tipo }));
     const ponCambio = (g, x) => {
@@ -228,7 +228,8 @@
         // cualquier tipo de aviso nuevo que no esté repartido en otra lista sale aquí, para que no se pierda
         const otros = ["orden_completa", "listo_agendar", "entrega_24_48", "reserva_fecha", "valoracion_baja"];
         a.filter(x => !otros.includes(x.tipo)).forEach(x => g.pon(x, x.texto, x.creado_en, { id: ["avisos", x.id], tipo: x.tipo })); }),
-      de("listas", async g => ponAvisos(g, await pAvisos, ["orden_completa", "listo_agendar"])),
+      // con día de montaje (o ya montada o cerrada) sobra; si se le quita la cita, vuelve a salir (Arturo, 21-12-2026)
+      de("listas", async g => ponAvisos(g, (await pAvisos).filter(a => { const o = a.ordenes; return !o || !(o.fecha_prev_montaje || o.fecha_montaje || o.cierre_motivo || ["completado", "terminado_incidencia"].includes(o.estado)); }), ["orden_completa", "listo_agendar"])),
       de("chat", async g => (await ok(cli.from("mensajes_orden").select("anyo, orden, autor_nombre, texto, creado_en").is("leido_en", null).neq("autor_tipo", "almma").order("creado_en").limit(500)))
         .forEach(m => g.pon(m, "«" + m.texto + "»", m.creado_en, { tit: "💬 " + (m.autor_nombre || "La tienda"), tono: "azul" }))),
       de("urg", async g => {
