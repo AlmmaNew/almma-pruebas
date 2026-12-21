@@ -136,8 +136,9 @@ function bloqueRespuesta(){
 // Confirmada (por el cliente o por la oficina) = la fecha ya no se cambia desde aquí: hay que llamar a la oficina (Arturo, 07-12-2026; SQL 161)
 const confirmada = () => cita.estado === "confirmada";
 function bloqueado(){
-  return '<div class="estado aviso" id="bloqueo"><b class="g">🔒 Su cita ya está confirmada</b>No se puede cambiar ni anular desde aquí: <b>la cita sigue en pie</b>.' +
-    (cita.intento ? ' Hemos avisado a la oficina de que lo ha intentado.' : '') + ' Si necesita cambiarla o anularla, contacte con la oficina:' +
+  return '<div class="estado aviso" id="bloqueo"><b class="g">' + (cita.intento ? '📨 Hemos recibido su aviso' : '🔒 Su cita ya está confirmada') + '</b>' +
+    (cita.intento ? 'Hemos avisado a la oficina de que quiere ' + (cita.intento === 'anular' ? 'anularla' : 'cambiarla') + ' y le contactaremos. <b>Hasta entonces, la cita sigue en pie.</b> Si es urgente, llámenos:'
+      : 'No se puede cambiar ni anular desde aquí: <b>la cita sigue en pie</b>. Si necesita cambiarla o anularla, contacte con la oficina:') +
     '<a class="bt enviar" style="text-decoration:none;margin-bottom:0" href="' + TEL_LINK + '">📞 Llamar a la oficina · ' + TEL + '</a></div>';
 }
 function siNo(){
@@ -176,18 +177,30 @@ function pintar(){
       (cita.respondido_at ? '<div class="muted">Respondió el ' + fHora(cita.respondido_at) + '</div>' : "") + '</div>' + bloqueCerrar() + pie();
     return;
   }
-  let h = cabecera() + bloqueRespuesta() + bloqueCita();
+  let h = cabecera() + (modo === "inicio" && sigueIgual ? '<div class="estado nota"><b class="g">👍 De acuerdo</b>No hemos cambiado nada: su cita sigue igual.</div>' : "") + bloqueRespuesta() + bloqueCita();
   if (modo === "inicio") {
     const fija = confirmada();
     h += '<div class="tarjeta"><b>' + (fija || cita.respuesta === "si" ? "¿Algo más?" : cita.respuesta ? "¿Quiere cambiar su respuesta?" : "¿Le va bien este día?") + '</b>' +
       (!fija && cita.respuesta !== "si" ? '<button class="bt si" onclick="responder(\'si\')">✅ Sí, me va bien<small>Confirmo el día y la hora</small></button>' : "") +
-      (fija ? '<button class="bt no" onclick="intentoCambiar()">📆 Cambiar o anular la cita<small>Necesito otro día u otra hora, o no me viene bien</small></button>'
+      (fija ? '<button class="bt no" onclick="ir(\'seguro\')">📆 Cambiar o anular la cita<small>Necesito otro día u otra hora, o no me viene bien</small></button>'
             : cita.respuesta !== "no" ? '<button class="bt no" onclick="ir(\'no\')">📆 No me va bien<small>Prefiero otro día u otra hora</small></button>' : "") +
       (puedeAvisar() ? '<button class="bt nota" onclick="ir(\'nota\')">💬 ' + (cita.nota ? "Avisar de otra cosa" : "Quiero avisar de algo") + '<small>Sin ascensor, acceso difícil, que me llamen antes…</small></button>' : "") + '</div>' +
       (fija ? bloqueCerrar() : "") +
       '<div class="tarjeta muted"><b style="color:#0f172a">Para que todo vaya bien</b><ul class="cosas"><li>Tiene que haber una persona mayor de edad en casa.</li><li>Deje despejada la zona donde se va a montar.</li><li>Si no hay ascensor o el acceso es complicado, avísenos.</li></ul></div>';
   } else if (modo === "bloqueado") {
     h = cabecera() + bloqueado() + bloqueCita() + bloqueCerrar() + '<button class="bt volver" onclick="ir(\'inicio\')">← Volver</button>';
+  } else if (modo === "seguro") {   // antes de apuntar nada: ¿seguro, o ha sido sin querer? (Arturo, 21-12-2026)
+    h = cabecera() + '<div class="tarjeta"><h1>¿Seguro que quiere cambiar o anular su cita?</h1><div>Es el <b>' + fLarga(cita.fecha).toLowerCase() + '</b>, ' + franja(cita).toLowerCase() + '.</div>' +
+      '<button class="bt si" onclick="dejarIgual()">✅ No, ha sido un error<small>Mantener mi cita como está</small></button>' +
+      '<button class="bt nota" onclick="ir(\'cambiar\')">📆 Sí, necesito otro día u otra hora</button>' +
+      '<button class="bt no" onclick="ir(\'anular\')">✖ Sí, quiero anularla</button></div>';
+  } else if (modo === "cambiar" || modo === "anular") {
+    const cam = modo === "cambiar";
+    h = cabecera() + '<div class="tarjeta"><h1>' + (cam ? "Cambiar la cita" : "Anular la cita") + '</h1><b>¿Nos dice el motivo?</b><div class="muted">Marque uno o escríbalo abajo.</div>' +
+      '<div class="chips">' + (cam ? OPC_CAMBIAR : OPC_ANULAR).map(chip).join("") + '</div>' +
+      (cam ? '<label class="tit">¿Qué le vendría mejor? (opcional)</label><div class="chips">' + OPC_DIA.concat(OPC_HORA).map(chip).join("") + '</div>' : "") +
+      '<label class="tit" for="txt">Escríbalo aquí si lo prefiere</label><textarea id="txt" maxlength="400" placeholder="' + (cam ? "Por ejemplo: ese día trabajo; a partir del día 10" : "Por ejemplo: vamos a retrasar la mudanza") + '"></textarea>' +
+      '<button class="bt enviar" onclick="pedirCambio(\'' + modo + '\')">Enviar</button><button class="bt volver" onclick="dejarIgual()">← Dejarlo como está</button></div>';
   } else if (modo === "no") {
     h += '<div class="tarjeta"><b>¿Qué le vendría mejor?</b><div class="muted">Marque lo que quiera (puede marcar varios).</div>' +
       '<label class="tit">Días</label><div class="chips">' + OPC_DIA.map(chip).join("") + '</div>' +
@@ -217,16 +230,30 @@ function cerrarPantalla(){
 }
 function chip(t){ return '<button class="chip ' + (elegidos.has(t) ? "on" : "") + '" onclick="marcar(this, \'' + t + '\')">' + t + '</button>'; }
 function marcar(b, t){ elegidos.has(t) ? elegidos.delete(t) : elegidos.add(t); b.classList.toggle("on"); }
-function ir(m){ if (m === "no" && confirmada()) m = "bloqueado"; modo = m; elegidos.clear(); pintar(); window.scrollTo(0, 0); if (m === "bloqueado") registrarIntento(); }
-// Quiere anular o cambiar una cita confirmada: no se cambia nada, pero queda apuntado para la oficina (Arturo, 17-12-2026; SQL 192)
-async function registrarIntento(){
-  if (cita.intento) return;
-  if (!demo) {
-    try { const { error } = await client.rpc("responder_cita", { p_token: token, p_respuesta: "intento" }); if (error) return; } catch (e) { return; }
-  }
-  cita.intento = true; if (modo === "bloqueado") pintar();
+let sigueIgual = false;   // ha dicho «ha sido un error»
+function ir(m){ if (m === "no" && confirmada()) m = "bloqueado"; if (m !== "inicio") sigueIgual = false; modo = m; elegidos.clear(); pintar(); window.scrollTo(0, 0); }
+function dejarIgual(){ sigueIgual = true; ir("inicio"); }
+// Quiere cambiar o anular una cita confirmada: no se cambia nada, pero queda apuntado CON EL MOTIVO para la oficina (SQL 192 y 212)
+const OPC_CAMBIAR = ["Ese día no puedo", "Esa hora no puedo", "No habrá nadie en casa", "La casa aún no está preparada", "Me ha surgido un imprevisto"];
+const OPC_ANULAR = ["Ya no necesito el montaje", "He anulado la compra", "La casa aún no está preparada", "Me ha surgido un imprevisto"];
+async function pedirCambio(tipo){
+  if (enviando) return;
+  const txt = (document.getElementById("txt")?.value || "").trim();
+  const motivo = [...(tipo === "cambiar" ? OPC_CAMBIAR : OPC_ANULAR).filter(t => elegidos.has(t)), txt].filter(Boolean).join(" · ");
+  if (!motivo) { alert("Díganos el motivo: marque uno o escríbalo."); return; }
+  const pref = tipo === "cambiar" ? OPC_DIA.concat(OPC_HORA).filter(t => elegidos.has(t)).join(", ") : "";
+  enviando = true;
+  try {
+    if (demo) await new Promise(x => setTimeout(x, 400));
+    else {
+      const { data, error } = await client.rpc("responder_cita", { p_token: token, p_respuesta: tipo, p_preferencia: pref || null, p_comentario: motivo });
+      if (error || !data) throw error || new Error("sin datos");
+      cita = data;
+    }
+    cita.intento = tipo; ir(cita.valida ? "bloqueado" : "inicio");
+  } catch (e) { alert("No se ha podido enviar. Compruebe que tiene internet y pruebe otra vez, o llámenos al " + TEL + "."); }
+  finally { enviando = false; }
 }
-function intentoCambiar(){ ir("bloqueado"); }
 
 let enviando = false;
 async function responder(r){

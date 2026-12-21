@@ -704,7 +704,7 @@ async function cargarDocs(){
   } catch (e) { docs = {}; }
 }
 async function cargarCitas(){
-  const BASE = "id, anyo, orden, fecha_hora, hora, equipo_id, estado, avisado_at, confirmado_at", RESP = ", intento_anular_at, intentos_anular, franja_desde, respuesta_cliente, respuesta_at, respuesta_preferencia, respuesta_comentario, nota_cliente, nota_cliente_at, respuesta_nueva";
+  const BASE = "id, anyo, orden, fecha_hora, hora, equipo_id, estado, avisado_at, confirmado_at", RESP = ", intento_anular_at, intentos_anular, intento_tipo, intento_motivo, intento_preferencia, franja_desde, respuesta_cliente, respuesta_at, respuesta_preferencia, respuesta_comentario, nota_cliente, nota_cliente_at, respuesta_nueva";
   // las abiertas y las respuestas sin ver (también de citas ya confirmadas por el cliente), a la vez
   let [{ data, error }, r] = await Promise.all([
     client.from("citas_montaje").select(BASE + (hayRespuestas ? RESP : "")).in("estado", ["propuesta", "avisada"]),
@@ -1967,8 +1967,10 @@ const fHoraCorta = ts => new Date(ts).toLocaleString("es-ES", { day: "2-digit", 
 // La oficina la confirmó sin esperar al cliente y él, después, ha dicho que no (SQL 211): la cita sigue puesta, hay que proponerle otro día
 const pideCambio = c => c.estado === "confirmada" && c.respuesta_cliente === "no" && !!c.respuesta_at && (!c.confirmado_at || c.respuesta_at > c.confirmado_at);
 const txtPideCambio = c => pideCambio(c) ? '<div class="muted">⚠ La cita está puesta en la agenda porque la confirmó la oficina antes de que contestara: hay que cambiarla.</div>' : "";
-const quiereAnular = c => c.estado === "confirmada" && !!c.intento_anular_at && !!c.respuesta_nueva;
-const txtIntento = c => c.intento_anular_at ? '<div class="resp no">🚫 Ha intentado anular o cambiar la cita' + (c.intentos_anular > 1 ? " (" + c.intentos_anular + " veces)" : "") + ' · ' + fHoraCorta(c.intento_anular_at) + '</div><div class="muted">' + (c.estado === "cancelada" ? "Cita anulada por la oficina." : "La cita sigue en pie: llámale.") + '</div>' : "";
+const intentoSinVer = c => c.estado === "confirmada" && !!c.intento_anular_at && !!c.respuesta_nueva;
+const quiereCambiar = c => intentoSinVer(c) && c.intento_tipo === "cambiar", quiereAnular = c => intentoSinVer(c) && c.intento_tipo !== "cambiar";   // tipo y motivo: SQL 212
+const txtIntento = c => c.intento_anular_at ? '<div class="resp no">' + (c.intento_tipo === "cambiar" ? "📆 Quiere <b>cambiar</b> la cita" : c.intento_tipo === "anular" ? "🚫 Quiere <b>anular</b> la cita" : "🚫 Ha intentado anular o cambiar la cita") + (c.intentos_anular > 1 ? " (" + c.intentos_anular + " veces)" : "") + ' · ' + fHoraCorta(c.intento_anular_at) +
+  (c.intento_motivo ? '<br>Motivo: <b>«' + esc(c.intento_motivo) + '»</b>' : "") + (c.intento_preferencia ? '<br>Prefiere: <b>' + esc(c.intento_preferencia) + '</b>' : "") + '</div><div class="muted">' + (c.estado === "cancelada" ? "Cita anulada por la oficina." : "La cita sigue en pie: llámale.") + '</div>' : "";
 function txtRespuesta(c){   // lo que ha contestado el cliente desde cita.html (SQL 131)
   let h = txtIntento(c);
   if (c.respuesta_cliente === "si") h += '<div class="resp si">✅ El cliente ha dicho que sí' + (c.respuesta_at ? " el " + fHoraCorta(c.respuesta_at) : "") + '</div>';
@@ -1992,7 +1994,7 @@ function avisos(){
     return '<div class="aviso-f ' + c.estado + (c.respuesta_nueva ? " nueva" : "") + '"><div class="cuando">' + casilla + fdia(c.fecha) + '<br>' + esc(c.hora) + ' h<div class="muted">' + esc(corto(c.equipo_id)) + '</div></div>' +
       '<div><a href="pedidos.html?anyo=' + o.anyo + '&orden=' + o.orden + '" target="_blank"><b>' + o.n + '</b></a> ' + etqUrg(o.n) + ' · ' + esc(o.cli) + ' <span class="muted">📞 ' + esc(telMoviles(o)[0] || o.tel || o.tel2 || "sin teléfono") + '</span><div class="muted">' + esc(o.loc) + ' · ' + esc(nomTienda(o.tiendaId)) + '</div>' +
       (c.estado === "avisada" && c.avisado_at ? '<div class="muted" style="color:#92400e">Avisado por WhatsApp el ' + fHoraCorta(c.avisado_at) + '</div>' : "") + txtRespuesta(c) + '</div>' +
-      '<div class="bts">' + (c.estado === "confirmada" ? '<span class="est confirmada">Confirmada</span>' + (quiereAnular(c) ? '<button class="rojo lleno" title="Anular la cita y avisar al cliente por WhatsApp" onclick="anularCita(\'' + c.id + '\')">✖ Confirmar anulación</button>' : pideCambio(c) ? '<button class="verde" title="Buscar hueco en los días que pide y avisarle" onclick="otroDiaAviso(\'' + c.id + '\')">📅 Proponer otro día</button>' : '<button class="verde" title="WhatsApp al cliente confirmándole la cita" onclick="abrirConfirmacion(\'' + c.id + '\')">📲 Enviar confirmación</button>') : c.estado === "propuesta" ? '<button class="ambar" onclick="abrirAviso(\'' + c.id + '\')">📲 Avisar</button>' :
+      '<div class="bts">' + (c.estado === "confirmada" ? '<span class="est confirmada">Confirmada</span>' + (quiereAnular(c) ? '<button class="rojo lleno" title="Anular la cita y avisar al cliente por WhatsApp" onclick="anularCita(\'' + c.id + '\')">✖ Confirmar anulación</button>' : pideCambio(c) || quiereCambiar(c) ? '<button class="verde" title="Buscar hueco en los días que pide y avisarle" onclick="otroDiaAviso(\'' + c.id + '\')">📅 Proponer otro día</button>' : '<button class="verde" title="WhatsApp al cliente confirmándole la cita" onclick="abrirConfirmacion(\'' + c.id + '\')">📲 Enviar confirmación</button>') : c.estado === "propuesta" ? '<button class="ambar" onclick="abrirAviso(\'' + c.id + '\')">📲 Avisar</button>' :
         '<button class="verde" onclick="confirmar(\'' + c.id + '\')">✅ Confirmar</button><button class="rojo" onclick="rechazar(\'' + c.id + '\')">✖ No le va bien</button><button class="secondary" onclick="abrirAviso(\'' + c.id + '\')">Reenviar</button>') + visto +
         (quiereAnular(c) ? "" : '<button class="secondary" title="Quitar la cita: la orden vuelve a «Sin agendar»" onclick="quitar(' + c.anyo + ',' + c.orden + ',\'' + c.id + '\',\'' + c.estado + '\')">↩ Devolver a Sin agendar</button>') + '</div></div>'; };
   const p = lista.filter(c => c.estado === "propuesta"), a = lista.filter(c => c.estado === "avisada");
@@ -2006,7 +2008,8 @@ function avisos(){
     (p.map(fila).join("") || '<div class="muted">✔ Todos los clientes con cita están avisados.</div>') + resp +
     '<div class="grupo" id="g_esperando">⏳ Esperando respuesta del cliente (' + a.length + ')</div>' + (a.map(fila).join("") || '<div class="muted">Nada pendiente.</div>');
 }
-async function otroDiaAviso(id){ const c = citasResp.find(x => x.id === id); if (c) abrirUrgenteDia(c.anyo + "/" + c.orden, c); }
+const conPref = c => c.intento_tipo === "cambiar" && c.intento_anular_at ? { ...c, respuesta_preferencia: c.intento_preferencia, respuesta_comentario: c.intento_motivo } : c;   // los días que pide al cambiarla
+async function otroDiaAviso(id){ const c = citasResp.find(x => x.id === id); if (c) abrirUrgenteDia(c.anyo + "/" + c.orden, conPref(c)); }
 /* ---------- 💬 RESPUESTAS DE CLIENTES, todas en una ventana (Arturo, 17-12-2026) ----------
    Una línea por cliente avisado o que ha contestado en los últimos RC_DIAS días: la cita, qué ha dicho y TODOS sus comentarios (los que escribió
    en el enlace están en `llamadas_orden`, notas «El cliente avisa/dice…»; `citas_montaje.nota_cliente` solo guarda el último). Lo visto no desaparece.
@@ -2018,7 +2021,7 @@ const claveResp = l => l.map(c => c.id + "|" + (c.respuesta_at || "") + "|" + (c
 const rcAbierta = () => !!document.getElementById("rc_lista") && document.getElementById("ventana").style.display === "block";
 async function cargarRespuestas(){
   const desde = new Date(Date.now() - RC_DIAS * 864e5).toISOString();
-  const CAMPOS = "id, anyo, orden, fecha_hora, hora, equipo_id, estado, created_at, avisado_at, confirmado_at, intento_anular_at, intentos_anular, franja_desde, respuesta_cliente, respuesta_at, respuesta_preferencia, respuesta_comentario, nota_cliente, nota_cliente_at, respuesta_nueva";
+  const CAMPOS = "id, anyo, orden, fecha_hora, hora, equipo_id, estado, created_at, avisado_at, confirmado_at, intento_anular_at, intentos_anular, intento_tipo, intento_motivo, intento_preferencia, franja_desde, respuesta_cliente, respuesta_at, respuesta_preferencia, respuesta_comentario, nota_cliente, nota_cliente_at, respuesta_nueva";
   const base = await todo(() => client.from("citas_montaje").select("anyo, orden, id")
     .or("estado.eq.avisada,respuesta_nueva.is.true,respuesta_at.gte." + desde + ",nota_cliente_at.gte." + desde + ",intento_anular_at.gte." + desde + ",and(estado.eq.confirmada,confirmado_at.gte." + desde + ")").order("id"));
   const porAnyo = {}; base.forEach(c => (porAnyo[c.anyo] ||= new Set()).add(c.orden));
@@ -2054,7 +2057,7 @@ async function cargarRespuestas(){
       anulAvisada: envios.some(x => x.anyo + "/" + x.orden === n && x.fecha > c.created_at && x.notas.startsWith(ANUL_PREFIJO)) };
   }).filter(Boolean).sort((a, b) => (b.nuevas.length > 0) - (a.nuevas.length > 0) || (!!b.ult) - (!!a.ult) || b.ult.localeCompare(a.ult) || a.c.fecha.localeCompare(b.c.fecha));
 }
-const RC_FILTROS = [["todas", "Todas", () => true], ["nuevas", "🔴 Sin ver", f => f.nuevas.length], ["no", "📆 No les va bien", f => f.resp === "no"], ["si", "✅ Sí", f => f.resp === "si"], ["intento", "🚫 Han intentado anular", f => f.c.intento_anular_at],
+const RC_FILTROS = [["todas", "Todas", () => true], ["nuevas", "🔴 Sin ver", f => f.nuevas.length], ["no", "📆 No les va bien", f => f.resp === "no"], ["si", "✅ Sí", f => f.resp === "si"], ["intento", "🚫 Quieren anular o cambiar", f => f.c.intento_anular_at],
   ["com", "💬 Con comentario", f => f.com.length || f.c.respuesta_comentario], ["sin", "⏳ Sin contestar", f => !f.resp]];
 async function abrirRespuestas(){
   if (!hayRespuestas) { alert("Falta el SQL 131 en la base de datos."); return; }
@@ -2096,11 +2099,11 @@ function filaRc(f){
   const coms = (f.resp === "no" && c.respuesta_comentario ? '<div class="rc-com">💬 «' + esc(c.respuesta_comentario) + '»</div>' : "") +
     f.com.map(x => '<div class="rc-com">' + (x.antes ? '<span class="muted">Antes dijo:</span> ' + esc(x.t) : '💬 «' + esc(x.t) + '»') + cuando(x.at) + (x.ofi ? ' <span class="muted">· ✍ apuntado por la oficina</span>' : "") + '</div>').join("");
   const b = [];
-  if (f.resp === "no" && !sig && !montada) b.push('<button class="verde" onclick="otroDiaRc(\'' + f.n + '\')">📅 Proponer otro día</button>');
+  if ((f.resp === "no" || quiereCambiar(c)) && !sig && !montada) b.push('<button class="verde" onclick="otroDiaRc(\'' + f.n + '\')">📅 Proponer otro día</button>');
   if (!viva && f.resp !== "no" && !sig && !montada && pend.some(x => x.n === f.n)) b.push('<button class="verde" title="Esa cita se anuló y la orden no tiene otra" onclick="otroDiaRc(\'' + f.n + '\')">📅 Agendar otra vez</button>');
   if (sig && sig.estado === "propuesta") b.push('<button class="ambar" onclick="desdeRc();abrirAviso(\'' + sig.id + '\')">📲 Avisar del nuevo día</button>');
   if (!viva && c.intento_anular_at && !sig && !montada) b.push(f.anulAvisada ? '<span class="muted" style="color:#166534">✔ Anulación avisada al cliente</span>' : '<button class="ambar" onclick="avisoAnulRc(\'' + f.n + '\')">📲 Avisar de la anulación</button>');
-  if (f.resp === "si" && c.estado === "confirmada" && !quiereAnular(c) && !montada && c.fecha >= HOY) b.push(f.enviada ? '<span class="muted" style="color:#166534">✔ Confirmación enviada</span>' : '<button class="verde" onclick="confirmacionRc(\'' + f.n + '\')">📲 Enviar confirmación</button>');
+  if (f.resp === "si" && c.estado === "confirmada" && !intentoSinVer(c) && !montada && c.fecha >= HOY) b.push(f.enviada ? '<span class="muted" style="color:#166534">✔ Confirmación enviada</span>' : '<button class="verde" onclick="confirmacionRc(\'' + f.n + '\')">📲 Enviar confirmación</button>');
   if (c.estado === "avisada" && !f.resp) b.push('<button class="secondary" onclick="desdeRc();abrirAviso(\'' + c.id + '\')">📲 Reenviar</button>');
   if (viva && !montada) b.push('<button class="secondary" title="Lo que ha contestado por el chat de WhatsApp, por teléfono o en persona" onclick="apuntarRc(\'' + f.n + '\')">✍ Apuntar</button>');
   if (movil) b.push('<a class="boton-tel" target="_blank" rel="noopener" href="https://wa.me/' + movil + '" title="Abrir el chat de WhatsApp con el cliente">🟢 Chat</a>');
@@ -2131,7 +2134,7 @@ async function vistasRc(n){
 }
 async function refrescarRc(){ await recargarCitas(); rcClave = claveResp(citasResp); if (rcAbierta()) { await cargarRespuestas(); pintarRespuestas(); } }
 function confirmacionRc(n){ const f = filaDeRc(n); desdeRc(); abrirConfirmacion(null, f.c, f.o); rcDesdeVentana = true; }
-function otroDiaRc(n){ const f = filaDeRc(n); desdeRc(); abrirUrgenteDia(n, f.c); }
+function otroDiaRc(n){ const f = filaDeRc(n); desdeRc(); abrirUrgenteDia(n, conPref(f.c)); }
 /* ✍ lo que el cliente ha dicho fuera del enlace */
 const RC_PREF = ["Lunes", "Martes", "Miércoles", "Jueves", "Viernes", "Por la mañana", "Por la tarde"];
 function apuntarRc(n){
