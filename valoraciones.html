@@ -81,7 +81,7 @@ const fechaES = s => s ? s.slice(8, 10) + "/" + s.slice(5, 7) + "/" + s.slice(2,
 const HOY = new Date(); HOY.setHours(0, 0, 0, 0);
 const DIAS = ["domingo", "lunes", "martes", "miércoles", "jueves", "viernes", "sábado"];
 const MESES = ["enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "agosto", "septiembre", "octubre", "noviembre", "diciembre"];
-const estrellas = n => "★".repeat(n) + "☆".repeat(5 - n);
+const CARAS = ["", "😡 Muy mal", "🙁 Mal", "😐 Regular", "🙂 Bien", "😍 Muy bien"], estrellas = n => CARAS[n];   // las mismas caritas que ve el cliente (de 1 a 5)
 const f1 = x => (x || 0).toFixed(1).replace(".", ",");
 const capFrase = s => s ? s.charAt(0).toUpperCase() + s.slice(1).toLowerCase() : "";
 function telWhats(t){ let d = String(t || "").replace(/\D/g, ""); if (d.startsWith("0034")) d = d.slice(4); if (d.length === 11 && d.startsWith("34")) d = d.slice(2); return d.length === 9 && /^[67]/.test(d) ? "34" + d : null; }   // como en Planificar: solo móviles
@@ -114,7 +114,7 @@ function mensaje(o, token) {
   const tienda = tiendas.get(o.tienda_id) || "";
   return "*ALMMA* almacén y montaje\n" + (tienda ? "*" + tienda + "*\n" : "") + "\n" +
     "Hola" + (nombre ? " *" + nombre + "*" : "") + ", " + cuando + " le montamos su pedido.\n\n" +
-    "¿Nos dice qué tal ha ido? Son *10 segundos*:\n👉 " + URL_VAL + token + "\n\n" +
+    "¿Cómo ha ido todo? Pulse aquí y elija su carita (son *10 segundos*):\n😡 🙁 😐 🙂 😍\n👉 " + URL_VAL + token + "\n\nSi quiere añadir algo más, también puede escribirlo ahí." + "\n\n" +
     "Su opinión nos ayuda a hacerlo cada día mejor. ¡Muchas gracias!\n*ALMMA* · Entregas y montajes\n📞 613 037 899";
 }
 async function cargarPedir() {
@@ -202,20 +202,20 @@ function pintarRes(vals, resp, nombres) {
   const buenas = resp.filter(v => v.puntuacion >= 4).length, malas = resp.filter(v => v.puntuacion <= 2).length;
   const nuevas = resp.filter(v => !v.vista).length;
   let h = '<div class="tiles">' +
-    '<div class="tile"><div class="k">Media</div><div class="v">' + (resp.length ? f1(media) + ' <span class="est" style="font-size:20px">★</span>' : "—") + '</div><div class="d">' + resp.length + " valoraciones</div></div>" +
+    '<div class="tile"><div class="k">Media</div><div class="v">' + (resp.length ? CARAS[Math.round(media)].split(" ")[0] + " " + f1(media) + ' <span class="muted" style="font-size:16px">de 5</span>' : "—") + '</div><div class="d">' + resp.length + " valoraciones</div></div>" +
     '<div class="tile"><div class="k">Responden</div><div class="v">' + (env ? Math.round(resp.length / env * 100) + " %" : "—") + '</div><div class="d">' + env + " enlaces enviados</div></div>" +
-    '<div class="tile"><div class="k">Contentos (4–5 ★)</div><div class="v">' + (resp.length ? Math.round(buenas / resp.length * 100) + " %" : "—") + '</div><div class="d">' + buenas + " clientes</div></div>" +
-    '<div class="tile"><div class="k">Descontentos (1–2 ★)</div><div class="v" style="color:' + (malas ? "#b91c1c" : "inherit") + '">' + malas + '</div><div class="d">' + (resp.length ? Math.round(malas / resp.length * 100) + " % del total" : "") + "</div></div></div>";
+    '<div class="tile"><div class="k">Contentos (🙂 😍)</div><div class="v">' + (resp.length ? Math.round(buenas / resp.length * 100) + " %" : "—") + '</div><div class="d">' + buenas + " clientes</div></div>" +
+    '<div class="tile"><div class="k">Descontentos (😡 🙁)</div><div class="v" style="color:' + (malas ? "#b91c1c" : "inherit") + '">' + malas + '</div><div class="d">' + (resp.length ? Math.round(malas / resp.length * 100) + " % del total" : "") + "</div></div></div>";
   if (!resp.length) { $("v_res").innerHTML = h + '<div class="tarjeta"><p class="muted" style="margin:0">Aún no hay valoraciones en este periodo. Empieza en la pestaña «📲 Pedir valoración».</p></div>'; return; }
   const agrupa = (clave) => { const m = new Map(); resp.forEach(v => [].concat(clave(v)).forEach(k => { if (k == null) return; const r = m.get(k) || { n: 0, s: 0, malas: 0 }; r.n++; r.s += v.puntuacion; if (v.puntuacion <= 2) r.malas++; m.set(k, r); })); return [...m.entries()].sort((a, b) => b[1].n - a[1].n); };
-  const tabla = (titulo, filas, nombre) => '<section class="tarjeta"><h2>' + titulo + '</h2><div class="tw" style="max-height:340px"><table><tr><th></th><th class="n">Valoraciones</th><th class="n">Media</th><th class="n">1–2 ★</th></tr>' +
+  const tabla = (titulo, filas, nombre) => '<section class="tarjeta"><h2>' + titulo + '</h2><div class="tw" style="max-height:340px"><table><tr><th></th><th class="n">Valoraciones</th><th class="n">Media</th><th class="n">😡 🙁</th></tr>' +
     filas.map(([k, r]) => "<tr><td>" + esc(nombre(k)) + '</td><td class="n">' + r.n + '</td><td class="n"><span class="minib" style="width:' + Math.round(r.s / r.n / 5 * 60) + 'px"></span>' + f1(r.s / r.n) + '</td><td class="n">' + (r.malas ? '<span class="chip r">' + r.malas + "</span>" : "0") + "</td></tr>").join("") + "</table></div>" +
     '<div class="nota">Con menos de 5 valoraciones, la media aún dice poco.</div></section>';
   h += '<div class="dos bloque">' + tabla("Por tienda", agrupa(v => v.tienda_id), k => tiendas.get(k) || "¿?") + tabla("Por montador", agrupa(v => v.montadores || []), k => (montadores.get(k) || {}).nombre || "¿?") + "</div>";
   const aspectos = (cond) => { const m = new Map(); resp.filter(cond).forEach(v => (v.aspectos || []).forEach(a => m.set(a, (m.get(a) || 0) + 1))); return [...m.entries()].sort((a, b) => b[1] - a[1]); };
   const listaAsp = (l, cls) => l.map(([a, n]) => '<tr><td>' + esc(a) + '</td><td class="n"><span class="chip ' + cls + '">' + n + "</span></td></tr>").join("") || '<tr><td class="muted">Nada aún</td></tr>';
-  h += '<div class="dos bloque"><section class="tarjeta"><h2>👍 Lo que más destacan</h2><p class="muted">En las valoraciones de 4–5 estrellas.</p><table>' + listaAsp(aspectos(v => v.puntuacion >= 4), "v") + '</table></section>' +
-    '<section class="tarjeta"><h2>👎 Lo que más falla</h2><p class="muted">En las valoraciones de 1–3 estrellas.</p><table>' + listaAsp(aspectos(v => v.puntuacion <= 3), "r") + "</table></section></div>";
+  h += '<div class="dos bloque"><section class="tarjeta"><h2>👍 Lo que más destacan</h2><p class="muted">De los que han puesto 🙂 o 😍.</p><table>' + listaAsp(aspectos(v => v.puntuacion >= 4), "v") + '</table></section>' +
+    '<section class="tarjeta"><h2>👎 Lo que más falla</h2><p class="muted">De los que han puesto 😡, 🙁 o 😐.</p><table>' + listaAsp(aspectos(v => v.puntuacion <= 3), "r") + "</table></section></div>";
   const coms = resp.filter(v => v.comentario || v.puntuacion <= 3).slice(0, 60);
   h += '<section class="tarjeta"><h2 style="display:flex;gap:8px;align-items:center"><span style="flex:1">Comentarios y valoraciones bajas</span>' + (nuevas ? '<button onclick="marcarVistas()">✔ Marcar ' + nuevas + " nuevas como vistas</button>" : "") + '</h2><p class="muted">Las más recientes primero. En amarillo, las que aún nadie ha visto.</p>' +
     coms.map(v => { const o = nombres.get(v.anyo + "/" + v.orden) || {}; return '<div class="com' + (v.vista ? "" : " nueva") + '"><div class="cab"><span class="est">' + estrellas(v.puntuacion) + "</span><b>" + esc(o.nombre_cli || "") + '</b><span class="muted">' + esc(tiendas.get(v.tienda_id) || "") + " · " + fechaES(d10(v.respondido_at)) +

@@ -23,12 +23,6 @@ h2{font-size:17px;margin:18px 0 6px;}
 .muted{color:var(--muted);font-size:14px;}
 .logo-t{text-align:center;margin:-4px 0 12px;padding-bottom:12px;border-bottom:1px solid var(--borde);}
 .logo-t img{max-width:220px;max-height:90px;object-fit:contain;}
-.estrellas{display:flex;justify-content:space-between;gap:4px;margin:14px 0 4px;}
-.estrellas button{flex:1;background:none;border:0;cursor:pointer;font-size:46px;line-height:1;padding:4px 0;color:#cbd5e1;transition:transform .1s;}
-.estrellas button.on{color:var(--estrella);}
-.estrellas button:active{transform:scale(1.15);}
-.leyenda-est{display:flex;justify-content:space-between;font-size:13px;color:var(--muted);}
-#txt_est{text-align:center;font-weight:700;font-size:18px;min-height:26px;margin-top:6px;color:var(--azul);}
 .chips{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0 4px;}
 .chip{font:inherit;padding:9px 14px;border:2px solid var(--borde);background:#fff;border-radius:999px;font-size:15px;cursor:pointer;color:#0f172a;}
 .chip.on{border-color:var(--azul2);background:#dbeafe;color:var(--azul);font-weight:700;}
@@ -45,6 +39,11 @@ textarea{width:100%;min-height:90px;font:inherit;font-size:16px;padding:10px;bor
 .pie a{color:var(--azul2);font-weight:700;text-decoration:none;}
 .demo{background:#fef3c7;color:#78350f;border:1px dashed #f59e0b;border-radius:10px;padding:8px 10px;font-size:13px;margin-bottom:12px;}
 .demo a{color:#92400e;margin-right:8px;}
+.caras{display:flex;gap:6px;justify-content:space-between;margin:18px 0 10px;}
+.caras button{flex:1 1 0;min-width:0;background:#f8fafc;border:2px solid var(--borde,#e2e8f0);border-radius:14px;padding:10px 2px 8px;cursor:pointer;font:inherit;color:inherit;}
+.caras span{display:block;font-size:34px;line-height:1.15;} .caras small{display:block;font-size:12px;color:#475569;margin-top:4px;}
+.caras button.on{border-color:#2563eb;background:#dbeafe;} .caras button.on small{color:#1e3a8a;font-weight:700;} .caras button.off span{opacity:.45;}
+.est-res{font-size:34px !important;color:inherit !important;letter-spacing:0 !important;} .est-res span{font-size:18px;font-weight:700;vertical-align:middle;}
 </style>
 </head>
 <body>
@@ -64,6 +63,7 @@ const DIAS = ["domingo", "lunes", "martes", "miércoles", "jueves", "viernes", "
 const MESES = ["enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "agosto", "septiembre", "octubre", "noviembre", "diciembre"];
 const fLarga = f => { const d = new Date(f + "T12:00:00"); return DIAS[d.getDay()] + " " + d.getDate() + " de " + MESES[d.getMonth()]; };
 const TEXTO_EST = ["", "Muy mal", "Mal", "Regular", "Bien", "¡Muy bien!"];
+const CARAS = ["", "😡", "🙁", "😐", "🙂", "😍"];   // caritas en lugar de estrellas (Arturo, 21-12-2026); se guarda igual, de 1 a 5
 const BUENO = ["Puntualidad", "Amabilidad", "Limpieza", "Rapidez", "Montaje bien acabado", "Nos explicaron todo"];
 const MALO = ["Puntualidad", "Trato", "Limpieza", "Montaje mal acabado", "Faltaban piezas", "Daños en la casa", "Tardaron mucho"];
 const logoOk = s => typeof s === "string" && /^data:image\/(png|jpe?g|webp);base64,/.test(s);   // como en cita.html: nada de SVG
@@ -91,7 +91,6 @@ function cabecera() {
 }
 function pie() { return '<div class="pie">¿Algo urgente? Llámenos al <a href="' + TEL_LINK + '">📞 ' + TEL + "</a></div>"; }
 function pintarError(txt) { app.innerHTML = cabecera() + '<div class="estado aviso"><b class="g">⚠ ' + esc(txt) + "</b></div>" + pie(); }
-const estrellasTxt = n => "★".repeat(n) + "☆".repeat(5 - n);
 
 function pintar() {
   if (!V.valida) {
@@ -101,7 +100,7 @@ function pintar() {
   let h = cabecera() + '<div class="tarjeta">' + (logoOk(V.logo) ? '<div class="logo-t"><img src="' + esc(V.logo) + '" alt="' + esc(V.tienda || "Tienda") + '"></div>' : "");
   if (V.respondida && !editando) {
     h += "<h1>¡Muchas gracias" + (V.nombre ? ", " + esc(V.nombre) : "") + "!</h1>" +
-      '<div class="estado ok" style="margin:12px 0 0"><b class="g">Hemos recibido su valoración</b><div class="est-res">' + estrellasTxt(V.puntuacion) + "</div>" +
+      '<div class="estado ok" style="margin:12px 0 0"><b class="g">Hemos recibido su valoración</b><div class="est-res">' + CARAS[V.puntuacion] + ' <span>' + TEXTO_EST[V.puntuacion] + "</span></div>" +
       (V.aspectos && V.aspectos.length ? "<div>" + V.aspectos.map(esc).join(" · ") + "</div>" : "") +
       (V.comentario ? '<div style="margin-top:6px">«' + esc(V.comentario) + "»</div>" : "") + "</div>" +
       (V.puntuacion <= 2 ? '<p class="muted" style="margin-top:12px">Sentimos mucho que no haya ido bien. Lo revisamos y le llamaremos si hace falta.</p>' : "") +
@@ -109,16 +108,16 @@ function pintar() {
     app.innerHTML = h + pie(); return;
   }
   h += "<h1>" + (V.nombre ? "Hola, " + esc(V.nombre) : "Hola") + "</h1>" +
-    '<div>¿Qué tal fue el montaje' + (V.fecha ? " del <b>" + fLarga(V.fecha) + "</b>" : "") + (V.tienda ? " (pedido de <b>" + esc(V.tienda) + "</b>)" : "") + "?</div>" +
+    '<div>¿Cómo ha ido todo en el montaje' + (V.fecha ? " del <b>" + fLarga(V.fecha) + "</b>" : "") + (V.tienda ? " (pedido de <b>" + esc(V.tienda) + "</b>)" : "") + "?</div>" +
     (V.articulos && V.articulos.length ? '<div class="muted" style="margin-top:6px">📦 ' + V.articulos.slice(0, 3).map(esc).join(", ") + (V.articulos.length > 3 ? "…" : "") + "</div>" : "") +
-    '<div class="estrellas" role="radiogroup" aria-label="Puntuación de 1 a 5">' +
-    [1, 2, 3, 4, 5].map(n => '<button type="button" role="radio" aria-checked="' + (est === n) + '" aria-label="' + n + " de 5: " + TEXTO_EST[n] + '" class="' + (n <= est ? "on" : "") + '" onclick="ponerEst(' + n + ')">★</button>').join("") +
-    '</div><div class="leyenda-est"><span>Muy mal</span><span>Muy bien</span></div><div id="txt_est">' + (est ? TEXTO_EST[est] : "Toque una estrella") + "</div>";
+    '<div class="caras" role="radiogroup" aria-label="Puntuación de 1 a 5">' +
+    [1, 2, 3, 4, 5].map(n => '<button type="button" role="radio" aria-checked="' + (est === n) + '" aria-label="' + n + " de 5: " + TEXTO_EST[n] + '" class="' + (n === est ? "on" : est ? "off" : "") + '" onclick="ponerEst(' + n + ')"><span>' + CARAS[n] + '</span><small>' + TEXTO_EST[n] + '</small></button>').join("") +
+    '</div>' + (est ? "" : '<div class="muted" style="text-align:center">Toque la carita que mejor lo describa</div>');
   if (est) {
     const lista = est >= 4 ? BUENO : MALO;
     h += "<h2>" + (est >= 4 ? "¿Qué destacaría? <span class=\"muted\">(opcional)</span>" : "¿Qué podemos mejorar?") + '</h2><div class="chips">' +
       lista.map(c => '<button type="button" class="chip' + (elegidos.has(c) ? " on" : "") + '" onclick="alternar(this, \'' + c.replace(/'/g, "") + '\')">' + esc(c) + "</button>").join("") + "</div>" +
-      '<h2>Comentario <span class="muted">(opcional)</span></h2><textarea id="com" maxlength="1000" placeholder="' + (est >= 4 ? "Lo que quiera contarnos…" : "Cuéntenos qué pasó y lo revisamos…") + '" oninput="comentario=this.value">' + esc(comentario) + "</textarea>";
+      '<h2>¿Quiere añadir algo más? <span class="muted">(opcional)</span></h2><textarea id="com" maxlength="1000" placeholder="' + (est >= 4 ? "Lo que quiera contarnos…" : "Cuéntenos qué pasó y lo revisamos…") + '" oninput="comentario=this.value">' + esc(comentario) + "</textarea>";
   }
   h += '<button class="bt" id="enviar" ' + (est && !enviando ? "" : "disabled") + ' onclick="enviar()">' + (enviando ? "Enviando…" : "Enviar valoración") + "</button>" +
     (editando ? '<button class="bt sec" onclick="editando=false;pintar()">No cambiar</button>' : "") + "</div>";
