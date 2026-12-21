@@ -16,7 +16,7 @@ body{margin:0;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Ari
 button{background:var(--primary);color:#fff;border:none;padding:8px 16px;border-radius:6px;cursor:pointer;font-size:14px;}
 button.secondary{background:#dbeafe;color:#1e3a8a;border:1px solid #93c5fd;font-weight:600;}
 button.peq{padding:4px 10px;font-size:12px;}
-button.on{background:#2563eb;color:#fff;border-color:#2563eb;}
+button.on,#rc_filtros button.on{background:#2563eb;color:#fff;border-color:#2563eb;}
 button.verde{background:#16a34a;} button.rojo{background:#fff;color:#b91c1c;border:1px solid #fca5a5;} button.rojo.lleno,.aviso-f button.rojo.lleno{background:#dc2626;color:#fff;border-color:#dc2626;}
 button.ambar{background:#f59e0b;}
 button:disabled{opacity:.45;cursor:default;}
@@ -2015,7 +2015,7 @@ async function otroDiaAviso(id){ const c = citasResp.find(x => x.id === id); if 
    en el enlace están en `llamadas_orden`, notas «El cliente avisa/dice…»; `citas_montaje.nota_cliente` solo guarda el último). Lo visto no desaparece.
    «✍ Apuntar respuesta»: lo que contesta en el chat de WhatsApp o por teléfono, que la web no puede leer sola. Sin SQL. */
 const RC_DIAS = 30, RC_OFI = "(apuntado por la oficina)";
-let rcFilas = [], rcFiltro = "todas", rcBusca = "", rcOrd = {}, rcDesdeVentana = false, rcClave = null;
+let rcFilas = [], rcFiltro = "pend", rcBusca = "", rcOrd = {}, rcDesdeVentana = false, rcClave = null;
 const nResp = () => new Set(citasResp.map(c => c.anyo + "/" + c.orden)).size;   // clientes con algo sin ver
 const claveResp = l => l.map(c => c.id + "|" + (c.respuesta_at || "") + "|" + (c.nota_cliente_at || "") + "|" + (c.intento_anular_at || "")).sort().join();
 const rcAbierta = () => !!document.getElementById("rc_lista") && document.getElementById("ventana").style.display === "block";
@@ -2057,11 +2057,20 @@ async function cargarRespuestas(){
       anulAvisada: envios.some(x => x.anyo + "/" + x.orden === n && x.fecha > c.created_at && x.notas.startsWith(ANUL_PREFIJO)) };
   }).filter(Boolean).sort((a, b) => (b.nuevas.length > 0) - (a.nuevas.length > 0) || (!!b.ult) - (!!a.ult) || b.ult.localeCompare(a.ult) || a.c.fecha.localeCompare(b.c.fecha));
 }
-const RC_FILTROS = [["todas", "Todas", () => true], ["nuevas", "🔴 Sin ver", f => f.nuevas.length], ["no", "📆 No les va bien", f => f.resp === "no"], ["si", "✅ Sí", f => f.resp === "si"], ["intento", "🚫 Quieren anular o cambiar", f => f.c.intento_anular_at],
-  ["com", "💬 Con comentario", f => f.com.length || f.c.respuesta_comentario], ["sin", "⏳ Sin contestar", f => !f.resp]];
+// ¿Queda algo que hacer? Si no, sale sola de «Por resolver» (Arturo, 21-12-2026). El «sí» se resuelve con 👁 Visto o enviando la confirmación
+function sinAccion(f){   // lo mismo, sin contar que esté sin ver
+  const { o, c, sig } = f;
+  if (["completado", "terminado_incidencia"].includes(o.estado)) return true;
+  if (sig) return sig.estado !== "propuesta";                                      // día nuevo puesto, sin avisar todavía
+  if (c.estado === "cancelada") return !(c.intento_anular_at && !f.anulAvisada);    // anulada: ya está en «Sin agendar»
+  return !(f.resp === "no" && (c.estado !== "confirmada" || pideCambio(c)));        // dijo que no: hay que darle otro día
+}
+const porResolver = f => f.nuevas.length > 0 || !sinAccion(f), rcEspera = f => !f.resp && !porResolver(f) && f.c.estado !== "cancelada";
+const RC_FILTROS = [["pend", "📌 Por resolver", porResolver], ["sin", "⏳ Sin contestar", rcEspera], ["hechas", "✔ Ya resueltas", f => !porResolver(f) && !rcEspera(f)], ["todas", "Todas", () => true], ["no", "📆 No les va bien", f => f.resp === "no"], ["si", "✅ Sí", f => f.resp === "si"], ["intento", "🚫 Quieren anular o cambiar", f => f.c.intento_anular_at],
+  ["com", "💬 Con comentario", f => f.com.length || f.c.respuesta_comentario]];
 async function abrirRespuestas(){
   if (!hayRespuestas) { alert("Falta el SQL 131 en la base de datos."); return; }
-  abrirVentana('<h3>💬 Respuestas de clientes</h3><div class="muted">Lo que han contestado al WhatsApp de la cita en los últimos ' + RC_DIAS + ' días. Lo nuevo sale arriba.</div>' +
+  abrirVentana('<h3>💬 Respuestas de clientes</h3><div class="muted">Lo que han contestado al WhatsApp de la cita en los últimos ' + RC_DIAS + ' días. Al resolver una, <b>sale sola</b> de «Por resolver» y pasa a «Ya resueltas».</div>' +
     '<div class="fila2" id="rc_filtros"></div><div id="rc_lista"><div class="muted">Cargando…</div></div>');
   document.getElementById("ventana").classList.add("ancha");
   try { await cargarRespuestas(); } catch (e) { const el = document.getElementById("rc_lista"); if (el) el.innerHTML = '<div style="color:#b91c1c">No se ha podido cargar: ' + esc(e.message) + '</div>'; return; }
@@ -2079,10 +2088,10 @@ function pintarRespuestas(){
 }
 function pintarListaRc(){
   const fn = RC_FILTROS.find(x => x[0] === rcFiltro)[2], q = normBusq(rcBusca);
-  const l = rcFilas.filter(fn).filter(f => !q || normBusq([f.n, f.o.cli, f.o.loc, nomTienda(f.o.tiendaId), f.o.tel, f.o.tel2].join(" ")).includes(q));
+  const l = rcFilas.filter(q ? () => true : fn).filter(f => !q || normBusq([f.n, f.o.cli, f.o.loc, nomTienda(f.o.tiendaId), f.o.tel, f.o.tel2].join(" ")).includes(q));
   document.getElementById("rc_lista").innerHTML = l.length
     ? '<div class="rc-f rc-cab"><div>Cliente</div><div>Cita</div><div>Respuesta</div><div>Comentarios</div><div></div></div>' + l.map(filaRc).join("")
-    : '<div class="muted" style="padding:16px 4px">' + (rcFilas.length ? "Ninguna con este filtro." : "Todavía no hay respuestas.") + '</div>';
+    : '<div class="muted" style="padding:16px 4px">' + (q ? "Ningún cliente con ese nombre o número." : rcFiltro === "pend" ? "✔ Todo resuelto. No hay respuestas pendientes." : rcFilas.length ? "Ninguna con este filtro." : "Todavía no hay respuestas.") + '</div>';
 }
 const citaRc = c => fdia(c.fecha) + " · " + (c.franja_desde != null ? frH(c.franja_desde) + "–" + frH(c.franja_desde + FRANJA_MIN) : c.hora) + " h";
 function filaRc(f){
@@ -2107,7 +2116,7 @@ function filaRc(f){
   if (c.estado === "avisada" && !f.resp) b.push('<button class="secondary" onclick="desdeRc();abrirAviso(\'' + c.id + '\')">📲 Reenviar</button>');
   if (viva && !montada) b.push('<button class="secondary" title="Lo que ha contestado por el chat de WhatsApp, por teléfono o en persona" onclick="apuntarRc(\'' + f.n + '\')">✍ Apuntar</button>');
   if (movil) b.push('<a class="boton-tel" target="_blank" rel="noopener" href="https://wa.me/' + movil + '" title="Abrir el chat de WhatsApp con el cliente">🟢 Chat</a>');
-  if (f.nuevas.length) b.push('<button class="secondary" onclick="vistasRc(\'' + f.n + '\')">👁 Visto</button>');
+  if (f.nuevas.length) b.push('<button class="secondary" title="' + (sinAccion(f) ? "Ya está resuelta: la quita de «Por resolver»" : "Quita el aviso; sigue en «Por resolver» hasta que le pongas otro día") + '" onclick="vistasRc(\'' + f.n + '\')">👁 Visto' + (sinAccion(f) ? " (quitar)" : "") + '</button>');
   // devolver a «Sin agendar» sin salir de la ventana. Si el cliente ha intentado anularla: «✖ Confirmar anulación», que además le avisa (Arturo, 17-12-2026)
   if (viva && !montada) {
     if (c.estado === "confirmada" && c.intento_anular_at) { const q = quiereAnular(c), t = '<button class="rojo' + (q ? " lleno ancho" : "") + '" title="Anular la cita y avisar al cliente por WhatsApp" onclick="anularRc(\'' + f.n + '\')">✖ Confirmar anulación</button>'; q ? b.unshift(t) : b.push(t); }
@@ -2127,7 +2136,7 @@ async function devolverRc(n){
 function desdeRc(){ document.getElementById("ventana").classList.remove("ancha"); }
 async function vistasRc(n){
   const ids = n ? filaDeRc(n).nuevas : rcFilas.flatMap(f => f.nuevas);
-  if (!n && !confirm("¿Marcar como vistas las respuestas nuevas de " + rcFilas.filter(f => f.nuevas.length).length + " clientes?\n\nNo se borran: siguen en esta ventana durante " + RC_DIAS + " días.")) return;
+  if (!n && !confirm("¿Marcar como vistas las respuestas nuevas de " + rcFilas.filter(f => f.nuevas.length).length + " clientes?\n\nSalen de «Por resolver», menos las que necesitan otro día. No se borran: quedan en «Ya resueltas» durante " + RC_DIAS + " días.")) return;
   const rs = await Promise.all(ids.map(id => client.rpc("marcar_respuesta_vista", { p_id: id }))), mal = rs.find(r => r.error);
   if (mal) alert("No se ha podido marcar: " + mal.error.message);
   await refrescarRc();
