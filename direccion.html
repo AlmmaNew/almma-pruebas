@@ -74,7 +74,7 @@ details summary{cursor:pointer;font-size:13px;color:var(--primary);margin-top:8p
 <link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="apple-touch-icon.png"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="ALMMA"><script src="pwa.js" defer></script>
 <script src="volver.js" defer></script>
 <script src="fondo_tienda.js?v=6" defer></script>
-<script src="avisos_oficina.js?v=8" defer></script>
+<script src="avisos_oficina.js?v=9" defer></script>
 <script src="capacidad.js"></script>
 <script src="alertas_direccion.js"></script>
 </head>
@@ -261,8 +261,8 @@ function pintar() {
   h += tile("Pendiente de cobro", eur(pendTot), num(pend.length) + " facturas" + (pend90 > 0.5 ? '<br><span class="alerta">' + eur(pend90) + " con más de 90 días</span>" : '<br><span class="sube">Nada con más de 90 días</span>'), "contabilidad.html");
   h += tile("Recepcionado sin cita", num(sinCita.length), (sinCita15 ? '<span class="' + (sinCita15 > 20 ? "alerta" : "ojo") + '">' + num(sinCita15) + " llevan más de 15 días esperando</span>" : "Ninguna lleva más de 15 días") + "<br>Mercancía completa en almacén", "planificar.html");
   if (D.vals) {
-    const vr = D.vals.filter(v => v.puntuacion), med = vr.length ? vr.reduce((s, v) => s + v.puntuacion, 0) / vr.length : 0, mal = vr.filter(v => v.puntuacion <= 2).length;
-    h += tile("Valoración de clientes", vr.length ? med.toFixed(1).replace(".", ",") + " ★" : "—", vr.length ? vr.length + " valoraciones" + (mal ? '<br><span class="alerta">' + mal + " de 1–2 estrellas</span>" : '<br><span class="sube">Ninguna de 1–2 estrellas</span>') : "Sin valoraciones en el periodo. Se piden en ⭐ Valoraciones.", "valoraciones.html?tab=res");
+    const vr = D.vals.filter(v => v.puntuacion), mal = vr.filter(v => v.puntuacion <= 2).length;
+    h += tile("Valoración de clientes", vr.length ? "😍 " + Math.round(vr.filter(v => v.puntuacion >= 4).length / vr.length * 100) + " %" : "—", vr.length ? vr.length + " valoraciones" + (mal ? '<br><span class="alerta">' + mal + " 🙁 mal</span>" : '<br><span class="sube">Ninguna mala</span>') : "Sin valoraciones en el periodo. Se piden en ⭐ Valoraciones.", "valoraciones.html?tab=res");
   }
   h += tile("Incidencias abiertas", num(incAbiertas.length), incAbiertas.length ? "La más antigua: hace " + num(dias(d10(incAbiertas[0].created_at))) + " días" : "", "incidencias.html");
   h += "</div>";

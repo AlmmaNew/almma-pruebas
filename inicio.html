@@ -59,7 +59,7 @@ a.boton.primero{background:#eff6ff;outline:2px solid #93c5fd;}
 </style>
 <link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="apple-touch-icon.png"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="ALMMA"><script src="pwa.js" defer></script>
 <script src="fondo_tienda.js?v=6" defer></script>
-<script src="avisos_oficina.js?v=8" defer></script>
+<script src="avisos_oficina.js?v=9" defer></script>
 </head>
 <body>
 <header><div class="logo">ALMMA</div><div class="quien" id="quien"></div><button onclick="logout()">Salir</button></header>
@@ -151,6 +151,7 @@ async function init() {
       ]),
       G("🚚 Montajes", "#0f766e", [
         B("🚚", "Montajes", "Próximos montajes y realizados", adm ? "tienda.html#montajes" : "montajes_tienda.html"),
+        B("⭐", "Valoraciones", "Pregunta a tus clientes cómo ha ido el montaje", "valoraciones.html"),
         B("📷", "Galería de fotos", "Fotos de los montajes de la tienda", "galeria.html"),
         B("📘", "Buzón de instrucciones", "Subir y consultar, por fabricante y modelo", "instrucciones.html"),
       ]),
@@ -235,6 +236,7 @@ function apartadosTienda(adm) {
   return [
     A("🚚", "Entrega urgente 24h–48h y reserva de fecha", "Dentro de cada pedido", adm ? "tienda.html#ordenes" : "mis-pedidos.html", "entrega urgente 24 48 reserva fecha"),
     A("⚠️", "Avisar de un problema con una entrega", "Dentro de cada pedido montado", adm ? "tienda.html#ordenes" : "mis-pedidos.html", "incidencia problema reclamacion rotura"),
+    A("⭐", "Preguntar al cliente cómo ha ido", "Valoraciones · caritas y comentarios de tus clientes", "valoraciones.html", "valoracion opinion cliente carita encuesta satisfaccion whatsapp comentario"),
     adm && A("🏬", "Datos y logo de la tienda", "Mi equipo", "tienda.html#equipo", "datos tienda logo cif direccion vendedores ven todo"),
     adm && A("🧾", "Personalizar el albarán", "Mi equipo → Datos de la tienda", "tienda.html#equipo", "albaran entrega personalizar icono texto legal proteccion datos eslogan pie"),
     A("❓", "Ayuda de la tienda", "Ayuda", "ayuda_tienda.html", "ayuda manual guia como se hace"),

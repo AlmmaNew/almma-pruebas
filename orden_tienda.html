@@ -49,7 +49,7 @@ table{width:100%;border-collapse:collapse;font-size:14.5px;} th{background:#dbea
 <link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="apple-touch-icon.png"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="ALMMA"><script src="pwa.js" defer></script>
 <script src="volver.js" defer></script>
 <script src="fondo_tienda.js?v=6" defer></script>
-<script src="avisos_oficina.js?v=8" defer></script>
+<script src="avisos_oficina.js?v=9" defer></script>
 <link rel="stylesheet" href="estilo_oficina.css">
 <link rel="stylesheet" href="estilo_tienda.css?v=2">
 </head>
@@ -155,7 +155,8 @@ function formAnadir(o) {
       k("Creada", f(o.fecha_creacion))+k("Recepción prevista", f(o.fecha_prev_recepcion))+k("Recibida en almacén", f(o.fecha_recepcion))+
       k("Montaje previsto", f(o.fecha_prev_montaje) + (o.horamont ? " · " + esc(o.horamont) : ""))+k("Montaje realizado", f(o.fecha_montaje))+facturaTienda(o, lf.data)+
     '</div></div>'+
-    '<div class="opciones" id="opciones" hidden><span class="muted">¿Necesitas algo más con este pedido?</span><span id="op_incid"></span><span id="op_urg"></span><span id="op_res"></span><span id="op_anu"></span></div>'+
+    '<div class="opciones" id="opciones" hidden><span class="muted">¿Necesitas algo más con este pedido?</span><span id="op_incid"></span><span id="op_urg"></span><span id="op_res"></span><span id="op_val"></span><span id="op_anu"></span></div>'+
+    '<div id="val_cont"></div>'+
     '<div id="anu_cont"></div>'+
     '<div id="incid_cont"></div>'+
     '<div id="e2448_cont"></div>'+
@@ -179,6 +180,7 @@ function formAnadir(o) {
   pintarIncidencia(o, lineas);   // incidencias: abrir una (orden entregada) o aceptar/modificar (orden de incidencia). SQL 160
   cargarE2448Tienda(o);          // entrega 24h–48h: pedirla y aceptar el precio. SQL 163
   pintarAnulacion(o, ["completado", "terminado_incidencia"].includes(o.estado) || !!o.fecha_montaje);   // 🚫 anular o recuperar. SQL 202
+  pintarValoracion(o);           // ⭐ preguntar al cliente cómo ha ido y su respuesta. SQL 213
   cargarReservaTienda(o);        // 📅 reservar fecha sin mercancía. SQL 173
   client.from("ordenes").select("listo_agendar").eq("anyo", anyo).eq("orden", orden).maybeSingle().then(r => { if (r.data) document.getElementById("listo_agendar").checked = !!r.data.listo_agendar; });
   document.getElementById("listo_agendar").onchange = async e => {
@@ -192,7 +194,7 @@ function formAnadir(o) {
   };
   await cargarChat(anyo, orden, "tienda");
   // viniendo de la bandeja de avisos, baja hasta lo que toca (?ir=chat, incid o urg)
-  const ir = { chat: "chat_lista", incid: "incid_cont", urg: "e2448_cont", art: "am_cont" }[p.get("ir")];
+  const ir = { chat: "chat_lista", incid: "incid_cont", urg: "e2448_cont", val: "val_cont", art: "am_cont" }[p.get("ir")];
   if (p.get("hecho") && document.getElementById("am_cont")) {   // recién añadida la mercancía
     document.getElementById("am_cont").insertAdjacentHTML("afterbegin", '<div class="am-ok" role="status">✅ Añadido al pedido. ALMMA ya tiene el aviso.</div>');
     p.delete("hecho"); history.replaceState(null, "", "orden_tienda.html?" + p);
@@ -483,7 +485,19 @@ let INC = null;
 // blanco en «¿Necesitas algo más con este pedido?», sin precios: el precio se ve al pulsarlo. boton vacío = ese no se ofrece.
 function opcion(id, boton) {
   document.getElementById("op_" + id).innerHTML = boton || "";
-  document.getElementById("opciones").hidden = !["incid", "urg", "res", "anu"].some(x => document.getElementById("op_" + x).innerHTML);
+  document.getElementById("opciones").hidden = !["incid", "urg", "res", "val", "anu"].some(x => document.getElementById("op_" + x).innerHTML);
+}
+/* ⭐ La tienda pregunta al cliente cómo ha ido el montaje (una vez por pedido) y ve lo que contesta (Arturo, 21-12-2026; SQL 213) */
+async function pintarValoracion(o) {
+  if (!o.fecha_montaje || o.cierre_motivo) return;
+  const { data, error } = await client.rpc("mis_valoraciones", { p_dias: 1, p_anyo: o.anyo, p_orden: o.orden });
+  if (error || !data || !data.length) return;   // sin el SQL 213, o es una recogida sin montaje: no sale nada
+  const v = data[0].val, f = t => new Date(t).toLocaleDateString("es-ES"), n = v && v.puntuacion;
+  if (!v || !v.enviado_at && !v.respondido_at) { opcion("val", '<a href="valoraciones.html?orden=' + o.anyo + "/" + o.orden + '"><button>⭐ Preguntar al cliente cómo ha ido</button></a>'); return; }
+  document.getElementById("val_cont").innerHTML = '<div class="card"><b>⭐ ¿Cómo ha ido el montaje?</b><div style="margin-top:8px">' + (v.respondido_at
+    ? '<div style="font-size:20px;font-weight:700">' + (n <= 2 ? "🙁 Mal" : n === 3 ? "😐 Regular" : "😍 Bien") + '</div>' + ((v.aspectos || []).length ? '<div>' + v.aspectos.map(esc).join(" · ") + '</div>' : "") +
+      (v.comentario ? '<div>«' + esc(v.comentario) + '»</div>' : "") + '<div class="muted">Lo que ha contestado el cliente el ' + f(v.respondido_at) + (n <= 2 ? ". ALMMA también tiene el aviso." : "") + '</div>'
+    : '<span class="muted">Se le preguntó al cliente el ' + f(v.enviado_at) + (v.enviado_tienda ? (v.enviado_quien ? " (" + esc(v.enviado_quien) + ")" : "") : " (ALMMA)") + ". Aún no ha contestado.</span>") + '</div></div>';
 }
 async function pintarIncidencia(o, lineas) {
   const box = document.getElementById("incid_cont");

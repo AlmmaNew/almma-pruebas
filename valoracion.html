@@ -41,7 +41,7 @@ textarea{width:100%;min-height:90px;font:inherit;font-size:16px;padding:10px;bor
 .demo a{color:#92400e;margin-right:8px;}
 .caras{display:flex;gap:6px;justify-content:space-between;margin:18px 0 10px;}
 .caras button{flex:1 1 0;min-width:0;background:#f8fafc;border:2px solid var(--borde,#e2e8f0);border-radius:14px;padding:10px 2px 8px;cursor:pointer;font:inherit;color:inherit;}
-.caras span{display:block;font-size:34px;line-height:1.15;} .caras small{display:block;font-size:12px;color:#475569;margin-top:4px;}
+.caras span{display:block;font-size:48px;line-height:1.15;} .caras small{display:block;font-size:15px;color:#475569;margin-top:4px;}
 .caras button.on{border-color:#2563eb;background:#dbeafe;} .caras button.on small{color:#1e3a8a;font-weight:700;} .caras button.off span{opacity:.45;}
 .est-res{font-size:34px !important;color:inherit !important;letter-spacing:0 !important;} .est-res span{font-size:18px;font-weight:700;vertical-align:middle;}
 </style>
@@ -62,8 +62,8 @@ const app = document.getElementById("app");
 const DIAS = ["domingo", "lunes", "martes", "miércoles", "jueves", "viernes", "sábado"];
 const MESES = ["enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "agosto", "septiembre", "octubre", "noviembre", "diciembre"];
 const fLarga = f => { const d = new Date(f + "T12:00:00"); return DIAS[d.getDay()] + " " + d.getDate() + " de " + MESES[d.getMonth()]; };
-const TEXTO_EST = ["", "Muy mal", "Mal", "Regular", "Bien", "¡Muy bien!"];
-const CARAS = ["", "😡", "🙁", "😐", "🙂", "😍"];   // caritas en lugar de estrellas (Arturo, 21-12-2026); se guarda igual, de 1 a 5
+const TEXTO_EST = ["", "Mal", "Mal", "Regular", "Bien", "Bien"];
+const CARAS = ["", "🙁", "🙁", "😐", "😍", "😍"];   // solo tres caritas (Arturo, 21-12-2026); se guardan como 1, 3 y 5
 const BUENO = ["Puntualidad", "Amabilidad", "Limpieza", "Rapidez", "Montaje bien acabado", "Nos explicaron todo"];
 const MALO = ["Puntualidad", "Trato", "Limpieza", "Montaje mal acabado", "Faltaban piezas", "Daños en la casa", "Tardaron mucho"];
 const logoOk = s => typeof s === "string" && /^data:image\/(png|jpe?g|webp);base64,/.test(s);   // como en cita.html: nada de SVG
@@ -110,8 +110,8 @@ function pintar() {
   h += "<h1>" + (V.nombre ? "Hola, " + esc(V.nombre) : "Hola") + "</h1>" +
     '<div>¿Cómo ha ido todo en el montaje' + (V.fecha ? " del <b>" + fLarga(V.fecha) + "</b>" : "") + (V.tienda ? " (pedido de <b>" + esc(V.tienda) + "</b>)" : "") + "?</div>" +
     (V.articulos && V.articulos.length ? '<div class="muted" style="margin-top:6px">📦 ' + V.articulos.slice(0, 3).map(esc).join(", ") + (V.articulos.length > 3 ? "…" : "") + "</div>" : "") +
-    '<div class="caras" role="radiogroup" aria-label="Puntuación de 1 a 5">' +
-    [1, 2, 3, 4, 5].map(n => '<button type="button" role="radio" aria-checked="' + (est === n) + '" aria-label="' + n + " de 5: " + TEXTO_EST[n] + '" class="' + (n === est ? "on" : est ? "off" : "") + '" onclick="ponerEst(' + n + ')"><span>' + CARAS[n] + '</span><small>' + TEXTO_EST[n] + '</small></button>').join("") +
+    '<div class="caras" role="radiogroup" aria-label="¿Cómo ha ido todo?">' +
+    [1, 3, 5].map(n => '<button type="button" role="radio" aria-checked="' + (est === n) + '" aria-label="' + TEXTO_EST[n] + '" class="' + (n === est ? "on" : est ? "off" : "") + '" onclick="ponerEst(' + n + ')"><span>' + CARAS[n] + '</span><small>' + TEXTO_EST[n] + '</small></button>').join("") +
     '</div>' + (est ? "" : '<div class="muted" style="text-align:center">Toque la carita que mejor lo describa</div>');
   if (est) {
     const lista = est >= 4 ? BUENO : MALO;

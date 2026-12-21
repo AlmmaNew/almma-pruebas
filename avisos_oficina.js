@@ -128,6 +128,7 @@
     { id: "chat", ico: "💬", t: "Mensajes", c: "#2563eb", d: "Mensajes de ALMMA sin leer. Se quitan solos al abrir el pedido." },
     { id: "urg", ico: "🚚", t: "Urgentes y reservas", c: "#7c3aed", d: "Respuestas de ALMMA a tus entregas en 24–48 h y a tus reservas de fecha." },
     { id: "listas", ico: "📦", t: "Pedidos completos", c: "#15803d", d: "Toda la mercancía está en el almacén y aún no se ha montado." },
+    { id: "val", ico: "🙁", t: "Clientes descontentos", c: "#b45309", d: "Clientes que dicen que el montaje ha ido mal. ALMMA también lo sabe." },
   ];
   let TIPOS = TIPOS_OFICINA, tienda = false, soyAdmin = false, miDep = null;
   const CADA = 90000;
@@ -188,7 +189,8 @@
     const montada = o => !!o && (!!o.fecha_montaje || ["completado", "terminado_incidencia"].includes(o.estado));
     await Promise.all([
       de("listas", async g => (await pAvisos).filter(a => a.tipo === "orden_completa" && !montada(a.ordenes)).forEach(a => pon(g, a))),
-      de("urg", async g => (await pAvisos).filter(a => a.tipo !== "orden_completa").forEach(a => pon(g, a))),
+      de("urg", async g => (await pAvisos).filter(a => !["orden_completa", "valoracion_baja"].includes(a.tipo)).forEach(a => pon(g, a))),
+      de("val", async g => (await pAvisos).filter(a => a.tipo === "valoracion_baja").forEach(a => pon(g, a))),
       de("chat", async g => (await ok(cli.from("mensajes_orden").select("anyo, orden, autor_nombre, texto, creado_en").is("leido_en", null).eq("autor_tipo", "almma").order("creado_en").limit(500)))
         .forEach(m => g.pon(m, "«" + limpio(m.texto) + "»", m.creado_en, { tit: "💬 ALMMA" + (m.autor_nombre ? " · " + m.autor_nombre : ""), tono: "azul" }))),
       de("incid", async g => {
