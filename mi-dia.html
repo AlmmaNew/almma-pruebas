@@ -321,6 +321,13 @@ async function iniciar(){
   try { if (navigator.storage && navigator.storage.persist) navigator.storage.persist(); } catch(_){}
   if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
   try { localStorage.setItem("almma_usa_midia", "1"); } catch(_){}   // sin cobertura, el icono de ALMMA lleva aquí (sw.js)
+  // 21-12-2026: lo guardado se enseña lo PRIMERO, sin esperar a la red (con mala cobertura la pantalla estaba en blanco hasta 8 segundos)
+  uid = await kvGet("uid"); paquete = await kvGet("paquete"); cfgVer = (await kvGet("cfgVer")) || cfgVer;
+  if (uid && paquete && window.haySesionGuardada && haySesionGuardada() === uid) {
+    esAdmin = !!(await kvGet("esAdmin")); verTodos = esAdmin && !!(await kvGet("verTodos"));
+    nombreMontador = (await kvGet("nombre")) || ""; document.getElementById("quien").textContent = nombreMontador;
+    cola = await colaAll(); marcarFiltro(); pintar(); estadoBarra();
+  } else document.getElementById("lista").innerHTML = '<div class="vacio">Cargando tus montajes…</div>';
   // sin cobertura no se pregunta nada (la librería lo reintenta medio minuto y la pantalla se quedaba en blanco); con poca, 4 segundos como mucho
   const red = navigator.onLine, comoMucho = p => Promise.race([p, new Promise(r => setTimeout(() => r({ data: null, error: { message: "timeout" } }), 4000))]);
   const { data, error } = red ? await comoMucho(client.auth.getSession()) : { data: null, error: null };
@@ -328,10 +335,11 @@ async function iniciar(){
   else {
     uid = await kvGet("uid");
     // sin sesión y con cobertura: hay que entrar; sin cobertura: se sigue con lo guardado
-    if (!uid && navigator.onLine) { location.href = "login.html"; return; }
-    if (error && navigator.onLine && !/fetch|network|timeout/i.test(String(error.message))) { location.href = "login.html"; return; }
+    // si la sesión sigue guardada en el móvil es que no hay señal para renovarla: no se va al login
+    const guardada = window.haySesionGuardada && haySesionGuardada();
+    if (navigator.onLine && !guardada && (!uid || !/fetch|network|timeout/i.test(String((error || {}).message)))) { location.href = "login.html"; return; }
   }
-  if (!uid) { mensaje("📵 Sin cobertura y sin haber entrado nunca en este móvil.<br>Conéctate una vez para entrar."); return; }
+  if (!uid) { mensaje(haySesionGuardada() ? "📵 No hay cobertura suficiente para cargar tus montajes.<br><br><button class=\"btn az\" onclick=\"location.reload()\">Volver a intentarlo</button>" : "📵 Sin cobertura y sin haber entrado nunca en este móvil.<br>Conéctate una vez para entrar."); return; }
   if (red) try { const { data: st } = await comoMucho(client.from("staff").select("solo_montajes, solo_deca").eq("user_id", uid).maybeSingle());
     if (st && !st.solo_montajes && !st.solo_deca) { esAdmin = true; document.getElementById("btn_oficina").style.display = ""; document.getElementById("filtro").style.display = "flex"; document.getElementById("filtro_fecha").style.display = "flex"; document.getElementById("d3").style.display = ""; await kvSet("esAdmin", true); } } catch(_){}
   if (!esAdmin && await kvGet("esAdmin")) { esAdmin = true; document.getElementById("btn_oficina").style.display = ""; document.getElementById("filtro").style.display = "flex"; document.getElementById("filtro_fecha").style.display = "flex"; document.getElementById("d3").style.display = ""; }
@@ -411,7 +419,9 @@ async function cargarPaquete(){
     await kvSet("paquete", paquete);
     pintar(); estadoBarra();
   } catch (e) {
-    if (!/fetch|network|timeout|load failed/i.test(String(e?.message || e))) toast("No se pudieron cargar los montajes: " + (e.message || e), 6000);
+    const malaRed = /fetch|network|timeout|load failed/i.test(String(e?.message || e));
+    if (malaRed && !paquete) mensaje("📵 No hay cobertura suficiente para cargar tus montajes.<br><br><button class=\"btn az\" onclick=\"location.reload()\">Volver a intentarlo</button>");
+    else if (!malaRed) toast("No se pudieron cargar los montajes: " + (e.message || e), 6000);
   }
 }
 function marcarFiltro(){ document.getElementById("f_mios").classList.toggle("on", !verTodos); document.getElementById("f_todos").classList.toggle("on", verTodos); }

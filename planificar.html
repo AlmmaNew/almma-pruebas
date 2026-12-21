@@ -2044,7 +2044,7 @@ async function cargarRespuestas(){
   await Promise.all(tandas.flatMap(([a, l]) => [
     todo(() => client.from("citas_montaje").select(CAMPOS).eq("anyo", a).in("orden", l).order("id")).then(r => citas.push(...r)),
     todo(() => client.from("llamadas_orden").select("id, anyo, orden, fecha, notas").eq("anyo", a).in("orden", l).gte("fecha", desde).like("notas", "El cliente %").order("id")).then(r => notas.push(...r)),
-    todo(() => client.from("llamadas_orden").select("id, anyo, orden, fecha, notas").eq("anyo", a).in("orden", l).gte("fecha", desde).like("notas", "📲 Cita %").order("id")).then(r => envios.push(...r)),
+    todo(() => client.from("llamadas_orden").select("id, anyo, orden, fecha, notas").eq("anyo", a).in("orden", l).gte("fecha", desde).or("notas.like.📲 Cita *,notas.like.🔔 Recordatorio de la cita del *").order("id")).then(r => envios.push(...r)),
     todo(() => client.from("ordenes").select(ORD_SEL).eq("anyo", a).in("orden", l).order("orden")).then(r => r.forEach(x => { const o = normOrden(x); ords[o.n] = o; }))]));
   rcOrd = ords;
   const grupos = {}; citas.forEach(c => (grupos[c.anyo + "/" + c.orden] ||= []).push({ ...c, fecha: iso(new Date(c.fecha_hora)) }));
@@ -2066,7 +2066,7 @@ async function cargarRespuestas(){
     const resp = c.respuesta_cliente || (c.estado === "confirmada" ? "si" : null);
     if (!resp && !com.length && ["completado", "terminado_incidencia"].includes(o.estado)) return null;   // avisada antigua de algo ya montado
     const ult = [c.intento_anular_at, c.respuesta_at, com.length ? com[0].at : null, resp && !c.respuesta_at ? c.confirmado_at : null].filter(Boolean).sort().pop() || "";
-    return { n, o, c, sig, nuevas, com, resp, ult, enviada: envios.some(x => x.anyo + "/" + x.orden === n && x.fecha > c.created_at && x.notas.startsWith("📲 Cita CONFIRMADA")),
+    return { n, o, c, sig, nuevas, com, resp, ult, enviada: envios.some(x => x.anyo + "/" + x.orden === n && x.fecha > c.created_at && (x.notas.startsWith("📲 Cita CONFIRMADA") || x.notas.startsWith(RECORD_PREFIJO + recFechaTxt(c.fecha)))),
       anulAvisada: envios.some(x => x.anyo + "/" + x.orden === n && x.fecha > c.created_at && x.notas.startsWith(ANUL_PREFIJO)) };
   }).filter(Boolean).sort((a, b) => (b.nuevas.length > 0) - (a.nuevas.length > 0) || (!!b.ult) - (!!a.ult) || b.ult.localeCompare(a.ult) || a.c.fecha.localeCompare(b.c.fecha));
 }
@@ -2125,7 +2125,7 @@ function filaRc(f){
   if (!viva && f.resp !== "no" && !sig && !montada && pend.some(x => x.n === f.n)) b.push('<button class="verde" title="Esa cita se anuló y la orden no tiene otra" onclick="otroDiaRc(\'' + f.n + '\')">📅 Agendar otra vez</button>');
   if (sig && sig.estado === "propuesta") b.push('<button class="ambar" onclick="desdeRc();abrirAviso(\'' + sig.id + '\')">📲 Avisar del nuevo día</button>');
   if (!viva && c.intento_anular_at && !sig && !montada) b.push(f.anulAvisada ? '<span class="muted" style="color:#166534">✔ Anulación avisada al cliente</span>' : '<button class="ambar" onclick="avisoAnulRc(\'' + f.n + '\')">📲 Avisar de la anulación</button>');
-  if (f.resp === "si" && c.estado === "confirmada" && !intentoSinVer(c) && !montada && c.fecha >= HOY) b.push(f.enviada ? '<span class="muted" style="color:#166534">✔ Confirmación enviada</span>' : '<button class="verde" onclick="confirmacionRc(\'' + f.n + '\')">📲 Enviar confirmación</button>');
+  if (f.resp === "si" && c.estado === "confirmada" && !intentoSinVer(c) && !montada && c.fecha >= HOY) b.push(f.enviada ? '<span class="muted" style="color:#166534">✔ Confirmación o recordatorio enviado</span>' : '<button class="verde" onclick="confirmacionRc(\'' + f.n + '\')">📲 Enviar confirmación</button>');
   if (c.estado === "avisada" && !f.resp) b.push('<button class="secondary" onclick="desdeRc();abrirAviso(\'' + c.id + '\')">📲 Reenviar</button>');
   if (viva && !montada) b.push('<button class="secondary" title="Lo que ha contestado por el chat de WhatsApp, por teléfono o en persona" onclick="apuntarRc(\'' + f.n + '\')">✍ Apuntar</button>');
   if (movil) b.push('<a class="boton-tel" target="_blank" rel="noopener" href="https://wa.me/' + movil + '" title="Abrir el chat de WhatsApp con el cliente">🟢 Chat</a>');
@@ -2755,12 +2755,16 @@ function lineaRec(o){
   if (o.cita && o.cita.franja_desde != null) return lineaFranja(o.cita.franja_desde);
   const h = minHora(o.hora); return h != null ? lineaFranja(h) : "";
 }
+// dijo que sí y no pide cambiar ni anular nada: solo quedaba mandarle la confirmación
+const soloFaltaConfirmar = c => c.respuesta_nueva && c.respuesta_cliente === "si" && !intentoSinVer(c) && !pideCambio(c);
 function mensajeRecordatorio(o, token){
+  const cr = citasResp.find(x => x.anyo === o.anyo && x.orden === o.orden && x.estado === "confirmada" && x.fecha === recDia);
   const nombre = capFrase((o.cli || "").trim().split(/\s+/)[0] || "");
   const fecha = flargo(recDia), cuando = (recDia === suma(HOY, 1) ? "mañana, " : "el ") + fecha;
   return "*ALMMA* almacén y montaje\n*" + nomTienda(o.tiendaId) + "*\n\n" +
     "Hola *" + nombre + "*, le recordamos que " + cuando + " pasaremos a instalar su pedido:\n📦 *" + resumenPedido(o.lineas) + "*\n\n" +
     (lineaRec(o) ? lineaRec(o) + "\n" : "") + "📍 " + [o.dir, o.loc].filter(Boolean).join(", ") + "\n\n" +
+    (cr && cr.nota_cliente ? "📝 Hemos tomado nota: " + cr.nota_cliente + "\n\n" : "") +
     "Recuerde que tiene que haber una persona mayor de edad en casa y dejar despejada la zona donde se va a montar.\n\n" +
     // solo si le queda el aviso de después de confirmar (SQL 193)
     (token && !(o.cita.nota_cliente_at && !(o.cita.nota_cliente_at < (o.cita.confirmado_at || ""))) ? "Si tiene que indicarnos algo (acceso, aparcamiento…), puede hacerlo aquí:\n" + URL_CITA + token + "\n\n" : "") +
@@ -2796,6 +2800,7 @@ function recordatorios(){
 async function abrirRec(n){
   const o = recOrd.find(x => x.n === n); if (!o) return;
   let token = null;
+  try { await cargarCitas(); } catch (e) {}   // lo último que haya escrito el cliente, para que salga en el mensaje
   if (o.cita && hayRespuestas) { const { data, error } = await client.rpc("token_cita", { p_id: o.cita.id, p_franja: null }); if (!error) token = data; }
   recAbierto = o;
   const msg = mensajeRecordatorio(o, token);
@@ -2814,7 +2819,15 @@ async function apuntarRec(o, canal, texto){
   const { error } = await client.from("llamadas_orden").insert({ anyo: o.anyo, orden: o.orden, canal, creado_por: user.id,
     notas: RECORD_PREFIJO + recFechaTxt(recDia) + (texto ? ":\n" + texto : " (por teléfono)") });
   if (error) { alert("No se ha podido apuntar en Llamadas: " + error.message); return false; }
-  recEnv.set(o.n, { canal, fecha: new Date().toISOString() }); pintarAvisoRec(); return true;
+  recEnv.set(o.n, { canal, fecha: new Date().toISOString() }); pintarAvisoRec();
+  // el recordatorio ya le dice día y hora: vale también como confirmación (Arturo, 21-12-2026: seguía pidiendo «Enviar confirmación»)
+  const c = citasResp.find(x => x.anyo === o.anyo && x.orden === o.orden && x.estado === "confirmada" && x.fecha === recDia);
+  if (c && soloFaltaConfirmar(c)) {   // si mientras tanto ha escrito algo más, su aviso se queda
+    const { data: ya } = await client.from("citas_montaje").select("nota_cliente_at, intento_anular_at").eq("id", c.id).maybeSingle();
+    if (ya && ya.nota_cliente_at === c.nota_cliente_at && ya.intento_anular_at === c.intento_anular_at) await client.rpc("marcar_respuesta_vista", { p_id: c.id });
+    try { await cargarCitas(); } catch (e) {}
+  }
+  return true;
 }
 async function enviarRec(abrir){
   const o = recAbierto; if (!o || colaOcupada) return;

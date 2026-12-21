@@ -84,6 +84,12 @@
     if (document.body) franjaVista(); else document.addEventListener("DOMContentLoaded", franjaVista);
   }
 
+  // ¿Sigue guardada la sesión en este aparato? Con mala cobertura la librería no consigue renovarla (dura 1 hora) y manda la petición
+  // sin usuario, pero la sesión no se ha perdido: no hay que llevar a nadie al login (Arturo, 21-12-2026: Mi día se quedaba en blanco).
+  // Si de verdad está cerrada o anulada, la librería la borra de aquí.
+  const sesionGuardada = () => { try { const s = JSON.parse(almacen.getItem(CLAVE) || "null"); return s && s.refresh_token ? (s.user && s.user.id) || true : false; } catch (e) { return false; } };
+  window.haySesionGuardada = sesionGuardada;
+
   let yendo = false;
   function irAlLogin() {
     if (vista) { sessionStorage.removeItem(VISTA); sessionStorage.removeItem(CLAVE); alert("La vista de la tienda se ha cerrado. Vuelve a abrirla desde Administración."); window.close(); return; }
@@ -123,7 +129,10 @@
             avisoVista();
             return Promise.resolve(new Response(JSON.stringify({ message: "Modo vista: no se guarda nada", code: "VISTA" }), { status: 403, headers: { "Content-Type": "application/json" } }));
           }
-          if (url.indexOf("/auth/v1/") < 0 && clave && autorizacion === "Bearer " + clave) irAlLogin();
+          if (url.indexOf("/auth/v1/") < 0 && clave && autorizacion === "Bearer " + clave) {
+            if (sesionGuardada()) return Promise.reject(new TypeError("Failed to fetch (sin cobertura para renovar la sesión)"));
+            irAlLogin();
+          }
         }
       } catch (e) { /* nunca estorbar a la petición */ }
       return fetchOriginal.apply(this, arguments);

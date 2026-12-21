@@ -4,9 +4,12 @@
 // guarda la propia pantalla en el móvil; esto solo cubre el "programa".
 // Estrategia: primero intenta la red (para recibir mejoras) pero con un límite de 4 segundos;
 // si no hay cobertura o va muy lenta, usa lo guardado.
+// 21-12-2026 (con mala cobertura la pantalla se quedaba en blanco): Mi día se abre SIEMPRE con lo guardado, al momento, y lo nuevo se baja
+// por detrás para la próxima vez (refrescar). El límite de 4 s cuenta hasta tener el fichero ENTERO: antes bastaba con que empezara a llegar
+// y, si la señal se cortaba a medias, no acababa nunca. Las demás pantallas tienen 12 s para empezar a llegar; si no, SIN_RED.
 // 20-12-2026: el icono de ALMMA abre login.html, que no está guardada → sin cobertura se responde con SIN_RED, que lleva a Mi día
 // si en este móvil se usa. La librería se guarda al instalar (antes nunca: al venir de otra web llega «opaca» y no se guardaba).
-const V = "almma-mi-dia-v14";
+const V = "almma-mi-dia-v15";
 const PROPIOS = ["mi-dia.html", "subir_archivos.js", "reducir_video.js", "mediabunny.min.js", "instrucciones_orden.js", "calendario.js", "sesion.js", "volver.js", "fondo_tienda.js?v=6", "manifest.webmanifest", "icon-192.png", "icon-512.png", "apple-touch-icon.png"];
 const RUTAS = PROPIOS.map(p => "/" + p.split("?")[0]);
 // la MISMA dirección que en mi-dia.html: si se cambia allí, cambiarla aquí
@@ -17,17 +20,28 @@ const SIN_RED = '<!doctype html><html lang="es"><head><meta charset="utf-8"><met
   '<style>body{font:18px/1.5 system-ui,sans-serif;margin:0;padding:15vh 24px;text-align:center;color:#1e293b;background:#f1f5f9}a,button{display:block;width:100%;max-width:340px;box-sizing:border-box;margin:14px auto 0;padding:14px;border:0;border-radius:10px;background:#1e40af;color:#fff;font:700 17px system-ui,sans-serif;text-decoration:none}a{background:#475569}</style></head>' +
   '<body><h1>📵 Sin cobertura</h1><p>Esta pantalla necesita conexión.<br>Los montadores pueden seguir trabajando en <b>Mi día</b>.</p><button onclick="location.reload()">Volver a intentarlo</button><a href="mi-dia.html">📱 Abrir Mi día</a></body></html>';
 
+const sinRed = () => new Response(SIN_RED, { headers: { "Content-Type": "text/html; charset=utf-8" } });
 self.addEventListener("install", e => {
   e.waitUntil(caches.open(V).then(c => c.addAll(PROPIOS.map(p => new Request(p, { cache: "reload" })).concat(new Request(LIBRERIA, { mode: "cors" })))).then(() => self.skipWaiting()));
 });
 self.addEventListener("activate", e => {
   e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== V).map(k => caches.delete(k)))).then(() => self.clients.claim()));
 });
-function conLimite(req, ms) {
-  return new Promise((ok, ko) => {
-    const t = setTimeout(() => ko(new Error("lento")), ms);
-    fetch(req).then(r => { clearTimeout(t); ok(r); }, e => { clearTimeout(t); ko(e); });
-  });
+const limite = (p, ms) => new Promise((ok, ko) => {
+  const t = setTimeout(() => ko(new Error("lento")), ms);
+  p.then(r => { clearTimeout(t); ok(r); }, e => { clearTimeout(t); ko(e); });
+});
+// el fichero entero, no solo el principio
+const entero = req => fetch(req).then(async r => { if (!r.ok) return r; const b = await r.blob(); return new Response(b, { status: 200, headers: r.headers }); });
+const guardado = async req => { const c = await caches.open(V); return (await c.match(req)) || c.match(req, BUSCAR); };
+let refrescado = 0;
+// Baja todo lo de Mi día y lo cambia de una vez, solo si ha llegado completo (nunca media versión nueva y media vieja)
+async function refrescar() {
+  if (Date.now() - refrescado < 60000) return;
+  refrescado = Date.now();
+  const nuevos = await Promise.all(PROPIOS.map(async p => { const r = await entero(new Request(p, { cache: "no-cache" })); if (!r.ok) throw new Error(p); return [p, r]; }));
+  const c = await caches.open(V);
+  await Promise.all(nuevos.map(([p, r]) => c.put(p, r)));
 }
 self.addEventListener("fetch", e => {
   const req = e.request, url = new URL(req.url);
@@ -37,14 +51,18 @@ self.addEventListener("fetch", e => {
     return;
   }
   if (url.origin !== location.origin) return; // Supabase y lo demás, directo a la red
-  if (RUTAS.some(p => url.pathname.endsWith(p))) {
+  const deMiDia = req.mode === "navigate" ? url.pathname.endsWith("/mi-dia.html") : /\/mi-dia\.html/.test(req.referrer);
+  if (deMiDia && RUTAS.some(p => url.pathname.endsWith(p))) {
+    e.respondWith(guardado(req).then(r => r || limite(entero(req), 12000)).catch(() => req.mode === "navigate" ? sinRed() : Response.error()));
+    if (req.mode === "navigate") e.waitUntil(refrescar().catch(() => {}));
+  } else if (RUTAS.some(p => url.pathname.endsWith(p))) {
     e.respondWith(
-      conLimite(req, 4000).then(r => {
+      limite(entero(req), 4000).then(r => {
         if (r && r.ok) { const copia = r.clone(); caches.open(V).then(c => c.put(req, copia)); }
         return r;
-      }).catch(() => caches.match(req, BUSCAR).then(r => r || Response.error()))
+      }).catch(() => guardado(req).then(r => r || fetch(req)))
     );
   } else if (req.mode === "navigate") {       // cualquier otra pantalla: de la red y, si no hay, el aviso
-    e.respondWith(fetch(req).catch(() => new Response(SIN_RED, { headers: { "Content-Type": "text/html; charset=utf-8" } })));
+    e.respondWith(limite(fetch(req), 12000).catch(sinRed));
   }
 });
