@@ -169,7 +169,8 @@ function pintar(){
     return;
   }
   // ha dicho que no: ya está contestada, no se puede tocar más aunque vuelva a entrar (Arturo, 17-12-2026; SQL 193)
-  if (cita.respuesta === "no" && !confirmada()) {
+  // también si la oficina la confirmó sin esperarle y él dijo que no: «pide_cambio» (SQL 211). La cita no se mueve sola, pero no se le dice «confirmada»
+  if (cita.pide_cambio ?? (cita.respuesta === "no" && !confirmada())) {
     app.innerHTML = cabecera() + '<div class="estado no"><b class="g">📆 Hemos recibido su respuesta</b>Nos ha dicho que no le va bien el ' + fLarga(cita.fecha).toLowerCase() + '. <b>Le escribiremos con otro día.</b>' +
       (cita.preferencia ? '<div style="margin-top:6px">Prefiere: <b>' + esc(cita.preferencia) + '</b></div>' : "") + (cita.comentario ? '<div>«' + esc(cita.comentario) + '»</div>' : "") +
       (cita.respondido_at ? '<div class="muted">Respondió el ' + fHora(cita.respondido_at) + '</div>' : "") + '</div>' + bloqueCerrar() + pie();

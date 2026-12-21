@@ -65,7 +65,7 @@ body.solo .panel{padding:10px 14px;}
   <button id="t_tiendas" onclick="pestana('tiendas')">Tarifa de cada tienda</button>
   <button id="t_estad" onclick="pestana('estad')">📊 Qué artículos se consumen</button>
   <button id="t_ajustes" onclick="pestana('ajustes')">Fecha de inicio</button>
-  <button id="t_envio" onclick="pestana('envio')" style="display:none">📧 Enviar tarifas 2027</button>
+  <button id="t_envio" onclick="pestana('envio')">📧 Enviar tarifas 2027</button>
 </div>
 
 <div id="msg_sql" class="candado" style="display:none;margin:12px 24px 0">Falta ejecutar en Supabase el SQL 148 (tarifas con artículos). Hasta entonces esta pantalla no tiene datos y las órdenes siguen como siempre.</div>
@@ -141,11 +141,12 @@ body.solo .panel{padding:10px 14px;}
     <span class="peq" id="env_est"></span>
   </div>
   <div id="tabla_envio"></div>
-  <h3 style="margin:22px 0 6px">PDF de cada tarifa</h3>
+  <!-- lo de abajo cambia los PDF: solo Arturo y José (SQL 209: la oficina solo envía) -->
+  <div id="env_pdfs"><h3 style="margin:22px 0 6px">PDF de cada tarifa</h3>
   <p class="aviso">El PDF que se ve en «📄 Ver el PDF» (y que ve la tienda) es un archivo subido aparte. Aquí puedes generar uno nuevo con los precios de la web y, si te gusta, ponerlo como PDF de la tarifa.
   <b>✎ Qué sale</b> elige los artículos que salen en los PDF de esa tarifa (también en la carta a la tienda) y su texto: no cambia lo que se puede usar en las órdenes.</p>
   <div id="tabla_pdf_tarifas"></div>
-  <div class="caja" id="caja_quesale" style="display:none"></div>
+  <div class="caja" id="caja_quesale" style="display:none"></div></div>
 </div>
 
 <!-- ============ AJUSTES ============ -->
@@ -186,7 +187,6 @@ async function init() {
   if (!st) { document.body.innerHTML = "<p style='padding:24px'>Esta pantalla es solo para la oficina.</p>"; return; }
   if (st.es_admin) $("btn_admin").style.display = "";
   const rp = await client.rpc("puede_tarifas"); PUEDE = !rp.error && rp.data === true;
-  $("t_envio").style.display = PUEDE ? "" : "none";   // enviar tarifas: solo Arturo y José
   await cargarTodo();
   const hoy = new Date(); $("e_hasta").value = hoy.toISOString().slice(0, 10);
   $("e_desde").value = (CFG && CFG.desde) || hoy.getFullYear() + "-01-01";
@@ -231,7 +231,6 @@ const nombreTarifa = id => (TARIFAS.find(x => x.id === id) || {}).nombre || "";
 const nomTienda = t => t.nombre_comercial && t.nombre_comercial !== t.nombre ? t.nombre_comercial + " · " + t.nombre : t.nombre;
 
 function pestana(n) {
-  if (n === "envio" && !PUEDE) n = "precios";
   ["precios", "tiendas", "estad", "ajustes", "envio"].forEach(x => { $("p_" + x).classList.toggle("on", x === n); $("t_" + x).classList.toggle("on", x === n); });
   if (n === "tiendas") pintarTiendas();
   if (n === "envio") cargarEnvio();
@@ -690,6 +689,7 @@ async function descargarZip() {
 const sinPreciosWeb = tid => !lineasPdf(tid).some(l => !/^X/.test(l.c.codigo));
 const AVISO_SIN_PRECIOS = "Esta tarifa no tiene precios de montaje en la web";
 function pintarPdfTarifas() {
+  $("env_pdfs").style.display = PUEDE ? "" : "none"; if (!PUEDE) return;
   const usadas = new Map(); filasEnvio().forEach(r => r.tarifas.forEach(x => usadas.set(x, (usadas.get(x) || 0) + 1)));
   const lista = TARIFAS.slice().sort((a, b) => (usadas.get(b.id) || 0) - (usadas.get(a.id) || 0) || a.nombre.localeCompare(b.nombre));
   $("tabla_pdf_tarifas").innerHTML = '<table><tr><th>Tarifa</th><th class="num">Tiendas</th><th>PDF actual</th><th>Artículos en el PDF</th><th></th></tr>' + lista.map(t => {

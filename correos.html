@@ -79,6 +79,7 @@ const PLANTILLAS = {
   blanco: { nombre: "En blanco", asunto: "", texto: "Estimados clientes de {tienda}:\n\n\n\nUn saludo,\nALMMA almacén y montaje" }
 };
 
+let FIN = false, NOMBRES = {};   // FIN = Arturo y José (borrar envíos automáticos); NOMBRES = personal, para saber quién envió
 let TIENDAS = [], ACT = null, SERIE = null, LOTES = [], ENVIOS = [], LOTE = null;   // LOTE = el correo que se está enviando (fila de correos_lotes)
 let ARCHIVOS = [];               // [{file}] elegidos y aún no subidos
 const MARCADAS = new Set();
@@ -88,19 +89,22 @@ const V = { q: "", filtro: "activas" };
 async function init() {
   const { data: { user } } = await client.auth.getUser();
   if (!user) { location.href = "login.html?volver=correos.html"; return; }
-  const { data: st } = await client.from("staff").select("user_id").eq("user_id", user.id).maybeSingle();
+  const { data: st } = await client.from("staff").select("user_id, solo_montajes, solo_deca").eq("user_id", user.id).maybeSingle();
   const rp = await client.rpc("puede_finanzas");
-  if (!st || rp.error || rp.data !== true) { $("main").innerHTML = "<p>Esta pantalla es solo para Arturo y José.</p>"; return; }
-  const [ti, se, lo, act] = await Promise.all([
+  if (!st || st.solo_montajes || st.solo_deca) { $("main").innerHTML = "<p>Esta pantalla es solo para la oficina.</p>"; return; }
+  FIN = !rp.error && rp.data === true;
+  const [ti, se, lo, act, pe] = await Promise.all([
     todo(() => client.from("tiendas").select("id, codigo, nombre, nombre_comercial, email, email_administracion, direccion, cp, localidad").order("nombre")),
     client.from("series").select("*").eq("codigo", 1).maybeSingle(),
     client.from("correos_lotes").select("*").order("creado_at", { ascending: false }).limit(30),
-    idsTiendasActivas(client)]);
+    idsTiendasActivas(client),
+    client.from("staff").select("user_id, nombre")]);
+  (pe.data || []).forEach(p => NOMBRES[p.user_id] = p.nombre);
   TIENDAS = ti; SERIE = se.data || null; ACT = act;
   if (lo.error) { $("main").innerHTML = '<div class="aviso">Falta preparar la base de datos para esta pantalla (SQL 186). Avisa a Arturo.</div>'; return; }
   LOTES = lo.data || [];
   pintar();
-  ponerPlantilla("tarifas2027");
+  ponerPlantilla(FIN ? "tarifas2027" : "blanco");
   comprobarAuto();
 }
 async function todo(fab) { let r = [], d = 0; for (;;) { const { data, error } = await fab().range(d, d + 999); if (error) throw error; r = r.concat(data || []); if (!data || data.length < 1000) return r; d += 1000; } }
@@ -126,7 +130,7 @@ function pintar() {
         <div class="peq" style="margin-top:4px">PDF, Excel, fotos… hasta ${MAX_MB} MB cada uno. El mismo archivo va a todas las tiendas marcadas.</div>
         <div id="lista_archivos"></div>
       </div>
-      <div class="paso"><h2>📚 Correos anteriores</h2><div id="lotes"></div></div>
+      <div class="paso"><h2>📚 Correos anteriores</h2><div class="peq" style="margin-bottom:4px">Aquí queda la copia de cada correo: pulsa <b>Ver / seguir</b> para ver el texto, los archivos y a quién se envió.</div><div id="lotes" style="max-height:300px;overflow:auto"></div></div>
     </div>
   </div>
   <div class="paso"><h2><span class="n">3</span>Tiendas</h2>
@@ -161,9 +165,11 @@ const tam = b => b > 1048576 ? (b / 1048576).toFixed(1).replace(".", ",") + " MB
 function pintarArchivos() {
   const subidos = LOTE && !ARCHIVOS.length ? (LOTE.adjuntos || []) : [];
   $("lista_archivos").innerHTML = ARCHIVOS.map((a, i) => `<div class="archivo">📎 <span style="flex:1">${esc(a.file.name)} <span class="peq">${tam(a.file.size)}</span></span><button class="mini secondary" onclick="quitarArchivo(${i})">✕</button></div>`).join("")
-    + subidos.map(a => `<div class="archivo">📎 <span style="flex:1">${esc(a.nombre)} <span class="peq">${a.tamano ? tam(a.tamano) : ""} · ya subido</span></span></div>`).join("")
+    + subidos.map(a => `<div class="archivo">📎 <span style="flex:1">${esc(a.nombre)} <span class="peq">${a.tamano ? tam(a.tamano) : ""} · ya subido</span></span><button class="mini secondary" onclick="verArchivo('${esc(a.ruta)}')">Abrir</button></div>`).join("")
     || '<div class="peq" style="margin-top:6px">Ningún archivo.</div>';
 }
+
+async function verArchivo(ruta) { const v = window.open("", "_blank"); try { v.location.href = await enlace(ruta); } catch (e) { if (v) v.close(); alert("No se pudo abrir: " + (e.message || e)); } }
 
 /* ---------------- correos anteriores ---------------- */
 async function cargarEnvios() {
@@ -172,16 +178,16 @@ async function cargarEnvios() {
   ENVIOS = data || [];
 }
 function pintarLotes() {
-  $("lotes").innerHTML = LOTES.length ? LOTES.slice(0, 8).map(l => `<div class="archivo" style="${LOTE && LOTE.id === l.id ? "border-color:#1e40af;background:#eff6ff" : ""}">
-      <span style="flex:1"><b>${esc(l.asunto)}</b><div class="peq">${fCorta(l.creado_at)} · ${(l.adjuntos || []).length} archivo(s)${l.con_carta ? " + carta" : ""}</div></span>
-      <button class="mini secondary" onclick="abrirLote('${l.id}')">${LOTE && LOTE.id === l.id ? "Abierto" : "Seguir enviando"}</button></div>`).join("")
+  $("lotes").innerHTML = LOTES.length ? LOTES.map(l => `<div class="archivo" style="${LOTE && LOTE.id === l.id ? "border-color:#1e40af;background:#eff6ff" : ""}">
+      <span style="flex:1"><b>${esc(l.asunto)}</b><div class="peq">${fCorta(l.creado_at)}${NOMBRES[l.creado_por] ? " · " + esc(NOMBRES[l.creado_por]) : ""} · ${(l.adjuntos || []).length} archivo(s)${l.con_carta ? " + carta" : ""}</div></span>
+      <button class="mini secondary" onclick="abrirLote('${l.id}')">${LOTE && LOTE.id === l.id ? "Abierto" : "Ver / seguir"}</button></div>`).join("")
     : '<div class="peq">Todavía no se ha enviado ninguno.</div>';
 }
 async function abrirLote(id) {
   const l = LOTES.find(x => x.id === id); if (!l) return;
   if (ARCHIVOS.length && !confirm("Se quitarán los archivos que has elegido y se abrirá el correo «" + l.asunto + "» tal como se envió. ¿Seguir?")) return;
   ARCHIVOS = []; LOTE = l; $("asunto").value = l.asunto; $("texto").value = l.texto; $("con_carta").checked = l.con_carta;
-  await cargarEnvios(); V.filtro = "pend"; $("filtro").value = "pend"; pintarArchivos(); pintarLotes(); pintarTiendas();
+  await cargarEnvios(); V.filtro = ENVIOS.length ? "env" : "pend"; $("filtro").value = V.filtro; pintarArchivos(); pintarLotes(); pintarTiendas();
 }
 
 /* ---------------- tiendas ---------------- */
@@ -206,14 +212,14 @@ function pintarTiendas() {
     const id = r.t.id, otro = emailsDe(r.t.email_administracion).filter(x => !r.propios.includes(x)).join(", ");
     const est = !r.env ? (r.ems.length ? '<span class="peq">Sin enviar</span>' : '<span style="color:#b91c1c">Sin email</span>')
       : r.env.estado === "error" ? `<span style="color:#b91c1c">✖ No salió (${esc(r.env.error || "error")})</span>`
-      : `<span style="color:#166534">✔ ${r.env.canal === "auto" ? "Enviado" : r.env.canal === "correo" ? "Abierto en el correo" : "Apuntado"} el ${fCorta(r.env.enviado_at)}</span>${r.env.destino ? '<div class="peq">' + esc(r.env.destino) + "</div>" : ""}`;
+      : `<span style="color:#166534">✔ ${r.env.canal === "auto" ? "Enviado" : r.env.canal === "correo" ? "Abierto en el correo" : "Apuntado"} el ${fCorta(r.env.enviado_at)}${NOMBRES[r.env.enviado_por] ? " · " + esc(NOMBRES[r.env.enviado_por]) : ""}</span>${r.env.destino ? '<div class="peq">' + esc(r.env.destino) + "</div>" : ""}${r.env.carta_ruta ? `<button class="mini secondary" onclick="verArchivo('${esc(r.env.carta_ruta)}')">📄 Carta enviada</button>` : ""}`;
     return `<tr><td><input type="checkbox" ${MARCADAS.has(id) ? "checked" : ""} ${r.ems.length ? "" : "disabled"} onchange="this.checked ? MARCADAS.add('${id}') : MARCADAS.delete('${id}'); pintarTiendas()"></td>
       <td><b>${esc(nomTienda(r.t))}</b>${r.t.nombre_comercial && r.t.nombre_comercial !== r.t.nombre ? '<div class="peq">' + esc(r.t.nombre) + "</div>" : ""}<div class="peq">${esc(r.t.localidad || "")}</div></td>
       <td><input id="em_${id}" value="${esc(r.propios.join(", "))}" placeholder="escribe el email" style="width:260px" onchange="guardarEmail('${id}', this)">
         ${otro ? `<div class="peq">Administración: ${esc(otro)}${r.propios.length ? "" : " (se le envía aquí)"}</div>` : ""}</td>
       <td>${est}</td>
       <td style="white-space:nowrap">${r.ems.length ? `<button class="mini secondary" title="Ver su carta" onclick="verCarta('${id}')">📄</button>` : ""}
-        ${LOTE && r.env ? `<button class="mini secondary" title="No se llegó a enviar: quitar la marca" onclick="anularEnvio('${r.env.id}')">✖ Anular</button>` : ""}
+        ${LOTE && r.env && (FIN || r.env.canal !== "auto" || r.env.estado === "error") ? `<button class="mini secondary" title="No se llegó a enviar: quitar la marca" onclick="anularEnvio('${r.env.id}')">✖ Anular</button>` : ""}
         ${LOTE && !r.env && r.ems.length ? `<button class="mini secondary" title="Ya se le ha enviado por otro medio" onclick="apuntarOtro('${id}')">✔ Apuntar</button>` : ""}</td></tr>`;
   }).join("") + "</table></div>" + (lista.length ? "" : '<p class="peq">No hay tiendas con ese filtro.</p>');
 }

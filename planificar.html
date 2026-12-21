@@ -642,7 +642,7 @@ async function cargarDocs(){
   } catch (e) { docs = {}; }
 }
 async function cargarCitas(){
-  const BASE = "id, anyo, orden, fecha_hora, hora, equipo_id, estado, avisado_at", RESP = ", intento_anular_at, intentos_anular, franja_desde, respuesta_cliente, respuesta_at, respuesta_preferencia, respuesta_comentario, nota_cliente, nota_cliente_at, respuesta_nueva";
+  const BASE = "id, anyo, orden, fecha_hora, hora, equipo_id, estado, avisado_at, confirmado_at", RESP = ", intento_anular_at, intentos_anular, franja_desde, respuesta_cliente, respuesta_at, respuesta_preferencia, respuesta_comentario, nota_cliente, nota_cliente_at, respuesta_nueva";
   // las abiertas y las respuestas sin ver (también de citas ya confirmadas por el cliente), a la vez
   let [{ data, error }, r] = await Promise.all([
     client.from("citas_montaje").select(BASE + (hayRespuestas ? RESP : "")).in("estado", ["propuesta", "avisada"]),
@@ -1900,13 +1900,16 @@ async function verMapaRuta(e, f){
 const fHoraCorta = ts => new Date(ts).toLocaleString("es-ES", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
 // Quiso anular o cambiar una cita ya confirmada desde el enlace (SQL 192): solo se registra, la cita sigue igual
 // Mientras no se pulse «👁 Visto», en esas citas sale «✖ Confirmar anulación» en lugar de «📲 Enviar confirmación» (Arturo, 17-12-2026)
+// La oficina la confirmó sin esperar al cliente y él, después, ha dicho que no (SQL 211): la cita sigue puesta, hay que proponerle otro día
+const pideCambio = c => c.estado === "confirmada" && c.respuesta_cliente === "no" && !!c.respuesta_at && (!c.confirmado_at || c.respuesta_at > c.confirmado_at);
+const txtPideCambio = c => pideCambio(c) ? '<div class="muted">⚠ La cita está puesta en la agenda porque la confirmó la oficina antes de que contestara: hay que cambiarla.</div>' : "";
 const quiereAnular = c => c.estado === "confirmada" && !!c.intento_anular_at && !!c.respuesta_nueva;
 const txtIntento = c => c.intento_anular_at ? '<div class="resp no">🚫 Ha intentado anular o cambiar la cita' + (c.intentos_anular > 1 ? " (" + c.intentos_anular + " veces)" : "") + ' · ' + fHoraCorta(c.intento_anular_at) + '</div><div class="muted">' + (c.estado === "cancelada" ? "Cita anulada por la oficina." : "La cita sigue en pie: llámale.") + '</div>' : "";
 function txtRespuesta(c){   // lo que ha contestado el cliente desde cita.html (SQL 131)
   let h = txtIntento(c);
   if (c.respuesta_cliente === "si") h += '<div class="resp si">✅ El cliente ha dicho que sí' + (c.respuesta_at ? " el " + fHoraCorta(c.respuesta_at) : "") + '</div>';
   if (c.respuesta_cliente === "no") h += '<div class="resp no">📆 NO le va bien' + (c.respuesta_at ? " (" + fHoraCorta(c.respuesta_at) + ")" : "") +
-    (c.respuesta_preferencia ? '. Prefiere: <b>' + esc(c.respuesta_preferencia) + '</b>' : "") + (c.respuesta_comentario ? ' · «' + esc(c.respuesta_comentario) + '»' : "") + '</div>';
+    (c.respuesta_preferencia ? '. Prefiere: <b>' + esc(c.respuesta_preferencia) + '</b>' : "") + (c.respuesta_comentario ? ' · «' + esc(c.respuesta_comentario) + '»' : "") + '</div>' + txtPideCambio(c);
   if (c.nota_cliente) h += '<div class="resp nota">💬 Avisa: «' + esc(c.nota_cliente) + '»' + (c.nota_cliente_at ? ' (' + fHoraCorta(c.nota_cliente_at) + ')' : "") + '</div>';
   return h;
 }
@@ -1925,7 +1928,7 @@ function avisos(){
     return '<div class="aviso-f ' + c.estado + (c.respuesta_nueva ? " nueva" : "") + '"><div class="cuando">' + casilla + fdia(c.fecha) + '<br>' + esc(c.hora) + ' h<div class="muted">' + esc(corto(c.equipo_id)) + '</div></div>' +
       '<div><a href="pedidos.html?anyo=' + o.anyo + '&orden=' + o.orden + '" target="_blank"><b>' + o.n + '</b></a> ' + etqUrg(o.n) + ' · ' + esc(o.cli) + ' <span class="muted">📞 ' + esc(telMoviles(o)[0] || o.tel || o.tel2 || "sin teléfono") + '</span><div class="muted">' + esc(o.loc) + ' · ' + esc(nomTienda(o.tiendaId)) + '</div>' +
       (c.estado === "avisada" && c.avisado_at ? '<div class="muted" style="color:#92400e">Avisado por WhatsApp el ' + fHoraCorta(c.avisado_at) + '</div>' : "") + txtRespuesta(c) + '</div>' +
-      '<div class="bts">' + (c.estado === "confirmada" ? '<span class="est confirmada">Confirmada</span>' + (quiereAnular(c) ? '<button class="rojo lleno" title="Anular la cita y avisar al cliente por WhatsApp" onclick="anularCita(\'' + c.id + '\')">✖ Confirmar anulación</button>' : '<button class="verde" title="WhatsApp al cliente confirmándole la cita" onclick="abrirConfirmacion(\'' + c.id + '\')">📲 Enviar confirmación</button>') : c.estado === "propuesta" ? '<button class="ambar" onclick="abrirAviso(\'' + c.id + '\')">📲 Avisar</button>' :
+      '<div class="bts">' + (c.estado === "confirmada" ? '<span class="est confirmada">Confirmada</span>' + (quiereAnular(c) ? '<button class="rojo lleno" title="Anular la cita y avisar al cliente por WhatsApp" onclick="anularCita(\'' + c.id + '\')">✖ Confirmar anulación</button>' : pideCambio(c) ? '<button class="verde" title="Buscar hueco en los días que pide y avisarle" onclick="otroDiaAviso(\'' + c.id + '\')">📅 Proponer otro día</button>' : '<button class="verde" title="WhatsApp al cliente confirmándole la cita" onclick="abrirConfirmacion(\'' + c.id + '\')">📲 Enviar confirmación</button>') : c.estado === "propuesta" ? '<button class="ambar" onclick="abrirAviso(\'' + c.id + '\')">📲 Avisar</button>' :
         '<button class="verde" onclick="confirmar(\'' + c.id + '\')">✅ Confirmar</button><button class="rojo" onclick="rechazar(\'' + c.id + '\')">✖ No le va bien</button><button class="secondary" onclick="abrirAviso(\'' + c.id + '\')">Reenviar</button>') + visto +
         (quiereAnular(c) ? "" : '<button class="secondary" title="Quitar la cita: la orden vuelve a «Sin agendar»" onclick="quitar(' + c.anyo + ',' + c.orden + ',\'' + c.id + '\',\'' + c.estado + '\')">↩ Devolver a Sin agendar</button>') + '</div></div>'; };
   const p = lista.filter(c => c.estado === "propuesta"), a = lista.filter(c => c.estado === "avisada");
@@ -1940,6 +1943,7 @@ function avisos(){
     (p.map(fila).join("") || '<div class="muted">Nada pendiente.</div>') +
     '<div class="grupo" id="g_esperando">Esperando respuesta del cliente (' + a.length + ')</div>' + (a.map(fila).join("") || '<div class="muted">Nada pendiente.</div>');
 }
+async function otroDiaAviso(id){ const c = citasResp.find(x => x.id === id); if (c) abrirUrgenteDia(c.anyo + "/" + c.orden, c); }
 /* ---------- 💬 RESPUESTAS DE CLIENTES, todas en una ventana (Arturo, 17-12-2026) ----------
    Una línea por cliente avisado o que ha contestado en los últimos RC_DIAS días: la cita, qué ha dicho y TODOS sus comentarios (los que escribió
    en el enlace están en `llamadas_orden`, notas «El cliente avisa/dice…»; `citas_montaje.nota_cliente` solo guarda el último). Lo visto no desaparece.
@@ -2020,7 +2024,7 @@ function filaRc(f){
   const cuando = t => t ? ' <span class="muted">' + fHoraCorta(t) + '</span>' : "";
   let r;
   if (f.resp === "si") r = '<div class="resp si">✅ Sí, le va bien</div>' + (c.respuesta_at ? cuando(c.respuesta_at) : '<div class="muted">confirmada por la oficina</div>');
-  else if (f.resp === "no") r = '<div class="resp no">📆 No le va bien</div>' + cuando(c.respuesta_at) + (c.respuesta_preferencia ? '<div class="rc-pref">Prefiere: <b>' + esc(c.respuesta_preferencia) + '</b></div>' : "");
+  else if (f.resp === "no") r = '<div class="resp no">📆 No le va bien</div>' + cuando(c.respuesta_at) + (c.respuesta_preferencia ? '<div class="rc-pref">Prefiere: <b>' + esc(c.respuesta_preferencia) + '</b></div>' : "") + (viva ? txtPideCambio(c) : "");
   else {
     const d = c.avisado_at ? Math.floor((Date.now() - new Date(c.avisado_at)) / 864e5) : null;
     r = '<div class="resp" style="background:#fef3c7;color:#78350f">⏳ Sin contestar</div>' + (d != null ? '<div class="muted">avisado ' + (d < 1 ? "hace menos de un día" : d === 1 ? "hace 1 día" : "hace " + d + " días") + '</div>' : "");
@@ -2218,6 +2222,13 @@ async function quitar(anyo, orden, citaId, estado){
 async function confirmar(id){
   const c = citasAbiertas.find(x => x.id === id); if (!c) return;
   if (!aceptaDia(c.equipo_id, c.fecha)) return;
+  // ¿ha contestado mientras tanto? La pantalla solo mira cada minuto: se pregunta a la base de datos antes de confirmar (Arturo, 21-12-2026)
+  if (hayRespuestas) {
+    const { data: ya } = await client.from("citas_montaje").select("estado, respuesta_cliente, respuesta_preferencia, respuesta_comentario").eq("id", id).maybeSingle();
+    if (ya && ya.estado !== "avisada" && ya.estado !== "propuesta") { alert(ya.estado === "confirmada" ? "El cliente ya la ha confirmado desde el enlace." : "Esta cita ya no está abierta."); await cargarTodo(); return; }
+    if (ya && ya.respuesta_cliente === "no" && !confirm("⚠ El cliente ha contestado que NO le va bien" + (ya.respuesta_preferencia ? ". Prefiere: " + ya.respuesta_preferencia : "") + (ya.respuesta_comentario ? ". «" + ya.respuesta_comentario + "»" : "") + ".\n\n¿Has hablado con él y al final acepta este día?\n(Cancelar = no confirmar)")) { await recargarCitas(); return; }
+    if (ya && !ya.respuesta_cliente && c.estado === "avisada" && !confirm("⏳ El cliente TODAVÍA NO ha contestado al enlace del WhatsApp.\n\nSi dice que sí en el enlace, la cita se confirma sola: no hace falta pulsar nada.\n\nConfírmala tú solo si te ha dicho que SÍ por teléfono o por el chat. ¿Te lo ha dicho?\n(Cancelar = esperar a que conteste)")) return;
+  }
   const fr = c.franja_desde != null ? "de " + frH(c.franja_desde) + " a " + frH(c.franja_desde + FRANJA_MIN) + " h" : "a las " + c.hora + " h";
   if (!confirm("¿El cliente de " + c.anyo + "/" + c.orden + " ha confirmado el " + fdia(c.fecha) + " " + fr + "?\n\nLa orden pasará a «Agendada» con esa fecha, esa franja de llegada y los montadores de " + nomEq(c.equipo_id) + ".")) return;
   const { error } = await client.rpc("confirmar_cita", { p_id: id });
