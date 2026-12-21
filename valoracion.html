@@ -52,7 +52,7 @@ textarea{width:100%;min-height:90px;font:inherit;font-size:16px;padding:10px;bor
 /* ALMMA · Página PÚBLICA (sin sesión) para que el cliente final valore el montaje (27-11-2026, migracion/151_valoraciones.sql).
    Le llega por WhatsApp desde la pantalla Valoraciones (valoraciones.html). El enlace lleva un código imposible de adivinar (?v=<uuid>).
    Solo usa dos funciones pensadas para «anon»: valoracion_publica(p_token) y responder_valoracion(...).
-   Se puede cambiar la respuesta durante 2 días. ?demo=1 (o demo=hecha) = PRUEBA con datos inventados: no se guarda nada. */
+   Una vez enviada NO se puede cambiar (Arturo, 21-12-2026, SQL 214; antes, durante 2 días). ?demo=1 (o demo=hecha) = PRUEBA con datos inventados: no se guarda nada. */
 const params = new URLSearchParams(location.search);
 const token = params.get("v"), demo = params.get("demo");
 const TEL = "613 037 899", TEL_LINK = "tel:+34613037899";
@@ -68,12 +68,12 @@ const BUENO = ["Puntualidad", "Amabilidad", "Limpieza", "Rapidez", "Montaje bien
 const MALO = ["Puntualidad", "Trato", "Limpieza", "Montaje mal acabado", "Faltaban piezas", "Daños en la casa", "Tardaron mucho"];
 const logoOk = s => typeof s === "string" && /^data:image\/(png|jpe?g|webp);base64,/.test(s);   // como en cita.html: nada de SVG
 
-let V = null, est = 0, elegidos = new Set(), comentario = "", editando = false, enviando = false;
+let V = null, est = 0, elegidos = new Set(), comentario = "", enviando = false;
 
 function datosDemo() {
   const d = new Date(); d.setDate(d.getDate() - 1);
   const base = { valida: true, nombre: "María", tienda: "Muebles Ejemplo", fecha: d.toISOString().slice(0, 10), articulos: ["Armario 3 puertas", "Cama 150 con canapé"],
-    respondida: false, puede_cambiar: true, puntuacion: null, aspectos: null, comentario: null };
+    respondida: false, puntuacion: null, aspectos: null, comentario: null };
   if (demo === "hecha") Object.assign(base, { respondida: true, puntuacion: 5, aspectos: ["Puntualidad", "Limpieza"], comentario: "Muy majos y todo perfecto." });
   return base;
 }
@@ -98,13 +98,13 @@ function pintar() {
     return pintarError(m[V.motivo] || "Este enlace ya no está disponible.");
   }
   let h = cabecera() + '<div class="tarjeta">' + (logoOk(V.logo) ? '<div class="logo-t"><img src="' + esc(V.logo) + '" alt="' + esc(V.tienda || "Tienda") + '"></div>' : "");
-  if (V.respondida && !editando) {
+  if (V.respondida) {
     h += "<h1>¡Muchas gracias" + (V.nombre ? ", " + esc(V.nombre) : "") + "!</h1>" +
       '<div class="estado ok" style="margin:12px 0 0"><b class="g">Hemos recibido su valoración</b><div class="est-res">' + CARAS[V.puntuacion] + ' <span>' + TEXTO_EST[V.puntuacion] + "</span></div>" +
       (V.aspectos && V.aspectos.length ? "<div>" + V.aspectos.map(esc).join(" · ") + "</div>" : "") +
       (V.comentario ? '<div style="margin-top:6px">«' + esc(V.comentario) + "»</div>" : "") + "</div>" +
       (V.puntuacion <= 2 ? '<p class="muted" style="margin-top:12px">Sentimos mucho que no haya ido bien. Lo revisamos y le llamaremos si hace falta.</p>' : "") +
-      (V.puede_cambiar ? '<button class="bt sec" onclick="cambiar()">Cambiar mi valoración</button>' : "") + "</div>";
+      "</div>";
     app.innerHTML = h + pie(); return;
   }
   h += "<h1>" + (V.nombre ? "Hola, " + esc(V.nombre) : "Hola") + "</h1>" +
@@ -120,7 +120,7 @@ function pintar() {
       '<h2>¿Quiere añadir algo más? <span class="muted">(opcional)</span></h2><textarea id="com" maxlength="1000" placeholder="' + (est >= 4 ? "Lo que quiera contarnos…" : "Cuéntenos qué pasó y lo revisamos…") + '" oninput="comentario=this.value">' + esc(comentario) + "</textarea>";
   }
   h += '<button class="bt" id="enviar" ' + (est && !enviando ? "" : "disabled") + ' onclick="enviar()">' + (enviando ? "Enviando…" : "Enviar valoración") + "</button>" +
-    (editando ? '<button class="bt sec" onclick="editando=false;pintar()">No cambiar</button>' : "") + "</div>";
+    '<div class="muted" style="text-align:center;margin-top:8px">Una vez enviada no se puede cambiar</div></div>';
   app.innerHTML = h + pie();
 }
 function ponerEst(n) {
@@ -128,16 +128,15 @@ function ponerEst(n) {
   est = n; pintar();
 }
 function alternar(b, c) { elegidos.has(c) ? elegidos.delete(c) : elegidos.add(c); b.classList.toggle("on"); }
-function cambiar() { editando = true; est = V.puntuacion || 0; elegidos = new Set(V.aspectos || []); comentario = V.comentario || ""; pintar(); }
 async function enviar() {
   if (!est || enviando) return;
   const com = (document.getElementById("com") || {}).value || "";
   enviando = true; pintar();
-  if (demo) { Object.assign(V, { respondida: true, puntuacion: est, aspectos: [...elegidos], comentario: com.trim() || null }); enviando = false; editando = false; return pintar(); }
+  if (demo) { Object.assign(V, { respondida: true, puntuacion: est, aspectos: [...elegidos], comentario: com.trim() || null }); enviando = false; return pintar(); }
   const { data, error } = await client.rpc("responder_valoracion", { p_token: token, p_puntuacion: est, p_aspectos: [...elegidos], p_comentario: com || null });
   enviando = false;
   if (error || !data) { pintar(); alert("No se ha podido enviar. Pruebe de nuevo en un momento."); return; }
-  V = data; editando = false; pintar();
+  V = data; pintar();
 }
 cargar();
 </script>
