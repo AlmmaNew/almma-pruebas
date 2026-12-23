@@ -3,45 +3,64 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>ALMMA - Iniciar sesión</title>
+<title>ALMMA - Entrega y montaje para tiendas</title>
+<meta name="description" content="ALMMA recibe, entrega y monta los muebles de tu tienda. Entra para hacer pedidos y ver en qué punto está cada uno.">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.1/dist/umd/supabase.js" integrity="sha384-FwcSWLQVADltHPNUvAcFYVAWQOxfo21+ooyn1d4/w2k41CctUzs4Fn9o3nO11RE7" crossorigin="anonymous"></script>
 <style>
-:root{--primary:#2563eb;--primary-dark:#1d4ed8;--bg:#f5f6fa;--card:#fff;--border:#e2e4eb;--text:#1f2430;--muted:#6b7280;}
-*{box-sizing:border-box;}
-body{
-  margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;
-  font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Arial,sans-serif;
-  background:linear-gradient(160deg,#eef1fb 0%,var(--bg) 55%);color:var(--text);
+/* Entrada y presentación para las tiendas (23-12-2026). Los colores salen del logo bordado: tela berenjena, hilo azul y etiqueta beige.
+   Por aquí entran también la oficina y los montadores: el acceso va siempre en la primera pantalla. */
+:root{--tela:#2c1721;--tela2:#3d2430;--hilo:#4db8ea;--etiqueta:#dcc8a6;--azul:#1666a3;--azul2:#104f80;--tinta:#231219;--gris:#65565d;--raya:#d9d0d4;}
+*{box-sizing:border-box;min-width:0;}
+body{margin:0;background:#fff;color:var(--tinta);font:17px/1.55 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Arial,sans-serif;overflow-x:hidden;}
+h1,h2,.logo{font-family:Georgia,"Times New Roman",serif;font-weight:400;line-height:1.1;margin:0;text-wrap:balance;} h3{margin:0;font-size:18px;line-height:1.3;} p{margin:0;}
+a{color:inherit;} :focus-visible{outline:3px solid var(--hilo);outline-offset:3px;}
+.portada{background:var(--tela);color:#fff;display:grid;grid-template-columns:minmax(0,1fr) 400px;grid-template-rows:auto 1fr;column-gap:clamp(32px,5vw,88px);min-height:min(100vh,740px);padding:36px max(5vw,20px) 0;}
+.dice{padding-bottom:28px;} .logo{font-size:40px;color:var(--hilo);margin-bottom:clamp(24px,5vh,56px);} .logo span{background:var(--etiqueta);color:var(--tela);padding:.12em .05em .06em;}
+h1{font-size:clamp(32px,4vw,54px);max-width:15em;} .dice p{margin-top:18px;max-width:34em;font-size:19px;color:#eadfe4;}
+.dibujo{grid-column:1;align-self:end;display:block;width:100%;max-width:820px;height:auto;}
+.card{grid-column:2;grid-row:1/3;align-self:center;background:#fff;color:var(--tinta);border-radius:6px;padding:32px 30px;margin-bottom:36px;outline:2px dashed var(--etiqueta);outline-offset:7px;}
+.card h2{font-size:28px;margin-bottom:20px;} label{display:block;font-size:15px;font-weight:600;margin-bottom:6px;} .field{margin-bottom:16px;}
+.card input{width:100%;min-height:48px;padding:10px 12px;border:1px solid #8d7d85;border-radius:6px;font:inherit;background:#fff;color:inherit;}
+.card button{width:100%;min-height:50px;padding:10px;margin-top:8px;border:0;border-radius:6px;background:var(--azul);color:#fff;font:inherit;font-weight:700;cursor:pointer;} .card button:hover{background:var(--azul2);} .card button:disabled{opacity:.6;cursor:default;}
+.card .luego{background:transparent;color:var(--gris);} .card .luego:hover{background:#f4f0f2;} .nota{margin-top:18px;font-size:15px;color:var(--gris);}
+.aviso-factura{background:var(--etiqueta);color:var(--tela);text-align:center;padding:12px 16px;font-weight:600;}
+.error{display:none;background:#fdf0ef;color:#a81c16;border:1px solid #eeb9b5;border-radius:6px;padding:10px 12px;font-size:15px;margin-bottom:16px;}
+.franja{padding:clamp(44px,6vw,80px) max(5vw,20px);} .franja>*{max-width:1240px;margin-left:auto;margin-right:auto;} .franja h2{font-size:clamp(28px,3vw,40px);}
+.pasos{list-style:none;padding:0;margin-top:36px;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));} .pasos li{border-top:3px dashed var(--azul);padding:26px 26px 0 0;position:relative;}
+.pasos li::before{content:"";position:absolute;top:-11px;left:0;width:19px;height:19px;border-radius:50%;background:var(--c);border:3px solid var(--tinta);} .pasos p{margin-top:6px;}
+.estado{display:inline-block;margin-top:12px;padding:3px 10px;border:1px solid #0003;border-radius:4px;background:var(--c);font-size:15px;font-weight:600;color:#231219;}
+.mas{background:#f3ebdc;} .mas dl{margin-top:32px;margin-bottom:0;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:28px 44px;} .mas dt{font-weight:700;font-size:18px;} .mas dd{margin:4px 0 0;}
+footer{background:var(--tela);color:#fff;padding:36px max(5vw,20px) 64px;} footer>div{max-width:1240px;margin:auto;display:flex;gap:18px 40px;flex-wrap:wrap;align-items:center;justify-content:space-between;} footer h2{font-size:26px;} footer p{color:#eadfe4;margin-top:6px;}
+footer .llama{display:inline-flex;align-items:center;min-height:52px;padding:8px 24px;border-radius:6px;background:var(--etiqueta);color:var(--tela);font-weight:700;font-size:19px;text-decoration:none;}
+@media(max-width:940px){
+  .portada{display:block;padding-top:20px;min-height:0;} .dice{padding-bottom:26px;} .logo{font-size:32px;margin-bottom:18px;} h1{font-size:clamp(28px,7.4vw,40px);} .dice p{font-size:17px;margin-top:10px;}
+  .card{max-width:520px;margin:0 auto 40px;padding:24px 20px;} .dibujo{margin:auto;}
+  .pasos{grid-template-columns:1fr;} .pasos li{border-top:0;border-left:3px dashed var(--azul);padding:0 0 28px 26px;} .pasos li::before{top:2px;left:-11px;} .pasos li:last-child{padding-bottom:0;} .mas dl{grid-template-columns:1fr;gap:20px;}
 }
-.card{background:var(--card);border:1px solid var(--border);border-radius:14px;box-shadow:0 20px 40px -20px rgba(30,41,59,.25);padding:40px 36px;width:100%;max-width:380px;}
-.logo{font-size:26px;font-weight:800;color:var(--primary);text-align:center;margin-bottom:4px;}
-.subtitle{text-align:center;color:var(--muted);font-size:14px;margin-bottom:28px;}
-label{display:block;font-size:13px;color:var(--muted);margin-bottom:6px;font-weight:600;}
-.field{margin-bottom:16px;}
-input{width:100%;padding:11px 12px;border:1px solid var(--border);border-radius:8px;font-size:15px;background:#fafbfe;}
-input:focus{outline:none;border-color:var(--primary);box-shadow:0 0 0 3px rgba(37,99,235,.15);background:#fff;}
-button{width:100%;padding:12px;margin-top:8px;border:none;border-radius:8px;background:var(--primary);color:#fff;font-size:15px;font-weight:600;cursor:pointer;}
-button:hover{background:var(--primary-dark);}
-button:disabled{opacity:.6;cursor:default;}
-.aviso-factura{position:fixed;top:0;left:0;right:0;background:#1e3a8a;color:#fff;text-align:center;padding:12px 16px;font-size:14px;font-weight:600;}
-.error{display:none;background:#fef2f2;color:#dc2626;border:1px solid #fecaca;border-radius:8px;padding:10px 12px;font-size:13px;margin-bottom:16px;}
+@media(min-width:600px) and (max-width:940px){.mas dl{grid-template-columns:1fr 1fr;}}
 </style>
 <link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="apple-touch-icon.png"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="ALMMA"><script src="pwa.js" defer></script>
 </head>
 <body>
   <div id="aviso_factura" class="aviso-factura" style="display:none">Para consultar tu factura, inicia sesión con tu usuario de ALMMA.</div>
+  <main>
+  <div class="portada">
+  <div class="dice">
+    <div class="logo" role="img" aria-label="ALMMA">Alm<span>m</span>a</div>
+    <h1>Tú vendes el mueble. Nosotros lo llevamos y lo montamos.</h1>
+    <p>Recibimos la mercancía en nuestro almacén, quedamos con tu cliente y lo dejamos montado en su casa. Tú ves cada paso desde aquí.</p>
+  </div>
   <div class="card">
-    <div class="logo">ALMMA</div>
-    <div class="subtitle">Acceso interno</div>
+    <h2 id="tit_acceso">Entra en tu cuenta</h2>
 
-    <p id="error" class="error"></p>
+    <p id="error" class="error" role="alert"></p>
 
     <form id="passForm" style="display:none">
-      <p style="font-size:14px;margin:0 0 16px;">Es tu primer acceso. Te recomendamos cambiar la contraseña por una tuya.</p>
+      <p style="margin:0 0 16px;">Es tu primer acceso. Te recomendamos cambiar la contraseña por una tuya.</p>
       <div class="field"><label for="pass1">Nueva contraseña</label><input id="pass1" type="password" autocomplete="new-password" minlength="6"></div>
       <div class="field"><label for="pass2">Repite la contraseña</label><input id="pass2" type="password" autocomplete="new-password" minlength="6"></div>
       <button id="passBtn" type="submit">Cambiar contraseña</button>
-      <button id="passSkip" type="button" style="background:transparent;color:var(--muted);">En otro momento</button>
+      <button id="passSkip" type="button" class="luego">En otro momento</button>
     </form>
 
     <form id="loginForm">
@@ -55,7 +74,46 @@ button:disabled{opacity:.6;cursor:default;}
       </div>
       <button id="submitBtn" type="submit">Entrar</button>
     </form>
+    <p class="nota" id="nota_acceso">¿No recuerdas la contraseña? Pide una nueva a quien administra tu tienda.</p>
   </div>
+  <!-- un salón bordado: puntadas del mismo hilo que el logo -->
+  <svg class="dibujo" viewBox="0 0 820 300" aria-hidden="true" fill="none" stroke-linecap="round" stroke-linejoin="round">
+    <g fill="#3d2430"><path d="M40 40h170v244H40z"/><path d="M290 176q0-26 26-26h188q26 0 26 26v64h-240z"/><path d="M262 206q0-20 21-20t21 20v28h212v-28q0-20 21-20t21 20v64H262z"/><path d="M610 196h176v14H610z"/></g>
+    <path fill="#dcc8a6" d="M322 176h62v52h-62z" transform="rotate(-8 353 202)"/><path fill="#dcc8a6" d="M566 66h56l16 46h-88z"/>
+    <g stroke="#4db8ea" stroke-width="4" stroke-dasharray="11 7">
+      <path d="M40 40h170v244H40zM125 40v244M40 212h170M58 284v12M192 284v12"/>
+      <path d="M290 186v-10q0-26 26-26h188q26 0 26 26v10M262 270v-64q0-20 21-20t21 20v28h212v-28q0-20 21-20t21 20v64zM410 152v82M280 270v24M540 270v24"/>
+      <path d="M610 196h176v14H610zM626 210l-8 84M770 210l8 84M594 112v182M572 294h44"/>
+      <path d="M676 196v-34q0-8 8-8h20q8 0 8 8v34M694 154c0-30-22-40-30-42 0 22 10 38 30 42zM694 154c0-36 20-50 32-54 2 26-10 46-32 54z"/>
+    </g>
+    <g stroke="#dcc8a6" stroke-width="4"><path d="M112 118v22M138 118v22M112 240v14M138 240v14"/><path stroke-dasharray="11 7" d="M4 296h812"/></g>
+    <g stroke="#2c1721" stroke-width="3" stroke-dasharray="7 6"><path d="M330 184h46v36h-46z" transform="rotate(-8 353 202)"/><path d="M571 73h46l12 32h-70z"/></g>
+  </svg>
+  </div>
+
+  <section class="franja">
+    <h2>Así sigues un pedido, de principio a fin</h2>
+    <ol class="pasos">
+      <li style="--c:#fff"><h3>Haces el pedido</h3><p>Sube el PDF o una foto y los datos se rellenan solos. Los revisas y listo.</p><span class="estado">En proceso</span></li>
+      <li style="--c:#fdba74"><h3>Llega la mercancía</h3><p>La recibimos en el almacén y ves qué ha llegado y qué falta.</p><span class="estado">Recepcionado</span></li>
+      <li style="--c:#93c5fd"><h3>Tu cliente confirma el día</h3><p>Le proponemos fecha por WhatsApp. Cuando dice que sí, la ves en el pedido.</p><span class="estado">Agendado</span></li>
+      <li style="--c:#86efac"><h3>Montado y firmado</h3><p>Tienes las fotos del montaje y la firma de tu cliente en la entrega.</p><span class="estado">Completado</span></li>
+    </ol>
+  </section>
+
+  <section class="franja mas">
+    <h2>Y desde tu cuenta, además</h2>
+    <dl>
+      <div><dt>Hablas con nosotros en cada pedido</dt><dd>Un chat por pedido, con fotos y documentos. Todo queda guardado en su sitio.</dd></div>
+      <div><dt>Pides una entrega urgente</dt><dd>En 24 o 48 horas laborables, si hay hueco. Ves lo que cuesta antes de pedirla.</dd></div>
+      <div><dt>Reservas una fecha</dt><dd>Aseguras el día de montaje aunque la mercancía todavía no haya llegado.</dd></div>
+      <div><dt>Descargas las fotos</dt><dd>Las de cada montaje, para guardarlas o enviárselas a tu cliente.</dd></div>
+      <div><dt>Pones tu logo en el albarán</dt><dd>El que firma tu cliente lleva tu imagen y tus textos.</dd></div>
+      <div><dt>Das acceso a tu equipo</dt><dd>Cada vendedor entra con su usuario. Quien administra ve también las facturas.</dd></div>
+    </dl>
+  </section>
+  </main>
+  <footer><div><div><h2>¿Tu tienda todavía no trabaja con ALMMA?</h2><p>Llámanos y te contamos cómo empezar.</p></div><a class="llama" href="tel:+34613037899">613 037 899</a></div></footer>
 
   <script>
     const client = supabase.createClient(
@@ -107,6 +165,7 @@ button:disabled{opacity:.6;cursor:default;}
 
     function mostrarCambioPass() {
       form.style.display = "none";
+      document.getElementById("nota_acceso").style.display = "none"; document.getElementById("tit_acceso").textContent = "Tu contraseña";
       document.getElementById("passForm").style.display = "block";
     }
     // marca la cuenta como revisada (se haya cambiado la contraseña o no) y sigue al destino de su rol
@@ -158,7 +217,7 @@ button:disabled{opacity:.6;cursor:default;}
     inp.style.paddingRight = '46px';
     const b = document.createElement('button');
     b.type = 'button';
-    b.style.cssText = 'position:absolute;right:4px;top:50%;transform:translateY(-50%);width:auto;margin:0;padding:6px 8px;background:transparent;color:#6b7280;border:none;font-size:18px;line-height:1;cursor:pointer';
+    b.style.cssText = 'position:absolute;right:4px;top:50%;transform:translateY(-50%);width:auto;min-height:0;margin:0;padding:6px 8px;background:transparent;color:#6b7280;border:none;font-size:18px;line-height:1;cursor:pointer';
     const pinta = () => { const oculto = inp.type === 'password'; b.textContent = oculto ? '👁' : '🙈'; b.title = oculto ? 'Mostrar contraseña' : 'Ocultar contraseña'; b.setAttribute('aria-label', b.title); };
     b.addEventListener('click', () => { inp.type = inp.type === 'password' ? 'text' : 'password'; pinta(); inp.focus(); });
     pinta(); caja.appendChild(b);
