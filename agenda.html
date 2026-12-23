@@ -11,6 +11,7 @@
      Los textos de WhatsApp son copia de los de planificar.html (mensajeAviso, mensajeConfirmacion): si se cambia uno, cambiar el otro. -->
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.1/dist/umd/supabase.js" integrity="sha384-FwcSWLQVADltHPNUvAcFYVAWQOxfo21+ooyn1d4/w2k41CctUzs4Fn9o3nO11RE7" crossorigin="anonymous"></script>
 <script src="sesion.js"></script>
+<script src="equipos_fechas.js"></script>
 <style>
 :root{--bg:#ffd23f;--ink:#1d1a12;--paper:#fff;--line:#e3dcc6;--soft:#5b5442;--blue:#1546b8;--red:#c2231d;--ok:#0f6b39;--esp:#8a4b00;}
 *{box-sizing:border-box;min-width:0;}
@@ -44,6 +45,7 @@ h2{font-size:24px;margin-bottom:10px;}
 .fila b{display:block;font-size:24px;line-height:1.05;} .fila small{display:block;font-size:14px;}
 .eq{background:var(--paper);border-radius:14px;padding:12px;margin-bottom:14px;} .eq h3{font-size:20px;overflow-wrap:anywhere;} .eq .quien{color:var(--soft);font-size:15px;margin:2px 0 6px;}
 .hueco{border-top:2px solid var(--line);padding:6px 0 8px;} .hueco>.h{font-weight:700;font-size:16px;}
+.cambia{border:0;background:none;color:var(--blue);font-weight:700;font-size:15px;padding:4px 0 8px;text-decoration:underline;} .sel{background:var(--ink) !important;color:var(--bg);} .lin{display:flex;gap:10px;align-items:center;justify-content:space-between;border-top:2px solid var(--line);padding:8px 0;} .lin button{flex:none;border:2px solid var(--red);color:var(--red);background:none;border-radius:10px;min-height:44px;padding:0 14px;font-weight:700;} .eti{display:block;font-weight:700;margin:16px 0 6px;}
 .libre{display:block;width:100%;min-height:44px;margin-top:4px;border:2px dashed #b9ae8c;background:transparent;border-radius:10px;color:var(--soft);}
 .job{background:#fff8dc;border:1px solid #d9c67a;border-left:7px solid var(--red);border-radius:10px;margin-top:4px;} .job.ok{background:#e9f7ee;border-color:#9fcfb1;border-left-color:var(--ok);} .job.esp{background:#fff1dc;border-color:#e5bf8a;border-left-color:#d97706;}
 .job>button{display:block;width:100%;text-align:left;background:transparent;border:0;padding:8px 10px;} .job b,.job span,.job em{display:block;overflow-wrap:anywhere;} .job span{font-size:15px;} .job em{font-style:normal;font-weight:700;font-size:15px;color:var(--red);} .job.ok em{color:var(--ok);} .job.esp em{color:var(--esp);}
@@ -137,16 +139,18 @@ function orden(r) {
     rec: r.fecha_recepcion || lin.map(l => l.recibido_at).filter(Boolean).sort().pop() || r.fecha_creacion || "", todoRec: lin.filter(l => l.tipolinea === 1).every(l => l.recibido_at || l.recibido === "S"),
     fprev: r.fecha_prev_montaje ? String(r.fecha_prev_montaje).slice(0, 10) : null, hora: r.horamont || "", hecho: !!r.fecha_montaje, cerrada: !!r.cierre_motivo, mont: (r.ordenes_montadores || []).map(x => x.montador_id) };
 }
+// el equipo es fijo; quién va depende del día (equipos_fechas.js, SQL 217)
+const personas = (q, f) => EquiposFechas.en(q, f);
 const mismo = (a, b) => a.length === b.length && a.every(x => b.includes(x));
 const listaNombres = ids => ids.map(i => nombres[i] || "?").sort().join(" y ");
 
 async function catalogos() {
-  const [e, m, f, a] = await Promise.all([pide(client.from("equipos_montaje").select("id, nombre, montadores, activo, orden").order("orden").order("nombre")), pide(client.from("montadores").select("id, nombre, activo").order("nombre")),
+  const [e, m, f, a] = await Promise.all([pide(client.from("equipos_montaje").select("id, nombre, montadores, activo, orden").order("orden").order("nombre")), pide(client.from("montadores").select("id, nombre, activo, especial").order("nombre")),
     pide(client.from("festivos").select("fecha, nombre").gte("fecha", hoy())), pide(client.from("ausencias").select("montador_id, desde, hasta").gte("hasta", hoy()).not("montador_id", "is", null))]);
   equipos = e; montadores = m; nombres = Object.fromEntries(m.map(x => [x.id, x.nombre])); fest = Object.fromEntries(f.map(x => [x.fecha, x.nombre || "Festivo"])); ausencias = a;
 }
 async function cargar() {
-  const H = hoy(), O = () => client.from("ordenes").select(SEL);
+  const H = hoy(), O = () => client.from("ordenes").select(SEL); await EquiposFechas.cargar(client);
   const [sinDia, incid, conDia, viejas, abiertas, confirmadas, sacadas, urg, e48] = await Promise.all([
     todo(() => O().eq("estado", "recepcionado_total").gte("anyo", +H.slice(0, 4) - 1).is("fecha_montaje", null).is("fecha_prev_montaje", null).order("anyo").order("orden")),
     todo(() => O().eq("estado", "incidencia").is("fecha_montaje", null).is("fecha_prev_montaje", null).order("anyo").order("orden")),
@@ -167,7 +171,7 @@ async function cargar() {
   atrasadas = d.filter(o => !citaDe[o.n]);
   trabajos = [];
   for (const o of c) {   // con fecha puesta (confirmada aquí, en Planificar, en la ficha o en Rutas)
-    const conf = confDe[o.n], e = conf && conf.equipo_id || (equipos.find(q => q.activo && mismo(q.montadores || [], o.mont)) || {}).id, [min, fin] = horas(o.hora);
+    const conf = confDe[o.n], e = conf && conf.equipo_id || (equipos.find(q => q.activo && mismo(personas(q, o.fprev), o.mont)) || {}).id, [min, fin] = horas(o.hora);
     trabajos.push({ o, f: o.fprev, eq: e || "x:" + (listaNombres(o.mont) || "Sin equipo"), min, fin, hora: o.hora, cita: conf || null, est: o.hecho || o.estado === "completado" ? "hecho" : citaDe[o.n] ? "cambia" : "conf", nueva: citaDe[o.n] });
   }
   for (const x of abiertas) { const o = ords[k(x)]; if (!o || o.hecho) continue;
@@ -184,17 +188,21 @@ const del = (f, e, m, menos) => trabajos.filter(t => t.f === f && t.o.n !== meno
 const laborable = f => new Date(f + "T12:00").getDay() % 6 !== 0 && !fest[f];
 function dias() { const r = []; for (let f = hoy(); r.length < DIAS_VISTA; f = suma(f, 1)) if (laborable(f)) r.push(f); return r; }
 const mont = n => n ? n + (n > 1 ? " montajes" : " montaje") : "libre";
-const ausentes = (q, f) => ausencias.filter(a => (q.montadores || []).includes(a.montador_id) && a.desde <= f && a.hasta >= f).map(a => nombres[a.montador_id]);
+const ausentes = (q, f) => ausencias.filter(a => personas(q, f).includes(a.montador_id) && a.desde <= f && a.hasta >= f).map(a => nombres[a.montador_id]);
+const dobles = (q, f, van = personas(q, f), otro = () => true) => equipos.filter(x => x.activo && x.id !== q.id && otro(x)).flatMap(x => personas(x, f).filter(i => van.includes(i)).map(i => nombres[i] + " está también en " + x.nombre));
 const nomEq = e => (equipos.find(x => x.id === e) || {}).nombre || String(e).slice(2);
 const porAvisar = () => trabajos.filter(t => t.est === "prop" && t.f >= hoy()).sort((a, b) => a.f < b.f ? -1 : a.f > b.f ? 1 : (a.min ?? 0) - (b.min ?? 0));
 const contestados = () => trabajos.filter(t => t.cita && t.est !== "hecho" && t.est !== "cambia" && (t.est === "no" || t.cita.respuesta_nueva));
 
 const albaran = (o, extra) => `<div class="alb" data-mueve="o:${o.n}"><button data-n="${o.n}"><span class="n">Albarán ${o.n}${o.tienda ? " · " + esc(o.tienda) : ""}</span><b>${esc(o.cli)}</b><span>${esc([o.loc, o.que].filter(Boolean).join(" · "))}</span>${urgentes.has(o.n) ? '<span class="ojo">Urgente</span>' : ""}${o.inc ? '<span class="ojo">Incidencia</span>' : ""}${extra || ""}<span class="go">${extra ? "Cambiar el día" : "Poner día"}</span></button>${tira(o)}</div>`;
-const trabajo = (t, conDia) => `<div class="job ${EST[t.est][1]}${conDia || !una() ? "" : suya(t) ? " suya" : " otra-t"}"${t.est === "hecho" || t.est === "cambia" ? "" : ` data-mueve="t:${t.i}"`}><button data-t="${t.i}"><b>${esc(t.o.cli)}</b><span>${esc([t.o.loc, t.o.que].filter(Boolean).join(" · "))}</span>${conDia ? `<span><strong>${esc(cap(corto(t.f)) + " · " + horaTxt(t) + " · " + nomEq(t.eq))}</strong></span>` : horaTxt(t) === t.enHueco ? "" : `<span><strong>${esc(horaTxt(t))}</strong></span>`}<em>${EST[t.est][0]}</em></button>${tira(t.o)}</div>`;
+// alguien puso a mano a otras personas en esa orden (o se montó con otras): se dice en la tarjeta
+const vanOtros = t => { const q = equipos.find(x => x.id === t.eq); return !q || !t.o.fprev || t.o.fprev !== t.f || !t.o.mont.length || mismo(personas(q, t.f), t.o.mont) ? "" : `<span><strong>Van ${esc(listaNombres(t.o.mont))}</strong></span>`; };
+const trabajo = (t, conDia) => `<div class="job ${EST[t.est][1]}${conDia || !una() ? "" : suya(t) ? " suya" : " otra-t"}"${t.est === "hecho" || t.est === "cambia" ? "" : ` data-mueve="t:${t.i}"`}><button data-t="${t.i}"><b>${esc(t.o.cli)}</b><span>${esc([t.o.loc, t.o.que].filter(Boolean).join(" · "))}</span>${conDia ? `<span><strong>${esc(cap(corto(t.f)) + " · " + horaTxt(t) + " · " + nomEq(t.eq))}</strong></span>` : horaTxt(t) === t.enHueco ? "" : `<span><strong>${esc(horaTxt(t))}</strong></span>`}${vanOtros(t)}<em>${EST[t.est][0]}</em></button>${tira(t.o)}</div>`;
 const nomTi = o => o.tienda || "Sin tienda", una = () => tienda && tienda !== "*", suya = t => una() && nomTi(t.o) === tienda;   // «una» = hay una tienda elegida: sus montajes se resaltan en los días
 const buscaEn = () => { const b = norm($("busca").value).split(/\s+/).filter(Boolean); return o => { if (tienda && tienda !== "*" && nomTi(o) !== tienda) return false; const t = norm([o.n, o.cli, o.loc, o.tienda, o.que].join(" ")); return b.every(x => t.includes(x)); }; };
+const suplen = (q, f) => mismo(personas(q, f), EquiposFechas.en(q, f, true)) ? "" : `<br><strong>Cambio por unos días</strong> (siempre: ${esc(listaNombres(EquiposFechas.en(q, f, true)))})`;
 function columna(e, js) {
-  const q = equipos.find(x => x.id === e), pone = q && q.activo, aus = q ? ausentes(q, dia) : [], sitio = t => t.min == null ? null : FRANJAS.map(h => h * 60).filter(h => h <= t.min).pop() ?? FRANJAS[0] * 60;
+  const q = equipos.find(x => x.id === e), pone = q && q.activo, aus = q ? ausentes(q, dia) : [], dob = pone && js.length ? dobles(q, dia, undefined, x => del(dia, x.id).length) : [], sitio = t => t.min == null ? null : FRANJAS.map(h => h * 60).filter(h => h <= t.min).pop() ?? FRANJAS[0] * 60;
   const celdas = [null, ...FRANJAS.map(h => h * 60)].map(m => {
     const l = js.filter(t => sitio(t) === m).sort((x, y) => (x.min ?? 0) - (y.min ?? 0)); if (m === null && !l.length) return "";
     const h = m === null ? "Sin hora" : franjaTxt(m); l.forEach(t => t.enHueco = h);
@@ -204,7 +212,7 @@ function columna(e, js) {
     return `<div class="hueco${l.length ? "" : " vaciox"}"${cabe ? ` data-h="${dia}|${e}|${m}"` : ""}><span class="h">${h}</span>${l.map(t => trabajo(t)).join("") || `<button class="libre" data-libre="${dia}|${e}|${m}">${sigue ? "Aún con " + esc(sigue.o.cli) : "Libre"}</button>`}</div>`;
   }).join("");
   const ids = q ? null : (js[0] || { o: { mont: [] } }).o.mont;
-  return `<div class="eq"><h3>${esc(nomEq(e))}</h3>${q ? `<div class="quien">${esc(listaNombres(q.montadores || []))} · ${mont(js.length)}</div>` : `<div class="quien">${mont(js.length)}</div>`}${aus.length ? `<div class="falta">Ese día no está: ${esc(aus.join(", "))}</div>` : ""}${celdas || '<p class="quien">Nada</p>'}${ids && ids.length ? `<button class="w nopr" data-equipo="${ids.join(",")}">Crear este equipo</button>` : ""}</div>`;
+  return `<div class="eq"><h3>${esc(nomEq(e))}</h3>${q ? `<div class="quien">${esc(listaNombres(personas(q, dia)))} · ${mont(js.length)}${suplen(q, dia)}</div>${pone && EquiposFechas.hay && dia >= hoy() ? `<button class="cambia nopr" data-gente="${q.id}">Cambiar personas</button>` : ""}` : `<div class="quien">${mont(js.length)}</div>`}${aus.length ? `<div class="falta">Ese día no está: ${esc(aus.join(", "))}</div>` : ""}${dob.length ? `<div class="falta">${esc(dob.join(". "))}</div>` : ""}${celdas || '<p class="quien">Nada</p>'}${ids && ids.length ? `<button class="w nopr" data-equipo="${ids.join(",")}">Crear un equipo con ellos</button>` : ""}</div>`;
 }
 // tiendas con algo en la agenda; el número son sus órdenes sin día. Solo se rehace si cambia (si no, se cerraría al ir a elegir)
 let htmlTi = "";
@@ -328,7 +336,7 @@ function pideHora(f) {
   const act = equipos.filter(q => q.activo), fr = todas ? [...FRANJAS, ...OTRAS].sort((a, b) => a - b) : FRANJAS;
   hoja(cab("¿Quién va y a qué hora?", largo(f) + " · " + sel.cli) + (laborable(f) ? "" : `<div class="falta">Ojo: ${fest[f] ? "es festivo (" + esc(fest[f]) + ")" : "es fin de semana"}.</div>`) +
     act.map(q => { const n = del(f, q.id, undefined, sel.n).length, aus = ausentes(q, f);
-      return `<h3 class="quien2">${esc(q.nombre)}</h3><p>${esc(listaNombres(q.montadores || []))} · ${mont(n)}${n >= LLENO ? ". Van muy cargados" : ""}</p>${aus.length ? `<div class="falta">Ese día no está: ${esc(aus.join(", "))}</div>` : ""}<div class="g f">` +
+      return `<h3 class="quien2">${esc(q.nombre)}</h3><p>${esc(listaNombres(personas(q, f)))} · ${mont(n)}${n >= LLENO ? ". Van muy cargados" : ""}</p>${aus.length ? `<div class="falta">Ese día no está: ${esc(aus.join(", "))}</div>` : ""}<div class="g f">` +
         fr.map(h => { const c = del(f, q.id, h * 60, sel.n).length, p = pasada(f, h * 60); return `<button class="${c ? "hay" : ""}" ${p ? "disabled" : ""} data-pon="${f}|${q.id}|${h * 60}">${h} a ${h + 2}<small>${p ? "ya ha pasado" : c ? "ya hay " + c : "libre"}</small></button>`; }).join("") + "</div>"; }).join("") +
     (act.length ? `<button class="w" data-a="franjas" data-f="${f}">${todas ? "Ver menos horas" : "Ver más horas"}</button>` : "<p>Todavía no hay equipos.</p>") + '<button class="w" data-a="equipo">Añadir un equipo</button><button class="w x" data-a="otrodia">Volver a los días</button>');
 }
@@ -368,16 +376,59 @@ function abreRespuestas() {
   hoja(cab("Han contestado", "Toca uno para ver qué hacer.") + l.map(t => `<button class="w" data-t="${t.i}">${esc(t.o.cli)} · ${esc(corto(t.f))}<br><small>${loQueDice(t.cita) || EST[t.est][0]}</small></button>`).join("") + CIERRA);
 }
 // equipos nuevos: los mismos de Planificar → Equipos (equipos_montaje)
-function pideEquipo() {
-  hoja(cab("Añadir un equipo", "Marca quién va junto.") + '<div class="g">' + montadores.filter(m => m.activo).map(m => `<label class="chk"><input type="checkbox" value="${m.id}">${esc(m.nombre)}</label>`).join("") + '</div><button class="w p" data-a="equipo2">Crear el equipo</button>' + CIERRA);
+const casillas = van => '<div class="g">' + montadores.filter(m => m.activo && !m.especial).map(m => `<label class="chk"><input type="checkbox" value="${m.id}"${van.includes(m.id) ? " checked" : ""}>${esc(m.nombre)}</label>`).join("") + "</div>", marcados = () => [...document.querySelectorAll("#hc .chk input:checked")].map(i => i.value);
+function pideEquipo(van = []) {
+  let n = 1; while (equipos.some(q => norm(q.nombre) === "equipo " + n)) n++;
+  hoja(cab("Añadir un equipo", "Ponle un nombre y marca quién va. Las personas se pueden cambiar después.") + `<div class="otra" style="margin:0 0 14px"><label for="enom">Nombre</label><input id="enom" maxlength="40" value="Equipo ${n}"></div>` + casillas(van) + '<button class="w p" data-a="equipo2">Crear el equipo</button>' + CIERRA);
+}
+/* cambiar quién va en un equipo: solo unos días o de ahora en adelante (cambiar_personas_equipo, SQL 217). Los montajes agendados cambian solos. */
+let gente = null;   // { q, temporal }
+function pideGente(id) {
+  const q = equipos.find(x => x.id === id), hay = EquiposFechas.cambios.filter(c => c.equipo_id === id && c.desde > "2000-01-01" && (!c.hasta || c.hasta >= hoy())).sort((a, b) => a.desde < b.desde ? -1 : 1);
+  gente = { q, temporal: true };
+  hoja(cab("¿Quién va en " + q.nombre + "?", "Ahora: " + (listaNombres(personas(q, dia)) || "nadie") + ".") + casillas(personas(q, dia)) +
+    '<span class="eti">¿Para cuándo?</span><div class="g"><button class="sel" data-a="g-dias" aria-pressed="true">Solo unos días</button><button data-a="g-siempre" aria-pressed="false">De ahí en adelante</button></div>' +
+    `<div class="otra"><label for="gd">Desde</label><input type="date" id="gd" data-calendario="no" min="${hoy()}" value="${dia}"></div><div class="otra" id="gh-f"><label for="gh">Hasta</label><input type="date" id="gh" data-calendario="no" min="${hoy()}" value="${dia}"></div>` +
+    '<div class="otra"><label for="gm">Motivo</label><input id="gm" maxlength="120" placeholder="Si quieres: baja, vacaciones…"></div><button class="w p" data-a="g-guarda">Guardar el cambio</button>' +
+    (hay.length ? '<span class="eti">Cambios de este equipo</span>' + hay.map(c => `<div class="lin"><span><strong>${esc(listaNombres(c.montadores))}</strong><br>${c.hasta ? (c.desde === c.hasta ? "Solo el " + corto(c.desde) : "Del " + corto(c.desde) + " al " + corto(c.hasta)) : "Desde el " + corto(c.desde) + " en adelante"}${c.motivo ? " · " + esc(c.motivo) : ""}<br><small>${c.creado_quien ? "Lo puso " + esc(c.creado_quien) : ""}</small></span>${c.hasta || c.desde >= hoy() ? `<button data-qcambio="${c.id}">Quitar</button>` : ""}</div>`).join("") : "") +
+    `<span class="eti">Nombre del equipo</span><div class="otra" style="margin:0"><input id="enom" aria-label="Nombre del equipo" maxlength="40" value="${esc(q.nombre)}"><button class="w" style="margin:0;flex:0 0 150px" data-a="g-nombre">Cambiar</button></div><button class="w r" data-a="g-fuera">Dejar de usar este equipo</button>` + CIERRA);
+}
+const cuantos = r => (r && r.cambiados ? " Cambiado en " + mont(r.cambiados) + " ya agendado" + (r.cambiados > 1 ? "s" : "") + "." : "") + (r && r.aparte ? " En " + mont(r.aparte) + " no se ha tocado: alguien puso a otras personas a mano." : "");
+function guardaGente(seguro) {
+  const g = gente, { q } = g;
+  if (!seguro) {
+    g.van = marcados(); g.desde = $("gd").value; g.hasta = g.temporal ? $("gh").value : null; g.motivo = $("gm").value.trim();
+    if (!g.van.length) return avisa("Marca al menos a una persona.");
+    if (!g.desde || g.desde < hoy()) return avisa("El cambio tiene que ser desde hoy o más adelante.");
+    if (g.temporal && (!g.hasta || g.hasta < g.desde)) return avisa("Revisa las fechas: el último día va antes que el primero.");
+    // ¿queda alguien en dos equipos, o de vacaciones? Se miran los días laborables (hasta 60)
+    const d2 = {}, d3 = {}; for (let f = g.desde, n = 0; n < 60 && (!g.hasta || f <= g.hasta); f = suma(f, 1), n++) { if (!laborable(f)) continue;
+      dobles(q, f, g.van).forEach(x => d2[x] ||= f); ausencias.filter(a => g.van.includes(a.montador_id) && a.desde <= f && a.hasta >= f).forEach(a => d3[nombres[a.montador_id]] ||= f); }
+    const ojos = [...Object.entries(d2).map(([x, f]) => x + " el " + corto(f) + "."), ...Object.entries(d3).map(([x, f]) => x + " no está el " + corto(f) + " (ausencia o vacaciones).")];
+    if (ojos.length) return hoja(cab("¿Seguro?", q.nombre + ": " + listaNombres(g.van)) + ojos.map(x => `<div class="falta">${esc(x)}</div>`).join("") + '<button class="w p" data-a="g-guarda2">Sí, guardarlo</button><button class="w x" data-gente="' + q.id + '">Volver</button>');
+  }
+  haz(async () => { const r = await rpc("cambiar_personas_equipo", { p_equipo: q.id, p_montadores: g.van, p_desde: g.desde, p_hasta: g.hasta, p_motivo: g.motivo || null }); await catalogos();
+    return [q.nombre + ": " + listaNombres(g.van) + (g.hasta ? (g.hasta === g.desde ? ", solo el " + corto(g.desde) : ", del " + corto(g.desde) + " al " + corto(g.hasta)) : ", desde el " + corto(g.desde)) + "." + cuantos(r)]; });
+}
+function nombreGente() {
+  const n = $("enom").value.trim(), q = gente.q; if (!n) return avisa("Escribe un nombre.");
+  if (equipos.some(x => x.id !== q.id && x.activo && norm(x.nombre) === norm(n))) return avisa("Ya hay un equipo con ese nombre.");
+  haz(async () => { const { error } = await client.from("equipos_montaje").update({ nombre: n }).eq("id", q.id); if (error) throw error; await catalogos(); return ["Ahora se llama " + n + "."]; });
+}
+function fueraEquipo(seguro) {
+  const q = gente.q, n = trabajos.filter(t => t.eq === q.id && t.f >= hoy() && t.est !== "hecho").length;
+  if (n) return avisa(q.nombre + " aún tiene " + mont(n) + " por hacer: pásalos antes a otro equipo.");
+  if (!seguro) return hoja(cab("¿Dejar de usar " + q.nombre + "?", "Ya no saldrá en la agenda. Lo que ha hecho no se borra, y se puede volver a activar en Planificar → Equipos.") + '<button class="w r" data-a="g-fuera2">Sí, dejar de usarlo</button>' + CIERRA);
+  haz(async () => { const { error } = await client.from("equipos_montaje").update({ activo: false }).eq("id", q.id); if (error) throw error; await catalogos(); return [q.nombre + " ya no sale en la agenda."]; });
 }
 function creaEquipo(ids) {
   if (!ids.length) return avisa("Marca al menos a uno.");
-  const ya = equipos.find(q => mismo(q.montadores || [], ids)), nombre = ids.map(i => nombres[i] || "?").sort().join(" / ");
-  if (ya && ya.activo) { $("hoja").close(); return avisa("Ese equipo ya existe: " + ya.nombre + "."); }
+  const nombre = $("enom").value.trim() || ids.map(i => nombres[i] || "?").sort().join(" / "), igual = equipos.find(q => q.activo && mismo(personas(q, hoy()), ids)), mismoNom = equipos.find(q => norm(q.nombre) === norm(nombre));
+  if (igual) return avisa("Esas personas ya son " + igual.nombre + ".");
+  if (mismoNom) return avisa(mismoNom.activo ? "Ya hay un equipo con ese nombre: usa «Cambiar personas» en él." : "Ese nombre es de un equipo que ya no se usa: pon otro.");
   haz(async () => {
-    const { error } = ya ? await client.from("equipos_montaje").update({ activo: true }).eq("id", ya.id) : await client.from("equipos_montaje").insert({ nombre, montadores: ids, orden: Math.max(0, ...equipos.map(q => q.orden || 0)) + 1 });
-    if (error) throw error; await catalogos(); return ["Equipo " + (ya ? ya.nombre : nombre) + " listo. Ya se le pueden poner montajes."];
+    const { error } = await client.from("equipos_montaje").insert({ nombre, montadores: ids, orden: Math.max(0, ...equipos.map(q => q.orden || 0)) + 1 });
+    if (error) throw error; await catalogos(); return [nombre + " listo. Ya se le pueden poner montajes."];
   });
 }
 
@@ -560,8 +611,10 @@ document.addEventListener("click", ev => {
   if (x.n) { sel = ords[x.n]; todas = false; pideDia(); } else if (x.t) abreTrabajo(+x.t); else if (x.d) { dia = x.d; pinta(); } else if (x.dia) { todas = false; pideHora(x.dia); }
   else if (x.pon) tres(x.pon, (f, e, m) => coloca(f, e, m, true)); else if (x.pon2) tres(x.pon2, pon);
   else if (x.libre) pideAlbaran(x.libre); else if (x.elige) { sel = ords[x.elige]; tres(hueco, coloca); }
-  else if (x.ficha) verFicha(ords[x.ficha]); else if (x.equipo) creaEquipo(x.equipo.split(","));
-  else if (x.a === "equipo") pideEquipo(); else if (x.a === "equipo2") creaEquipo([...document.querySelectorAll("#hc input:checked")].map(i => i.value));
+  else if (x.ficha) verFicha(ords[x.ficha]); else if (x.equipo) pideEquipo(x.equipo.split(",")); else if (x.gente) pideGente(x.gente); else if (x.qcambio) haz(async () => { const r = await rpc("quitar_cambio_equipo", { p_id: x.qcambio }); await catalogos(); return ["Cambio quitado: vuelven los de siempre." + cuantos(r)]; });
+  else if (x.a === "g-dias" || x.a === "g-siempre") { gente.temporal = x.a === "g-dias"; document.querySelectorAll("[data-a=g-dias],[data-a=g-siempre]").forEach(y => { y.classList.toggle("sel", y === b); y.setAttribute("aria-pressed", y === b); }); $("gh-f").hidden = !gente.temporal; }
+  else if (x.a === "g-guarda") guardaGente(); else if (x.a === "g-guarda2") guardaGente(true); else if (x.a === "g-nombre") nombreGente(); else if (x.a === "g-fuera") fueraEquipo(); else if (x.a === "g-fuera2") fueraEquipo(true);
+  else if (x.a === "equipo") pideEquipo(); else if (x.a === "equipo2") creaEquipo(marcados());
   else if (x.a === "avisar") sigue(porAvisar().map(t => t.cita.id)); else if (x.a === "respuestas") abreRespuestas();
   else if (x.a === "wa-aviso") abreEnvio("aviso", sel.t); else if (x.a === "wa-conf") abreEnvio("conf", sel.t);
   else if (x.a === "wa") abreWhats(); else if (x.a === "wa-hecho") enviado(); else if (x.a === "movil") guardaMovil();

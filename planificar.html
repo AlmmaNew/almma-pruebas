@@ -6,6 +6,7 @@
 <title>ALMMA - Planificar montajes</title>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.1/dist/umd/supabase.js" integrity="sha384-FwcSWLQVADltHPNUvAcFYVAWQOxfo21+ooyn1d4/w2k41CctUzs4Fn9o3nO11RE7" crossorigin="anonymous"></script>
 <script src="sesion.js"></script>
+<script src="equipos_fechas.js"></script>
 <script src="calendario.js"></script>
 <script src="tiendas_activas.js"></script>
 <script src="recordatorios.js"></script>
@@ -597,7 +598,7 @@ const pseudo = {};   // equipos que no están dados de alta (órdenes agendadas 
 })();
 
 async function cargarCfg(){ const { data, error } = await client.from("planificacion_config").select("*").eq("id", 1).maybeSingle(); if (error) throw error; cfg = data || {}; }
-async function cargarEquipos(){ const { data, error } = await client.from("equipos_montaje").select("*").order("orden").order("nombre"); if (error) throw error; equipos = data || []; }
+async function cargarEquipos(){ const { data, error } = await client.from("equipos_montaje").select("*").order("orden").order("nombre"); if (error) throw error; await EquiposFechas.cargar(client); equipos = data || []; equipos.forEach(e => e.montadores = EquiposFechas.en(e, HOY, true)); }   // las personas fijas de hoy; las de cada día, con EquiposFechas.en (SQL 217)
 async function cargarMontadores(){ const { data } = await client.from("montadores").select("id, nombre, activo").order("nombre"); montadores = data || []; }
 async function cargarTiendas(){
   const data = await todo(() => client.from("tiendas").select("id, nombre, nombre_comercial, direccion, cp, localidad, provincia, sin_kilometraje").order("nombre"));
@@ -973,7 +974,7 @@ async function cargarAusencias(){
 }
 // quién del equipo falta ese día
 function ausentesEq(e, f){
-  const eq = equipos.find(x => x.id === e) || pseudo[e], ms = (eq && eq.montadores) || [];
+  const eq = equipos.find(x => x.id === e), ms = eq ? EquiposFechas.en(eq, f) : (pseudo[e] || {}).montadores || [];
   return ausencias.filter(a => ms.includes(a.montador_id) && a.desde <= f && a.hasta >= f)
     .map(a => ({ nombre: (montadores.find(m => m.id === a.montador_id) || {}).nombre || "?", tipo: a.tipo, motivo: a.motivo }));
 }
@@ -986,7 +987,7 @@ function aceptaDia(e, f){
 }
 function equipoDeOrden(o){
   const k = [...o.mont].sort().join(",");
-  const e = equipos.find(e => [...e.montadores].sort().join(",") === k);
+  const e = equipos.find(e => [...(o.fprev ? EquiposFechas.en(e, o.fprev) : e.montadores)].sort().join(",") === k);
   if (e) return e.id;
   const nombres = o.mont.map(id => (montadores.find(m => m.id === id) || {}).nombre || "?").map(s => s.toUpperCase()).sort();
   const nombre = nombres.length ? nombres.join(" / ") + " (sin equipo)" : "SIN MONTADOR";
@@ -2943,7 +2944,7 @@ function abrirEquipos(){
   const bloque = (e, i) => '<div class="eqed" data-id="' + (e.id || "") + '"><div class="fila2" style="margin:0"><input class="eq_nom" value="' + esc(e.nombre || "") + '" placeholder="Nombre del equipo (p. ej. CESAR / FRANCISCO)" style="flex:1;min-width:220px">' +
     '<label class="muted"><input type="checkbox" class="eq_act" ' + (e.activo !== false ? "checked" : "") + '> Activo</label></div>' +
     '<div class="monts">' + activos.map(m => '<label><input type="checkbox" class="eq_m" value="' + m.id + '" ' + ((e.montadores || []).includes(m.id) ? "checked" : "") + '> ' + esc(m.nombre) + '</label>').join("") + '</div></div>';
-  abrirVentana('<h3>👥 Equipos de montaje</h3><div class="muted">Cada equipo es un grupo fijo de montadores. Al confirmar una cita, a la orden se le ponen los montadores de su equipo. Un equipo que ya no se usa se desmarca como «Activo» (no se borra, para no perder su historial).</div>' +
+  abrirVentana('<h3>👥 Equipos de montaje</h3><div class="muted">El equipo es fijo y sus personas pueden cambiar. Lo que cambies aquí vale desde hoy en adelante, también en los montajes ya agendados. Para cambiarlas solo unos días o desde otra fecha, usa «Cambiar personas» en la Agenda sencilla. Al confirmar una cita, a la orden se le ponen los montadores que van ese día. Un equipo que ya no se usa se desmarca como «Activo» (no se borra, para no perder su historial).</div>' +
     '<div id="eq_lista" style="margin-top:10px">' + equipos.map(bloque).join("") + '</div>' +
     '<div class="fila2"><button class="secondary" onclick="document.getElementById(\'eq_lista\').insertAdjacentHTML(\'beforeend\', window._nuevoEq)">➕ Nuevo equipo</button><span style="flex:1"></span><button onclick="guardarEquipos()">💾 Guardar</button><button class="secondary" onclick="cerrarVentana()">Cancelar</button></div>');
   window._nuevoEq = bloque({ activo: true, montadores: [] });
