@@ -37,6 +37,7 @@ h2{font-size:24px;margin-bottom:10px;}
 .docs a,.docs button{display:flex;align-items:center;justify-content:center;height:72px;min-width:52px;max-width:128px;padding:0;border:1px solid var(--soft);border-radius:8px;overflow:hidden;background:#fff;color:var(--blue);font-weight:700;font-size:15px;text-decoration:none;} .docs button{padding:0 8px;}
 .docs img{display:block;height:70px;width:auto;max-width:126px;object-fit:cover;object-position:top;} .job .docs a,.job .docs button{height:48px;min-width:36px;} .job .docs img{height:46px;}
 #tienda{min-height:52px;flex:none;} #tienda.on{background:var(--blue);border-color:var(--blue);color:#fff;font-weight:700;} #tienda option{background:#fff;color:var(--ink);} .grupo{font-size:18px;margin:14px 0 8px;overflow-wrap:anywhere;} #lista .job{margin:0 0 10px;}
+#equipos .job.suya{box-shadow:0 0 0 4px var(--blue);margin:8px 4px;} #equipos .job.otra-t{opacity:.45;} #equipos .job.otra-t:hover{opacity:1;} .fila button.suya{border-color:var(--blue);background:var(--blue);color:#fff;} .fila button.suya[aria-pressed=true]{background:var(--ink);color:var(--bg);box-shadow:inset 0 0 0 3px #7ea6ff;} .suyas{font-weight:700;}
 .vacio{background:var(--paper);border-radius:10px;padding:22px;text-align:center;font-size:19px;margin-bottom:12px;}
 .fila{display:flex;gap:8px;overflow-x:auto;padding:4px 4px 10px;margin:0 -4px;flex:none;}
 .fila button{flex:none;width:80px;border:3px solid var(--ink);border-radius:14px;background:transparent;padding:4px 2px;}
@@ -79,7 +80,7 @@ body.arrastra,body.arrastra *{cursor:grabbing !important;} body.arrastra .libre{
   #pila,#dias{display:flex;flex-direction:column;min-height:0;} #lista{flex:1;overflow-y:auto;padding:3px 6px 3px 3px;}
   #equipos{flex:1;min-height:0;overflow:auto;display:grid;grid-auto-flow:column;grid-auto-columns:minmax(220px,1fr);gap:12px;align-items:start;padding:3px;} .eq{margin:0;} .nuevo{min-height:120px;}
 }
-@media print{html,body{background:#fff;padding:0;display:block;height:auto;overflow:visible;} #toolbar,header,#pila,.fila,#toast,.nopr,.vaciox{display:none !important;} #dias{display:block !important;} main{display:block;padding:0;} #equipos{display:block;overflow:visible;} .eq{border:1px solid #000;break-inside:avoid;margin-bottom:10px;}}
+@media print{html,body{background:#fff;padding:0;display:block;height:auto;overflow:visible;} #toolbar,header,#pila,.fila,#toast,.nopr,.vaciox{display:none !important;} #dias{display:block !important;} main{display:block;padding:0;} #equipos{display:block;overflow:visible;} #equipos .job{opacity:1 !important;box-shadow:none !important;} .eq{border:1px solid #000;break-inside:avoid;margin-bottom:10px;}}
 </style>
 </head>
 <body data-v="pila">
@@ -189,8 +190,8 @@ const porAvisar = () => trabajos.filter(t => t.est === "prop" && t.f >= hoy()).s
 const contestados = () => trabajos.filter(t => t.cita && t.est !== "hecho" && t.est !== "cambia" && (t.est === "no" || t.cita.respuesta_nueva));
 
 const albaran = (o, extra) => `<div class="alb" data-mueve="o:${o.n}"><button data-n="${o.n}"><span class="n">Albarán ${o.n}${o.tienda ? " · " + esc(o.tienda) : ""}</span><b>${esc(o.cli)}</b><span>${esc([o.loc, o.que].filter(Boolean).join(" · "))}</span>${urgentes.has(o.n) ? '<span class="ojo">Urgente</span>' : ""}${o.inc ? '<span class="ojo">Incidencia</span>' : ""}${extra || ""}<span class="go">${extra ? "Cambiar el día" : "Poner día"}</span></button>${tira(o)}</div>`;
-const trabajo = (t, conDia) => `<div class="job ${EST[t.est][1]}"${t.est === "hecho" || t.est === "cambia" ? "" : ` data-mueve="t:${t.i}"`}><button data-t="${t.i}"><b>${esc(t.o.cli)}</b><span>${esc([t.o.loc, t.o.que].filter(Boolean).join(" · "))}</span>${conDia ? `<span><strong>${esc(cap(corto(t.f)) + " · " + horaTxt(t) + " · " + nomEq(t.eq))}</strong></span>` : horaTxt(t) === t.enHueco ? "" : `<span><strong>${esc(horaTxt(t))}</strong></span>`}<em>${EST[t.est][0]}</em></button>${tira(t.o)}</div>`;
-const nomTi = o => o.tienda || "Sin tienda";
+const trabajo = (t, conDia) => `<div class="job ${EST[t.est][1]}${conDia || !una() ? "" : suya(t) ? " suya" : " otra-t"}"${t.est === "hecho" || t.est === "cambia" ? "" : ` data-mueve="t:${t.i}"`}><button data-t="${t.i}"><b>${esc(t.o.cli)}</b><span>${esc([t.o.loc, t.o.que].filter(Boolean).join(" · "))}</span>${conDia ? `<span><strong>${esc(cap(corto(t.f)) + " · " + horaTxt(t) + " · " + nomEq(t.eq))}</strong></span>` : horaTxt(t) === t.enHueco ? "" : `<span><strong>${esc(horaTxt(t))}</strong></span>`}<em>${EST[t.est][0]}</em></button>${tira(t.o)}</div>`;
+const nomTi = o => o.tienda || "Sin tienda", una = () => tienda && tienda !== "*", suya = t => una() && nomTi(t.o) === tienda;   // «una» = hay una tienda elegida: sus montajes se resaltan en los días
 const buscaEn = () => { const b = norm($("busca").value).split(/\s+/).filter(Boolean); return o => { if (tienda && tienda !== "*" && nomTi(o) !== tienda) return false; const t = norm([o.n, o.cli, o.loc, o.tienda, o.que].join(" ")); return b.every(x => t.includes(x)); }; };
 function columna(e, js) {
   const q = equipos.find(x => x.id === e), pone = q && q.activo, aus = q ? ausentes(q, dia) : [], sitio = t => t.min == null ? null : FRANJAS.map(h => h * 60).filter(h => h <= t.min).pop() ?? FRANJAS[0] * 60;
@@ -220,21 +221,21 @@ function pinta() {
   $("b-avisar").textContent = na ? "Avisar a los clientes (" + na + ")" : "Clientes avisados"; $("b-avisar").disabled = !na; $("b-avisar").className = na ? "hay" : "";
   $("b-resp").textContent = nr ? "Han contestado (" + nr + ")" : "Sin respuestas nuevas"; $("b-resp").disabled = !nr; $("b-resp").className = nr ? "hay" : "";
   pintaTiendas();
-  const va = buscaEn(), pasado = o => `<span class="ojo">Se pasó el día: ${corto(o.fprev)}. ¿Se montó?</span>`, una = tienda && tienda !== "*";
+  const va = buscaEn(), pasado = o => `<span class="ojo">Se pasó el día: ${corto(o.fprev)}. ¿Se montó?</span>`, esUna = una();
   let l = pila.filter(va), at = atrasadas.filter(va), con = "", ti = null;
   if (tienda === "*") { l = [...at, ...l].sort((a, b) => nomTi(a).localeCompare(nomTi(b), "es")); at = []; }
-  if (una) {   // de una tienda se ve todo: lo que no tiene día y, debajo, lo que ya lo tiene
+  if (esUna) {   // de una tienda se ve todo: lo que no tiene día y, debajo, lo que ya lo tiene
     const j = trabajos.filter(t => t.est !== "cambia" && t.f >= hoy() && va(t.o)).sort((a, b) => a.f < b.f ? -1 : a.f > b.f ? 1 : (a.min ?? 0) - (b.min ?? 0));
     con = `<h3 class="grupo">Con día (${j.length})</h3>` + (j.map(t => trabajo(t, true)).join("") || '<div class="vacio">Ninguna todavía</div>');
   }
   const cuantas = {}; l.forEach(o => cuantas[nomTi(o)] = (cuantas[nomTi(o)] || 0) + 1);
   const titulo = o => tienda !== "*" || nomTi(o) === ti ? "" : (ti = nomTi(o), `<h3 class="grupo">${esc(ti)} (${cuantas[ti]})</h3>`), viejas = new Set(atrasadas.map(o => o.n));
-  $("lista").innerHTML = (una ? `<h3 class="grupo">Sin día (${at.length + l.length})</h3>` : "") + ((at.map(o => albaran(o, pasado(o))).join("") + l.slice(0, masLista).map(o => titulo(o) + albaran(o, viejas.has(o.n) ? pasado(o) : "")).join("") +
+  $("lista").innerHTML = (esUna ? `<h3 class="grupo">Sin día (${at.length + l.length})</h3>` : "") + ((at.map(o => albaran(o, pasado(o))).join("") + l.slice(0, masLista).map(o => titulo(o) + albaran(o, viejas.has(o.n) ? pasado(o) : "")).join("") +
     (l.length > masLista ? `<button class="w" data-a="mas">Ver más (${l.length - masLista})</button>` : "") || `<div class="vacio">${$("busca").value.trim() ? "Ningún albarán sin día con ese nombre" : "Todo tiene día"}</div>`)) + con;
   const H = hoy(); if (!dia || dia < H) dia = dias().find(f => !pasada(f, FRANJAS[FRANJAS.length - 1] * 60));   // por la tarde, ya se abre el día siguiente
   const fs = [...new Set([...dias(), dia, ...trabajos.map(t => t.f).filter(f => f >= H)])].sort(), x = $("fila").scrollLeft;
   $("tit").textContent = largo(dia) + (fest[dia] ? " (festivo)" : "");
-  $("fila").innerHTML = fs.map(f => `<button data-d="${f}" aria-pressed="${f === dia}"><small>${cap(fmt(f, { weekday: "short" }).replace(".", ""))}</small><b>${+f.slice(8)}</b><small>${del(f).length || "libre"}</small></button>`).join(""); $("fila").scrollLeft = x;
+  $("fila").innerHTML = fs.map(f => { const s = trabajos.filter(t => t.f === f && suya(t)).length; return `<button data-d="${f}" aria-pressed="${f === dia}"${s ? ' class="suya"' : ""}><small>${cap(fmt(f, { weekday: "short" }).replace(".", ""))}</small><b>${+f.slice(8)}</b><small${s ? ' class="suyas"' : ""}>${s ? s + (s > 1 ? " suyos" : " suyo") : del(f).length || "libre"}</small></button>`; }).join(""); $("fila").scrollLeft = x;
   const hoyT = trabajos.filter(t => t.f === dia), claves = [...new Set([...equipos.filter(q => q.activo).map(q => q.id), ...hoyT.map(t => t.eq)])];
   $("equipos").innerHTML = claves.map(e => columna(e, hoyT.filter(t => t.eq === e))).join("") + '<button class="nuevo nopr" data-a="equipo">Añadir un equipo</button>';
   tiras();
