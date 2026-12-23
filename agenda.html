@@ -28,7 +28,7 @@ h1{font-size:30px;} header p{margin:4px 0 0;}
 .tabs button{border:3px solid var(--ink);background:transparent;border-radius:14px;min-height:56px;font-weight:700;font-size:18px;}
 .tabs [aria-pressed=true],.fila [aria-pressed=true]{background:var(--ink);color:var(--bg);}
 h2{font-size:24px;margin-bottom:10px;}
-#busca{width:100%;border:3px solid var(--ink);border-radius:14px;padding:10px 14px;background:var(--paper);margin-bottom:12px;}
+#busca,#tienda{width:100%;border:3px solid var(--ink);border-radius:14px;padding:10px 14px;background:var(--paper);margin-bottom:12px;}
 .alb{background:var(--paper);border-radius:4px 4px 10px 10px;margin-bottom:12px;border-top:8px dotted var(--bg);box-shadow:0 3px 0 #0002;}
 .alb>button{display:block;width:100%;text-align:left;background:transparent;border:0;padding:12px 14px;}
 .alb b,.alb span{display:block;overflow-wrap:anywhere;} .alb b{font-size:19px;line-height:1.2;} .alb .n{color:var(--soft);font-size:15px;} .alb .go{color:var(--blue);font-weight:700;margin-top:4px;}
@@ -36,6 +36,7 @@ h2{font-size:24px;margin-bottom:10px;}
 .docs{display:flex;gap:6px;flex-wrap:wrap;} .docs:empty{display:none;} .alb .docs{padding:0 14px 12px;} .job .docs{padding:0 10px 10px;} dialog .docs{margin-bottom:14px;}
 .docs a,.docs button{display:flex;align-items:center;justify-content:center;height:72px;min-width:52px;max-width:128px;padding:0;border:1px solid var(--soft);border-radius:8px;overflow:hidden;background:#fff;color:var(--blue);font-weight:700;font-size:15px;text-decoration:none;} .docs button{padding:0 8px;}
 .docs img{display:block;height:70px;width:auto;max-width:126px;object-fit:cover;object-position:top;} .job .docs a,.job .docs button{height:48px;min-width:36px;} .job .docs img{height:46px;}
+#tienda{min-height:52px;flex:none;} #tienda.on{background:var(--blue);border-color:var(--blue);color:#fff;font-weight:700;} #tienda option{background:#fff;color:var(--ink);} .grupo{font-size:18px;margin:14px 0 8px;overflow-wrap:anywhere;} #lista .job{margin:0 0 10px;}
 .vacio{background:var(--paper);border-radius:10px;padding:22px;text-align:center;font-size:19px;margin-bottom:12px;}
 .fila{display:flex;gap:8px;overflow-x:auto;padding:4px 4px 10px;margin:0 -4px;flex:none;}
 .fila button{flex:none;width:80px;border:3px solid var(--ink);border-radius:14px;background:transparent;padding:4px 2px;}
@@ -87,7 +88,7 @@ body.arrastra,body.arrastra *{cursor:grabbing !important;} body.arrastra .libre{
 <div class="faltan"><button id="b-avisar" data-a="avisar"></button><button id="b-resp" data-a="respuestas"></button></div>
 <div class="tabs"><button id="t-pila">Sin día</button><button id="t-dias">Por días</button></div></header>
 <main>
-<section id="pila"><h2 id="tpila">Sin día</h2><input id="busca" type="search" placeholder="Buscar cliente, pueblo o número" aria-label="Buscar cliente, pueblo o número"><div id="lista"><div class="vacio">Cargando…</div></div></section>
+<section id="pila"><h2 id="tpila">Sin día</h2><input id="busca" type="search" placeholder="Buscar cliente, pueblo o número" aria-label="Buscar cliente, pueblo o número"><select id="tienda" aria-label="Tienda"></select><div id="lista"><div class="vacio">Cargando…</div></div></section>
 <section id="dias"><h2 id="tit"></h2><div class="fila" id="fila"></div><div id="equipos"></div></section>
 </main>
 <dialog id="hoja" aria-labelledby="ht"><div id="hc"></div></dialog>
@@ -119,6 +120,7 @@ const pasada = (f, m) => { const H = hoy(); if (f !== H) return f < H; const [h,
 const SEL = "anyo, orden, nombre_cli, domicilio_cli, localidad_cli, telefono_cli, telefono2_cli, telefono_whatsapp, tienda_id, estado, con_incidencia, fecha_recepcion, fecha_creacion, fecha_prev_montaje, fecha_montaje, horamont, cierre_motivo, tiendas(nombre, nombre_comercial), linorden(tipolinea, descripcion, recibido, recibido_at), ordenes_montadores(montador_id)";
 const CITA = "id, anyo, orden, fecha_hora, hora, equipo_id, estado, franja_desde, respuesta_cliente, respuesta_preferencia, respuesta_comentario, respuesta_nueva, nota_cliente, intento_anular_at, intento_tipo, intento_motivo, intento_preferencia";
 let equipos = [], montadores = [], nombres = {}, fest = {}, ausencias = [], pila = [], atrasadas = [], trabajos = [], urgentes = new Set(), ords = {}, yo = null;
+let tienda = "";   // filtro: "" = todas, "*" = todas agrupadas por tienda, o el nombre de una
 let vista = "pila", dia = null, sel = null, masLista = 30, ocupado = false, deshacer = null, tmr, arr = null, hueco = null;
 
 async function todo(q, paso = 300) {
@@ -187,8 +189,9 @@ const porAvisar = () => trabajos.filter(t => t.est === "prop" && t.f >= hoy()).s
 const contestados = () => trabajos.filter(t => t.cita && t.est !== "hecho" && t.est !== "cambia" && (t.est === "no" || t.cita.respuesta_nueva));
 
 const albaran = (o, extra) => `<div class="alb" data-mueve="o:${o.n}"><button data-n="${o.n}"><span class="n">Albarán ${o.n}${o.tienda ? " · " + esc(o.tienda) : ""}</span><b>${esc(o.cli)}</b><span>${esc([o.loc, o.que].filter(Boolean).join(" · "))}</span>${urgentes.has(o.n) ? '<span class="ojo">Urgente</span>' : ""}${o.inc ? '<span class="ojo">Incidencia</span>' : ""}${extra || ""}<span class="go">${extra ? "Cambiar el día" : "Poner día"}</span></button>${tira(o)}</div>`;
-const trabajo = t => `<div class="job ${EST[t.est][1]}"${t.est === "hecho" || t.est === "cambia" ? "" : ` data-mueve="t:${t.i}"`}><button data-t="${t.i}"><b>${esc(t.o.cli)}</b><span>${esc([t.o.loc, t.o.que].filter(Boolean).join(" · "))}</span>${horaTxt(t) === t.enHueco ? "" : `<span><strong>${esc(horaTxt(t))}</strong></span>`}<em>${EST[t.est][0]}</em></button>${tira(t.o)}</div>`;
-const buscaEn = () => { const b = norm($("busca").value).split(/\s+/).filter(Boolean); return o => { const t = norm([o.n, o.cli, o.loc, o.tienda, o.que].join(" ")); return b.every(x => t.includes(x)); }; };
+const trabajo = (t, conDia) => `<div class="job ${EST[t.est][1]}"${t.est === "hecho" || t.est === "cambia" ? "" : ` data-mueve="t:${t.i}"`}><button data-t="${t.i}"><b>${esc(t.o.cli)}</b><span>${esc([t.o.loc, t.o.que].filter(Boolean).join(" · "))}</span>${conDia ? `<span><strong>${esc(cap(corto(t.f)) + " · " + horaTxt(t) + " · " + nomEq(t.eq))}</strong></span>` : horaTxt(t) === t.enHueco ? "" : `<span><strong>${esc(horaTxt(t))}</strong></span>`}<em>${EST[t.est][0]}</em></button>${tira(t.o)}</div>`;
+const nomTi = o => o.tienda || "Sin tienda";
+const buscaEn = () => { const b = norm($("busca").value).split(/\s+/).filter(Boolean); return o => { if (tienda && tienda !== "*" && nomTi(o) !== tienda) return false; const t = norm([o.n, o.cli, o.loc, o.tienda, o.que].join(" ")); return b.every(x => t.includes(x)); }; };
 function columna(e, js) {
   const q = equipos.find(x => x.id === e), pone = q && q.activo, aus = q ? ausentes(q, dia) : [], sitio = t => t.min == null ? null : FRANJAS.map(h => h * 60).filter(h => h <= t.min).pop() ?? FRANJAS[0] * 60;
   const celdas = [null, ...FRANJAS.map(h => h * 60)].map(m => {
@@ -197,10 +200,18 @@ function columna(e, js) {
     const cabe = pone && m !== null && !pasada(dia, m);
     if (!l.length && !cabe) return "";
     const sigue = m !== null && js.find(t => t.min != null && sitio(t) < m && (t.fin || t.min + 120) > m);   // un montaje largo que aún no ha acabado: el hueco no está libre del todo
-    return `<div class="hueco${l.length ? "" : " vaciox"}"${cabe ? ` data-h="${dia}|${e}|${m}"` : ""}><span class="h">${h}</span>${l.map(trabajo).join("") || `<button class="libre" data-libre="${dia}|${e}|${m}">${sigue ? "Aún con " + esc(sigue.o.cli) : "Libre"}</button>`}</div>`;
+    return `<div class="hueco${l.length ? "" : " vaciox"}"${cabe ? ` data-h="${dia}|${e}|${m}"` : ""}><span class="h">${h}</span>${l.map(t => trabajo(t)).join("") || `<button class="libre" data-libre="${dia}|${e}|${m}">${sigue ? "Aún con " + esc(sigue.o.cli) : "Libre"}</button>`}</div>`;
   }).join("");
   const ids = q ? null : (js[0] || { o: { mont: [] } }).o.mont;
   return `<div class="eq"><h3>${esc(nomEq(e))}</h3>${q ? `<div class="quien">${esc(listaNombres(q.montadores || []))} · ${mont(js.length)}</div>` : `<div class="quien">${mont(js.length)}</div>`}${aus.length ? `<div class="falta">Ese día no está: ${esc(aus.join(", "))}</div>` : ""}${celdas || '<p class="quien">Nada</p>'}${ids && ids.length ? `<button class="w nopr" data-equipo="${ids.join(",")}">Crear este equipo</button>` : ""}</div>`;
+}
+// tiendas con algo en la agenda; el número son sus órdenes sin día. Solo se rehace si cambia (si no, se cerraría al ir a elegir)
+let htmlTi = "";
+function pintaTiendas() {
+  const n = {}; [...pila, ...atrasadas].forEach(o => n[nomTi(o)] = (n[nomTi(o)] || 0) + 1); trabajos.filter(t => t.f >= hoy()).forEach(t => n[nomTi(t.o)] ||= 0); if (tienda && tienda !== "*") n[tienda] ||= 0;
+  const h = '<option value="">Todas las tiendas</option><option value="*">Agrupadas por tienda</option>' + Object.keys(n).sort((a, b) => a.localeCompare(b, "es")).map(x => `<option value="${esc(x)}">${esc(x)} (${n[x]} sin día)</option>`).join("");
+  if (h !== htmlTi) $("tienda").innerHTML = htmlTi = h;
+  $("tienda").value = tienda; $("tienda").className = tienda ? "on" : "";
 }
 function pinta() {
   document.body.dataset.v = vista;
@@ -208,9 +219,18 @@ function pinta() {
   const na = porAvisar().length, nr = contestados().length;
   $("b-avisar").textContent = na ? "Avisar a los clientes (" + na + ")" : "Clientes avisados"; $("b-avisar").disabled = !na; $("b-avisar").className = na ? "hay" : "";
   $("b-resp").textContent = nr ? "Han contestado (" + nr + ")" : "Sin respuestas nuevas"; $("b-resp").disabled = !nr; $("b-resp").className = nr ? "hay" : "";
-  const va = buscaEn(), l = pila.filter(va), at = atrasadas.filter(va);
-  $("lista").innerHTML = at.map(o => albaran(o, `<span class="ojo">Se pasó el día: ${corto(o.fprev)}. ¿Se montó?</span>`)).join("") + l.slice(0, masLista).map(o => albaran(o)).join("") +
-    (l.length > masLista ? `<button class="w" data-a="mas">Ver más (${l.length - masLista})</button>` : "") || `<div class="vacio">${$("busca").value.trim() ? "Ningún albarán sin día con ese nombre" : "Todo tiene día"}</div>`;
+  pintaTiendas();
+  const va = buscaEn(), pasado = o => `<span class="ojo">Se pasó el día: ${corto(o.fprev)}. ¿Se montó?</span>`, una = tienda && tienda !== "*";
+  let l = pila.filter(va), at = atrasadas.filter(va), con = "", ti = null;
+  if (tienda === "*") { l = [...at, ...l].sort((a, b) => nomTi(a).localeCompare(nomTi(b), "es")); at = []; }
+  if (una) {   // de una tienda se ve todo: lo que no tiene día y, debajo, lo que ya lo tiene
+    const j = trabajos.filter(t => t.est !== "cambia" && t.f >= hoy() && va(t.o)).sort((a, b) => a.f < b.f ? -1 : a.f > b.f ? 1 : (a.min ?? 0) - (b.min ?? 0));
+    con = `<h3 class="grupo">Con día (${j.length})</h3>` + (j.map(t => trabajo(t, true)).join("") || '<div class="vacio">Ninguna todavía</div>');
+  }
+  const cuantas = {}; l.forEach(o => cuantas[nomTi(o)] = (cuantas[nomTi(o)] || 0) + 1);
+  const titulo = o => tienda !== "*" || nomTi(o) === ti ? "" : (ti = nomTi(o), `<h3 class="grupo">${esc(ti)} (${cuantas[ti]})</h3>`), viejas = new Set(atrasadas.map(o => o.n));
+  $("lista").innerHTML = (una ? `<h3 class="grupo">Sin día (${at.length + l.length})</h3>` : "") + ((at.map(o => albaran(o, pasado(o))).join("") + l.slice(0, masLista).map(o => titulo(o) + albaran(o, viejas.has(o.n) ? pasado(o) : "")).join("") +
+    (l.length > masLista ? `<button class="w" data-a="mas">Ver más (${l.length - masLista})</button>` : "") || `<div class="vacio">${$("busca").value.trim() ? "Ningún albarán sin día con ese nombre" : "Todo tiene día"}</div>`)) + con;
   const H = hoy(); if (!dia || dia < H) dia = dias().find(f => !pasada(f, FRANJAS[FRANJAS.length - 1] * 60));   // por la tarde, ya se abre el día siguiente
   const fs = [...new Set([...dias(), dia, ...trabajos.map(t => t.f).filter(f => f >= H)])].sort(), x = $("fila").scrollLeft;
   $("tit").textContent = largo(dia) + (fest[dia] ? " (festivo)" : "");
@@ -314,7 +334,7 @@ function pideHora(f) {
 // se ha tocado un hueco libre: ¿qué albarán va ahí?
 function pideAlbaran(x) {
   hueco = x; const [f, e, m] = x.split("|"), va = buscaEn(), l = [...atrasadas, ...pila].filter(va);
-  hoja(cab("¿Qué montamos aquí?", largo(f) + " · " + franjaTxt(+m) + " · " + nomEq(e)) + (l.slice(0, 40).map(o => `<button class="w" data-elige="${o.n}">${esc(o.cli)}<br><small>${esc([o.loc, o.que].filter(Boolean).join(" · "))}</small></button>`).join("") || "<p>No hay ningún albarán sin día.</p>") + (l.length > 40 ? "<p>Hay más: búscalo en «Sin día».</p>" : "") + CIERRA);
+  hoja(cab("¿Qué montamos aquí?", largo(f) + " · " + franjaTxt(+m) + " · " + nomEq(e)) + (l.slice(0, 40).map(o => `<button class="w" data-elige="${o.n}">${esc(o.cli)}<br><small>${esc([o.loc, o.que].filter(Boolean).join(" · "))}</small></button>`).join("") || `<p>No hay ningún albarán sin día${tienda && tienda !== "*" ? " de " + esc(tienda) : ""}.</p>`) + (l.length > 40 ? "<p>Hay más: búscalo en «Sin día».</p>" : "") + CIERRA);
 }
 const ficha = o => `<button class="w" data-ficha="${o.n}">Abrir la orden</button>`;
 const llama = o => { const t = o.tel1 || o.tel2; return t ? `<a class="w" href="tel:${esc(t.replace(/[^\d+]/g, ""))}">Llamar al ${esc(t)}</a>` : ""; };
@@ -497,7 +517,7 @@ document.addEventListener("dragstart", e => e.preventDefault());
 document.addEventListener("pointerdown", e => {
   if (e.button || e.pointerType === "touch" || ocupado || document.querySelector("dialog[open]")) return;
   const c = e.target.closest("[data-mueve]"); if (!c || e.target.closest(".docs")) return;
-  const [k, id] = c.dataset.mueve.split(":"), t = k === "t" ? trabajos[+id] : null; arr = { t, o: t ? t.o : ords[id], x: e.clientX, y: e.clientY, on: false };
+  const [k, id] = c.dataset.mueve.split(":"), t = k === "t" ? trabajos[+id] : null; arr = { t, enPila: !!c.closest("#pila"), o: t ? t.o : ords[id], x: e.clientX, y: e.clientY, on: false };
 });
 document.addEventListener("pointermove", e => {
   if (!arr) return;
@@ -505,7 +525,7 @@ document.addEventListener("pointermove", e => {
   arr.x = e.clientX; arr.y = e.clientY; arr.p.style.left = e.clientX + 10 + "px"; arr.p.style.top = e.clientY + 8 + "px"; marca();
 });
 function marca() {
-  const d = document.elementFromPoint(arr.x, arr.y), a = d && d.closest("[data-h],[data-d]" + (arr.t ? ",#pila" : "")), clave = a ? a.dataset.h || a.dataset.d || "pila" : null;
+  const d = document.elementFromPoint(arr.x, arr.y), a = d && d.closest("[data-h],[data-d]" + (arr.t && !arr.enPila ? ",#pila" : "")), clave = a ? a.dataset.h || a.dataset.d || "pila" : null;
   document.querySelectorAll(".encima").forEach(x => { if (x !== a) x.classList.remove("encima"); }); if (a) a.classList.add("encima");
   if (clave === arr.clave) return; arr.clave = clave; clearTimeout(arr.tm);
   if (a && a.dataset.d && a.dataset.d !== dia) arr.tm = setTimeout(() => { if (arr) { dia = a.dataset.d; pinta(); marca(); } }, 450);   // parado encima de un día: se abre ese día
@@ -555,6 +575,7 @@ document.addEventListener("change", e => { if (e.target.id === "otro" && e.targe
 $("hoja").addEventListener("click", e => { if (e.target === $("hoja")) $("hoja").close(); });
 $("visor").addEventListener("close", () => { vis = null; $("vc").innerHTML = ""; });
 $("ficha").addEventListener("close", () => { $("fc").innerHTML = ""; $("hoja").close(); cargar().catch(e => avisa("No se ha podido actualizar: " + e.message)); });
+$("tienda").addEventListener("change", e => { tienda = e.target.value; masLista = 30; pinta(); $("lista").scrollTop = 0; });
 $("busca").addEventListener("input", () => { masLista = 30; pinta(); });
 
 (async () => {
