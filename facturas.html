@@ -734,7 +734,7 @@ function pintar() {
         const d = c.getRow().getData(), id = d.id;
         return `<button class="btn-mini" onclick="imprimirUna('${id}')">Imprimir</button> <button class="secondary btn-mini" onclick="window.open('factura_imprimir.html?ids=${id}&descargar=1','_blank')">PDF</button> <button class="secondary btn-mini" onclick="window.open('factura_imprimir.html?ids=${id}&albaranes=1&descargar=1','_blank')">PDF + albaranes</button> ` +
           (d.tipo_factura === "proforma" ? "" : `<button class="secondary btn-mini" onclick="abrirCorreccion('${id}')">Corregir importes</button> `) +
-          (["proforma", "rectificativa"].includes(d.tipo_factura) ? "" : `<button class="secondary btn-mini" onclick="abrirAnyadir('${id}')">➕ Añadir líneas</button> `) +
+          (d.tipo_factura === "rectificativa" ? "" : `<button class="secondary btn-mini" onclick="abrirAnyadir('${id}')">➕ Añadir líneas</button> `) +   // también proformas (SQL 158)
           (d.tipo_factura === "proforma" ? "" : `<button class="secondary btn-mini" onclick="abrirModal('${id}','rectificativa')">Rectificativa</button> <button class="secondary btn-mini" onclick="abrirModal('${id}','adicional')">Adicional</button>`);
       } },
     { title: "Fecha", field: "ffactura", width: 100, formatter: (c) => fechaES(c.getValue()), sorter: "string" },
@@ -899,12 +899,14 @@ function meterLineaAnyadir() {
   g("ma_orden").focus();
 }
 function quitarLineaAnyadir(i) { ma.lineas.splice(i, 1); pintarAnyadir(); if (g("ma_orden").value) buscarOrdenAnyadir(); }
+function esProformaAnyadir(c) { return c.tipo_factura === "proforma" || !!seriePorCodigo[c.serie]?.es_proforma; }
 function totalAnyadir() {
   const c = ma.cab, r2 = (n) => Math.sign(n) * Math.round(Math.abs(n) * 100 + 1e-6) / 100;   // igual que el redondeo de la base de datos
   const suma = r2(ma.lineas.reduce((a, l) => a + l.importecobrar, 0));
   const base = r2(Number(c.impbruto || 0) + suma);
-  const pct = Number(c.iva_pct ?? (c.impbruto ? Math.round(c.impiva / c.impbruto * 100) : 21));
-  const ret = (c.impbruto && !Number(c.retencion || 0)) ? 0 : r2(base * Number(seriePorCodigo[c.serie]?.retencion_pct || 0) / 100);
+  const proforma = esProformaAnyadir(c);   // sin IVA ni retención (SQL 125 y 158)
+  const pct = proforma ? 0 : Number(c.iva_pct ?? (c.impbruto ? Math.round(c.impiva / c.impbruto * 100) : 21));
+  const ret = proforma || (c.impbruto && !Number(c.retencion || 0)) ? 0 : r2(base * Number(seriePorCodigo[c.serie]?.retencion_pct || 0) / 100);
   const iva = r2(base * pct / 100);
   return { suma, base, pct, iva, ret, total: r2(base + iva - ret) };
 }
@@ -916,8 +918,10 @@ function pintarAnyadir() {
   g("ma_guardar").disabled = !hay;
   const x = totalAnyadir();
   g("ma_totales").innerHTML = hay
-    ? `Se añaden <strong>${euros(x.suma)}</strong> · Base ${euros(x.base)} · IVA ${x.pct}% ${euros(x.iva)}${x.ret ? ` · Retención −${euros(x.ret)}` : ""} · <strong>Total ${euros(x.total)}</strong> <span class="meta">(antes ${euros(ma.cab.impneto)})</span>`
-    : `<span class="meta">Total actual de la factura: ${euros(ma.cab.impneto)}</span>`;
+    ? (esProformaAnyadir(ma.cab)
+        ? `Se añaden <strong>${euros(x.suma)}</strong> · <strong>Total ${euros(x.total)}</strong> <span class="meta">(proforma, sin IVA · antes ${euros(ma.cab.impneto)})</span>`
+        : `Se añaden <strong>${euros(x.suma)}</strong> · Base ${euros(x.base)} · IVA ${x.pct}% ${euros(x.iva)}${x.ret ? ` · Retención −${euros(x.ret)}` : ""} · <strong>Total ${euros(x.total)}</strong> <span class="meta">(antes ${euros(ma.cab.impneto)})</span>`)
+    : `<span class="meta">Total actual de la ${esProformaAnyadir(ma.cab) ? "proforma" : "factura"}: ${euros(ma.cab.impneto)}</span>`;
 }
 async function guardarAnyadir() {
   errorAnyadir("");
@@ -926,7 +930,7 @@ async function guardarAnyadir() {
   const x = totalAnyadir();
   // trimestre ya pasado: el IVA puede estar presentado
   const f = String(ma.cab.ffactura || "").slice(0, 10), trim = (s) => s.slice(0, 4) + "-" + Math.ceil(Number(s.slice(5, 7)) / 3);
-  const viejo = f && trim(f) < trim(hoyISO()) ? `\n\n⚠ Es una factura del ${fechaES(f)}, de un trimestre anterior: puede que su IVA ya esté presentado.` : "";
+  const viejo = f && !esProformaAnyadir(ma.cab) && trim(f) < trim(hoyISO()) ? `\n\n⚠ Es una factura del ${fechaES(f)}, de un trimestre anterior: puede que su IVA ya esté presentado.` : "";
   if (!confirm(`¿Añadir ${ma.lineas.length} ${ma.lineas.length > 1 ? "líneas" : "línea"} (${euros(x.suma)}) a ${ma.cab.numero}?\n\nEl total pasa de ${euros(ma.cab.impneto)} a ${euros(x.total)}. Cambia la factura y su apunte en Contabilidad${ma.lineas.some(l => !l.linea) ? ", los servicios nuevos se añaden a su orden" : ""} y queda anotado en las notas de la factura.${viejo}`)) return;
   g("ma_guardar").disabled = true;
   const { error } = await client.rpc("anyadir_lineas_factura", { p_anyo: ma.cab.anyo, p_serie: ma.cab.serie, p_factura: ma.cab.factura,

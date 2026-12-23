@@ -636,9 +636,12 @@ body #panel_detalle .ph-top .estado-pill.claro{color:#422006;}
       <div class="form-grid">
         <div class="campo"><label>Fecha del montaje</label><input id="ch_fecha_montaje" type="date" oninput="marcarFechaVacia('ch_fecha_montaje')"><span class="fecha-vacia" id="ch_fecha_montaje_vacia">0/0/0</span></div>
         <div class="campo"><label>Hora del montaje</label><input id="ch_hora_montaje" type="time"></div>
-        <div class="campo" style="align-self:end;"><button type="button" class="secondary" id="btn_desbloquear_montaje" onclick="desbloquearMontaje()">🔒 Poner fecha a mano</button></div>
+        <div class="campo" style="align-self:end;"><button type="button" class="secondary" id="btn_desbloquear_montaje" onclick="desbloquearMontaje()">🔒 Poner fecha a mano</button><button type="button" id="btn_corregir_montaje" style="display:none" onclick="abrirCorregir()">✏️ Corregir montaje</button></div>
       </div>
-      <div class="meta" style="font-size:11px;">Se rellena sola cuando el montador recoge la firma del cliente (día y hora de la firma) y la orden pasa a "completado". Está bloqueada para no ponerla por error: solo si se ha montado sin firma, con «🔒 Poner fecha a mano».</div>
+      <div id="aviso_montaje_cerrado" style="display:none;margin:4px 0 8px;padding:9px 12px;border-radius:8px;background:#dcfce7;color:#14532d;font-weight:700;">🔒 Montaje hecho. La fecha, la hora y los montadores están cerrados.</div>
+      <div id="caja_corregir" style="display:none;margin:4px 0 12px;padding:14px;border:2px solid #f59e0b;border-radius:10px;background:#fffbeb;"></div>
+      <div id="correcciones_montaje"></div>
+      <div class="meta" style="font-size:11px;">Se rellena sola cuando el montador recoge la firma del cliente (día y hora de la firma) y la orden pasa a "completado". Está bloqueada para no ponerla por error: solo si se ha montado sin firma, con «🔒 Poner fecha a mano». Una vez montada, solo se cambia con «✏️ Corregir montaje»: pide el motivo y queda registrado.</div>
     </div>
 
     <div class="tarjeta" style="margin-top:16px;">
@@ -2180,13 +2183,20 @@ async function eliminarOrdenActiva() {
 
 /* Fecha y hora del montaje REALIZADO: siempre bloqueadas (las pone la firma del cliente). Para lo montado sin firma
    (Menut y casos sueltos) se desbloquean a propósito con el botón, que pide confirmación; al grabar o abrir otra orden se vuelven a bloquear.
-   Montaje cerrado (completado con fecha) = no se toca ni con el botón. La fecha PREVISTA no se bloquea. */
-let montajeDesbloqueado = false;
+   Montaje hecho (con fecha) = cerrados también la fecha prevista, la hora y los montadores. Lo cierra la base de datos (SQL 216);
+   solo se cambia con «✏️ Corregir montaje» → corregir_montaje(), con motivo y registro. */
+let montajeDesbloqueado = false, montajeCerrado = false;
+function cerrarMontadores() { document.querySelectorAll("#ch_montadores input").forEach(i => { i.disabled = montajeCerrado; }); }
 function pintarBloqueoMontaje(cerrado) {
+  montajeCerrado = cerrado;
+  ["ch_fecha_prev_montaje", "ch_horamont"].forEach(id => { document.getElementById(id).disabled = cerrado; });
+  cerrarMontadores();
+  document.getElementById("btn_corregir_montaje").style.display = cerrado ? "" : "none";
+  document.getElementById("aviso_montaje_cerrado").style.display = cerrado ? "block" : "none";
   ["ch_fecha_montaje", "ch_hora_montaje"].forEach(id => {
     const el = document.getElementById(id);
     el.disabled = !montajeDesbloqueado;
-    el.title = montajeDesbloqueado ? "" : cerrado ? "Montaje cerrado: la fecha y la hora ya no se tocan"
+    el.title = montajeDesbloqueado ? "" : cerrado ? "Montaje hecho: solo se cambia con «Corregir montaje»"
       : "Bloqueada: se rellena sola con la firma del cliente";
   });
   document.getElementById("btn_desbloquear_montaje").style.display = (cerrado || montajeDesbloqueado) ? "none" : "";
@@ -2196,7 +2206,52 @@ function bloquearMontaje(o) {
   document.getElementById("ch_fecha_montaje").value = fechaInput(o.fecha_montaje);
   document.getElementById("ch_hora_montaje").value = horaInput(o.fecha_montaje);
   marcarFechaVacia("ch_fecha_montaje");
-  pintarBloqueoMontaje(["completado", "terminado_incidencia"].includes(o.estado) && !!o.fecha_montaje);
+  document.getElementById("caja_corregir").style.display = "none";
+  pintarBloqueoMontaje(!!o.fecha_montaje);
+  cargarCorrecciones(o);
+}
+async function cargarCorrecciones(o) {
+  const el = document.getElementById("correcciones_montaje");
+  el.innerHTML = "";
+  if (!o.fecha_montaje) return;
+  const { data } = await client.from("montajes_correcciones").select("motivo, antes, ahora, hecho_quien, hecho_at").eq("anyo", o.anyo).eq("orden", o.orden).order("hecho_at", { ascending: false });
+  if (!pedidoActivo || pedidoActivo.anyo !== o.anyo || pedidoActivo.orden !== o.orden || !data || !data.length) return;
+  const cambio = (t, a, b) => a === b ? "" : `<div>${t}: ${escMont(a)} → <b>${escMont(b)}</b></div>`;
+  el.innerHTML = `<div style="font-weight:700;margin:6px 0 4px;">Correcciones</div>` + data.map(c => `<div style="padding:8px 10px;margin-bottom:6px;border:1px solid #fcd34d;border-radius:8px;background:#fffbeb;font-size:13px;">
+    ${cambio("Fecha", c.antes.fecha, c.ahora.fecha)}${cambio("Montadores", c.antes.montadores, c.ahora.montadores)}
+    <div>Motivo: ${escMont(c.motivo)}</div><div class="meta">${escMont(c.hecho_quien || "Oficina")} · ${new Date(c.hecho_at).toLocaleString("es-ES", { timeZone: "Europe/Madrid", dateStyle: "short", timeStyle: "short" })}</div></div>`).join("");
+}
+async function abrirCorregir() {
+  if (!pedidoActivo || !montajeCerrado) return;
+  const { anyo, orden } = pedidoActivo, caja = document.getElementById("caja_corregir"), todos = await cargarMontadores();
+  if (!pedidoActivo || pedidoActivo.anyo !== anyo || pedidoActivo.orden !== orden) return;
+  const hoy = new Date().toLocaleDateString("sv-SE", { timeZone: "Europe/Madrid" });
+  caja.innerHTML = `<div style="font-weight:700;font-size:16px;margin-bottom:8px;">✏️ Corregir montaje</div>
+    <div class="form-grid"><div class="campo"><label for="cm_fecha">Día en que se montó</label><input id="cm_fecha" type="date" max="${hoy}" value="${document.getElementById("ch_fecha_montaje").value}"></div>
+    <div class="campo"><label for="cm_hora">Hora</label><input id="cm_hora" type="time" value="${document.getElementById("ch_hora_montaje").value}"></div></div>
+    <div style="margin:10px 0 4px;font-weight:600;">Quién lo montó</div>
+    <div class="chips" id="cm_montadores">${todos.filter(m => m.activo || montadoresAsignadosOriginal.includes(m.id)).map(m => `<label class="chip"><input type="checkbox" value="${m.id}" ${montadoresAsignadosOriginal.includes(m.id) ? "checked" : ""}> ${escMont(m.nombre)}</label>`).join("")}</div>
+    <div class="campo" style="margin-top:10px;"><label for="cm_motivo">¿Por qué se corrige? (obligatorio)</label><input id="cm_motivo" maxlength="300" placeholder="Ej.: fue Luis en lugar de Pepe"></div>
+    <div id="cm_error" role="alert" style="display:none;margin-top:8px;color:#b91c1c;font-weight:700;"></div>
+    <div style="margin-top:12px;display:flex;gap:8px;flex-wrap:wrap;"><button type="button" id="cm_guardar" onclick="guardarCorreccion()">Guardar la corrección</button>
+    <button type="button" class="secondary" onclick="document.getElementById('caja_corregir').style.display='none'">Cancelar</button></div>`;
+  caja.style.display = "block";
+}
+async function guardarCorreccion() {
+  const { anyo, orden } = pedidoActivo, v = id => document.getElementById(id).value.trim(), er = document.getElementById("cm_error"), b = document.getElementById("cm_guardar");
+  const falla = t => { er.textContent = t; er.style.display = "block"; b.disabled = false; };
+  if (!v("cm_fecha")) return falla("Falta la fecha del montaje.");
+  if (v("cm_motivo").length < 5) return falla("Escribe el motivo de la corrección.");
+  er.style.display = "none"; b.disabled = true;
+  const { error } = await client.rpc("corregir_montaje", { p_anyo: anyo, p_orden: orden, p_fecha: combinarFechaHora(v("cm_fecha"), v("cm_hora")),
+    p_montadores: [...document.querySelectorAll("#cm_montadores input:checked")].map(i => i.value), p_motivo: v("cm_motivo") });
+  if (error) return falla(error.message);
+  const { data: o } = await client.from("ordenes").select("*").eq("anyo", anyo).eq("orden", orden).maybeSingle();
+  if (!o || !pedidoActivo || pedidoActivo.anyo !== anyo || pedidoActivo.orden !== orden) return;
+  bloquearMontaje(o);
+  await pintarMontadores(o);
+  pintarResumenOrden(o);
+  cargarPedidos();
 }
 function desbloquearMontaje() {
   if (!pedidoActivo) return;
@@ -2226,9 +2281,8 @@ async function guardarCabecera() {
     dni_cli: document.getElementById("ch_dni_cli").value.trim() || null,
     fecha_prev_recepcion: document.getElementById("ch_fecha_prev_recepcion").value || null,
     fecha_recepcion: document.getElementById("ch_fecha_recepcion").value || null,
-    fecha_prev_montaje: document.getElementById("ch_fecha_prev_montaje").value || null,
+    ...(montajeCerrado ? {} : { fecha_prev_montaje: document.getElementById("ch_fecha_prev_montaje").value || null, horamont: document.getElementById("ch_horamont").value.trim() || null }),
     ...(montajeDesbloqueado ? { fecha_montaje: combinarFechaHora(document.getElementById("ch_fecha_montaje").value, document.getElementById("ch_hora_montaje").value) } : {}),
-    horamont: document.getElementById("ch_horamont").value.trim() || null,
     estado: document.getElementById("ch_estado").value,
     importe_total: document.getElementById("ch_importe_total").value ? parseFloat(document.getElementById("ch_importe_total").value) : null,
     entrega_a_cuenta: document.getElementById("ch_entrega_a_cuenta").value ? parseFloat(document.getElementById("ch_entrega_a_cuenta").value) : null,
@@ -2238,11 +2292,12 @@ async function guardarCabecera() {
     obs_albaran: document.getElementById("ch_obs_albaran").value.trim() || null,
     pendiente_facturar: document.getElementById("ch_pendiente_facturar").checked,
   };
+  // los montadores, antes que la fecha: al ponerla a mano, el montaje queda cerrado (SQL 216)
+  const errMontadores = montajeCerrado ? null : await guardarMontadores();
+  if (errMontadores) { alert("No se ha grabado nada: no se pudo guardar el equipo de montadores: " + errMontadores.message); return; }
   const { error } = await client.from("ordenes").update(valores)
     .eq("anyo", pedidoActivo.anyo).eq("orden", pedidoActivo.orden);
   if (error) { alert("No se pudo guardar: " + error.message); return; }
-  const errMontadores = await guardarMontadores();
-  if (errMontadores) { alert("La cabecera se guardó, pero no el equipo de montadores: " + errMontadores.message); return; }
   // las fechas cambian el estado solas (prevista -> agendado, montaje -> completado): se refleja en pantalla
   const { data: ordNueva } = await client.from("ordenes").select("*")
     .eq("anyo", pedidoActivo.anyo).eq("orden", pedidoActivo.orden).maybeSingle();
@@ -2936,6 +2991,7 @@ async function pintarMontadores(o) {
       <input type="checkbox" value="${m.id}" ${montadoresAsignadosOriginal.includes(m.id) ? "checked" : ""}>
       ${escMont(m.nombre)}${m.activo ? "" : " (antiguo)"}
     </label>`).join("");
+  cerrarMontadores();
 }
 
 async function guardarMontadores() {
