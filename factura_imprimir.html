@@ -58,11 +58,17 @@ td.num,th.num{text-align:right;white-space:nowrap;}
 .bajo .pie{margin:0;padding:0;border:0;flex:1;}
 .pie{margin-top:auto;padding-top:18px;color:var(--muted);line-height:1.5;border-top:1px solid #e6eaf2;font-size:12px;}
 .pie b{color:var(--text);}
+/* facturas de varias páginas: cada .hoja.pag es una página A4 ya repartida (ver paginarFacturas) */
+.hoja.midiendo{min-height:0;height:auto;}
+.cont-cab{display:flex;justify-content:space-between;gap:20px;border-bottom:1px solid var(--line);padding-bottom:6px;color:var(--muted);}
+.cont-cab b{color:var(--text);}
+.num-pag{margin-top:auto;padding-top:10px;text-align:right;font-size:11px;color:var(--muted);}
 @page{size:A4;margin:0;}
 @media print{
   body{background:#fff;}
   #barra,.aviso-login{display:none;}
   .hoja{margin:0;box-shadow:none;width:auto;min-height:0;height:auto;page-break-after:always;break-after:page;}
+  .hoja.pag{height:296mm;overflow:hidden;}
   .hoja:last-child{page-break-after:auto;break-after:auto;}
 }
 body.previa .hoja{position:relative;}
@@ -101,6 +107,7 @@ async function iniciar() {
     const { data: { user: u } } = await client.auth.getUser();
     if (!u) document.getElementById("aviso_login").style.display = "flex";
     await rellenarQr(token);
+    paginarFacturas();
     return;
   }
   const { data: { user } } = await client.auth.getUser();
@@ -112,6 +119,7 @@ async function iniciar() {
     const ss = Object.fromEntries(p.series.map(s => [s.codigo, s]));
     const tpid = Object.fromEntries(p.cabs.map(c => [c.tienda_id, c.receptor]));
     document.getElementById("hojas").innerHTML = p.cabs.map(c => hoja(c, p.lins.filter(l => l.serie === c.serie && l.factura === c.factura), ss, [], tpid, {})).join("");
+    paginarFacturas();
     document.getElementById("estado").innerHTML = `<strong style="color:#dc2626;">VISTA PREVIA — todavía NO se ha emitido nada.</strong> ${p.cabs.length} hoja(s). Puedes imprimir o guardar como PDF para revisarlas.`;
     document.title = "Vista previa de facturas";
     document.body.classList.add("previa");
@@ -125,6 +133,7 @@ async function iniciar() {
     if (eb || !bs || !bs.length) { document.getElementById("estado").textContent = "No se encuentran esos borradores (¿ya contabilizados o cancelados?)."; return; }
     const ss = Object.fromEntries((series || []).map(s => [s.codigo, s]));
     document.getElementById("hojas").innerHTML = bs.map(b => hoja({ ...b.cab, borrador: true }, b.lins, ss, [], { [b.cab.tienda_id]: b.cab.receptor }, {})).join("");
+    paginarFacturas();
     document.querySelectorAll(".hoja").forEach(h => h.setAttribute("data-marca", "BORRADOR"));
     document.getElementById("estado").innerHTML = `<strong style="color:#d97706;">BORRADOR — sin número, no es definitivo.</strong> ${bs.length} hoja(s).`;
     document.title = "Borrador de factura";
@@ -170,6 +179,7 @@ async function iniciar() {
   await rellenarQr();
   if (params.get("albaranes") === "1") await anyadirAlbaranes(orden, lins || []);
   else if (claves.length) document.getElementById("b_alb").style.display = "";
+  paginarFacturas();   // después de los albaranes: las páginas de más se ponen justo detrás de su factura
   if (params.get("descargar") === "1") { await descargarPdf(); return; }
   if (params.get("auto") === "1" && !/Android|iPhone|iPad|iPod/i.test(navigator.userAgent)) setTimeout(() => window.print(), 600);
 }
@@ -343,6 +353,64 @@ function hoja(c, lineas, ss, originales, tiendaPorId, ordenPorClave) {
     </div>
   </section>`;
 }
+// Reparte cada factura larga en páginas A4 enteras, con sus márgenes: una orden NUNCA se parte entre dos páginas (si no cabe,
+// pasa entera a la siguiente). Se hace aquí y no con el navegador porque no todos respetan break-inside en las tablas y porque
+// la 2ª página y siguientes salían pegadas al borde del papel. Solo se parte una orden que no quepa ella sola en una página.
+function paginarFacturas() {
+  const ALTO = Math.floor(296 * 96 / 25.4) - 2;
+  document.body.classList.add("captura");   // en el móvil las hojas se ven reducidas: se mide a tamaño real
+  document.querySelectorAll("#hojas > .hoja:not(.alb):not(.pag)").forEach(h => {
+    h.classList.add("midiendo");
+    if (h.offsetHeight <= ALTO) { h.classList.remove("midiendo"); return; }
+    const tabla = h.querySelector("table"), bajo = h.querySelector(".bajo");
+    const ordenes = [...tabla.querySelectorAll("tbody.orden")];
+    const tipo = h.querySelector(".titulo .tipo").textContent, num = h.querySelector(".titulo .num").textContent, cliente = h.querySelector(".cliente strong").textContent;
+    const paginas = [];
+    const cabe = () => pag.offsetHeight <= ALTO;
+    const pie = (p) => p.insertAdjacentHTML("beforeend", '<div class="num-pag">Página 00 de 00</div>');
+    ordenes.forEach(o => o.remove()); bajo.remove(); pie(h);
+    let pag = h, t = tabla;
+    paginas.push(h);
+    const nueva = () => {
+      const p = document.createElement("section");
+      p.className = "hoja cont midiendo";
+      p.innerHTML = `<div class="cont-cab"><span>${esc(tipo)} <b>${esc(num)}</b> (continuación)</span><span>${esc(cliente)}</span></div>`;
+      t = tabla.cloneNode(false); t.appendChild(tabla.tHead.cloneNode(true)); p.appendChild(t); pie(p);
+      pag.after(p); pag = p; paginas.push(p);
+    };
+    ordenes.forEach(o => {
+      t.appendChild(o);
+      if (cabe()) return;
+      if (t.tBodies.length > 1 || pag === h) { o.remove(); nueva(); t.appendChild(o); }
+      while (!cabe() && o.rows.length > 2) {   // orden más larga que una página: se reparte por líneas, repitiendo su cabecera
+        const resto = o.cloneNode(false), conCab = o.rows[0].classList.contains("og");
+        while (!cabe() && o.rows.length > 2) resto.prepend(o.rows[o.rows.length - 1]);
+        if (conCab) { const c = o.rows[0].cloneNode(true); c.cells[0].insertAdjacentHTML("beforeend", " <em>(continúa)</em>"); resto.prepend(c); }
+        nueva(); t.appendChild(resto); o = resto;
+      }
+    });
+    // los totales van con la última orden: si no caben, se la llevan a la página siguiente para no quedarse solos
+    pag.querySelector(".num-pag").before(bajo);
+    if (!cabe()) {
+      bajo.remove();
+      const ultima = t.tBodies.length > 1 ? t.tBodies[t.tBodies.length - 1] : null;
+      if (ultima) ultima.remove();
+      nueva();
+      if (ultima) t.appendChild(ultima);
+      pag.querySelector(".num-pag").before(bajo);
+      if (!cabe() && ultima) {   // última orden enorme: se queda donde estaba y los totales van solos
+        ultima.remove(); paginas[paginas.length - 2].querySelector("table").appendChild(ultima);
+      }
+      if (!t.tBodies.length) t.remove();
+    }
+    paginas.forEach((p, i) => {
+      p.classList.remove("midiendo"); p.classList.add("pag");
+      p.querySelector(".num-pag").textContent = `Página ${i + 1} de ${paginas.length}`;
+    });
+  });
+  document.body.classList.remove("captura");
+}
+
 // Impresión a doble cara: cada factura (con sus albaranes detrás) debe ocupar un número PAR de páginas,
 // así la siguiente factura (otro cliente) empieza siempre en una hoja nueva y no en el reverso de la anterior.
 // Justo antes de imprimir se cuentan las páginas de cada grupo y, si salen impares, se añade una página en blanco.
@@ -354,7 +422,7 @@ window.addEventListener("beforeprint", () => {
   hojas.forEach((h, i) => {
     pags += _paginasA4(h);
     const sig = hojas[i + 1];
-    const finDeGrupo = !sig || !sig.classList.contains("alb");   // tras la factura vienen sus albaranes (.alb); luego, otra factura
+    const finDeGrupo = !sig || !(sig.classList.contains("alb") || sig.classList.contains("cont"));   // tras la factura vienen sus albaranes (.alb); luego, otra factura
     if (finDeGrupo) {
       if (pags % 2 === 1 && sig) h.insertAdjacentHTML("afterend", '<div class="relleno-par" style="height:1px;page-break-after:always;break-after:page;"></div>');
       pags = 0;
