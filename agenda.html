@@ -47,6 +47,8 @@ h2{font-size:24px;margin-bottom:10px;}
 .fila b{display:block;font-size:24px;line-height:1.05;} .fila small{display:block;font-size:14px;}
 .eq{background:var(--paper);border-radius:14px;padding:12px;margin-bottom:14px;} .eq h3{font-size:20px;overflow-wrap:anywhere;} .eq .quien{color:var(--soft);font-size:15px;margin:2px 0 6px;}
 .hueco{border-top:2px solid var(--line);padding:6px 0 8px;} .hueco>.h{font-weight:700;font-size:16px;}
+.junta{border:3px solid var(--k);background:var(--f);border-radius:14px;padding:8px 10px 10px;margin-bottom:10px;} .junta>b{display:block;margin-bottom:6px;color:var(--k);} .junta .g{margin:0;} .junta .chk span{overflow-wrap:anywhere;} @media(max-width:520px){.junta .chk{gap:8px;padding:10px 8px;font-size:17px;}} .junta small{display:block;font-size:14px;font-weight:400;} .junta small.falta{font-weight:700;margin:0;} .suelta{--k:#5b5442;--f:#fff;border-style:dashed;}
+.c0{--k:#1546b8;--f:#e8efff;} .c1{--k:#0f6b39;--f:#e6f6ec;} .c2{--k:#9a3d00;--f:#ffeedd;} .c3{--k:#6b21a8;--f:#f4e9ff;} .c4{--k:#a3165a;--f:#ffe8f2;} .c5{--k:#0b6370;--f:#e0f5f8;}
 .cambia{border:0;background:none;color:var(--blue);font-weight:700;font-size:15px;padding:4px 0 8px;text-decoration:underline;} .sel{background:var(--ink) !important;color:var(--bg);} .lin{display:flex;gap:10px;align-items:center;justify-content:space-between;border-top:2px solid var(--line);padding:8px 0;} .lin button{flex:none;border:2px solid var(--red);color:var(--red);background:none;border-radius:10px;min-height:44px;padding:0 14px;font-weight:700;} .eti{display:block;font-weight:700;margin:16px 0 6px;}
 .libre{display:block;width:100%;min-height:44px;margin-top:4px;border:2px dashed #b9ae8c;background:transparent;border-radius:10px;color:var(--soft);}
 .job{background:#fff8dc;border:1px solid #d9c67a;border-left:7px solid var(--red);border-radius:10px;margin-top:4px;} .job.ok{background:#e9f7ee;border-color:#9fcfb1;border-left-color:var(--ok);} .job.esp{background:#fff1dc;border-color:#e5bf8a;border-left-color:#d97706;}
@@ -490,17 +492,26 @@ function abreRespuestas() {
   hoja(cab("Han contestado", "Toca uno para ver qué hacer.") + l.map(t => `<button class="w" data-t="${t.i}">${esc(t.o.cli)} · ${esc(corto(t.f))}<br><small>${loQueDice(t.cita) || EST[t.est][0]}</small></button>`).join("") + CIERRA);
 }
 // equipos nuevos: los mismos de Planificar → Equipos (equipos_montaje)
-const casillas = van => '<div class="g">' + montadores.filter(m => m.activo && !m.especial).map(m => `<label class="chk"><input type="checkbox" value="${m.id}"${van.includes(m.id) ? " checked" : ""}>${esc(m.nombre)}</label>`).join("") + "</div>", marcados = () => [...document.querySelectorAll("#hc .chk input:checked")].map(i => i.value);
+// la gente, agrupada como está ese día: cada equipo en su recuadro de color (el que se cambia, el primero) y aparte quien no tiene equipo
+const casillas = (van, f, mio) => {
+  const libres = new Set(montadores.filter(m => m.activo && !m.especial).map(m => m.id)), todos = [...libres], act = equipos.filter(q => q.activo);
+  const caja = m => { const otros = act.filter(q => personas(q, f).includes(m)), fuera = ausencias.some(a => a.montador_id === m && a.desde <= f && a.hasta >= f);
+    return `<label class="chk"><input type="checkbox" value="${m}"${van.includes(m) ? " checked" : ""}><span>${esc(nombres[m])}${otros.length > 1 ? `<small>En ${esc(otros.map(q => q.nombre).join(" y "))}</small>` : ""}${fuera ? "<small class=\"falta\">Ese día no está</small>" : ""}</span></label>`; };
+  const grupo = (clase, tit, ids) => ids.length ? `<div class="junta ${clase}"><b>${tit}</b><div class="g">${ids.map(caja).join("")}</div></div>` : "";
+  const juntos = act.map((q, i) => ({ q, i })).sort((a, b) => (b.q.id === mio) - (a.q.id === mio)).map(({ q, i }) => { const ids = personas(q, f).filter(m => libres.delete(m)); return grupo("c" + i % 6, esc(q.nombre) + (q.id === mio ? " · este equipo" : ids.length < personas(q, f).length ? " · con " + esc(listaNombres(personas(q, f).filter(m => !ids.includes(m)))) : ids.length > 1 ? " · van juntos" : ""), ids); });
+  const sueltos = grupo("suelta", "Sin equipo", todos.filter(m => libres.has(m)));
+  return `<div id="gentes">${mio ? juntos[0] + sueltos + juntos.slice(1).join("") : sueltos + juntos.join("")}</div>`;
+}, marcados = () => [...document.querySelectorAll("#hc .chk input:checked")].map(i => i.value);
 function pideEquipo(van = []) {
   let n = 1; while (equipos.some(q => norm(q.nombre) === "equipo " + n)) n++;
-  hoja(cab("Añadir un equipo", "Ponle un nombre y marca quién va. Las personas se pueden cambiar después.") + `<div class="otra" style="margin:0 0 14px"><label for="enom">Nombre</label><input id="enom" maxlength="40" value="Equipo ${n}"></div>` + casillas(van) + '<button class="w p" data-a="equipo2">Crear el equipo</button>' + CIERRA);
+  hoja(cab("Añadir un equipo", "Ponle un nombre y marca quién va. Las personas se pueden cambiar después.") + `<div class="otra" style="margin:0 0 14px"><label for="enom">Nombre</label><input id="enom" maxlength="40" value="Equipo ${n}"></div>` + casillas(van, hoy()) + '<button class="w p" data-a="equipo2">Crear el equipo</button>' + CIERRA);
 }
 /* cambiar quién va en un equipo: solo unos días o de ahora en adelante (cambiar_personas_equipo, SQL 217). Los montajes agendados cambian solos. */
 let gente = null;   // { q, temporal }
 function pideGente(id) {
   const q = equipos.find(x => x.id === id), hay = EquiposFechas.cambios.filter(c => c.equipo_id === id && c.desde > "2000-01-01" && (!c.hasta || c.hasta >= hoy())).sort((a, b) => a.desde < b.desde ? -1 : 1);
   gente = { q, temporal: true };
-  hoja(cab("¿Quién va en " + q.nombre + "?", "Ahora: " + (listaNombres(personas(q, dia)) || "nadie") + ".") + casillas(personas(q, dia)) +
+  hoja(cab("¿Quién va en " + q.nombre + "?", "Ahora: " + (listaNombres(personas(q, dia)) || "nadie") + ".") + casillas(personas(q, dia), dia, q.id) +
     '<span class="eti">¿Para cuándo?</span><div class="g"><button class="sel" data-a="g-dias" aria-pressed="true">Solo unos días</button><button data-a="g-siempre" aria-pressed="false">De ahí en adelante</button></div>' +
     `<div class="otra"><label for="gd">Desde</label><input type="date" id="gd" data-calendario="no" min="${hoy()}" value="${dia}"></div><div class="otra" id="gh-f"><label for="gh">Hasta</label><input type="date" id="gh" data-calendario="no" min="${hoy()}" value="${dia}"></div>` +
     '<div class="otra"><label for="gm">Motivo</label><input id="gm" maxlength="120" placeholder="Si quieres: baja, vacaciones…"></div><button class="w p" data-a="g-guarda">Guardar el cambio</button>' +
@@ -508,6 +519,8 @@ function pideGente(id) {
     `<span class="eti">Nombre del equipo</span><div class="otra" style="margin:0"><input id="enom" aria-label="Nombre del equipo" maxlength="40" value="${esc(q.nombre)}"><button class="w" style="margin:0;flex:0 0 150px" data-a="g-nombre">Cambiar</button></div><button class="w r" data-a="g-fuera">Dejar de usar este equipo</button>` + CIERRA);
 }
 const cuantos = r => (r && r.cambiados ? " Cambiado en " + mont(r.cambiados) + " ya agendado" + (r.cambiados > 1 ? "s" : "") + "." : "") + (r && r.aparte ? " En " + mont(r.aparte) + " no se ha tocado: alguien puso a otras personas a mano." : "");
+// al cambiar el primer día se vuelve a mirar quién va con quién ese día (sin perder lo marcado)
+document.addEventListener("change", e => { if (e.target.id === "gd" && e.target.value && $("gentes")) $("gentes").outerHTML = casillas(marcados(), e.target.value, gente.q.id); });
 function guardaGente(seguro) {
   const g = gente, { q } = g;
   if (!seguro) {
