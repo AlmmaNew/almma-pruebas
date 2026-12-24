@@ -15,6 +15,7 @@
 <script src="reducir_video.js"></script>
 <script src="instrucciones_orden.js"></script>
 <script src="bajar_fotos.js"></script>
+<script src="equipos_fechas.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.min.js"></script>
 <link href="https://cdn.jsdelivr.net/npm/tabulator-tables@5.6.1/dist/css/tabulator.min.css" rel="stylesheet">
 <script src="https://cdn.jsdelivr.net/npm/tabulator-tables@5.6.1/dist/js/tabulator.min.js"></script>
@@ -645,7 +646,7 @@ body #panel_detalle .ph-top .estado-pill.claro{color:#422006;}
     </div>
 
     <div class="tarjeta" style="margin-top:16px;">
-      <div class="tarjeta-titulo">Equipo del montaje</div>
+      <div class="tarjeta-titulo">Equipo del montaje<span id="ch_equipo_nombre"></span></div>
       <div id="ch_montadores" class="chips"></div>
     </div>
 
@@ -932,6 +933,8 @@ function pintarResumenOrden(o) {
   const fPrevMont = v("ch_fecha_prev_montaje"), hora = v("ch_horamont");
   const fMont = v("ch_fecha_montaje");
   const equipo = [...document.querySelectorAll("#ch_montadores input:checked")].map(i => i.parentElement.textContent.trim()).join(" / ");
+  const eqNombre = nombreEquipoOrden((fMont || fPrevMont || "").slice(0, 10), equipo);
+  document.getElementById("ch_equipo_nombre").textContent = eqNombre ? " · " + eqNombre : "";
   const paso = (t, clase, texto) => `<div class="ph-paso ${clase}"><div class="t">${clase === "hecho" ? "✔ " : clase === "parcial" ? "◐ " : ""}${t}</div><div class="v ${texto ? "" : "nada"}">${texto || "Pendiente"}</div></div>`;
   // cita de Planificar sin confirmar todavía (la orden aún no tiene fecha prevista)
   const cp = citaPendiente;
@@ -942,7 +945,7 @@ function pintarResumenOrden(o) {
     paso("Pedido", "hecho", esc(fechaCorta(o.fecha_creacion))) +
     paso("Mercancía", recibidoTotal ? "hecho" : recibidoParcial ? "parcial" : "",
       recibidoTotal ? "Recibida" + (fRec ? " · " + esc(fechaCorta(fRec)) : "") : recibidoParcial ? "Parte recibida" : fPrevRec ? "Prevista " + esc(fechaCorta(fPrevRec)) : "") +
-    paso("Cita", fPrevMont || fMont ? "hecho" : cp ? "parcial" : "", fPrevMont ? esc(fechaCorta(fPrevMont)) + (hora ? " · " + esc(hora) : "") + (equipo ? "<br><span style='color:#334155;font-size:13px'>👷 " + esc(equipo) + "</span>" : "") : textoCitaPend) +
+    paso("Cita", fPrevMont || fMont ? "hecho" : cp ? "parcial" : "", fPrevMont ? esc(fechaCorta(fPrevMont)) + (hora ? " · " + esc(hora) : "") + (equipo ? "<br><span style='color:#334155;font-size:13px'>👷 " + (eqNombre ? "<b>" + esc(eqNombre) + "</b> · " : "") + esc(equipo) + "</span>" : "") : textoCitaPend) +
     paso("Montaje", fMont ? "hecho" : "", fMont ? "Montada · " + esc(fechaCorta(fMont)) : "");
   resumenDe = o; pasoMercanciaPendiente();
 }
@@ -1858,6 +1861,32 @@ async function cargarCitaPendiente(o, miApertura) {
   citaPendiente = (data && data[0]) || null;
   if (citaPendiente) pintarResumenOrden(o);
 }
+/* ---------- 👷 Nombre del equipo junto a los montadores («Equipo 1 · Edu / Francisco») ----------
+   Lo que manda es la orden: guarda a las PERSONAS que van (ordenes_montadores). El nombre del equipo se saca de la cita confirmada
+   de ese día (si va al menos una persona de ese equipo) y, si no hay, del equipo cuyas personas de ESE día son justo esas. */
+let equiposFicha = [], citasFicha = [];
+async function cargarEquipoFicha(o, miApertura) {
+  const [eq, ci] = await Promise.all([
+    client.from("equipos_montaje").select("id, nombre, montadores, activo").order("activo", { ascending: false }).order("orden"),
+    client.from("citas_montaje").select("equipo_id, fecha_hora").eq("anyo", o.anyo).eq("orden", o.orden).eq("estado", "confirmada").order("confirmado_at", { ascending: false }),
+    EquiposFechas.cargar(client)]);
+  if (miApertura !== aperturaPanel) return;
+  equiposFicha = eq.data || [];
+  citasFicha = (ci.data || []).map(c => ({ equipo: c.equipo_id, dia: new Date(c.fecha_hora).toLocaleDateString("sv-SE", { timeZone: "Europe/Madrid" }) }));
+}
+function nombreEquipoOrden(dia, nombres) {
+  const van = [...document.querySelectorAll("#ch_montadores input:checked")].map(i => i.value).sort();
+  if (!dia || !van.length) return "";
+  const prev = document.getElementById("ch_fecha_prev_montaje").value.slice(0, 10);
+  const cita = citasFicha.find(c => c.dia === (prev || dia));
+  let e = cita && equiposFicha.find(x => x.id === cita.equipo);
+  if (e && !EquiposFechas.en(e, cita.dia).some(m => van.includes(m))) e = null;   // a mano se puso a otras personas
+  if (!e) e = equiposFicha.find(x => [...new Set(EquiposFechas.en(x, dia))].sort().join() === van.join());
+  if (!e) return "";
+  // un equipo que se llama como sus personas («Cesar / Francisco»): no repetir los nombres
+  const clave = s => s.split("/").map(x => normBusqDato(x).trim()).sort().join("/");
+  return clave(e.nombre) === clave(nombres) ? "" : e.nombre;
+}
 /* ---------- ⚡ Pedido urgente (tabla planificar_urgentes, SQL 135) ----------
    Es la MISMA marca que el botón ⚡ de Planificar montajes: se pone o se quita desde cualquiera de los dos sitios y sale
    resaltada en Planificar (lista, tabla de equipos y mapa) y en el Listado de rutas. No toca la orden (ni estado ni fechas)
@@ -1971,7 +2000,7 @@ async function abrirPanel(orden) {
 
   // Mientras carga lo que va aparte, no se puede grabar (el dependiente y el equipo aún no están puestos)
   const miApertura = ++aperturaPanel;
-  citaPendiente = null;
+  citaPendiente = null; equiposFicha = []; citasFicha = [];
   urgentePed = null; document.getElementById("urg_cuerpo").innerHTML = '<div class="meta">Cargando…</div>'; pestanaUrgente();
   const btnGrabar = document.querySelector("#pie_grabar button");
   btnGrabar.disabled = true;
@@ -2031,7 +2060,7 @@ async function abrirPanel(orden) {
   // el resto se carga a la vez, por detrás
   await Promise.all([
     llenarSelectDependiente(o.tienda_id, o.dependiente_id),
-    pintarMontadores(o).then(() => pintarResumenOrden(o)),
+    Promise.all([pintarMontadores(o), cargarEquipoFicha(o, miApertura)]).then(() => { if (miApertura === aperturaPanel) pintarResumenOrden(o); }),
     cargarCitaPendiente(o, miApertura),
     cargarUrgente(o, miApertura),
     cargarTiempoTotal(o, miApertura),
@@ -2970,8 +2999,8 @@ async function trasCambioReserva() {
   marcarFechaVacia("ch_fecha_prev_montaje");
   document.getElementById("ch_horamont").value = data.horamont || "";
   document.getElementById("ch_estado").value = data.estado;
-  pintarResumenOrden(pedidoActivo);
-  pintarMontadores(pedidoActivo);
+  await Promise.all([pintarMontadores(pedidoActivo), cargarEquipoFicha(o, aperturaPanel)]);
+  if (pedidoActivo && pedidoActivo.anyo === o.anyo && pedidoActivo.orden === o.orden) pintarResumenOrden(pedidoActivo);
 }
 
 // texto que va dentro de un botón: onclick="f('${escJs(x)}')"
