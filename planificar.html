@@ -601,7 +601,7 @@ async function cargarCfg(){ const { data, error } = await client.from("planifica
 async function cargarEquipos(){ const { data, error } = await client.from("equipos_montaje").select("*").order("orden").order("nombre"); if (error) throw error; await EquiposFechas.cargar(client); equipos = data || []; equipos.forEach(e => e.montadores = EquiposFechas.en(e, HOY, true)); }   // las personas fijas de hoy; las de cada día, con EquiposFechas.en (SQL 217)
 async function cargarMontadores(){ const { data } = await client.from("montadores").select("id, nombre, activo").order("nombre"); montadores = data || []; }
 async function cargarTiendas(){
-  const data = await todo(() => client.from("tiendas").select("id, nombre, nombre_comercial, direccion, cp, localidad, provincia, sin_kilometraje").order("nombre"));
+  const data = await todo(() => client.from("tiendas").select("id, nombre, nombre_comercial, direccion, cp, localidad, provincia, sin_kilometraje, km_desde_almacen").order("nombre"));
   tiendas = Object.fromEntries(data.map(t => [t.id, t]));
 }
 // Tiendas que montan y planifican ellas mismas sus órdenes (Menut): no salen en esta pantalla
@@ -796,7 +796,8 @@ function rellenarFiltros(){
 /* ======================= mapa: poblaciones y tiendas ======================= */
 const posOrden = o => { const g = geo[claveLoc(o.loc)]; return g && g.lat != null ? g : null; };
 function claveTienda(t){ return "tienda:" + t.id + ":" + [t.direccion, t.cp, t.localidad].map(x => String(x || "").trim().toLowerCase()).join("|"); }
-const posTienda = id => { const t = tiendas[id]; if (!t) return null; const g = geo[claveTienda(t)]; return g && g.lat != null ? g : null; };
+// de dónde salen los km: la tienda o, en las que tienen km_desde_almacen (Tempur, Tresarenes; SQL 218), nuestro almacén
+const posTienda = id => { const t = tiendas[id]; if (!t) return null; if (t.km_desde_almacen) return NAVE(); const g = geo[claveTienda(t)]; return g && g.lat != null ? g : null; };
 const NAVE = () => cfg.nave_lat != null ? { lat: cfg.nave_lat, lon: cfg.nave_lon } : null;
 /* ---------- Valencia capital partida en 5 zonas (petición de Arturo, 23-11-2026; la Este se añadió después) ----------
    Centro = hasta 2 km de la plaza del Ayuntamiento; fuera de ese círculo, según hacia dónde cae (cuartos iguales):
@@ -892,7 +893,7 @@ async function situarEnMapa(){
     if (!g || String(g.actualizado_at || "") < REINTENTO_CALLES) tareas.push({ clave: claveCalle(c), calle: c });
   });
   [...new Set(todas.map(o => o.tiendaId).filter(Boolean))].forEach(id => {
-    const t = tiendas[id]; if (!t || t.sin_kilometraje || !(t.direccion || t.localidad)) return;
+    const t = tiendas[id]; if (!t || t.sin_kilometraje || t.km_desde_almacen || !(t.direccion || t.localidad)) return;
     const k = claveTienda(t); if (!geo[k]) tareas.push({ clave: k, q: [t.direccion, t.cp, t.localidad, "España"].filter(Boolean).join(", "), alt: [t.localidad, t.provincia, "España"].filter(Boolean).join(", ") });
   });
   const pr = document.getElementById("progreso");
@@ -1381,7 +1382,7 @@ function filaPendiente(o){
   const chip = x => '<div class="op ' + x.tipo + '" title="' + TIPOX[x.tipo] + ': ' + esc(x.pobs) + '"><b>' + fdia(x.f) + '</b> · ' + esc(corto(x.e)) + ' · <span class="op-pob">' + esc(x.pobs) + '</span> · ' +
     (x.libre < 0 ? "+" + hm(-x.libre) + " h" : hm(x.libre) + " libres") + ' · ~' + x.h +
     '<button class="' + (x.tipo === "lleno" ? "rojo" : "") + '" onclick="proponer(' + o.anyo + ',' + o.orden + ',\'' + x.e + '\',\'' + x.f + '\',\'' + x.h + '\')">' + (x.tipo === "lleno" ? "Usar igual" : "Usar") + '</button></div>';
-  const kmTxt = km.sin ? '<span class="sinkm">Sin kilometraje (' + esc(nomTienda(o.tiendaId)) + ')</span>' : km.km != null ? "🚗 " + (km.exacto ? "" : "≈ ") + km.km + " km desde la tienda" : "";
+  const kmTxt = km.sin ? '<span class="sinkm">Sin kilometraje (' + esc(nomTienda(o.tiendaId)) + ')</span>' : km.km != null ? "🚗 " + (km.exacto ? "" : "≈ ") + km.km + " km desde " + ((tiendas[o.tiendaId] || {}).km_desde_almacen ? "nuestro almacén" : "la tienda") : "";
   const tTxt = T.sinLineas ? "Sin artículos" : T.t != null ? hm(T.t) + " h" : T.parcial ? hm(T.parcial) + " h + ?" : "Poner tiempo";
   const sac = sacadas[o.n], urg = urgentes[o.n], e48 = ent2448[o.n];
   const h48 = e48 ? (new Date(e48.limite_hasta) < new Date() ? -1 : Math.floor(horasLab2448(new Date(e48.limite_hasta)))) : 0;

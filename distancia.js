@@ -6,6 +6,9 @@
 (function () {
   const LIMITE_KM = 30;
   const NOMINATIM = "https://nominatim.openstreetmap.org/search";
+  // nuestro almacén (C/ San Isidro 73, Meliana): de ahí salen los km de las tiendas con km_desde_almacen (Tempur, Tresarenes; SQL 218).
+  // Es la misma posición que Planificar → Ajustes (planificacion_config), que las tiendas no pueden leer: si cambia el almacén, cambiar las dos.
+  const ALMACEN = { lat: 39.5286753, lon: -0.3221204 };
   const OSRM = "https://router.project-osrm.org/route/v1/driving/";
   const cache = {};   // texto de la dirección -> {lat, lon, aprox} | null
   const lsGet = (k) => { try { return JSON.parse(localStorage.getItem(k)); } catch (e) { return undefined; } };
@@ -54,7 +57,7 @@
   async function datosTienda(client, id) {
     if (!id) return null;
     if (tiendas[id]) return tiendas[id];
-    const { data } = await client.from("tiendas").select("direccion, cp, localidad, provincia").eq("id", id).maybeSingle();
+    const { data } = await client.from("tiendas").select("direccion, cp, localidad, provincia, km_desde_almacen").eq("id", id).maybeSingle();
     if (data) tiendas[id] = data;
     return data;
   }
@@ -70,11 +73,12 @@
       if (!dir && !loc) { pintar(""); return; }
       const idT = o.tiendaId();
       if (!idT) { pintar("Elige la tienda para calcular la distancia.", "#6b7280"); return; }
-      pintar("Calculando distancia desde la tienda…", "#6b7280");
+      pintar("Calculando la distancia…", "#6b7280");
       try {
         const t = await datosTienda(o.client, idT);
-        if (!t || !(t.direccion || t.localidad)) { pintar("La tienda no tiene dirección en su ficha: no se puede calcular la distancia.", "#6b7280"); return; }
-        const origen = await coordenadas([t.direccion, t.cp, t.localidad, "España"]) || await coordenadas([t.localidad, t.provincia, "España"]);
+        const alm = !!(t && t.km_desde_almacen);
+        if (!t || !(alm || t.direccion || t.localidad)) { pintar("La tienda no tiene dirección en su ficha: no se puede calcular la distancia.", "#6b7280"); return; }
+        const origen = alm ? ALMACEN : await coordenadas([t.direccion, t.cp, t.localidad, "España"]) || await coordenadas([t.localidad, t.provincia, "España"]);
         let destino = await coordenadas([dir, loc, "España"]), aprox = false;
         if (!destino && loc) { destino = await coordenadas([loc, "España"]); aprox = true; }
         if (mio !== turno) return;
@@ -83,7 +87,7 @@
         const d = await km(origen, destino);
         if (mio !== turno) return;
         if (d == null) { pintar("No se ha podido calcular la ruta por carretera.", "#6b7280"); return; }
-        const txt = d.toLocaleString("es-ES", { maximumFractionDigits: 1 }) + " km por carretera desde la tienda" + (aprox ? " (aprox., solo por la localidad)" : "");
+        const txt = d.toLocaleString("es-ES", { maximumFractionDigits: 1 }) + " km por carretera desde " + (alm ? "el almacén de ALMMA (Meliana)" : "la tienda") + (aprox ? " (aprox., solo por la localidad)" : "");
         if (d > LIMITE_KM) pintar("⚠️ <b>Más de " + LIMITE_KM + " km</b> · " + txt, "#b91c1c");
         else pintar("✔ " + txt, "#15803d");
       } catch (e) {
