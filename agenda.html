@@ -35,7 +35,7 @@ h2{font-size:24px;margin-bottom:10px;}
 .alb{background:var(--paper);border-radius:4px 4px 10px 10px;margin-bottom:12px;border-top:8px dotted var(--bg);box-shadow:0 3px 0 #0002;}
 .alb>button{display:block;width:100%;text-align:left;background:transparent;border:0;padding:12px 14px;}
 .alb b,.alb span{display:block;overflow-wrap:anywhere;} .alb b{font-size:19px;line-height:1.2;} .alb .n{color:var(--soft);font-size:15px;} .alb .go{color:var(--blue);font-weight:700;margin-top:4px;}
-.alb .ojo{color:var(--red);font-weight:700;}
+.prim{display:block;color:var(--blue);font-weight:700;} .alb .ojo{color:var(--red);font-weight:700;}
 .docs{display:flex;gap:6px;flex-wrap:wrap;} .docs:empty{display:none;} .alb .docs{padding:0 14px 12px;} .job .docs{padding:0 10px 10px;} dialog .docs{margin-bottom:14px;}
 .docs a,.docs button{display:flex;align-items:center;justify-content:center;height:72px;min-width:52px;max-width:128px;padding:0;border:1px solid var(--soft);border-radius:8px;overflow:hidden;background:#fff;color:var(--blue);font-weight:700;font-size:15px;text-decoration:none;} .docs button{padding:0 8px;}
 .docs img{display:block;height:70px;width:auto;max-width:126px;object-fit:cover;object-position:top;} .job .docs a,.job .docs button{height:48px;min-width:36px;} .job .docs img{height:46px;}
@@ -124,11 +124,14 @@ function horas(h) {
 }
 const pasada = (f, m) => { const H = hoy(); if (f !== H) return f < H; const [h, mi] = new Date().toLocaleTimeString("es-ES", { timeZone: "Europe/Madrid", hour: "2-digit", minute: "2-digit", hour12: false }).split(":"); return m + 120 <= +h * 60 + +mi; };
 
-const SEL = "anyo, orden, nombre_cli, domicilio_cli, localidad_cli, telefono_cli, telefono2_cli, telefono_whatsapp, tienda_id, estado, con_incidencia, fecha_recepcion, fecha_creacion, fecha_prev_montaje, fecha_montaje, horamont, cierre_motivo, tiendas(nombre, nombre_comercial), linorden(tipolinea, descripcion, cantidad, proveedor, recibido, recibido_at), ordenes_montadores(montador_id)";
+const SEL = "anyo, orden, nombre_cli, domicilio_cli, localidad_cli, telefono_cli, telefono2_cli, telefono_whatsapp, tienda_id, estado, con_incidencia, partida, fecha_recepcion, fecha_creacion, fecha_prev_montaje, fecha_montaje, horamont, cierre_motivo, tiendas(nombre, nombre_comercial), linorden(tipolinea, descripcion, cantidad, proveedor, recibido, recibido_at), ordenes_montadores(montador_id)";
 const CITA = "id, anyo, orden, fecha_hora, hora, equipo_id, estado, franja_desde, respuesta_cliente, respuesta_preferencia, respuesta_comentario, respuesta_nueva, respuesta_at, confirmado_at, nota_cliente, nota_cliente_at, intento_anular_at, intento_tipo, intento_motivo, intento_preferencia";
 let equipos = [], montadores = [], nombres = {}, fest = {}, ausencias = [], pila = [], atrasadas = [], trabajos = [], urgentes = new Set(), ords = {}, yo = null;
 let tienda = "";   // filtro: "" = todas, "*" = todas agrupadas por tienda, o el nombre de una
 let tOrden = {}, tArt = {}, geo = {}, fuera = new Set(), antiguas = [], recDia = null, recEnv = new Map(), recHay = new Set(), semana = false, semIni = null;
+let primeras = {};   // incidencias y pedidos partidos: el equipo que fue la primera vez (equipos_fechas.js), para volver a dárselo a él
+const eqPrimera = o => { const p = primeras[o.n]; return p && p.activo ? p.equipo : null; };
+const primeraTxt = o => primeras[o.n] ? `<span class="prim">${esc(EquiposFechas.txtInicial(primeras[o.n]))}</span>` : "";
 const VIEJA = 60;   // días desde que se recibió: pasados, la orden sale aparte en «Repasar las antiguas»
 let vista = "pila", dia = null, sel = null, masLista = 30, ocupado = false, deshacer = null, tmr, arr = null, hueco = null;
 
@@ -141,7 +144,7 @@ const esMenut = r => /menut/i.test(((r.tiendas || {}).nombre || "") + " " + ((r.
 function orden(r) {
   const lin = r.linorden || [], arts = lin.filter(l => l.tipolinea === 1 && (l.descripcion || "").trim()).map(l => l.descripcion.trim());
   return { n: r.anyo + "/" + r.orden, anyo: r.anyo, orden: r.orden, cli: r.nombre_cli || "Sin nombre", nom: r.nombre_cli || "", loc: (r.localidad_cli || "").trim(), dir: r.domicilio_cli || "", tel1: r.telefono_cli || "", tel2: r.telefono2_cli || "", telW: r.telefono_whatsapp || "",
-    tienda: (r.tiendas || {}).nombre_comercial || (r.tiendas || {}).nombre || "", arts, que: arts.slice(0, 2).join(", ") + (arts.length > 2 ? " y más" : ""), estado: r.estado, inc: !!r.con_incidencia || r.estado === "incidencia",
+    tienda: (r.tiendas || {}).nombre_comercial || (r.tiendas || {}).nombre || "", arts, que: arts.slice(0, 2).join(", ") + (arts.length > 2 ? " y más" : ""), estado: r.estado, inc: !!r.con_incidencia || r.estado === "incidencia", partida: !!r.partida,
     rec: r.fecha_recepcion || lin.map(l => l.recibido_at).filter(Boolean).sort().pop() || r.fecha_creacion || "", piezas: lin.filter(l => l.tipolinea === 1).map(l => [(l.proveedor || 0) + "|" + String(l.descripcion || "").trim().replace(/\s+/g, " ").toUpperCase(), +l.cantidad || 1]), todoRec: lin.filter(l => l.tipolinea === 1).every(l => l.recibido_at || l.recibido === "S"),
     fprev: r.fecha_prev_montaje ? String(r.fecha_prev_montaje).slice(0, 10) : null, hora: r.horamont || "", hecho: !!r.fecha_montaje, cerrada: !!r.cierre_motivo, mont: (r.ordenes_montadores || []).map(x => x.montador_id) };
 }
@@ -179,6 +182,7 @@ async function cargar() {
   // órdenes con cita abierta que no han venido en ninguna lista
   const faltan = {}; abiertas.filter(x => !nuevas[k(x)]).forEach(x => (faltan[x.anyo] ||= []).push(x.orden));
   for (const [y, l] of Object.entries(faltan)) mete(await pide(O().eq("anyo", +y).in("orden", l)));
+  primeras = await EquiposFechas.iniciales(client, Object.values(nuevas).filter(o => (o.inc || o.partida) && !o.hecho), equipos, H);
   ords = nuevas; urgentes = new Set([...urg, ...e48].map(k));
   const orden1 = (x, y) => urgentes.has(y.n) - urgentes.has(x.n) || (x.rec < y.rec ? -1 : 1);
   const lim = suma(H, -VIEJA), vieja = o => !urgentes.has(o.n) && !o.inc && String(o.rec).slice(0, 10) < lim, sin = [...a, ...b].filter(o => !citaDe[o.n] && !fuera.has(o.n)).sort(orden1);
@@ -221,6 +225,8 @@ function convienen(o) {
     const h = FRANJAS.map(x => x * 60).find(m => !pasada(f, m) && !choca(f, q.id, m, m + larga, o.n) && (larga <= 150 || m + larga <= 1140 || m === FRANJAS[0] * 60)); if (h == null) continue;
     r.push({ f, q, h, c: pasaCerca(o, f, q.id) });
   }
+  // si es de volver, los huecos del equipo que fue la primera vez (el más cercano y luego los primeros)
+  const suyos = r.filter(x => x.q.id === eqPrimera(o)); if (suyos.length) return suyos.sort((a, b) => !!b.c - !!a.c || (a.f < b.f ? -1 : 1)).slice(0, 3).map(x => ({ ...x, suyo: true }));
   const cerca = r.filter(x => x.c).sort((a, b) => Math.round(a.c.km / 5) - Math.round(b.c.km / 5) || (a.f < b.f ? -1 : 1));
   return (cerca.length ? cerca : r).slice(0, 3);
 }
@@ -238,7 +244,7 @@ const porAvisar = () => trabajos.filter(t => t.est === "prop" && t.f >= hoy()).s
 const porRecordar = () => trabajos.filter(t => t.f === recDia && t.est === "conf" && recHay.has(t.o.n) && !recEnv.has(t.o.n)).sort((a, b) => (a.min ?? 0) - (b.min ?? 0));
 const contestados = () => trabajos.filter(t => t.cita && t.est !== "hecho" && t.est !== "cambia" && (t.est === "no" || t.cita.respuesta_nueva));
 
-const albaran = (o, extra) => `<div class="alb" data-mueve="o:${o.n}"><button data-n="${o.n}"><span class="n">Albarán ${o.n}${o.tienda ? " · " + esc(o.tienda) : ""}</span><b>${esc(o.cli)}</b><span>${esc([o.loc, o.que].filter(Boolean).join(" · "))}</span>${urgentes.has(o.n) ? '<span class="ojo">Urgente</span>' : ""}${o.inc ? '<span class="ojo">Incidencia</span>' : ""}${extra || ""}<span class="go">${extra ? "Cambiar el día" : "Poner día"}</span></button>${tira(o)}</div>`;
+const albaran = (o, extra) => `<div class="alb" data-mueve="o:${o.n}"><button data-n="${o.n}"><span class="n">Albarán ${o.n}${o.tienda ? " · " + esc(o.tienda) : ""}</span><b>${esc(o.cli)}</b><span>${esc([o.loc, o.que].filter(Boolean).join(" · "))}</span>${urgentes.has(o.n) ? '<span class="ojo">Urgente</span>' : ""}${o.inc ? '<span class="ojo">Incidencia</span>' : ""}${primeraTxt(o)}${extra || ""}<span class="go">${extra ? "Cambiar el día" : "Poner día"}</span></button>${tira(o)}</div>`;
 // alguien puso a mano a otras personas en esa orden (o se montó con otras): se dice en la tarjeta
 const vanOtros = t => { const q = equipos.find(x => x.id === t.eq); return !q || !t.o.fprev || t.o.fprev !== t.f || !t.o.mont.length || mismo(personas(q, t.f), t.o.mont) ? "" : `<span><strong>Van ${esc(listaNombres(t.o.mont))}</strong></span>`; };
 const trabajo = (t, conDia) => `<div class="job ${EST[t.est][1]}${conDia || !una() ? "" : suya(t) ? " suya" : " otra-t"}"${t.est === "hecho" || t.est === "cambia" ? "" : ` data-mueve="t:${t.i}"`}><button data-t="${t.i}"><b>${esc(t.o.cli)}</b><span>${esc([t.o.loc, t.o.que].filter(Boolean).join(" · "))}</span>${conDia ? `<span><strong>${esc(cap(corto(t.f)) + " · " + horaTxt(t) + " · " + nomEq(t.eq))}</strong></span>` : horaTxt(t) === t.enHueco ? "" : `<span><strong>${esc(horaTxt(t))}</strong></span>`}${largoT(t.o) ? `<span>Dura ${duraTxt(dura(t.o))}</span>` : ""}${vanOtros(t)}<em>${EST[t.est][0]}</em></button>${tira(t.o)}</div>`;
@@ -398,9 +404,9 @@ function verFicha(o, tab) {
 const hoja = h => { $("hc").innerHTML = h; if (!$("hoja").open) $("hoja").showModal(); $("hoja").scrollTop = 0; tiras(); };
 const cab = (t, s) => `<h2 id="ht">${esc(t)}</h2><p>${esc(s)}</p>`, CIERRA = '<button class="w x" data-a="cerrar">Cerrar</button>';
 function pideDia() {
-  const c = convienen(sel), cerca = c.some(x => x.c), dice = sel.t ? loQueDice(sel.t.cita) : "";
-  hoja(cab("¿Qué día?", sel.cli + (sel.loc ? " · " + sel.loc : "")) + tira(sel) + (dice ? `<div class="dijo">${dice}</div>` : "") +
-    (c.length ? `<span class="eti">${cerca ? "Convienen: ya se va cerca" : "Primeros huecos (nadie va cerca estos días)"}</span><div class="g" style="grid-template-columns:1fr">` + c.map(x => `<button class="bien" data-pon="${x.f}|${x.q.id}|${x.h}">${esc(largo(x.f))}, ${franjaTxt(x.h)}<small>${esc(x.q.nombre)}${x.c ? " " + esc(cercaTxt(x.c)) : ": tiene sitio"}</small></button>`).join("") + '</div><span class="eti">O elige tú</span>' : "") + '<div class="g">' + dias().map(f => `<button data-dia="${f}">${cap(fmt(f, { weekday: "long" }))} ${+f.slice(8)}<small>${mont(del(f, undefined, undefined, sel.n).length)}</small></button>`).join("") +
+  const c = convienen(sel), cerca = c.some(x => x.c), suyo = c.some(x => x.suyo), dice = sel.t ? loQueDice(sel.t.cita) : "";
+  hoja(cab("¿Qué día?", sel.cli + (sel.loc ? " · " + sel.loc : "")) + tira(sel) + primeraTxt(sel) + (dice ? `<div class="dijo">${dice}</div>` : "") +
+    (c.length ? `<span class="eti">${suyo ? "Convienen: el equipo que fue la primera vez" : cerca ? "Convienen: ya se va cerca" : "Primeros huecos (nadie va cerca estos días)"}</span><div class="g" style="grid-template-columns:1fr">` + c.map(x => `<button class="bien" data-pon="${x.f}|${x.q.id}|${x.h}">${esc(largo(x.f))}, ${franjaTxt(x.h)}<small>${esc(x.q.nombre)}${x.c ? " " + esc(cercaTxt(x.c)) : ": tiene sitio"}</small></button>`).join("") + '</div><span class="eti">O elige tú</span>' : "") + '<div class="g">' + dias().map(f => `<button data-dia="${f}">${cap(fmt(f, { weekday: "long" }))} ${+f.slice(8)}<small>${mont(del(f, undefined, undefined, sel.n).length)}</small></button>`).join("") +
     `</div><div class="otra"><label for="otro">Otro día</label><input type="date" id="otro" data-calendario="no" min="${hoy()}"></div>` + botDura(sel) + ficha(sel) + (antiguas.includes(sel) || pila.includes(sel) ? '<button class="w x" data-a="saca">No se va a montar: quitarla de la lista</button>' : "") + CIERRA);
 }
 /* cuánto dura: el mismo «tiempo total de la orden» de Planificar y de la ficha (tiempos_orden) */
@@ -439,8 +445,8 @@ async function verQuitadas() {
 }
 let todas = false;
 function pideHora(f, solo) {
-  const act = equipos.filter(q => q.activo && (!solo || q.id === solo)), fr = todas ? [...FRANJAS, ...OTRAS].sort((a, b) => a - b) : FRANJAS;
-  hoja(cab("¿Quién va y a qué hora?", largo(f) + " · " + sel.cli) + (laborable(f) ? "" : `<div class="falta">Ojo: ${fest[f] ? "es festivo (" + esc(fest[f]) + ")" : "es fin de semana"}.</div>`) +
+  const act = equipos.filter(q => q.activo && (!solo || q.id === solo)).sort((x, y) => (y.id === eqPrimera(sel)) - (x.id === eqPrimera(sel))), fr = todas ? [...FRANJAS, ...OTRAS].sort((a, b) => a - b) : FRANJAS;
+  hoja(cab("¿Quién va y a qué hora?", largo(f) + " · " + sel.cli) + (laborable(f) ? "" : `<div class="falta">Ojo: ${fest[f] ? "es festivo (" + esc(fest[f]) + ")" : "es fin de semana"}.</div>`) + primeraTxt(sel) +
     act.map(q => { const n = del(f, q.id, undefined, sel.n).length, aus = ausentes(q, f);
       return `<h3 class="quien2">${esc(q.nombre)}</h3><p>${esc(listaNombres(personas(q, f)))} · ${mont(n)}${cargado(f, q.id, sel.n) ? ". Van muy cargados" : ""}${(c => c ? "<br>Ese día " + esc(cercaTxt(c)) : "")(pasaCerca(sel, f, q.id))}</p>${aus.length ? `<div class="falta">Ese día no está: ${esc(aus.join(", "))}</div>` : ""}<div class="g f">` +
         fr.map(h => { const c = del(f, q.id, h * 60, sel.n).length, p = pasada(f, h * 60); return `<button class="${c ? "hay" : ""}" ${p ? "disabled" : ""} data-pon="${f}|${q.id}|${h * 60}">${h} a ${h + 2}<small>${p ? "ya ha pasado" : c ? "ya hay " + c : "libre"}</small></button>`; }).join("") + "</div>"; }).join("") +
@@ -450,7 +456,7 @@ function pideHora(f, solo) {
 function pideAlbaran(x) {
   hueco = x; const [f, e, m] = x.split("|"), va = buscaEn(), cerca = {}, l = [...atrasadas, ...pila, ...($("busca").value.trim() || una() ? antiguas : [])].filter(va);
   l.forEach(o => cerca[o.n] = pasaCerca(o, f, e)); l.sort((a, b) => !!cerca[b.n] - !!cerca[a.n] || (cerca[a.n] && cerca[b.n] ? cerca[a.n].km - cerca[b.n].km : 0));   // primero los que pillan cerca de lo que ya tienen
-  hoja(cab("¿Qué montamos aquí?", largo(f) + (m ? " · " + franjaTxt(+m) : "") + " · " + nomEq(e)) + (l.slice(0, 40).map(o => `<button class="w${cerca[o.n] ? " conv" : ""}" data-elige="${o.n}">${esc(o.cli)}<br><small>${esc([o.loc, o.que].filter(Boolean).join(" · "))}${cerca[o.n] ? "<br><strong>El equipo " + esc(cercaTxt(cerca[o.n])) + "</strong>" : ""}</small></button>`).join("") || `<p>No hay ningún albarán sin día${tienda && tienda !== "*" ? " de " + esc(tienda) : ""}.</p>`) + (l.length > 40 ? "<p>Hay más: búscalo en «Sin día».</p>" : "") + CIERRA);
+  hoja(cab("¿Qué montamos aquí?", largo(f) + (m ? " · " + franjaTxt(+m) : "") + " · " + nomEq(e)) + (l.slice(0, 40).map(o => `<button class="w${cerca[o.n] ? " conv" : ""}" data-elige="${o.n}">${esc(o.cli)}<br><small>${esc([o.loc, o.que].filter(Boolean).join(" · "))}${primeras[o.n] ? "<br><strong>" + esc(EquiposFechas.txtInicial(primeras[o.n])) + "</strong>" : ""}${cerca[o.n] ? "<br><strong>El equipo " + esc(cercaTxt(cerca[o.n])) + "</strong>" : ""}</small></button>`).join("") || `<p>No hay ningún albarán sin día${tienda && tienda !== "*" ? " de " + esc(tienda) : ""}.</p>`) + (l.length > 40 ? "<p>Hay más: búscalo en «Sin día».</p>" : "") + CIERRA);
 }
 const ficha = o => `<button class="w" data-ficha="${o.n}">Abrir la orden</button>`;
 const llama = o => { const t = o.tel1 || o.tel2; return t ? `<a class="w" href="tel:${esc(t.replace(/[^\d+]/g, ""))}">Llamar al ${esc(t)}</a>` : ""; };
@@ -702,7 +708,7 @@ document.addEventListener("pointerdown", e => {
 });
 document.addEventListener("pointermove", e => {
   if (!arr) return;
-  if (!arr.on) { if (Math.hypot(e.clientX - arr.x, e.clientY - arr.y) < 7) return; arr.on = true; document.body.classList.add("arrastra"); arr.p = document.createElement("div"); arr.p.id = "papel"; arr.p.textContent = arr.o.cli; document.body.appendChild(arr.p); arr.conv = convienen(arr.o).filter(x => x.c); pintaConviene(); }
+  if (!arr.on) { if (Math.hypot(e.clientX - arr.x, e.clientY - arr.y) < 7) return; arr.on = true; document.body.classList.add("arrastra"); arr.p = document.createElement("div"); arr.p.id = "papel"; arr.p.textContent = arr.o.cli; document.body.appendChild(arr.p); arr.conv = convienen(arr.o).filter(x => x.c || x.suyo); pintaConviene(); }
   arr.x = e.clientX; arr.y = e.clientY; arr.p.style.left = e.clientX + 10 + "px"; arr.p.style.top = e.clientY + 8 + "px"; marca();
 });
 function marca() {

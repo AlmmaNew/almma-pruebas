@@ -647,6 +647,7 @@ body #panel_detalle .ph-top .estado-pill.claro{color:#422006;}
 
     <div class="tarjeta" style="margin-top:16px;">
       <div class="tarjeta-titulo">Equipo del montaje<span id="ch_equipo_nombre"></span></div>
+      <div id="ch_equipo_inicial" style="display:none;font-weight:700;color:#5b21b6;margin:0 0 8px;"></div>
       <div id="ch_montadores" class="chips"></div>
     </div>
 
@@ -1872,6 +1873,13 @@ async function cargarEquipoFicha(o, miApertura) {
     EquiposFechas.cargar(client)]);
   if (miApertura !== aperturaPanel) return;
   equiposFicha = eq.data || [];
+  // incidencia o parte de un pedido, sin montar: el equipo que fue la primera vez, para volver a dársela a él
+  if (!o.fecha_montaje && (o.partida || o.con_incidencia || o.estado === "incidencia")) {
+    const ini = (await EquiposFechas.iniciales(client, [o], equiposFicha, new Date().toLocaleDateString("sv-SE", { timeZone: "Europe/Madrid" })))[o.anyo + "/" + o.orden];
+    if (miApertura !== aperturaPanel) return;
+    const el = document.getElementById("ch_equipo_inicial");
+    if (ini) { el.textContent = "👷 " + EquiposFechas.txtInicial(ini); el.style.display = ""; }
+  }
   citasFicha = (ci.data || []).map(c => ({ equipo: c.equipo_id, dia: new Date(c.fecha_hora).toLocaleDateString("sv-SE", { timeZone: "Europe/Madrid" }) }));
 }
 function nombreEquipoOrden(dia, nombres) {
@@ -2000,7 +2008,7 @@ async function abrirPanel(orden) {
 
   // Mientras carga lo que va aparte, no se puede grabar (el dependiente y el equipo aún no están puestos)
   const miApertura = ++aperturaPanel;
-  citaPendiente = null; equiposFicha = []; citasFicha = [];
+  citaPendiente = null; equiposFicha = []; citasFicha = []; document.getElementById("ch_equipo_inicial").style.display = "none";
   urgentePed = null; document.getElementById("urg_cuerpo").innerHTML = '<div class="meta">Cargando…</div>'; pestanaUrgente();
   const btnGrabar = document.querySelector("#pie_grabar button");
   btnGrabar.disabled = true;

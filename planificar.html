@@ -367,7 +367,7 @@ body .espera{font-size:13px;} body .km{font-size:13px;} body .sindocs{font-size:
 body .bsacar{color:#64748b;} body .apr,body .tot,body .nuevo,body .med{font-size:12.5px;} body .urg-info,body .sacada-info{font-size:13.5px;}
 body tbody.ord .acc-fila{visibility:visible;} body tbody.ord .manual{opacity:1;} body #lista tbody.ord{border-bottom:2px solid #e2e8f0;}
 body tr.ops td{padding:0 10px 12px;} body .ops-tit{font-size:14px;color:#334155;min-width:118px;} body .opciones{gap:6px;} body .op{font-size:14px;padding:4px 5px 4px 10px;} body .op button{font-size:13.5px;padding:4px 12px;}
-body .op-por{font-size:13.5px;font-weight:600;color:#15803d} body .op-por.cerca{color:#4d7c0f} body .op-por.lleno{color:#b91c1c} body .op-mano{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-top:8px;} body .op-mano .manual{flex-wrap:wrap;gap:6px;} body .op-mano input.pq,body .op-mano select.pq{font-size:14.5px;padding:6px 8px;width:auto;} body .op-mano button{font-size:14px;padding:7px 14px;}
+.primera{font-size:14.5px;font-weight:700;color:#5b21b6;margin:4px 0;} body .op-por{font-size:13.5px;font-weight:600;color:#15803d} body .op-por.cerca{color:#4d7c0f} body .op-por.lleno{color:#b91c1c} body .op-mano{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-top:8px;} body .op-mano .manual{flex-wrap:wrap;gap:6px;} body .op-mano input.pq,body .op-mano select.pq{font-size:14.5px;padding:6px 8px;width:auto;} body .op-mano button{font-size:14px;padding:7px 14px;}
 body .ya-cita{font-size:15px;padding:12px;}
 body .cab-panel h3{font-size:19px;} body .cab-panel select.pq{font-size:14.5px;padding:7px 10px;} body details.ley summary{font-size:13.5px;color:#64748b;} body .leyenda{font-size:13.5px;}
 body .nav{font-size:16px;} body table.ag th{font-size:12.5px;} body table.ag td{font-size:14px;padding:7px 8px;} body table.ag tr.dia td{font-size:15.5px;} body table.ag td.eq{width:140px;} body table.ag td.zn{width:110px;}
@@ -615,7 +615,7 @@ async function cargarTiempos(){
 }
 async function cargarGeo(){ const data = await todo(() => client.from("geo_lugares").select("*")); geo = Object.fromEntries(data.map(g => [g.clave, g])); }
 
-const ORD_SEL = "anyo, orden, nombre_cli, domicilio_cli, localidad_cli, telefono_cli, telefono2_cli, telefono_whatsapp, tienda_id, estado, con_incidencia, fecha_creacion, fecha_recepcion, fecha_prev_montaje, horamont, bultos, linorden(tipolinea, proveedor, descripcion, cantidad, recibido, recibido_at), ordenes_montadores(montador_id)";
+const ORD_SEL = "anyo, orden, nombre_cli, domicilio_cli, localidad_cli, telefono_cli, telefono2_cli, telefono_whatsapp, tienda_id, estado, con_incidencia, partida, fecha_creacion, fecha_recepcion, fecha_prev_montaje, horamont, bultos, linorden(tipolinea, proveedor, descripcion, cantidad, recibido, recibido_at), ordenes_montadores(montador_id)";
 // mercancía de la orden toda recibida (o ninguna que recibir); las de incidencia copian sus líneas ya recibidas (SQL 130)
 const todoRecibido = r => (r.linorden || []).filter(l => l.tipolinea === 1).every(l => l.recibido_at || l.recibido === "S");
 function normOrden(r){
@@ -625,7 +625,7 @@ function normOrden(r){
   if (!rec.length && !lin.some(l => l.tipolinea === 1) && r.fecha_creacion) rec.push(String(r.fecha_creacion).slice(0,10));
   return {
     anyo: r.anyo, orden: r.orden, n: r.anyo + "/" + r.orden, cli: r.nombre_cli || "", dir: r.domicilio_cli || "", loc: (r.localidad_cli || "").trim(),
-    tel: r.telefono_cli || "", tel2: r.telefono2_cli || "", telW: r.telefono_whatsapp || "", tiendaId: r.tienda_id, estado: r.estado, conInc: !!r.con_incidencia, bultos: r.bultos,
+    tel: r.telefono_cli || "", tel2: r.telefono2_cli || "", telW: r.telefono_whatsapp || "", tiendaId: r.tienda_id, estado: r.estado, conInc: !!r.con_incidencia, partida: !!r.partida, bultos: r.bultos,
     // incidencia: estado 'incidencia' o, desde el SQL 181, recepcionada con la marca de incidencia (sin montar)
     inc: r.estado === "incidencia" || (!!r.con_incidencia && ["recepcionado_total", "agendado"].includes(r.estado)),
     ultRec: rec.length ? rec[rec.length-1] : null,
@@ -648,7 +648,7 @@ async function cargarAntiguas(n){
     const ya = new Set(pend.map(o => o.n));
     pend = pend.concat(raw.map(normOrden).filter(o => !ya.has(o.n) && !planificaLaTienda(o.tiendaId)));
     antiguasListas = true;
-    await cargarFabricantes();
+    await Promise.all([cargarFabricantes(), cargarPrimeras()]);
     rellenarFiltros(); pintar(); situarEnMapa();
   } catch (e) { console.warn("órdenes antiguas:", e); }
 }
@@ -660,7 +660,7 @@ function descargarPendientes(){
       .is("fecha_montaje", null).is("fecha_prev_montaje", null).order("anyo").order("orden"), 300, 2)]);
 }
 async function cargarTodo(descarga){
-  const n = ++cargaN; antiguasListas = false;
+  const n = ++cargaN; antiguasListas = false; primeras = {};
   document.getElementById("progreso").style.display = "block";
   document.getElementById("progreso").textContent = "Cargando órdenes…";
   try {
@@ -668,7 +668,7 @@ async function cargarTodo(descarga){
     pend = [...raw, ...rawInc.filter(todoRecibido)].map(normOrden).filter(o => !planificaLaTienda(o.tiendaId));
     // todo lo que no depende entre sí, a la vez
     await Promise.all([cargarSacadas(), cargarUrgentes(), cargarDocs(), cargarTiendasFacturadas(), cargarAgenda(true), cargarCitas(), cargarAusencias()]);
-    await cargarFabricantes();
+    await Promise.all([cargarFabricantes(), cargarPrimeras()]);
   } catch (e) {
     document.getElementById("lista").innerHTML = '<div class="ya-cita" style="color:#b91c1c">Error al cargar: ' + esc(e.message) + '</div>';
   }
@@ -676,6 +676,16 @@ async function cargarTodo(descarga){
   rellenarFiltros(); pintar();
   cargarAntiguas(n);   // las antiguas, en segundo plano (la pantalla ya se puede usar)
 }
+// 👷 incidencias y pedidos partidos: el equipo que fue la primera vez, para volver a dárselo a él (equipos_fechas.js)
+let primeras = {};
+async function cargarPrimeras(){
+  const l = [...pend, ...Object.values(ordenesCita)].filter(o => (o.inc || o.partida) && !(o.n in primeras));
+  const r = await EquiposFechas.iniciales(client, l, equipos, HOY);
+  l.forEach(o => primeras[o.n] = r[o.n] || null);
+}
+// ese equipo, si se le puede dar (sigue activo)
+const eqPrimera = o => { const p = primeras[o.n]; return p && p.equipo && eqActivos().some(e => e.id === p.equipo) ? p.equipo : null; };
+const primeraHtml = o => primeras[o.n] ? '<div class="primera">👷 ' + esc(EquiposFechas.txtInicial(primeras[o.n])) + '</div>' : "";
 async function cargarSacadas(){
   try {
     const data = await todo(() => client.from("planificar_sacadas").select("anyo, orden, motivo, sacada_at"));
@@ -1272,12 +1282,12 @@ const devolverMarcadas = () => devolver(marcadasVisibles());
    Nada se guarda hasta que la oficina pulsa «✅ Aceptar y avisar al cliente»: entonces se propone la cita en la ruta de ese equipo y día (proponer_cita)
    y se abre la ventana del WhatsApp al cliente con el enlace para confirmar (la de 📲 Avisar). */
 // pref (opcional) = lo que pidió el cliente al decir que no; noDia = el día que no le iba bien
-function huecosUrgente(o, n = 6, pref = null, noDia = null){
+function huecosUrgente(o, n = 6, pref = null, noDia = null, solo = null){   // «solo» = solo ese equipo
   const r = [], pos = posOrden(o);
   for (const f of laborables(suma(HOY, 1), 20)) {
     if (festivos[f] || f === noDia || (pref && !prVaDia({ pref }, f))) continue;
     for (const e of eqActivos()) {
-      if (diaNoVale(e.id, f)) continue;
+      if ((solo && e.id !== solo) || diaNoVale(e.id, f)) continue;
       const p = dia(e.id, f); let h = horaSugerida(o, e.id, f);
       if (pref && pref.franja === "tar" && minHora(h) < 900) h = "15:00";
       if (pref && pref.franja === "man" && minHora(h) >= 840) continue;
@@ -1300,6 +1310,9 @@ function abrirUrgenteDia(nOrd, cita = null){
   const pref = cita ? leerPref(cita.respuesta_preferencia, cita.respuesta_comentario) : null, noDia = cita && !(pref && pref.franja) ? cita.fecha : null;
   let ops = huecosUrgente(o, 6, pref, noDia), sinPref = false;
   if (!ops.length && pref) { ops = huecosUrgente(o, 6, null, noDia); sinPref = ops.length > 0; }
+  // si es de volver (incidencia o parte de un pedido), primero el equipo que fue la primera vez
+  const suyo = eqPrimera(o), prefSuya = sinPref ? null : pref, hs = suyo && huecosUrgente(o, 1, prefSuya, noDia, suyo)[0];
+  if (hs) ops = [hs, ...ops.filter(x => !(x.e === hs.e && x.f === hs.f))].slice(0, 6);
   const T = tiempoOrden(o), t = T.t ?? Math.max(T.parcial || 0, 60), pri = ops[0];
   urgAbierta = { o, ops };
   const opTxt = x => '<b>' + fdia(x.f) + '</b> · ' + esc(nomEq(x.e)) + ' · ' + x.h + ' h<div class="muted" style="font-size:12px">' +
@@ -1308,8 +1321,8 @@ function abrirUrgenteDia(nOrd, cita = null){
   abrirVentana('<h3>' + (cita ? '📅 Proponer otro día · ' + esc(o.n) : '⚡ Orden urgente ' + esc(o.n) + ': ¿cuándo la montamos?') + '</h3>' +
     (cita ? '<div class="resp no" style="margin:4px 0 6px">' + (cita.estado === "cancelada" ? "Se anuló la cita del " : "No le va bien el ") + fdia(cita.fecha) + (cita.respuesta_preferencia ? '. Prefiere: <b>' + esc(cita.respuesta_preferencia) + '</b>' : "") + (cita.respuesta_comentario ? ' · «' + esc(cita.respuesta_comentario) + '»' : "") + '</div>' +
       (sinPref ? '<div style="color:#b91c1c;font-weight:600;font-size:13px">⚠ No hay sitio en los días que pide. Estos son los primeros huecos que hay.</div>' : "") : "") +
-    '<div class="muted">' + esc(o.cli) + ' · ' + esc(o.loc || "sin población") + ' (' + esc(zonaDe(o)) + ') · ' + esc(nomTienda(o.tiendaId)) + ' · ⏱ ' + hm(t) + ' h' + (T.t == null ? " (sin tiempo completo: se cuenta 1 h)" : "") + '</div>' +
-    (pri ? '<div class="urg-pri" onclick="elegirHuecoUrg(0)"><div class="tt">📅 Primer día posible</div>' + opTxt(pri) + '</div>' +
+    '<div class="muted">' + esc(o.cli) + ' · ' + esc(o.loc || "sin población") + ' (' + esc(zonaDe(o)) + ') · ' + esc(nomTienda(o.tiendaId)) + ' · ⏱ ' + hm(t) + ' h' + (T.t == null ? " (sin tiempo completo: se cuenta 1 h)" : "") + '</div>' + primeraHtml(o) +
+    (pri ? '<div class="urg-pri" onclick="elegirHuecoUrg(0)"><div class="tt">📅 Primer día posible' + (hs ? " con el equipo que fue la primera vez" : "") + '</div>' + opTxt(pri) + '</div>' +
       (ops.length > 1 ? '<details style="margin:6px 0"><summary class="muted" style="cursor:pointer">Otras opciones (' + (ops.length - 1) + ')</summary>' +
         ops.slice(1).map((x, i) => '<div class="urg-op" onclick="elegirHuecoUrg(' + (i + 1) + ')">' + opTxt(x) + '</div>').join("") + '</details>' : "")
       : '<div class="ya-cita" style="color:#b91c1c">No hay ningún equipo con sitio en los próximos días laborables. Elige día, hora y equipo a mano.</div>') +
@@ -1360,7 +1373,9 @@ function filaPendiente(o){
   const defEq = (sel && !String(sel.e).startsWith("x:") ? sel.e : (eqActivos()[0] || {}).id) || "";
   const defF = sel ? sel.f : suma(HOY, 1);
   // una sola propuesta, ya puesta en las casillas: el día elegido a la derecha o, si no, el mejor día posible; se cambia ahí mismo
-  const ops = opciones(o), mej = !sel && ops[0];
+  // en las de volver, con el equipo que fue la primera vez: un día que ya vaya por la zona o, si no, su primer hueco
+  const ops = opciones(o), suyo = eqPrimera(o), suyoZ = suyo && ops.find(x => x.e === suyo && x.tipo !== "lleno"), suyoH = !sel && suyo && !suyoZ && huecosUrgente(o, 1, null, null, suyo)[0];
+  const mej = !sel && (suyoZ || (suyoH ? { ...suyoH, tipo: "suyo" } : ops[0]));
   const pF = mej ? mej.f : defF, pE = mej ? mej.e : defEq, pH = mej ? mej.h : (pE ? horaSugerida(o, pE, pF) : "09:00");
   const TIPOX = { zona: "va por su zona", cerca: "pasa cerca", lleno: "va por su zona, pero no cabe" };
   const chip = x => '<div class="op ' + x.tipo + '" title="' + TIPOX[x.tipo] + ': ' + esc(x.pobs) + '"><b>' + fdia(x.f) + '</b> · ' + esc(corto(x.e)) + ' · <span class="op-pob">' + esc(x.pobs) + '</span> · ' +
@@ -1386,7 +1401,8 @@ function filaPendiente(o){
     '<td>' + esc(o.lineas.map(l => capFrase(l.desc)).slice(0, 3).join(" + ") + (o.lineas.length > 3 ? " …" : "")) + '<div class="muted">' + esc(nomTienda(o.tiendaId)) + (o.bultos ? " · " + o.bultos + " bultos" : "") + '</div></td>' +
     '<td><button class="tbtn ' + (T.t == null ? "vacio" : "") + '" onclick="abrirTiempo(' + o.anyo + ',' + o.orden + ')" title="Tiempo de montaje: por artículo o total de la orden">⏱ ' + tTxt + '</button>' +
       (T.total ? '<div class="tot" title="Tiempo total de la orden puesto a mano: manda sobre la suma de los artículos">✋ total a mano</div>' : T.med ? '<div class="med">📏 medido</div>' : T.auto ? '<div class="apr">⚡ automático</div>' : "") + (T.falta && T.parcial ? '<div class="nuevo">' + T.falta + ' artículo' + (T.falta > 1 ? "s" : "") + ' sin tiempo</div>' : "") + '</td></tr>';
-  const porque = sel ? '<span class="muted">El día que has elegido a la derecha.</span>'
+  const porque = sel ? '<span class="muted">El día que has elegido a la derecha.</span>' + (suyo && suyo !== pE ? ' <span class="op-por lleno">⚠ No es el equipo que fue la primera vez</span>' : "")
+    : mej && mej.tipo === "suyo" ? '<span class="op-por">✔ primer hueco del equipo que fue la primera vez · ' + hm(mej.libre) + ' h libres</span>'
     : mej ? '<span class="op-por ' + mej.tipo + '">' + (mej.tipo === "lleno" ? "⚠ " : "✔ ") + TIPOX[mej.tipo] + ': ' + esc(mej.pobs) + ' · ' + (mej.libre < 0 ? "se pasa " + hm(-mej.libre) + " h" : hm(mej.libre) + " h libres") + '</span>'
     : !posOrden(o) ? '<span class="muted">Hace falta la población en el mapa para buscar el mejor día.</span>'
     : '<span class="muted">Ningún equipo va por esta zona en las 2 próximas semanas: elige tú el día.</span>';
@@ -1395,7 +1411,7 @@ function filaPendiente(o){
       '<input type="time" class="pq" id="h_' + o.anyo + '_' + o.orden + '" value="' + pH + '" step="900" title="Hora prevista (puedes cambiarla)">' +
       '<select class="pq" id="e_' + o.anyo + '_' + o.orden + '" title="Equipo (puedes cambiarlo)">' + eqActivos().map(e => '<option value="' + e.id + '" ' + (e.id === pE ? "selected" : "") + '>' + esc(e.nombre) + '</option>').join("") + '</select>' +
       '<button title="Proponer esta fecha, hora y equipo" onclick="proponerManual(' + o.anyo + ',' + o.orden + ')">📅 Proponer</button></div>' + porque + '</div>';
-  return fila + '<tr class="ops"><td colspan="3">' + mano +
+  return fila + '<tr class="ops"><td colspan="3">' + primeraHtml(o) + mano +
       (T.t == null && !T.sinLineas ? '<div class="muted" style="color:#b45309;margin-top:4px">⚠ Sin tiempo completo: no se sabe bien si cabe.</div>' : "") + '</td></tr></tbody>';
 }
 function verOps(n){ abiertoOps.has(n) ? abiertoOps.delete(n) : abiertoOps.add(n); pintar(); }
@@ -2292,7 +2308,7 @@ function aceptaCarga(o, e, f, h){
   return confirm("⚠ SOBRECARGA DE TRABAJO\n\n" + nomEq(e) + " el " + fdia(f) + " quedaría con " + hm(p.total) + " h de trabajo (montaje + viaje), " +
     hm(p.total - JORNADA()) + " h más de la jornada de " + hm(JORNADA()) + " h.\n\n¿Proponer la cita igualmente?");
 }
-async function recargarCitas(){ await cargarCitas(); await cargarAgenda(true); pintar(); }
+async function recargarCitas(){ await cargarCitas(); await cargarAgenda(true); await cargarPrimeras(); pintar(); }
 async function proponer(anyo, orden, e, f, h){
   const o = buscarOrden(anyo, orden); if (!o) return;
   if (!e || String(e).startsWith("x:")) { alert("Elige un equipo dado de alta (botón «👥 Equipos»)."); return; }
@@ -3054,9 +3070,10 @@ function prPrefTxt(p){
 }
 // etiqueta 🙋 en verde si la ruta lo respeta, en rojo si no (p. ej. tras moverla a mano)
 function prPrefEtq(x, f, b){
-  if (!x.pref) return "";
+  const p = primeras[x.o.n], prim = p ? ' <span class="primera" style="display:inline;font-size:12.5px">👷 ' + esc(EquiposFechas.txtInicial(p)) + '</span>' : "";
+  if (!x.pref) return prim;
   const ok = f ? prVa(x, f, b) : null, tit = "El cliente pidió: " + (x.pref.txt || "—") + (x.pref.com ? " · «" + x.pref.com + "»" : "");
-  return ' <span class="pr-pref' + (ok === false ? " mal" : "") + '" title="' + esc(tit) + '">🙋 ' + (ok === false ? "⚠ NO es lo que pidió: " : "Pidió: ") + esc(prPrefTxt(x.pref)) + '</span>';
+  return prim + ' <span class="pr-pref' + (ok === false ? " mal" : "") + '" title="' + esc(tit) + '">🙋 ' + (ok === false ? "⚠ NO es lo que pidió: " : "Pidió: ") + esc(prPrefTxt(x.pref)) + '</span>';
 }
 const prPrioridad = o => (urgentes[o.n] ? 0 : ent2448[o.n] ? 1 : 2);
 const prOrdenar = (a, b) => prPrioridad(a) - prPrioridad(b) || String(a.ultRec || "9999").localeCompare(String(b.ultRec || "9999"));
@@ -3064,7 +3081,7 @@ function calcularPropuesta(){
   const viaje = (a, b) => prTramo(a, b).min;   // km a la velocidad de Ajustes + margen entre paradas
   const salida = minHora(cfg.hora_salida) ?? 480, finM = minHora(prCfg.finM) ?? 840, iniT = minHora(prCfg.iniT) ?? 900, finT = minHora(prCfg.finT) ?? 1140;
   const fuera = [];
-  let pool = pendientesVisibles().filter(o => rutaLibre(o)).map(o => ({ o, pos: posRuta(o), z: zonaDe(o), pref: prefsCli[o.n] || null, ...tamOrden(o) }));
+  let pool = pendientesVisibles().filter(o => rutaLibre(o)).map(o => ({ o, pos: posRuta(o), z: zonaDe(o), pref: prefsCli[o.n] || null, suyo: eqPrimera(o), ...tamOrden(o) }));   // suyo = el equipo que fue la primera vez: solo va en sus días
   pool.filter(x => !x.pos).forEach(x => fuera.push({ ...x, motivo: "sin situar en el mapa (población desconocida)" }));
   pool = pool.filter(x => x.pos).sort((a, b) => prOrdenar(a.o, b.o));
   const nd = Math.max(1, Math.min(15, +prCfg.dias || 5)), dias = laborables(prDesde, nd + 20).filter(f => !festivos[f]).slice(0, nd);   // los festivos no cuentan
@@ -3078,10 +3095,10 @@ function calcularPropuesta(){
       if (h < iniT) { if (h + t > mIni) { mIni = h + t; ultM = posOrden(s.o); } } else if (h + t > tIni) { tIni = h + t; ultT = posOrden(s.o); } });
     slots.push({ f, e: e.id, ya: ya.length, mIni, tIni, ultM, ultT, man: [], tar: [], todo: null, z: null, on: true });
   }
-  const quita = x => { pool = pool.filter(y => y !== x); };
+  const quita = x => { pool = pool.filter(y => y !== x); }, suya = (x, s) => !x.suyo || x.suyo === s.e;
   // 1) muy grandes: un equipo todo el día (solo días que estén libres)
   for (const x of pool.filter(x => x.tipo === "muy")) {
-    const s = slots.find(s => !s.ya && !s.todo && !s.man.length && !s.tar.length && prVaDia(x, s.f));
+    const s = slots.find(s => !s.ya && !s.todo && !s.man.length && !s.tar.length && suya(x, s) && prVaDia(x, s.f));
     if (!s) { fuera.push({ ...x, motivo: "muy grande: no queda ningún día libre entero en esos días" + (x.pref && x.pref.dias.size ? " que pide el cliente" : "") }); quita(x); continue; }
     s.todo = { ...x, h: aHora(prSube15(salida + viaje(NAVE(), x.pos))) }; s.z = x.z; quita(x);
   }
@@ -3090,7 +3107,7 @@ function calcularPropuesta(){
   const llenar = (s, lista, desde, fin, pos0, vale, cerca) => {
     let reloj = desde, cur = pos0 || NAVE();
     for (;;) {
-      const cand = pool.filter(x => vale(x) && cerca(x));
+      const cand = pool.filter(x => suya(x, s) && vale(x) && cerca(x));
       if (!cand.length) break;
       cand.sort((a, b) => (kmAprox(cur, a.pos) ?? 999) - (kmAprox(cur, b.pos) ?? 999) || prOrdenar(a.o, b.o));
       const x = cand.find(x => prSube15(reloj + viaje(cur, x.pos)) + x.t <= fin + 15);   // 15 min de margen
@@ -3104,8 +3121,9 @@ function calcularPropuesta(){
   for (const s of slots) {
     if (s.todo || !pool.some(x => x.tipo !== "muy")) continue;
     // la zona del día: la de la grande más prioritaria (si no hay grandes, la de la más prioritaria)
-    const semilla = pool.find(x => x.tipo === "grande" && x.t <= finM - s.mIni + 15 && prVa(x, s.f, "man")) || pool.find(x => x.tipo !== "muy" && x.tipo !== "grande" && prVaDia(x, s.f))
-      || pool.find(x => x.tipo === "grande" && prVa(x, s.f, "tar"));
+    const suyas = pool.filter(x => suya(x, s));
+    const semilla = suyas.find(x => x.tipo === "grande" && x.t <= finM - s.mIni + 15 && prVa(x, s.f, "man")) || suyas.find(x => x.tipo !== "muy" && x.tipo !== "grande" && prVaDia(x, s.f))
+      || suyas.find(x => x.tipo === "grande" && prVa(x, s.f, "tar"));
     if (!semilla) continue;
     s.z = semilla.z;
     const centro = semilla.pos, enZona = r => x => x.z === s.z || (kmAprox(centro, x.pos) ?? 999) <= r;
@@ -3122,6 +3140,7 @@ function calcularPropuesta(){
   }
   pool.forEach(x => fuera.push({ ...x, motivo: x.tipo === "grande" && x.t > finM - salida + 15 ? "grande: no cabe en una mañana"
     : x.pref && (x.pref.dias.size || x.pref.franja) ? (dias.some(f => prVaDia(x, f)) ? "no cabe en los días y horas que pide el cliente" : "el cliente pide otros días: amplía los días")
+    : x.suyo ? "le toca a " + nomEq(x.suyo) + ", que fue la primera vez, y no le cabe en esos días"
     : "no cabe en esos días (amplía los días o pásalo a otra semana)" }));
   prop = { slots, fuera, dias };
   slots.forEach(prRehorar);
