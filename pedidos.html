@@ -2451,7 +2451,9 @@ let condE2448 = null;
 const condDeE2448 = h => (condE2448 && condE2448["h" + h]) || { pct: PCT_E2448, minimo: +h === 24 ? 100 : 60 };
 const condTxtE2448 = h => { const c = condDeE2448(h); return "montaje +" + pctTxt(c.pct) + " % y " + eurE(c.minimo) + " de urgencia"; };
 // SQL 190 (16-12-2026, Arturo): las cocinas no tienen entrega urgente (tienda solo con tarifa de cocinas u orden con artículos K..)
-const cocinaE2448 = () => (condE2448 && condE2448.cocina === "tienda") ? "la tienda solo tiene tarifa de cocinas"
+// SQL 222 (25-12-2026, Arturo): tampoco las tiendas que solo usan el almacén (Menut; casilla en Sistema → Tiendas)
+const soloAlmacenE2448 = () => !!condE2448 && condE2448.cocina === "almacen";
+const cocinaE2448 = () => soloAlmacenE2448() ? "esta tienda solo usa el almacén" : (condE2448 && condE2448.cocina === "tienda") ? "la tienda solo tiene tarifa de cocinas"
   : (window._lineasOrden || []).some(l => l.tipolinea === 4 && /^K\d/.test(l.articulo || "")) ? "lleva artículos de cocina" : null;
 const pctTxt = p => Number(p).toLocaleString("es-ES", { maximumFractionDigits: 2 });
 async function puedeFinanzasE2448() {
@@ -2514,7 +2516,7 @@ function pintarE2448(formulario) {
     const merc = (window._lineasOrden || []).filter(l => l.tipolinea !== 4);
     const sePuedeSeparar = merc.length > 1 && !(o && o.fecha_montaje);
     if (!formulario && cocinaE2448()) {
-      c.innerHTML = h + '<div class="e2448-pend gris" style="margin:0">🍳 <b>Sin entrega urgente</b>: ' + cocinaE2448() + '. Las cocinas no tienen entrega en 24 h ni en 48 h.</div>';
+      c.innerHTML = h + '<div class="e2448-pend gris" style="margin:0">' + (soloAlmacenE2448() ? '🏬' : '🍳') + ' <b>Sin entrega urgente</b>: ' + cocinaE2448() + (soloAlmacenE2448() ? '.' : '. Las cocinas no tienen entrega en 24 h ni en 48 h.') + '</div>';
       return;
     }
     if (!formulario) {
@@ -2623,7 +2625,7 @@ function pintarSolicitudE2448() {
       '<div class="meta" style="margin-top:4px">La tienda sabe que tiene un coste adicional (' + condTxtE2448(plz) + (serviciosE2448() ? ': recargo ahora ' + eurE(recargoE2448(serviciosE2448(), cd.pct, cd.minimo)) : '') + '). Mira la carga de estos días y contesta: si dices que sí (puedes cambiar el plazo), ella acepta (o no) la condición desde su pantalla.</div></div>' +
     '<div id="e2448_carga" class="e2448-carga"><span class="meta">Mirando la carga de los próximos días…</span></div>' +
     (serviciosE2448() > 0 ? '' : '<div class="e2448-pend gris" style="margin-top:8px">⚠ <b>Esta orden no tiene importe de venta</b>: pon primero el importe en las líneas de importes para poder responder que sí.</div>') +
-    (cocinaE2448() ? '<div class="e2448-pend gris" style="margin-top:8px">🍳 <b>No se puede decir que sí</b>: ' + cocinaE2448() + ', y las cocinas no tienen entrega urgente.</div>' : '') +
+    (cocinaE2448() ? '<div class="e2448-pend gris" style="margin-top:8px">🍳 <b>No se puede decir que sí</b>: ' + cocinaE2448() + (soloAlmacenE2448() ? '.' : ', y las cocinas no tienen entrega urgente.') + '</div>' : '') +
     '<div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:10px;">' + (serviciosE2448() > 0 && !cocinaE2448() ? '<button onclick="pintarE2448(\'responder\')">✅ Sí, podemos</button>' : '') +
     '<button class="secondary" onclick="responderSolicitudE2448(false)">✖ No podemos</button></div>';
   etqE2448(); cargarCargaE2448();

@@ -315,7 +315,7 @@ function pintarE2448Tienda(formulario) {
   const vivo = e && ["solicitada", "propuesta", "aceptada", "confirmada"].includes(e.estado);
   opcion("urg", "");
   if (!vivo && (montada || cerrada)) { box.innerHTML = ""; return; }   // ya entregada o anulada: no se puede pedir
-  // SQL 190 (16-12-2026, Arturo): las cocinas no tienen entrega urgente
+  // SQL 190 y 222: ni las cocinas ni las tiendas que solo usan el almacén tienen entrega urgente
   if (!vivo && E48.cond && E48.cond.cocina) { box.innerHTML = ""; return; }
   if (!vivo && !formulario) {   // sin pedir: solo el botón, y el recuadro si la última acabó en algo que la tienda tiene que saber
     opcion("urg", '<button onclick="pintarE2448Tienda(true)">🚚 Pedir entrega urgente</button>');
