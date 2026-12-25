@@ -2880,7 +2880,7 @@ async function guardarNoRealizadaE2448() {
 /* 📅 RESERVA DE FECHA SIN MERCANCÍA (SQL 173, 08-12-2026, Arturo): la tienda pide un día (mañana o tarde) desde su pantalla o lo apunta la oficina;
    la oficina acepta eligiendo el equipo (la orden queda agendada ese día) y se crea una orden de cobro vinculada con los 20 € de la tarifa (X04),
    que entra en la siguiente factura desde el día siguiente. Con 48 horas laborables (2 días) o más: los 20 € se devuelven con una línea en negativo en la orden de la mercancía (SQL 219);
-   con menos de 2 días laborables o si la mercancía no llega: 120 € más (X05). El día laborable antes, si falta mercancía, sale el aviso. */
+   con menos, o si la mercancía no llega: no se devuelven y nada más (SQL 221; los 120 € son solo de la entrega urgente). El día laborable antes, si falta mercancía, sale el aviso. */
 let reserva = null, reservaOrden = null, reservaInfo = null, equiposReserva = null;
 const FRANJA_R = { manana: "por la mañana", tarde: "por la tarde" };
 const fechaR = f => f ? new Date(f + "T12:00").toLocaleDateString("es-ES", { weekday: "long", day: "numeric", month: "long" }) : "";
@@ -2900,7 +2900,7 @@ async function cargarReserva(o, miApertura) {
 function pintarReserva(formulario) {
   const c = document.getElementById("reserva_cuerpo"), r = reserva, i = reservaInfo, o = reservaOrden;
   const precios = 'Cuesta <b>' + eurE(i.precio_reserva) + '</b> (orden de cobro aparte, en la siguiente factura). Anularla con 48 horas o más (2 días laborables, sin fines de semana ni festivos): se le devuelve la reserva en la factura de esta orden. ' +
-    'Con menos, o si la mercancía no llega a tiempo: <b>' + eurE(i.precio_anulacion) + ' más</b>.';
+    'Con menos, o si la mercancía no llega a tiempo: <b>no se devuelve</b>.';
   const eqOpts = (equiposReserva || []).map(q => '<option value="' + q.id + '">' + escMont(q.nombre) + '</option>').join("");
   const manana = (() => { const d = new Date(); d.setDate(d.getDate() + 1); return diaISO(d); })();
   const formF = (pref, conEquipo) => '<div class="form-grid">' +
@@ -2942,10 +2942,10 @@ function pintarReserva(formulario) {
   h = '<div style="font-weight:700;color:#155e75;margin-bottom:4px">📅 Fecha reservada: ' + diaR(r) + '</div>' +
     '<div class="meta">Reservada el ' + fhE(r.reservada_at) + (r.cobro ? ' · cobro en la orden <a href="#" onclick="irAOrden(' + r.cobro.replace("/", ",") + ');return false">' + r.cobro + '</a> (' + eurE(r.cargo) + ')' : "") +
     (r.laborables_hasta != null ? ' · quedan ' + r.laborables_hasta + ' día' + (r.laborables_hasta === 1 ? "" : "s") + ' laborable' + (r.laborables_hasta === 1 ? "" : "s") : "") + '</div>' +
-    (falta ? '<div class="e2448-pend" style="margin-top:6px">⏳ <b>Aún falta mercancía.</b> Si el día laborable anterior no ha llegado, cobra los ' + eurE(i.precio_anulacion) + ' («📦 No ha llegado») o mueve la fecha.</div>'
+    (falta ? '<div class="e2448-pend" style="margin-top:6px">⏳ <b>Aún falta mercancía.</b> Si el día laborable anterior no ha llegado, quita la fecha («📦 No ha llegado») o muévela.</div>'
       : '<div class="meta" style="margin-top:6px;color:#15803d">✅ La mercancía ya está en el almacén.</div>') +
     '<div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:10px;"><button class="secondary" onclick="pintarReserva(\'mover\')">📆 Mover la fecha</button>' +
-    (falta ? '<button class="secondary" onclick="noLlegoReserva()">📦 No ha llegado: cobrar ' + eurE(i.precio_anulacion) + '</button>' : "") +
+    (falta ? '<button class="secondary" onclick="noLlegoReserva()">📦 No ha llegado: quitar la fecha</button>' : "") +
     '<button class="secondary ph-del" onclick="anularReserva()">Anular la reserva</button></div>';
   c.innerHTML = h;
 }
@@ -2982,21 +2982,19 @@ async function moverReserva() {
 async function anularReserva() {
   const { data: c } = await client.rpc("coste_anular_reserva", { p_id: reserva.id });
   const caso = c && c.caso;
-  let sinCargo = false, devolver = false;
+  let devolver = false;
   if (caso === "tarde") {
-    sinCargo = !confirm("Quedan menos de 48 horas laborables: anularla cuesta " + eurE(c.importe) + " más (además de la reserva).\n\nAceptar = anular COBRANDO los " + eurE(c.importe) + ".\nCancelar = no cobrarlos (te preguntará si anular sin cargo).");
-    if (sinCargo && !confirm("¿Anular la reserva SIN cobrar los " + eurE(c.importe) + "?")) return;
-    // caso especial: la oficina decide aparte si devuelve también la reserva (Arturo, 25-12-2026; SQL 220)
-    if (sinCargo) devolver = confirm("Con menos de 48 horas la reserva (" + eurE(reserva.cargo) + ") NO se devuelve.\n\nAceptar = caso especial: DEVOLVÉRSELA en la factura de esta orden.\nCancelar = no devolverla.");
+    // caso especial: la oficina decide si devuelve la reserva aunque sea tarde (Arturo, 25-12-2026; SQL 220 y 221)
+    devolver = confirm("Quedan menos de 48 horas laborables: la reserva (" + eurE(reserva.cargo) + ") NO se devuelve.\n\nAceptar = caso especial: DEVOLVÉRSELA en la factura de esta orden.\nCancelar = no devolverla.\n\n(Después te pide el motivo; ahí aún puedes echarte atrás.)");
   }
   const t = prompt((caso === "mismo_dia" ? "Se reservó hoy: anularla no cuesta nada (se borra la orden de cobro).\n\n" : caso === "con_antelacion" ? "Con antelación: no tiene penalización. La reserva (" + eurE(reserva.cargo) + ") se le devuelve con una línea en esta orden, que entra en la factura de la entrega.\n\n" : "") + "Motivo de la anulación:", "");
   if (t === null) return;
-  const { error } = await client.rpc("anular_reserva_fecha", { p_id: reserva.id, p_motivo: t.trim() || null, p_sin_cargo: sinCargo, p_devolver: devolver });
+  const { error } = await client.rpc("anular_reserva_fecha", { p_id: reserva.id, p_motivo: t.trim() || null, p_devolver: devolver });
   if (error) { alert("No se ha podido anular: " + error.message); return; }
   trasCambioReserva();
 }
 async function noLlegoReserva() {
-  if (!confirm("La mercancía no ha llegado a tiempo: se quita la fecha de la orden (vuelve a «Sin agendar») y se cobran " + eurE(reservaInfo.precio_anulacion) + " más en la orden de cobro.\n\n¿Seguir?")) return;
+  if (!confirm("La mercancía no ha llegado a tiempo: se quita la fecha de la orden (vuelve a «Sin agendar») y la reserva ya cobrada no se devuelve.\n\n¿Seguir?")) return;
   const { error } = await client.rpc("reserva_no_llego", { p_id: reserva.id, p_motivo: null });
   if (error) { alert("No se ha podido guardar: " + error.message); return; }
   trasCambioReserva();
