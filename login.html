@@ -30,8 +30,9 @@ h1{font-size:clamp(32px,4vw,54px);max-width:15em;} .dice p{margin-top:18px;max-w
 .pasos li::before{content:"";position:absolute;top:-11px;left:0;width:19px;height:19px;border-radius:50%;background:var(--c);border:3px solid var(--tinta);} .pasos p{margin-top:6px;}
 .estado{display:inline-block;margin-top:12px;padding:3px 10px;border:1px solid #0003;border-radius:4px;background:var(--c);font-size:15px;font-weight:600;color:#231219;}
 .mas{background:#f3ebdc;} .mas dl{margin-top:32px;margin-bottom:0;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:28px 44px;} .mas dt{font-weight:700;font-size:18px;} .mas dd{margin:4px 0 0;}
-footer{background:var(--tela);color:#fff;padding:36px max(5vw,20px) 64px;} footer>div{max-width:1240px;margin:auto;display:flex;gap:18px 40px;flex-wrap:wrap;align-items:center;justify-content:space-between;} footer h2{font-size:26px;} footer p{color:#eadfe4;margin-top:6px;}
-footer .llama{display:inline-flex;align-items:center;min-height:52px;padding:8px 24px;border-radius:6px;background:var(--etiqueta);color:var(--tela);font-weight:700;font-size:19px;text-decoration:none;}
+footer{background:var(--tela);color:#fff;padding:clamp(44px,6vw,72px) max(5vw,20px) 64px;} footer>div{max-width:1240px;margin:auto;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));} footer section{display:flex;flex-direction:column;align-items:flex-start;padding-right:clamp(28px,5vw,72px);} footer section+section{border-left:3px dashed var(--etiqueta);padding:0 0 0 clamp(28px,5vw,72px);} footer h2{font-size:clamp(26px,2.6vw,34px);} footer p{color:#eadfe4;margin:12px 0 24px;}
+footer .llama{display:inline-flex;align-items:center;margin-top:auto;min-height:52px;padding:8px 24px;border-radius:6px;background:var(--etiqueta);color:var(--tela);font-weight:700;font-size:18px;text-decoration:none;} footer .llama:hover{background:#ead9bb;}
+@media(max-width:700px){footer>div{grid-template-columns:1fr;} footer section{padding:0 0 36px;} footer section+section{border-left:0;border-top:3px dashed var(--etiqueta);padding:36px 0 0;}}
 @media(max-width:940px){
   .portada{display:block;padding-top:20px;min-height:0;} .dice{padding-bottom:26px;} .logo{font-size:32px;margin-bottom:18px;} h1{font-size:clamp(28px,7.4vw,40px);} .dice p{font-size:17px;margin-top:10px;}
   .card{max-width:520px;margin:0 auto 40px;padding:24px 20px;} .dibujo{margin:auto;}
@@ -113,7 +114,10 @@ footer .llama{display:inline-flex;align-items:center;min-height:52px;padding:8px
     </dl>
   </section>
   </main>
-  <footer><div><div><h2>¿Tu tienda todavía no trabaja con ALMMA?</h2><p>Escríbenos y te contamos cómo empezar.</p></div><a class="llama" href="mailto:info@almma.es">info@almma.es</a></div></footer>
+  <footer><div>
+    <section><h2>¿Tienes una tienda?</h2><p>Cuéntanos qué vendes y te explicamos cómo empezar a trabajar con nosotros.</p><a class="llama" href="mailto:info@almma.es">info@almma.es</a></section>
+    <section><h2>¿Quieres trabajar de montador?</h2><p>Escríbenos y cuéntanos qué experiencia tienes, en qué zona vives y cómo localizarte.</p><a class="llama" href="mailto:info@almma.es?subject=Quiero%20trabajar%20como%20montador">Quiero ser montador</a></section>
+  </div></footer>
 
   <script>
     const client = supabase.createClient(
