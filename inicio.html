@@ -8,7 +8,7 @@
 <script src="sesion.js"></script>
 <script src="busqueda.js"></script>
 <script src="capacidad.js"></script>
-<script src="alertas_direccion.js"></script>
+<script src="alertas_direccion.js?v=2"></script>
 <script src="recordatorios.js"></script>
 <script src="menu_oficina.js?v=1"></script>
 <style>
@@ -110,13 +110,12 @@ async function init() {
       const { data: fz } = await client.from("staff").select("acceso_finanzas").eq("user_id", user.id).maybeSingle();
       finanzas = !!(fz && fz.acceso_finanzas);
     } catch (e) { /* sin permiso o columna aún no creada */ }
-    if (finanzas) alertasDireccion(client, document.getElementById("alertas_dir"));   // avisos de dirección (alertas_direccion.js)
+    if (finanzas) alertasDireccion(client, document.getElementById("alertas_dir"), { boton: true });   // avisos de dirección (alertas_direccion.js)
     // las pantallas y su orden salen de la lista única del menú (menu_oficina.js)
     grupos = window.ALMMA_MENU({ es_admin: st.es_admin, es_montador: st.es_montador, finanzas }).map(g => ({ titulo: g.ico + " " + g.t, sub: g.d, color: g.c, botones: g.ps.map(x => ({ ...B(x.ico, x.t, x.d, x.p), mas: x.mas })) }));
     document.body.classList.add("oficina");
     // la pregunta y el buscador, lo primero; después los avisos
     document.querySelector("main").prepend(document.querySelector(".cabini"), document.getElementById("res_bus"), document.getElementById("avisos_oficina"));
-    if (innerWidth < 700) document.querySelector("main").append(document.getElementById("alertas_dir"));   // en el móvil, primero los botones
     if (new URLSearchParams(location.search).has("buscar")) document.getElementById("buscar").focus();
     aps = apartadosOficina(st, finanzas);
   } else {

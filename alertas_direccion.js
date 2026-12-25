@@ -1,5 +1,6 @@
 // ALMMA · Avisos de dirección (27-11-2026). Solo para quien tiene staff.acceso_finanzas (Arturo y José).
 // Uso: alertasDireccion(client, elementoContenedor)  →  pinta un recuadro con lo que pide atención HOY.
+// Con { boton: true } (Inicio, 25-12-2026, Arturo) solo sale un botón con el número; la lista se abre al pulsarlo y siempre empieza cerrada.
 // Se calcula al momento con los mismos criterios que el Panel de dirección (direccion.html). No guarda nada en la base de datos.
 // «Ocultar hasta mañana» solo se recuerda en ese navegador (localStorage).
 (function () {
@@ -119,8 +120,9 @@
   function leerOcultos() { try { const o = JSON.parse(localStorage.getItem(CLAVE) || "{}"); return o.dia === HOYS ? o.claves || [] : []; } catch (e) { return []; } }
   function guardarOcultos(claves) { try { localStorage.setItem(CLAVE, JSON.stringify({ dia: HOYS, claves })); } catch (e) {} }
 
-  window.alertasDireccion = async function (client, cont) {
+  window.alertasDireccion = async function (client, cont, op) {
     if (!cont) return;
+    const conBoton = !!(op && op.boton); let abierto = false;
     if (!document.getElementById("alertas_dir_css")) {
       const st = document.createElement("style"); st.id = "alertas_dir_css";
       st.textContent = ".adir{background:#fff;border:1px solid #fecaca;border-left:5px solid #dc2626;border-radius:12px;padding:14px 16px;margin:0 0 20px;box-shadow:0 6px 14px -10px rgba(30,41,59,.3);font-family:inherit}" +
@@ -128,13 +130,14 @@
         ".adir h2 button,.adir .x{background:#fff;border:1px solid #e2e8f0;border-radius:6px;padding:3px 8px;font-size:12px;cursor:pointer;color:#475569;font-weight:500}" +
         ".adir .al{display:flex;gap:10px;align-items:flex-start;padding:9px 0;border-top:1px solid #f1f5f9}.adir .al:first-of-type{border-top:0}" +
         ".adir .ico{font-size:20px;line-height:1.2}.adir .tx{flex:1;min-width:0}.adir .tx a{color:#0f172a;font-weight:700;text-decoration:none;font-size:14px}.adir .tx a:hover{color:#2563eb;text-decoration:underline}" +
-        ".adir .tx div{color:#64748b;font-size:13px;margin-top:2px}.adir .r .tx a{color:#b91c1c}.adir .muted{color:#64748b;font-size:13px}";
+        ".adir .tx div{color:#64748b;font-size:13px;margin-top:2px}.adir .r .tx a{color:#b91c1c}.adir .muted{color:#64748b;font-size:13px}" +
+        ".adir-b{display:inline-flex;align-items:center;gap:8px;background:#fff;border:2px solid #1d1a12;border-radius:999px;padding:7px 14px;margin:0 0 18px;font-family:inherit;font-weight:700;font-size:15px;line-height:1.2;color:#1d1a12;cursor:pointer}.adir-b:hover{background:#fff3c4}.adir-b i{font-style:normal;min-width:22px;padding:2px 6px;border-radius:999px;background:#e2e8f0;color:#334155;text-align:center;font-size:13px}.adir-b i.a{background:#b45309;color:#fff}.adir-b i.r{background:#dc2626;color:#fff}";
       document.head.appendChild(st);
     }
-    cont.innerHTML = '<div class="adir ok"><span class="muted">Comprobando avisos de dirección…</span></div>';
+    if (!conBoton) cont.innerHTML = '<div class="adir ok"><span class="muted">Comprobando avisos de dirección…</span></div>';
     let A;
     try { A = await calcular(client); } catch (e) { console.warn(e); cont.innerHTML = ""; return; }
-    const pintar = () => {
+    const pintarLista = () => {
       const ocultos = leerOcultos(), vis = A.filter(a => !ocultos.includes(a.clave)), nOcultos = A.length - vis.length;
       if (!A.length) { cont.innerHTML = '<div class="adir ok"><h2><span>✅ Avisos de dirección</span></h2><span class="muted">Nada urgente hoy: cobros, facturación, citas e incidencias al día.</span></div>'; return; }
       cont.innerHTML = '<div class="adir' + (vis.length ? "" : " ok") + '"><h2><span>' + (vis.length ? "⚠ Avisos de dirección (" + vis.length + ")" : "✅ Avisos de dirección") + "</span>" +
@@ -142,10 +145,17 @@
         (vis.map(a => '<div class="al ' + a.nivel + '"><div class="ico">' + a.ico + '</div><div class="tx"><a href="' + a.href + '">' + a.titulo + "</a><div>" + a.detalle + '</div></div><button class="x" data-ocultar="' + a.clave + '" title="Ocultar hasta mañana">Hasta mañana</button></div>').join("") ||
           '<span class="muted">Has ocultado todos los avisos de hoy.</span>') + "</div>";
     };
+    const pintar = () => {
+      if (conBoton && !abierto) cont.innerHTML = ""; else pintarLista();
+      if (!conBoton) return;
+      const ocultos = leerOcultos(), vis = A.filter(a => !ocultos.includes(a.clave));
+      cont.insertAdjacentHTML("afterbegin", '<button type="button" class="adir-b" data-abrir="1" aria-expanded="' + abierto + '">📊 Avisos de dirección <i class="' + (vis.length ? (vis.some(a => a.nivel === "r") ? "r" : "a") : "") + '">' + vis.length + "</i> " + (abierto ? "▴" : "▾") + "</button>");
+    };
     cont.onclick = ev => {
       const b = ev.target.closest("button"); if (!b) return;
       if (b.dataset.ocultar) guardarOcultos([...leerOcultos(), b.dataset.ocultar]);
       if (b.dataset.ver) guardarOcultos([]);
+      if (b.dataset.abrir) abierto = !abierto;
       pintar();
     };
     pintar();
