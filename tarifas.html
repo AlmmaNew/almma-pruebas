@@ -693,7 +693,7 @@ function pintarPdfTarifas() {
   const usadas = new Map(); filasEnvio().forEach(r => r.tarifas.forEach(x => usadas.set(x, (usadas.get(x) || 0) + 1)));
   const lista = TARIFAS.slice().sort((a, b) => (usadas.get(b.id) || 0) - (usadas.get(a.id) || 0) || a.nombre.localeCompare(b.nombre));
   $("tabla_pdf_tarifas").innerHTML = '<table><tr><th>Tarifa</th><th class="num">Tiendas</th><th>PDF actual</th><th>Artículos en el PDF</th><th></th></tr>' + lista.map(t => {
-    const ps = PRECIOS.filter(p => p.tarifa_id === t.id), ult = ps.map(p => p.modificado_at).filter(Boolean).sort().pop();
+    const ps = PRECIOS.filter(p => p.tarifa_id === t.id && p.en_pdf !== false), ult = ps.map(p => p.modificado_at).filter(Boolean).sort().pop();
     const subido = t.archivo && /^\d{12,}_/.test(t.archivo) ? new Date(+t.archivo.split("_")[0]) : null;
     const viejo = subido && ult && new Date(ult) > subido;
     return `<tr><td><b>${esc(t.nombre)}</b></td><td class="num">${usadas.get(t.id) || ""}</td>

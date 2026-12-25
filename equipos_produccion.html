@@ -150,7 +150,8 @@ async function cargar() {
     // Cada servicio que apunta el montador crea su propia línea de importes en la orden (servicios_orden.linea):
     // su importe a cobrar es lo que ha generado ese servicio. El resto de líneas de importes es el montaje.
     D = { desde, hasta, ords: ords.map(o => {
-      const x = k(o.anyo, o.orden), ids = mOrd[x] || [], ls = Object.values(lOrd[x] || {}), usadas = new Set();
+      // (la devolución de una reserva de fecha no es trabajo del equipo: no resta, SQL 219)
+      const x = k(o.anyo, o.orden), ids = mOrd[x] || [], ls = Object.values(lOrd[x] || {}).filter(l => !/^DEVOLUCIÓN DE LA RESERVA/.test(l.descripcion || "")), usadas = new Set();
       const sv = (sOrd[x] || []).map(s => {
         const l = s.linea != null && (lOrd[x] || {})[s.linea];
         const eur = l && !usadas.has(s.linea) ? Number(l.importe_cobrar || 0) : (l ? 0 : null);

@@ -394,7 +394,7 @@ async function responderPrecioE2448(acepta) {
 
 // --- 📅 reservar una fecha de montaje sin tener la mercancía (migracion/173, 08-12-2026, Arturo) ---
 // La tienda pide un día (y mañana o tarde); ALMMA acepta según su carga. Cuesta la reserva (20 €, en una orden de cobro aparte que va en la
-// siguiente factura). Anular el mismo día en que se reservó: nada. Con 2 días laborables o más: solo la reserva. Con menos, o si la mercancía
+// siguiente factura). Anular el mismo día en que se reservó: nada. Con 2 días laborables o más: los 20 € se devuelven en la factura de este pedido (SQL 219). Con menos, o si la mercancía
 // no llega a tiempo: 120 € más (importes de la tarifa de la tienda: X04 y X05).
 let RES = null;
 const FRANJA_RT = { manana: "por la mañana", tarde: "por la tarde" };
@@ -419,12 +419,12 @@ function pintarReservaTienda(formulario) {
   // Arturo (08-12-2026): texto corto. Las reglas no cambian (anular el mismo día en que se reservó sigue sin coste, aunque no se diga aquí).
   const pRes = Number(RES.precio_reserva || 0), pAnu = Number(RES.precio_anulacion || 0);
   const cond = '<b>Reserva: ' + eur48(pRes) + '</b> (IVA no incluido).' +
-    '<br>· Anulación hasta 2 días laborables antes de la fecha: <b>gratis</b>.' +
+    '<br>· Anulación hasta 2 días laborables antes de la fecha: <b>gratis</b> (los ' + eur48(pRes) + ' se te devuelven en la factura de este pedido).' +
     '<br>· Anulación el día antes o el mismo día, o si llega el día y la mercancía no ha llegado: <b>' + eur48(pAnu) + ' más</b>.';
   let h = '<div class="card e48" style="border-color:#0891b2;background:#f0fdff"><b>📅 Reservar una fecha de montaje</b>';
   if (!vivo) {
     if (r && r.estado === "denegada") h += '<div class="e48-no">✖ La última vez no pudimos reservar el ' + diaRT(r) + (r.respuesta_oficina ? ': ' + esc(r.respuesta_oficina) : "") + '.</div>';
-    if (r && ["anulada", "no_llego"].includes(r.estado)) h += '<div class="muted" style="margin-top:6px">La reserva del ' + diaRT(r) + (r.estado === "no_llego" ? ' se cerró porque la mercancía no llegó a tiempo' : ' se anuló') + ' (' + fh(r.cerrada_at) + ')' + (Number(r.cargo) ? ' · cobrado ' + eur48(r.cargo) : ' · sin coste') + '.</div>';
+    if (r && ["anulada", "no_llego"].includes(r.estado)) h += '<div class="muted" style="margin-top:6px">La reserva del ' + diaRT(r) + (r.estado === "no_llego" ? ' se cerró porque la mercancía no llegó a tiempo' : ' se anuló') + ' (' + fh(r.cerrada_at) + ')' + (Number(r.devuelto) ? ' · los ' + eur48(r.devuelto) + ' se te devuelven en la factura de este pedido' : Number(r.cargo) ? ' · cobrado ' + eur48(r.cargo) : ' · sin coste') + '.</div>';
     if (formulario) {
       const d = new Date(); d.setDate(d.getDate() + 1);
       const min = d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
@@ -444,7 +444,7 @@ function pintarReservaTienda(formulario) {
     const lab = r.laborables_hasta;
     h += '<div class="e48-si">📅 <b>Fecha reservada: ' + diaRT(r) + '</b>. La mercancía tiene que estar en el almacén antes. Coste de la reserva: ' + eur48(r.cargo) + ' (IVA no incluido).</div>' +
       '<div class="muted" style="margin-top:6px">Si la anulas hoy: ' + (r.mismo_dia ? '<b>gratis</b> (se ha reservado hoy).'
-        : lab >= 2 ? '<b>' + eur48(r.cargo) + '</b> (quedan ' + lab + ' días laborables).'
+        : lab >= 2 ? '<b>gratis</b>: los ' + eur48(r.cargo) + ' se te devuelven en la factura de este pedido (quedan ' + lab + ' días laborables).'
         : '<b>' + eur48(Number(r.cargo || 0) + Number(RES.precio_anulacion || 0)) + '</b> (quedan menos de 2 días laborables).') + '</div>' +
       '<div style="margin-top:8px"><button onclick="anularReservaTienda()">✖ Anular la reserva</button></div>';
   }
@@ -467,7 +467,7 @@ async function anularReservaTienda() {
   const { data: c } = await client.rpc("coste_anular_reserva", { p_id: r.id });
   const aviso = !c || c.caso === "sin_reservar" ? "Todavía no estaba reservada: no se cobra nada."
     : c.caso === "mismo_dia" ? "Se reservó hoy: anularla es gratis."
-    : c.caso === "con_antelacion" ? "Anularla ahora cuesta " + eur48(r.cargo) + " (IVA no incluido)."
+    : c.caso === "con_antelacion" ? "Anularla ahora es gratis: los " + eur48(r.cargo) + " de la reserva se te devuelven en la factura de este pedido."
     : "Quedan menos de 2 días laborables: anularla ahora cuesta " + eur48(Number(r.cargo || 0) + Number(c.importe || 0)) + " (IVA no incluido).";
   const t = prompt(aviso + "\n\n¿Anular la reserva del " + diaRT(r) + "? Escribe el motivo (opcional) y pulsa Aceptar.", "");
   if (t === null) return;

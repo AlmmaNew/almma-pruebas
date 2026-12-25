@@ -2879,7 +2879,7 @@ async function guardarNoRealizadaE2448() {
 }
 /* 📅 RESERVA DE FECHA SIN MERCANCÍA (SQL 173, 08-12-2026, Arturo): la tienda pide un día (mañana o tarde) desde su pantalla o lo apunta la oficina;
    la oficina acepta eligiendo el equipo (la orden queda agendada ese día) y se crea una orden de cobro vinculada con los 20 € de la tarifa (X04),
-   que entra en la siguiente factura desde el día siguiente. Anular el mismo día de la reserva: nada; con antelación: solo los 20 €;
+   que entra en la siguiente factura desde el día siguiente. Anular el mismo día de la reserva: nada; con antelación: los 20 € se devuelven con una línea en negativo en la orden de la mercancía (SQL 219);
    con menos de 2 días laborables o si la mercancía no llega: 120 € más (X05). El día laborable antes, si falta mercancía, sale el aviso. */
 let reserva = null, reservaOrden = null, reservaInfo = null, equiposReserva = null;
 const FRANJA_R = { manana: "por la mañana", tarde: "por la tarde" };
@@ -2899,7 +2899,7 @@ async function cargarReserva(o, miApertura) {
 }
 function pintarReserva(formulario) {
   const c = document.getElementById("reserva_cuerpo"), r = reserva, i = reservaInfo, o = reservaOrden;
-  const precios = 'Cuesta <b>' + eurE(i.precio_reserva) + '</b> (orden de cobro aparte, en la siguiente factura). Anularla el mismo día en que se reserva: nada. Con 2 días laborables o más de antelación: solo la reserva. ' +
+  const precios = 'Cuesta <b>' + eurE(i.precio_reserva) + '</b> (orden de cobro aparte, en la siguiente factura). Anularla el mismo día en que se reserva: nada. Con 2 días laborables o más de antelación: se le devuelve la reserva en la factura de esta orden. ' +
     'Con menos, o si la mercancía no llega a tiempo: <b>' + eurE(i.precio_anulacion) + ' más</b>.';
   const eqOpts = (equiposReserva || []).map(q => '<option value="' + q.id + '">' + escMont(q.nombre) + '</option>').join("");
   const manana = (() => { const d = new Date(); d.setDate(d.getDate() + 1); return diaISO(d); })();
@@ -2926,7 +2926,7 @@ function pintarReserva(formulario) {
   let h = "";
   if (!r || !["solicitada", "reservada"].includes(r.estado)) {
     if (r) h += '<div class="meta" style="margin-bottom:8px;">La última reserva (' + diaR(r) + ') ' + ({ denegada: "se contestó que no", anulada: "se anuló", no_llego: "se cerró porque la mercancía no llegó" }[r.estado] || r.estado) +
-      (r.cerrada_at ? ' el ' + fhE(r.cerrada_at) : "") + (r.cerrada_motivo ? ': ' + escMont(r.cerrada_motivo) : "") + (Number(r.cargo) ? ' · cobrado ' + eurE(r.cargo) + (r.cobro ? ' (orden ' + r.cobro + ')' : '') : ' · sin cargo') + '.</div>';
+      (r.cerrada_at ? ' el ' + fhE(r.cerrada_at) : "") + (r.cerrada_motivo ? ': ' + escMont(r.cerrada_motivo) : "") + (Number(r.cargo) ? ' · cobrado ' + eurE(r.cargo) + (r.cobro ? ' (orden ' + r.cobro + ')' : '') + (Number(r.devuelto) ? ' · ' + eurE(r.devuelto) + ' devueltos en esta orden' : '') : ' · sin cargo') + '.</div>';
     if (i.se_puede_pedir) h += '<p class="meta" style="margin:0 0 8px;">Para asegurar un día de montaje aunque la mercancía aún no haya llegado. ' + precios + '</p><button class="secondary" onclick="pintarReserva(\'nueva\')">📅 Reservar una fecha</button>';
     c.innerHTML = h; return;
   }
@@ -2985,9 +2985,9 @@ async function anularReserva() {
   let sinCargo = false;
   if (caso === "tarde") {
     sinCargo = !confirm("Quedan menos de 2 días laborables: anularla cuesta " + eurE(c.importe) + " más (además de la reserva).\n\nAceptar = anular COBRANDO los " + eurE(c.importe) + ".\nCancelar = no cobrarlos (te preguntará si anular sin cargo).");
-    if (sinCargo && !confirm("¿Anular la reserva SIN cobrar los " + eurE(c.importe) + "?")) return;
+    if (sinCargo && !confirm("¿Anular la reserva SIN cobrar los " + eurE(c.importe) + "?\n\nTambién se le devuelve la reserva (" + eurE(reserva.cargo) + ") en la factura de esta orden.")) return;
   }
-  const t = prompt((caso === "mismo_dia" ? "Se reservó hoy: anularla no cuesta nada (se borra la orden de cobro).\n\n" : caso === "con_antelacion" ? "Con antelación: solo se cobra la reserva.\n\n" : "") + "Motivo de la anulación:", "");
+  const t = prompt((caso === "mismo_dia" ? "Se reservó hoy: anularla no cuesta nada (se borra la orden de cobro).\n\n" : caso === "con_antelacion" ? "Con antelación: no tiene penalización. La reserva (" + eurE(reserva.cargo) + ") se le devuelve con una línea en esta orden, que entra en la factura de la entrega.\n\n" : "") + "Motivo de la anulación:", "");
   if (t === null) return;
   const { error } = await client.rpc("anular_reserva_fecha", { p_id: reserva.id, p_motivo: t.trim() || null, p_sin_cargo: sinCargo });
   if (error) { alert("No se ha podido anular: " + error.message); return; }
@@ -3359,7 +3359,7 @@ async function abrirPartir() {
   if (o.fecha_montaje || o.cierre_motivo || ["completado", "terminado_incidencia"].includes(o.estado)) { alert("Esta orden ya está montada o cerrada: no se puede partir."); return; }
   const merc = lin.filter(l => l.tipolinea !== 4), imp = lin.filter(l => l.tipolinea === 4);
   if (merc.length < 2) { alert("Esta orden solo tiene un artículo: no hay nada que partir.\n\nSi es una línea con varias unidades (por ejemplo, 6 sillas), edítala para dejar las que se entregan ya y añade otra línea con las que faltan."); return; }
-  const fijo = l => l.facturada ? "ya facturada" : l.borrador_id ? "en un borrador de factura" : l.recargo_24_48 || l.cargo_24_48 ? "de la entrega urgente" : "";
+  const fijo = l => l.facturada ? "ya facturada" : l.borrador_id ? "en un borrador de factura" : l.recargo_24_48 || l.cargo_24_48 ? (/^DEVOLUCIÓN/.test(l.descripcion || "") ? "devolución de la reserva" : "de la entrega urgente") : "";
   const hayRec = merc.some(recibidaL);
   partir = { anyo, orden, merc, imp: imp.filter(l => !fijo(l)), cobros: {}, vuelta: 0 };
   const op = (n, v, t, si) => `<label class="pt-op"><input type="radio" name="pt_${n}" value="${v}"${si ? " checked" : ""}> ${t}</label>`;
