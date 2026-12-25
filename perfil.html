@@ -125,7 +125,7 @@ async function empezarCod() {
   $("cod_cuerpo").innerHTML = '<ol style="margin:0;padding-left:20px;line-height:1.5"><li>Instala en el móvil <b>Google Authenticator</b> o <b>Microsoft Authenticator</b> (son gratis).</li>' +
     '<li>En la aplicación, pulsa <b>+</b> y <b>Escanear un código QR</b>, y apunta a este dibujo:<br><img id="cod_qr" alt="Código QR para la aplicación del móvil" style="width:210px;height:210px;background:#fff;border:1px solid var(--border);border-radius:8px;margin:10px 0;display:block">' +
     '<details class="nota" style="margin:0 0 10px"><summary>¿Estás en el mismo móvil y no lo puedes escanear?</summary>En la aplicación elige «Introducir clave» y copia esta:<br><b style="word-break:break-all;user-select:all" id="cod_clave"></b></details></li>' +
-    '<li>Escribe aquí las 6 cifras que salen en el móvil:</li></ol><input id="cod_num" inputmode="numeric" autocomplete="one-time-code" maxlength="7" aria-label="Código de 6 cifras" style="margin-top:8px;font-size:22px;letter-spacing:.25em;text-align:center">' +
+    '<li>Escribe aquí las 6 cifras que salen en el móvil:<br><b>No te llegará ningún mensaje: el código sale en la aplicación</b>, en la línea que pone ALMMA.</li></ol><input id="cod_num" inputmode="numeric" autocomplete="one-time-code" maxlength="7" aria-label="Código de 6 cifras" style="margin-top:8px;font-size:22px;letter-spacing:.25em;text-align:center">' +
     '<button onclick="confirmarCod()">Activar</button> <button style="background:#6b7280" onclick="cancelarCod()">Cancelar</button>';
   $("cod_qr").src = data.totp.qr_code; $("cod_clave").textContent = data.totp.secret;
 }
