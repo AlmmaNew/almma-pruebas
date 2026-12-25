@@ -244,10 +244,13 @@ body #panel_detalle .ph-top .estado-pill.claro{color:#422006;}
 .e2448-env{background:var(--card);border:1px solid var(--border);border-radius:10px;width:100%;max-width:620px;padding:20px;}
 .e2448-op{display:flex;gap:6px;align-items:center;border:1px solid var(--border);border-radius:8px;padding:8px 14px;cursor:pointer;font-weight:600;}
 .e2448-op input{width:auto;}
-.e2448-op:has(input:checked){outline:2px solid #2563eb;background:#eff6ff;}</style>
+.e2448-op:has(input:checked){outline:2px solid #2563eb;background:#eff6ff;}/* Pestañas de la ficha (25-12-2026): a la vista las que se usan a diario; las demás, en «Ver más». Una de las otras sale también si está abierta o tiene aviso. */
+#panel_detalle .tabs:not(.todas) .tab-btn.mas:not(.activa):not(:has(span:not([style*="none"]))){display:none;}
+#panel_detalle .tabs .tab-mas{background:transparent;border:2px dashed #8b8061;color:#1d1a12;box-shadow:none;padding:7px 14px;font-size:14px;}
+</style>
 <link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="apple-touch-icon.png"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="ALMMA"><script src="pwa.js" defer></script>
 <link rel="stylesheet" href="estilo_oficina.css">
-<script src="volver.js" defer></script>
+<script src="volver.js" defer></script><script src="menu_oficina.js?v=1" defer></script>
 <script src="fondo_tienda.js?v=6" defer></script>
 <script src="avisos_oficina.js?v=11" defer></script>
 </head>
@@ -503,18 +506,19 @@ body #panel_detalle .ph-top .estado-pill.claro{color:#422006;}
   <div class="tabs">
     <button class="tab-btn activa" data-tab="tab_cliente" onclick="cambiarTab('tab_cliente')">👤 Cliente</button>
     <button class="tab-btn" data-tab="tab_pedido" onclick="cambiarTab('tab_pedido')">🏬 Pedido</button>
-    <button class="tab-btn" data-tab="tab_urgente" id="btn_tab_urgente" onclick="cambiarTab('tab_urgente')">⚡ Urgente</button>
     <button class="tab-btn" data-tab="tab_lineas" onclick="cambiarTab('tab_lineas')">📦 Líneas</button>
     <button class="tab-btn" data-tab="tab_montaje" onclick="cambiarTab('tab_montaje')">🔧 Montaje</button>
-    <button class="tab-btn" data-tab="tab_montadores" onclick="cambiarTab('tab_montadores'); cargarNotasMont()">👷 Para montadores <span id="nm_num" style="display:none;background:#d97706;color:#fff;border-radius:10px;padding:0 7px;font-size:11px"></span></button>
     <button class="tab-btn" data-tab="tab_importes" onclick="cambiarTab('tab_importes')">💶 Importes</button>
-    <button class="tab-btn" data-tab="tab_observaciones" onclick="cambiarTab('tab_observaciones')">📝 Observaciones</button>
     <button class="tab-btn" data-tab="tab_documentos" onclick="cambiarTab('tab_documentos')">📎 Documentos</button>
-    <button class="tab-btn" data-tab="tab_incidencias" onclick="cambiarTab('tab_incidencias')">⚠️ Incidencias</button>
-    <button class="tab-btn" data-tab="tab_llamadas" onclick="cambiarTab('tab_llamadas')">📞 Llamadas</button>
     <button class="tab-btn" data-tab="tab_chat" onclick="cambiarTab('tab_chat'); cargarChat(pedidoActivo.anyo, pedidoActivo.orden, 'almma')">💬 Chat tienda <span id="chat_aviso" style="display:none;background:#dc2626;color:#fff;border-radius:10px;padding:0 7px;font-size:11px"></span></button>
-    <button class="tab-btn" data-tab="tab_avisos_tienda" onclick="cambiarTab('tab_avisos_tienda')">🔔 Avisos tienda <span id="avisos_tienda_punto" style="display:none">●</span></button>
-    <button class="tab-btn" data-tab="tab_historial" onclick="cambiarTab('tab_historial')">🕘 Historial</button>
+    <button class="tab-btn mas" data-tab="tab_urgente" id="btn_tab_urgente" onclick="cambiarTab('tab_urgente')">⚡ Urgente</button>
+    <button class="tab-btn mas" data-tab="tab_montadores" onclick="cambiarTab('tab_montadores'); cargarNotasMont()">👷 Para montadores <span id="nm_num" style="display:none;background:#d97706;color:#fff;border-radius:10px;padding:0 7px;font-size:11px"></span></button>
+    <button class="tab-btn mas" data-tab="tab_observaciones" onclick="cambiarTab('tab_observaciones')">📝 Observaciones</button>
+    <button class="tab-btn mas" data-tab="tab_incidencias" onclick="cambiarTab('tab_incidencias')">⚠️ Incidencias</button>
+    <button class="tab-btn mas" data-tab="tab_llamadas" onclick="cambiarTab('tab_llamadas')">📞 Llamadas</button>
+    <button class="tab-btn mas" data-tab="tab_avisos_tienda" onclick="cambiarTab('tab_avisos_tienda')">🔔 Avisos tienda <span id="avisos_tienda_punto" style="display:none">●</span></button>
+    <button class="tab-btn mas" data-tab="tab_historial" onclick="cambiarTab('tab_historial')">🕘 Historial</button>
+    <button type="button" class="tab-mas" aria-expanded="false" onclick="this.setAttribute('aria-expanded', this.parentNode.classList.toggle('todas')); this.textContent = this.parentNode.classList.contains('todas') ? 'Ver menos' : 'Ver más…'">Ver más…</button>
   </div>
 
   <!-- CLIENTE -->

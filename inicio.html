@@ -10,6 +10,7 @@
 <script src="capacidad.js"></script>
 <script src="alertas_direccion.js"></script>
 <script src="recordatorios.js"></script>
+<script src="menu_oficina.js?v=1"></script>
 <style>
 :root{--primary:#2563eb;--bg:#f5f6fa;--card:#fff;--border:#e2e4eb;--text:#1f2430;--muted:#6b7280;}
 *{box-sizing:border-box;}
@@ -56,6 +57,17 @@ a.boton.primero{background:#eff6ff;outline:2px solid #93c5fd;}
 #buzon summary span{float:right;color:var(--muted);font-weight:500;font-size:13px;}
 #buzon details a{display:block;padding:9px 8px 9px 22px;color:#1e3a8a;text-decoration:none;font-size:14px;border-radius:6px;} #buzon details a:hover{background:#f0fdfa;}
 #buzon .nada{color:var(--muted);font-size:14px;padding:8px 0;}
+/* Inicio de la OFICINA con el aspecto de la Agenda sencilla (25-12-2026, Arturo). Las tiendas siguen con el suyo. */
+body.oficina,body.oficina.mn-si{background:#f8f3e4;color:#1d1a12;} body.oficina>header{display:none;} body.oficina main{max-width:1320px;padding:20px 20px 60px;}
+body.oficina h1{font-size:32px;font-weight:800;} body.oficina #buscar{border:3px solid #1d1a12;border-radius:14px;padding:12px 16px;font-size:18px;flex-basis:400px;}
+body.oficina #botones{grid-template-columns:repeat(auto-fit,minmax(340px,1fr));}
+body.oficina .grupo{border:3px solid #1d1a12;border-radius:16px;padding:0 10px 10px;overflow:hidden;box-shadow:0 4px 0 #0002;}
+body.oficina .grupo h2{margin:0 -10px 8px;padding:10px 16px;background:var(--c);color:#fff;font-size:21px;text-transform:none;letter-spacing:0;} body.oficina .grupo h2 small{display:block;font-size:14.5px;font-weight:500;}
+body.oficina a.boton{padding:10px 8px;border-radius:12px;} body.oficina a.boton:hover{background:#fff3c4;} body.oficina a.boton b{font-size:18px;color:#1d1a12;} body.oficina a.boton span{font-size:14.5px;color:#5b5442;} body.oficina a.boton .ico{font-size:25px;}
+body.oficina .mas{border-top:2px dashed #e3dcc6;margin-top:6px;} body.oficina .mas summary{cursor:pointer;padding:12px 8px 8px;font-weight:700;color:#1546b8;font-size:16px;}
+body.oficina #favs .tit{color:#1d1a12;font-size:16px;text-transform:none;letter-spacing:0;} body.oficina #favs a.boton{border:3px solid #1d1a12;border-radius:14px;} body.oficina #favs a.boton b{font-size:16px;}
+body.oficina #res_bus,body.oficina #buzon{border:3px solid #1d1a12;border-radius:16px;background:#fff;}
+@media (max-width:700px){body.oficina main{padding:14px 12px 60px;}body.oficina h1{font-size:26px;}body.oficina #botones{grid-template-columns:minmax(0,1fr);}}
 </style>
 <link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="apple-touch-icon.png"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="ALMMA"><script src="pwa.js" defer></script>
 <script src="fondo_tienda.js?v=6" defer></script>
@@ -99,45 +111,13 @@ async function init() {
       finanzas = !!(fz && fz.acceso_finanzas);
     } catch (e) { /* sin permiso o columna aún no creada */ }
     if (finanzas) alertasDireccion(client, document.getElementById("alertas_dir"));   // avisos de dirección (alertas_direccion.js)
-    grupos = [
-      G("📋 Pedidos y montajes", "#2563eb", [
-        B("📋", "Órdenes", "Alta, consulta y edición de pedidos", "pedidos.html"),
-        B("📍", "Planificar montajes", "Agendar por zonas, avisar y confirmar con el cliente", "planificar.html"),
-        B("📒", "Agenda sencilla", "Arrastrar cada albarán a su día y avisar al cliente (nueva, para comparar)", "agenda.html"),
-        B("💬", "Respuestas de clientes", "Lo que contestan al WhatsApp de la cita y sus comentarios", "planificar.html?respuestas=1"),
-        B("🗺️", "Rutas", "Montajes de la semana y montadores", "rutas.html"),
-        B("📞", "Contacto con clientes", "Con quién se ha hablado, sus respuestas e historial", "contactos.html"),
-        B("✉️", "Correos a las tiendas", "Mandar un correo con archivos a una o varias tiendas", "correos.html"),
-        st.es_montador && B("📱", "Mi día", "Mis montajes de hoy", "mi-dia.html"),
-        B("🧹", "Revisar órdenes antiguas", "Órdenes sin cerrar de hace meses o años", "revisar_ordenes.html"),
-      ]),
-      G("📦 Almacén", "#ea580c", [
-        B("📄", "Entrada por albarán", "Leer albaranes con IA y registrar la entrada", "entrada_albaranes.html"),
-        B("📦", "Consulta almacén", "Consultar y dar entrada a mano (sin albarán)", "recepcion.html"),
-        B("↩️", "Devoluciones", "Almacén de cambios y su stock", "devoluciones.html"),
-        B("🏬", "Stock de las tiendas", "Artículos a la venta de cada tienda y avisos de mínimo", "stock.html"),
-        B("✅", "Punteo", "Repaso de lo que falta por llegar", "punteo.html"),
-      ]),
-      G("📷 Clientes y montaje", "#0f766e", [
-        B("📷", "Galería de fotos", "Fotos de los montajes, por orden y cliente", "galeria.html"),
-        B("⭐", "Valoraciones", "Opinión del cliente sobre el montaje", "valoraciones.html"),
-        B("📘", "Buzón de instrucciones", "Instrucciones por fabricante y modelo", "instrucciones.html"),
-      ]),
-      G("🧾 Facturación" + (finanzas ? " y dirección" : ""), "#7c3aed", [
-        B("🧾", "Facturación", "Pendientes, borradores y emitidas", "facturas.html"),
-        B("🍳", "Presupuesto de cocina", "Calcula el montaje de una cocina con su tarifa", "presupuesto_cocina.html"),
-        finanzas && B("📊", "Panel de dirección", "Facturación, montajes, cobros e incidencias", "direccion.html"),
-        finanzas && B("👷", "Producción por equipo", "Montajes, importe y servicios de cada equipo y montador", "equipos_produccion.html"),
-        finanzas && B("📈", "Análisis de negocio", "Demanda, rentabilidad por tienda y almacenaje", "negocio.html"),
-        finanzas && B("📒", "Contabilidad", "Ingresos, gastos, cobros, IVA y libro mayor", "contabilidad.html"),
-      ]),
-      G("⚙️ Personal y ajustes", "#475569", [
-        B("🏖", "Ausencias y vacaciones", "Días libres, ausencias y bajas del personal", "ausencias.html"),
-        B("🛠️", "DeCA", "Pantalla de DeCA", "deca.html"),
-        B("⚙️", "Sistema", "Tiendas, fabricantes, artículos…", "sistema.html"),
-        st.es_admin && B("🔐", "Administración", "Cuentas y permisos", "admin.html"),
-      ]),
-    ];
+    // las pantallas y su orden salen de la lista única del menú (menu_oficina.js)
+    grupos = window.ALMMA_MENU({ es_admin: st.es_admin, es_montador: st.es_montador, finanzas }).map(g => ({ titulo: g.ico + " " + g.t, sub: g.d, color: g.c, botones: g.ps.map(x => ({ ...B(x.ico, x.t, x.d, x.p), mas: x.mas })) }));
+    document.body.classList.add("oficina");
+    // la pregunta y el buscador, lo primero; después los avisos
+    document.querySelector("main").prepend(document.querySelector(".cabini"), document.getElementById("res_bus"), document.getElementById("avisos_oficina"));
+    if (innerWidth < 700) document.querySelector("main").append(document.getElementById("alertas_dir"));   // en el móvil, primero los botones
+    if (new URLSearchParams(location.search).has("buscar")) document.getElementById("buscar").focus();
     aps = apartadosOficina(st, finanzas);
   } else {
     const { data: dep } = await client.from("dependientes").select("es_admin_tienda, nombre, tienda_id").eq("user_id", user.id).maybeSingle();
@@ -164,11 +144,9 @@ async function init() {
     aps = apartadosTienda(adm);
     document.getElementById("buscar").placeholder = "🔍 Buscar: facturas, urgente, logo…";
   }
-  // Ayuda y perfil: con «Personal y ajustes» en la oficina; en la tienda, su propio grupo
-  const cuenta = [B("❓", "Ayuda / Help", "Guías de uso paso a paso", esStaff ? "ayuda.html" : "ayuda_tienda.html"),
-                  B("👤", "Mi perfil", "Mi nombre, teléfono, contraseña y email", "perfil.html")];
-  if (esStaff) cuenta.splice(1, 0, B("🗺", "Diagramas de flujo", "Pedido, mercancía, planificación, incidencias y facturación, paso a paso", "flujos.html"));
-  if (esStaff) grupos[grupos.length - 1].botones.push(...cuenta); else grupos.push(G("👤 Mi cuenta", "#475569", cuenta));
+  // Ayuda y perfil de la tienda (en la oficina van en «Ajustes y ayuda», menu_oficina.js)
+  if (!esStaff) grupos.push(G("👤 Mi cuenta", "#475569", [B("❓", "Ayuda / Help", "Guías de uso paso a paso", "ayuda_tienda.html"),
+    B("👤", "Mi perfil", "Mi nombre, teléfono, contraseña y email", "perfil.html")]));
   pintarGrupos(grupos.filter(g => g.botones.length), aps);
   cargarBuzon();
   if (st && st.es_admin) avisoAusencias(user.id);
@@ -277,7 +255,8 @@ async function logoInicio(tiendaId, nombre) {
 }
 function pintarGrupos(grupos, aps) {
   document.getElementById("botones").innerHTML = grupos.map(g =>
-    '<section class="grupo" style="--c:' + g.color + '"><h2>' + g.titulo + '</h2>' + g.botones.map(htmlBoton).join("") + '</section>').join("");
+    '<section class="grupo" style="--c:' + g.color + '"><h2>' + g.titulo + (g.sub ? '<small>' + g.sub + '</small>' : '') + '</h2>' + g.botones.filter(b => !b.mas).map(htmlBoton).join("") +
+    (g.botones.some(b => b.mas) ? '<details class="mas"><summary>Ver más (' + g.botones.filter(b => b.mas).length + ')</summary>' + g.botones.filter(b => b.mas).map(htmlBoton).join("") + '</details>' : '') + '</section>').join("");
   // «Lo que más usas»: se cuenta en este navegador cada pantalla abierta desde aquí (localStorage); salen las 4 más usadas
   const usos = JSON.parse(localStorage.getItem("almma_inicio_usos") || "{}");
   const todos = grupos.flatMap(g => g.botones);
@@ -301,7 +280,7 @@ function pintarGrupos(grupos, aps) {
     document.querySelectorAll("#botones .grupo").forEach(s => {
       let n = 0;
       s.querySelectorAll("a.boton").forEach(a => { const ok = casa(a.dataset.t); a.classList.toggle("oculto", !ok); n += ok; });
-      s.classList.toggle("oculto", !n); hay += n;
+      s.classList.toggle("oculto", !n); hay += n; s.querySelectorAll("details.mas").forEach(d => { d.open = !!toks.length; });
     });
     const enTit = x => toks.every(t => normBusqDato(x.t).includes(t));   // los que lo llevan en el nombre, delante
     const encontrados = toks.length ? aps.filter(x => casa(normBusqDato(x.t + " " + x.d + " " + x.claves)))

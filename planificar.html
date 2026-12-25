@@ -337,7 +337,7 @@ svg text{font-family:inherit;}
   #lista tbody.ord,#lista tbody.ord tr,#lista tbody.ord td{display:block;width:auto !important;} #lista table{display:block;} #lista tbody.ord td{border-bottom:none;padding:4px 10px;} #lista tbody.ord{border-bottom:1px solid #e2e8f0;padding:6px 0;} #lista .acc-fila{display:inline-block;margin-right:6px;} .agendar{min-width:0;} .agendar .manual{display:flex;flex-wrap:wrap;gap:6px;} #lista .op{max-width:100%;white-space:normal;flex-wrap:wrap;} #derecha{max-width:100%;overflow-x:auto;}}
 /* ===== Vista cómoda (Arturo, 21-12-2026): una tarea cada vez, letra y botones grandes. Va al final: manda sobre lo de arriba ===== */
 body h1.pl-tit{margin:12px 24px 8px;font-size:22px;}
-body h1.pl-tit .tarjetas{margin:0 0 0 auto;gap:8px;}
+body h1.pl-tit .tarjetas{margin:0 0 0 auto;gap:8px;} body.mn-si .pl-txt{display:none;}
 body .tarjeta{padding:6px 12px;} body .tarjeta .n{font-size:18px;} body .tarjeta .t{font-size:14px;font-weight:500;color:#475569;} body .tarjeta.cero{display:none;}
 body .pasos{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:10px;margin:0 24px 12px;}
 body .pasos button,body .pasos button.secondary{display:flex;align-items:center;gap:10px;text-align:left;background:#fff;color:#0f172a;border:2px solid #cbd5e1;border-radius:12px;padding:9px 12px;min-height:62px;box-shadow:0 1px 3px rgba(15,23,42,.06);}
@@ -409,7 +409,7 @@ body .aviso-2col textarea{font-size:14.5px !important;} body .burbuja{font-size:
 <link rel="manifest"
  href="manifest.webmanifest"><link rel="apple-touch-icon" href="apple-touch-icon.png"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="ALMMA"><script src="pwa.js" defer></script>
 <link rel="stylesheet" href="estilo_oficina.css">
-<script src="volver.js" defer></script>
+<script src="volver.js" defer></script><script src="menu_oficina.js?v=1" defer></script>
 <script src="fondo_tienda.js?v=6" defer></script>
 <script src="avisos_oficina.js?v=11" defer></script>
 </head>
@@ -427,7 +427,7 @@ body .aviso-2col textarea{font-size:14.5px !important;} body .burbuja{font-size:
   <button class="secondary" onclick="logout()">Salir</button>
 </div>
 
-<h1 class="pl-tit" title="Solo oficina y administradores">📍 Planificar montajes <span class="tarjetas" id="tarjetas"></span></h1>
+<h1 class="pl-tit" title="Solo oficina y administradores"><span class="pl-txt">📍 Planificar montajes</span> <span class="tarjetas" id="tarjetas"></span></h1>
 <div class="pasos">
   <button class="secondary" id="b_tabla" onclick="cambiarVista('tabla')" title="Órdenes con toda la mercancía recibida: elegir día, hora y equipo"><span class="ico">📅</span><span class="tx">1. Agendar<small>Elegir día y equipo</small></span><span class="num" id="n_agendar"></span></button>
   <button class="secondary" id="b_avisos" onclick="cambiarVista('avisos')" title="WhatsApp al cliente con su cita. La orden solo pasa a «Agendada» cuando el cliente la confirma"><span class="ico">📲</span><span class="tx">2. Avisar y confirmar<small id="n_avisos"></small></span><span class="num" id="n_porhacer"></span></button>

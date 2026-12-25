@@ -26,6 +26,7 @@ h1,h2,h3{line-height:1.1;margin:0;} [hidden]{display:none !important;}
 header,main{padding:16px;} header{padding-bottom:4px;}
 h1{font-size:30px;} header p{margin:4px 0 0;}
 .faltan{display:flex;gap:10px;flex-wrap:wrap;margin-top:12px;}
+#imprimir{border:2px solid var(--ink);background:transparent;border-radius:12px;min-height:44px;padding:4px 14px;font-weight:700;} @media(max-width:760px){#imprimir{display:none;}}
 .faltan button{border:3px solid var(--ink);background:var(--paper);border-radius:14px;min-height:52px;padding:6px 16px;font-weight:700;} .faltan .hay{background:var(--red);border-color:var(--red);color:#fff;}
 .tabs{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:12px;}
 .tabs button{border:3px solid var(--ink);background:transparent;border-radius:14px;min-height:56px;font-weight:700;font-size:18px;}
@@ -92,8 +93,8 @@ body.arrastra,body.arrastra *{cursor:grabbing !important;} body.arrastra .libre{
 </style>
 </head>
 <body data-v="pila">
-<div id="toolbar"><a href="inicio.html">Inicio</a><a href="planificar.html">Ir a Planificar montajes</a><button id="imprimir">Imprimir lo que se ve</button></div>
-<header><div><h1>¿Qué día lo montamos?</h1><p><span class="solo-raton">Arrastra el albarán hasta la hora del equipo que va. También puedes tocarlo.</span><span class="sin-raton">Toca un albarán, o toca una hora libre.</span></p></div>
+<div id="toolbar"><a href="inicio.html">Inicio</a><a href="planificar.html">Ir a Planificar montajes</a></div>
+<header><div><h1>¿Qué día lo montamos?</h1><p><span class="solo-raton">Arrastra el albarán hasta la hora del equipo que va. También puedes tocarlo.</span><span class="sin-raton">Toca un albarán, o toca una hora libre.</span></p></div><button id="imprimir">Imprimir</button>
 <div class="faltan"><button id="b-avisar" data-a="avisar"></button><button id="b-resp" data-a="respuestas"></button><button id="b-rec" data-a="recordar" hidden></button></div>
 <div class="tabs"><button id="t-pila">Sin día</button><button id="t-dias">Por días</button></div></header>
 <main>
@@ -830,7 +831,7 @@ $("busca").addEventListener("input", () => { masLista = 30; pinta(); });
   setInterval(mira, 60000); document.addEventListener("visibilitychange", mira);
 })();
 </script>
-<script src="volver.js"></script>
+<script src="volver.js"></script><script src="menu_oficina.js?v=1" defer></script>
 <script src="fondo_tienda.js?v=6"></script>
 <script src="avisos_oficina.js?v=11"></script>
 <div style="position:fixed;left:0;right:0;bottom:0;z-index:2147483647;background:#ea580c;color:#fff;font:700 12px/1.6 sans-serif;text-align:center;pointer-events:none;opacity:.92">BASE DE PRUEBAS · datos inventados · aquí se puede probar sin miedo</div></body>

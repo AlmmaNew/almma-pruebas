@@ -27,7 +27,7 @@ header{position:sticky;top:0;z-index:30;background:linear-gradient(135deg,#115e5
 .marca{font-weight:800;font-size:20px;letter-spacing:.5px;}
 .titulo{flex:1;font-size:15px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
 header button{border:1px solid rgba(255,255,255,.4);background:rgba(255,255,255,.14);color:#fff;border-radius:10px;padding:9px 14px;cursor:pointer;font-weight:700;font-size:14px;white-space:nowrap;}
-header button.fuerte{background:#fff;color:var(--verde2);}
+header button.fuerte{background:#fff;color:var(--verde2);} body.mn-si>header{position:static;background:transparent;padding-bottom:0;} body.mn-si>header button.fuerte{background:var(--verde2);color:#fff;font-size:16px;}
 .filtros{max-width:1100px;margin:0 auto;padding:16px 20px 4px;display:flex;flex-wrap:wrap;gap:10px;align-items:center;}
 .filtros input[type=search]{flex:1 1 260px;padding:12px 14px;border:1px solid var(--borde);border-radius:12px;background:#fff;font-size:16px;box-shadow:var(--sombra);}
 .filtros select{padding:12px;border:1px solid var(--borde);border-radius:12px;background:#fff;font-size:15px;max-width:100%;}
@@ -89,7 +89,7 @@ details.gm > .dentro{padding:4px 14px 12px;background:#f8fafc;} details.gm .fich
 #v_pie{position:absolute;bottom:calc(16px + env(safe-area-inset-bottom));left:16px;right:16px;text-align:center;color:#e2e8f0;font-size:14px;}
 @media (max-width:640px){ header{padding-left:12px;padding-right:12px;} .titulo{font-size:0;} header button{padding:9px 11px;font-size:13px;} .filtros,main,.resumen,.banda{padding-left:14px;padding-right:14px;} #form{padding:0;} .caja{border-radius:0;min-height:100%;} .cab_f,.acc{border-radius:0;} .acc button{flex:1;} .arch{width:calc(33.33% - 7px);} }
 </style>
-<script src="volver.js" defer></script>
+<script src="volver.js" defer></script><script src="menu_oficina.js?v=1" defer></script>
 <script src="fondo_tienda.js?v=6" defer></script>
 <script src="avisos_oficina.js?v=11" defer></script>
 <link rel="stylesheet" href="estilo_tienda.css?v=1">
