@@ -2879,7 +2879,7 @@ async function guardarNoRealizadaE2448() {
 }
 /* 📅 RESERVA DE FECHA SIN MERCANCÍA (SQL 173, 08-12-2026, Arturo): la tienda pide un día (mañana o tarde) desde su pantalla o lo apunta la oficina;
    la oficina acepta eligiendo el equipo (la orden queda agendada ese día) y se crea una orden de cobro vinculada con los 20 € de la tarifa (X04),
-   que entra en la siguiente factura desde el día siguiente. Anular el mismo día de la reserva: nada; con antelación: los 20 € se devuelven con una línea en negativo en la orden de la mercancía (SQL 219);
+   que entra en la siguiente factura desde el día siguiente. Con 48 horas laborables (2 días) o más: los 20 € se devuelven con una línea en negativo en la orden de la mercancía (SQL 219);
    con menos de 2 días laborables o si la mercancía no llega: 120 € más (X05). El día laborable antes, si falta mercancía, sale el aviso. */
 let reserva = null, reservaOrden = null, reservaInfo = null, equiposReserva = null;
 const FRANJA_R = { manana: "por la mañana", tarde: "por la tarde" };
@@ -2899,7 +2899,7 @@ async function cargarReserva(o, miApertura) {
 }
 function pintarReserva(formulario) {
   const c = document.getElementById("reserva_cuerpo"), r = reserva, i = reservaInfo, o = reservaOrden;
-  const precios = 'Cuesta <b>' + eurE(i.precio_reserva) + '</b> (orden de cobro aparte, en la siguiente factura). Anularla el mismo día en que se reserva: nada. Con 2 días laborables o más de antelación: se le devuelve la reserva en la factura de esta orden. ' +
+  const precios = 'Cuesta <b>' + eurE(i.precio_reserva) + '</b> (orden de cobro aparte, en la siguiente factura). Anularla con 48 horas o más (2 días laborables, sin fines de semana ni festivos): se le devuelve la reserva en la factura de esta orden. ' +
     'Con menos, o si la mercancía no llega a tiempo: <b>' + eurE(i.precio_anulacion) + ' más</b>.';
   const eqOpts = (equiposReserva || []).map(q => '<option value="' + q.id + '">' + escMont(q.nombre) + '</option>').join("");
   const manana = (() => { const d = new Date(); d.setDate(d.getDate() + 1); return diaISO(d); })();
@@ -2982,14 +2982,16 @@ async function moverReserva() {
 async function anularReserva() {
   const { data: c } = await client.rpc("coste_anular_reserva", { p_id: reserva.id });
   const caso = c && c.caso;
-  let sinCargo = false;
+  let sinCargo = false, devolver = false;
   if (caso === "tarde") {
-    sinCargo = !confirm("Quedan menos de 2 días laborables: anularla cuesta " + eurE(c.importe) + " más (además de la reserva).\n\nAceptar = anular COBRANDO los " + eurE(c.importe) + ".\nCancelar = no cobrarlos (te preguntará si anular sin cargo).");
-    if (sinCargo && !confirm("¿Anular la reserva SIN cobrar los " + eurE(c.importe) + "?\n\nTambién se le devuelve la reserva (" + eurE(reserva.cargo) + ") en la factura de esta orden.")) return;
+    sinCargo = !confirm("Quedan menos de 48 horas laborables: anularla cuesta " + eurE(c.importe) + " más (además de la reserva).\n\nAceptar = anular COBRANDO los " + eurE(c.importe) + ".\nCancelar = no cobrarlos (te preguntará si anular sin cargo).");
+    if (sinCargo && !confirm("¿Anular la reserva SIN cobrar los " + eurE(c.importe) + "?")) return;
+    // caso especial: la oficina decide aparte si devuelve también la reserva (Arturo, 25-12-2026; SQL 220)
+    if (sinCargo) devolver = confirm("Con menos de 48 horas la reserva (" + eurE(reserva.cargo) + ") NO se devuelve.\n\nAceptar = caso especial: DEVOLVÉRSELA en la factura de esta orden.\nCancelar = no devolverla.");
   }
   const t = prompt((caso === "mismo_dia" ? "Se reservó hoy: anularla no cuesta nada (se borra la orden de cobro).\n\n" : caso === "con_antelacion" ? "Con antelación: no tiene penalización. La reserva (" + eurE(reserva.cargo) + ") se le devuelve con una línea en esta orden, que entra en la factura de la entrega.\n\n" : "") + "Motivo de la anulación:", "");
   if (t === null) return;
-  const { error } = await client.rpc("anular_reserva_fecha", { p_id: reserva.id, p_motivo: t.trim() || null, p_sin_cargo: sinCargo });
+  const { error } = await client.rpc("anular_reserva_fecha", { p_id: reserva.id, p_motivo: t.trim() || null, p_sin_cargo: sinCargo, p_devolver: devolver });
   if (error) { alert("No se ha podido anular: " + error.message); return; }
   trasCambioReserva();
 }
