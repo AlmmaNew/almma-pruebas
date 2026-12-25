@@ -25,6 +25,8 @@
 .hoja.alb .firma .sub{color:var(--muted);font-size:11px;margin-top:2px;}
 .hoja.alb .firma img{display:block;max-height:17mm;max-width:100%;object-fit:contain;margin-top:2px;}
 .hoja.alb .nota{margin-top:10px;font-size:11px;color:var(--muted);}
+.hoja.alb .por-almma{display:flex;justify-content:flex-end;align-items:center;gap:8px;margin-top:10px;font-size:10px;color:var(--muted);break-inside:avoid;}
+.hoja.alb .por-almma img{width:34mm;height:11.1mm;}
 .hoja.alb .tienda .lema{margin-top:4px;font-size:12px;color:var(--muted);white-space:pre-line;}
 .hoja.alb .pie-tienda{margin-top:10px;padding-top:8px;border-top:1px solid #e6eaf2;break-inside:avoid;}
 .hoja.alb .pie-tienda .iconos{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-bottom:6px;}
@@ -115,6 +117,7 @@
     ${notas.length ? `<div class="av-mont"><div class="t">⚠ AVISOS PARA EL MONTAJE</div>${notas.map(n => `<p>${DE[n.origen] || ""}${esc(n.texto)}</p>`).join("")}</div>` : ""}
     <div class="firmas">${firmaHtml}</div>
     <div class="nota">Con su firma, el firmante confirma haber recibido la mercancía relacionada en buen estado, salvo anotación en contrario.</div>
+    <div class="por-almma">Entrega y montaje: <img src="logo_almma_claro.png" alt="ALMMA, servicios para el mueble"></div>
     ${iconos.length || alb.texto_legal ? `<div class="pie-tienda">
       ${iconos.length ? `<div class="iconos">${iconos.map(i => `<img src="${i}" alt="">`).join("")}</div>` : ""}
       ${alb.texto_legal ? `<div class="legal">${esc(alb.texto_legal)}</div>` : ""}</div>` : ""}

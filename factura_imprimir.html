@@ -9,7 +9,7 @@
 <script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
-<script src="albaran_hoja.js?v=3"></script>
+<script src="albaran_hoja.js?v=4"></script>
 <style>
 :root{--text:#1f2430;--muted:#6b7280;--line:#cfd6e4;}
 *{box-sizing:border-box;}
@@ -23,6 +23,7 @@ body{margin:0;background:#e8ebf2;color:var(--text);font-family:-apple-system,Bli
 .hoja{width:210mm;min-height:297mm;margin:16px auto;background:#fff;padding:16mm 16mm 14mm;box-shadow:0 2px 14px rgba(0,0,0,.18);display:flex;flex-direction:column;}
 .cab{display:flex;justify-content:space-between;gap:20px;align-items:flex-start;}
 .emisor{line-height:1.5;}
+.logo-almma{display:block;width:58mm;height:18.9mm;margin-bottom:4mm;}
 .emisor strong{font-size:16px;}
 .titulo{text-align:right;}
 .titulo .tipo{font-size:22px;font-weight:800;letter-spacing:.5px;}
@@ -299,6 +300,7 @@ function hoja(c, lineas, ss, originales, tiendaPorId, ordenPorClave) {
   // el CIF E98819030 dejó de usarse el 06/06/2026: desde esa fecha toda factura sale con el de Arturo Vera Sierra
   if (emisor.nif === "E98819030" && String(c.ffactura || "").slice(0, 10) >= "2026-06-06") emisor.nif = "22690383D";
   const conCabecera = !proforma && emisor.con_cabecera !== false && !!emisor.nombre;
+  const conLogo = [1, 2].includes(Number(c.serie));   // la serie 3 es de otra empresa: sale sin el logo de ALMMA
   const r = c.receptor || tiendaPorId[c.tienda_id] || {};
   const orig = c.rectifica_factura ? originales.find(o => o.anyo === c.rectifica_anyo && o.serie === c.rectifica_serie && o.factura === c.rectifica_factura) : null;
   const retPct = x => x.impbruto ? Math.round(Math.abs(x.retencion) / Math.abs(x.impbruto) * 10000) / 100 : 0;
@@ -336,7 +338,7 @@ function hoja(c, lineas, ss, originales, tiendaPorId, ordenPorClave) {
 
   return `<section class="hoja">
     <div class="cab">
-      ${conCabecera ? `<div class="emisor"><strong>${esc(emisor.nombre)}</strong><br>NIF: ${esc(emisor.nif)}<br>${esc(emisor.direccion)}<br>${esc(emisor.cp_localidad)}</div>` : '<div class="sinmembrete"></div>'}
+      ${conCabecera ? `<div class="emisor">${conLogo ? '<img class="logo-almma" src="logo_almma_claro.png" alt="ALMMA, servicios para el mueble">' : ""}<strong>${esc(emisor.nombre)}</strong><br>NIF: ${esc(emisor.nif)}<br>${esc(emisor.direccion)}<br>${esc(emisor.cp_localidad)}</div>` : '<div class="sinmembrete"></div>'}
       <div class="titulo"><div class="tipo">${TITULOS[c.tipo_factura] || "FACTURA"}</div><div class="num">Nº ${esc(numeroFactura(c, ss))}</div>${qrHueco(c)}</div>
     </div>
     <div class="datos"><span>Fecha: <b>${fechaES(c.ffactura)}</b></span></div>
