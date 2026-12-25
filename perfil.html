@@ -46,6 +46,11 @@ button{background:var(--primary);color:#fff;border:none;padding:12px 18px;border
     <button onclick="cambiarPw()">Cambiar contraseña</button>
     <div class="ok" id="m_pw"></div>
   </div>
+  <div class="card" id="c_cod" style="display:none">
+    <h2>🔐 Segundo código en el móvil</h2>
+    <div id="cod_cuerpo"></div>
+    <div class="ok" id="m_cod"></div>
+  </div>
   <div class="card">
     <h2>Email de acceso</h2>
     <label>Email actual</label><input id="email_actual" disabled>
@@ -67,8 +72,10 @@ async function iniciar() {
   const { data: { user } } = await client.auth.getUser();
   if (!user) { location.href = "login.html"; return; }
   $("email_actual").value = user.email || "";
-  const { data: st } = await client.from("staff").select("solo_montajes").eq("user_id", user.id).maybeSingle();
+  const { data: st } = await client.from("staff").select("solo_montajes, es_admin, acceso_finanzas").eq("user_id", user.id).maybeSingle();
   esMontador = !!(st && st.solo_montajes);
+  // segundo código (SQL 224): de momento, para superusuarios y contabilidad (y quien ya lo tenga)
+  if ((st && (st.es_admin || st.acceso_finanzas)) || (user.factors || []).some(f => f.status === "verified")) { $("c_cod").style.display = ""; pintarCod(); }
   const { data, error } = await client.rpc("mi_perfil");
   if (error) { msg("m_datos", "No se han podido cargar tus datos (¿falta ejecutar el SQL 101?): " + error.message, true); return; }
   if (data) { $("nombre").value = data.nombre || ""; $("telefono").value = data.telefono || ""; }
@@ -90,6 +97,51 @@ async function cambiarEmail() {
   if (!e || !e.includes("@")) return msg("m_email", "Escribe un email válido", true);
   const { error } = await client.auth.updateUser({ email: e });
   error ? msg("m_email", "No se ha podido cambiar: " + error.message, true) : msg("m_email", "✔ Te hemos enviado un correo a " + e + ". Pulsa el enlace para confirmar el cambio.");
+}
+// ---------- Segundo código en el móvil (Supabase MFA) ----------
+const escP = t => String(t ?? "").replace(/[&<>"']/g, c => "&#" + c.charCodeAt(0) + ";");
+let factorNuevo = null;
+async function pintarCod() {
+  factorNuevo = null;
+  const { data, error } = await client.auth.mfa.listFactors(), c = $("cod_cuerpo");
+  if (error) { c.innerHTML = ""; return msg("m_cod", "No se ha podido comprobar: " + error.message, true); }
+  const l = data.totp || [];
+  c.innerHTML = l.length
+    ? '<p style="margin:0 0 10px"><b style="color:#166534">✔ Activado.</b> Al entrar se te pide la contraseña y el código del móvil.</p>' +
+      l.map(f => '<div style="display:flex;align-items:center;gap:10px;border-top:1px solid var(--border);padding:8px 0"><span style="flex:1">📱 <b>' + escP((f.friendly_name || "Móvil").split(" · ")[0]) + '</b> <span class="nota">desde el ' + new Date(f.created_at).toLocaleDateString("es-ES") + '</span></span><button style="margin:0;background:#fff;color:#b91c1c;border:1px solid #b91c1c" data-quita="' + escP(f.id) + '">Quitar</button></div>').join("") +
+      (l.length === 1 ? '<div class="nota">Consejo: añade también un segundo móvil. Si pierdes uno, podrás entrar con el otro.</div>' : "") +
+      (l.length < 3 ? '<button onclick="empezarCod()">➕ Añadir otro móvil</button>' : "")
+    : '<p style="margin:0">Además de la contraseña, al entrar se pide un código de 6 cifras que solo sale en tu móvil. Aunque alguien averigüe tu contraseña, no podrá entrar.</p><button onclick="empezarCod()">Activar</button>';
+  c.querySelectorAll("[data-quita]").forEach(b => b.onclick = () => quitarCod(b.dataset.quita, l.length));
+}
+async function empezarCod() {
+  msg("m_cod", "");
+  const { data: ya } = await client.auth.mfa.listFactors();
+  for (const f of ((ya && ya.all) || []).filter(f => f.status !== "verified")) await client.auth.mfa.unenroll({ factorId: f.id });   // intentos a medias
+  const n = ((ya && ya.totp) || []).length;
+  const { data, error } = await client.auth.mfa.enroll({ factorType: "totp", issuer: "ALMMA", friendlyName: "Móvil " + (n + 1) + " · " + new Date().toLocaleString("es-ES") });
+  if (error) return msg("m_cod", "No se ha podido empezar: " + error.message, true);
+  factorNuevo = data.id;
+  $("cod_cuerpo").innerHTML = '<ol style="margin:0;padding-left:20px;line-height:1.5"><li>Instala en el móvil <b>Google Authenticator</b> o <b>Microsoft Authenticator</b> (son gratis).</li>' +
+    '<li>En la aplicación, pulsa <b>+</b> y <b>Escanear un código QR</b>, y apunta a este dibujo:<br><img id="cod_qr" alt="Código QR para la aplicación del móvil" style="width:210px;height:210px;background:#fff;border:1px solid var(--border);border-radius:8px;margin:10px 0;display:block">' +
+    '<details class="nota" style="margin:0 0 10px"><summary>¿Estás en el mismo móvil y no lo puedes escanear?</summary>En la aplicación elige «Introducir clave» y copia esta:<br><b style="word-break:break-all;user-select:all" id="cod_clave"></b></details></li>' +
+    '<li>Escribe aquí las 6 cifras que salen en el móvil:</li></ol><input id="cod_num" inputmode="numeric" autocomplete="one-time-code" maxlength="7" aria-label="Código de 6 cifras" style="margin-top:8px;font-size:22px;letter-spacing:.25em;text-align:center">' +
+    '<button onclick="confirmarCod()">Activar</button> <button style="background:#6b7280" onclick="cancelarCod()">Cancelar</button>';
+  $("cod_qr").src = data.totp.qr_code; $("cod_clave").textContent = data.totp.secret;
+}
+async function confirmarCod() {
+  const code = $("cod_num").value.replace(/\D/g, "");
+  if (code.length !== 6) return msg("m_cod", "El código tiene 6 cifras", true);
+  const { error } = await client.auth.mfa.challengeAndVerify({ factorId: factorNuevo, code });
+  if (error) { $("cod_num").value = ""; return msg("m_cod", "Ese código no vale. Cambia cada 30 segundos: escribe el que salga ahora.", true); }
+  await pintarCod(); msg("m_cod", "✔ Activado. La próxima vez que entres se te pedirá el código.");
+}
+async function cancelarCod() { if (factorNuevo) await client.auth.mfa.unenroll({ factorId: factorNuevo }); msg("m_cod", ""); pintarCod(); }
+async function quitarCod(id, cuantos) {
+  if (!confirm(cuantos > 1 ? "¿Quitar este móvil? Podrás seguir entrando con el otro." : "¿Quitar el segundo código? Volverás a entrar solo con la contraseña.")) return;
+  const { error } = await client.auth.mfa.unenroll({ factorId: id });
+  if (error) return msg("m_cod", "No se ha podido quitar: " + error.message, true);
+  await client.auth.refreshSession(); await pintarCod(); msg("m_cod", "✔ Quitado");
 }
 function volver() { location.href = esMontador ? "mi-dia.html" : "inicio.html"; }
 async function logout() { await client.auth.signOut(); location.href = "login.html"; }

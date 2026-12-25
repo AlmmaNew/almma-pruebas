@@ -105,6 +105,16 @@
   }
   window.irAlLogin = irAlLogin;
 
+  // 0) Segundo código (SQL 224): sesión abierta solo con la contraseña en una cuenta que lo tiene activado → al login, que lo pide.
+  //    (Quien manda es la base de datos, que sin el código no enseña nada; esto evita ver las pantallas vacías.)
+  if (!vista) try {
+    const s = JSON.parse(localStorage.getItem(CLAVE) || "null");
+    if (s && s.access_token && ((s.user && s.user.factors) || []).some(f => f.status === "verified")) {
+      const nivel = JSON.parse(atob(s.access_token.split(".")[1].replace(/-/g, "+").replace(/_/g, "/"))).aal;
+      if (nivel === "aal1") irAlLogin();
+    }
+  } catch (e) {}
+
   // 1) Una petición a la base de datos sale SIN usuario (la librería manda la clave pública como si fuera el usuario):
   //    la sesión se ha perdido. Las de inicio de sesión (/auth/v1/) no cuentan.
   const fetchOriginal = window.fetch;

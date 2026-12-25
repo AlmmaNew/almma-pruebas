@@ -64,6 +64,15 @@ footer .llama{display:inline-flex;align-items:center;margin-top:auto;min-height:
       <button id="passSkip" type="button" class="luego">En otro momento</button>
     </form>
 
+    <!-- segundo código (SQL 224): solo a quien lo ha activado en Mi perfil -->
+    <form id="codForm" style="display:none">
+      <p style="margin:0 0 16px;">Abre la aplicación de códigos de tu móvil y escribe las 6 cifras que salen en <b>ALMMA</b>.</p>
+      <div class="field"><label for="codigo">Código del móvil</label><input id="codigo" inputmode="numeric" autocomplete="one-time-code" maxlength="7" required style="font-size:26px;letter-spacing:.25em;text-align:center"></div>
+      <button id="codBtn" type="submit">Entrar</button>
+      <button id="codOtra" type="button" class="luego">Entrar con otra cuenta</button>
+      <p class="nota">¿No tienes el móvil? Pide a otro administrador que te quite el código.</p>
+    </form>
+
     <form id="loginForm">
       <div class="field">
         <label for="email">Email</label>
@@ -150,6 +159,14 @@ footer .llama{display:inline-flex;align-items:center;margin-top:auto;min-height:
       const { data: { user } } = await client.auth.getUser();
       if (!user) return;
 
+      // con segundo código activado, la contraseña sola no basta (la base de datos tampoco deja ver nada hasta ponerlo)
+      const factores = (user.factors || []).filter(f => f.status === "verified");
+      const { data: nivel } = await client.auth.mfa.getAuthenticatorAssuranceLevel();
+      if (factores.length && nivel?.currentLevel !== "aal2") { mostrarCodigo(factores); return; }
+      // si se lo acaban de quitar, se renueva la sesión guardada: sesion.js mira en ella si hace falta el código
+      const { data: { session } } = await client.auth.getSession();
+      if (!factores.length && (session?.user?.factors || []).some(f => f.status === "verified")) await client.auth.refreshSession();
+
       if (!user.user_metadata?.pass_revisada) { mostrarCambioPass(); return; }
 
       const { data: staffRow } = await client.from("staff").select("user_id, solo_deca, solo_montajes").eq("user_id", user.id).maybeSingle();
@@ -166,6 +183,31 @@ footer .llama{display:inline-flex;align-items:center;margin-top:auto;min-height:
 
     // Si ya hay una sesión guardada (p. ej. al abrir la app instalada), entra directo sin pedir la contraseña
     client.auth.getSession().then(({ data }) => { if (data.session) entrarSegunRol(); });
+
+    let factoresCod = [];
+    function mostrarCodigo(factores) {
+      factoresCod = factores;
+      form.style.display = "none"; document.getElementById("nota_acceso").style.display = "none"; document.getElementById("aviso_factura").style.display = "none";
+      document.getElementById("tit_acceso").textContent = "Código del móvil";
+      document.getElementById("codForm").style.display = "block"; document.getElementById("codigo").focus();
+    }
+    document.getElementById("codForm").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      errorBox.style.display = "none";
+      const campo = document.getElementById("codigo"), b = document.getElementById("codBtn"), code = campo.value.replace(/\D/g, "");
+      if (code.length !== 6) { mostrarError("El código tiene 6 cifras."); return; }
+      b.disabled = true; b.textContent = "Comprobando...";
+      let bien = false, red = false;
+      for (const f of factoresCod) {   // con dos móviles activados vale el código de cualquiera
+        const { error } = await client.auth.mfa.challengeAndVerify({ factorId: f.id, code });
+        if (!error) { bien = true; break; }
+        if (!error.status) red = true;
+      }
+      if (bien) { document.getElementById("codForm").style.display = "none"; await entrarSegunRol(); return; }
+      b.disabled = false; b.textContent = "Entrar"; campo.value = ""; campo.focus();
+      mostrarError(red ? "No hay conexión. Inténtalo otra vez." : "Ese código no vale. Cambia cada 30 segundos: escribe el que salga ahora. Si sigue sin valer, mira que la hora del móvil sea automática.");
+    });
+    document.getElementById("codOtra").addEventListener("click", async () => { await client.auth.signOut({ scope: "local" }); location.reload(); });
 
     function mostrarCambioPass() {
       form.style.display = "none";
