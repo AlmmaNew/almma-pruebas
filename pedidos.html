@@ -2329,6 +2329,13 @@ async function guardarCorreccion() {
   await pintarMontadores(o);
   pintarResumenOrden(o);
   cargarPedidos();
+  return true;
+}
+// «Corregir montaje» abierto y con algo cambiado: antes, «Grabar cambios» decía «Cambios grabados» y la corrección se perdía (26-12-2026)
+function correccionPendiente() {
+  if (document.getElementById("caja_corregir").style.display === "none" || !document.getElementById("cm_fecha")) return false;
+  const v = id => document.getElementById(id).value, marcados = [...document.querySelectorAll("#cm_montadores input:checked")].map(i => i.value).sort().join();
+  return v("cm_fecha") !== v("ch_fecha_montaje") || v("cm_hora") !== v("ch_hora_montaje") || marcados !== [...montadoresAsignadosOriginal].sort().join() || !!v("cm_motivo").trim();
 }
 function desbloquearMontaje() {
   if (!pedidoActivo) return;
@@ -2340,6 +2347,12 @@ function desbloquearMontaje() {
 }
 async function guardarCabecera() {
   if (!pedidoActivo) return;
+  if (correccionPendiente() && !(await guardarCorreccion())) {   // la corrección se graba también; si no se puede, se dice y no se da por grabado
+    cambiarTab("tab_montaje");
+    const er = document.getElementById("cm_error"); er.scrollIntoView({ block: "center" });
+    alert("La corrección del montaje no se ha guardado:\n\n" + er.textContent + "\n\nNo se ha grabado nada.");
+    return;
+  }
   if (montajeDesbloqueado && document.getElementById("ch_fecha_montaje").value > new Date().toLocaleDateString("sv-SE", { timeZone: "Europe/Madrid" })) {
     alert("La fecha del montaje realizado no puede ser futura. Para un montaje que aún no se ha hecho, usa «Fecha prevista de montaje».\n\nNo se ha grabado nada.");
     return;
