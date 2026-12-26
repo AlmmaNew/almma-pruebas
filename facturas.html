@@ -109,6 +109,7 @@ input,select{padding:8px 10px;border:1px solid var(--border);border-radius:6px;f
 .tab-origen.activa{background:#fff;color:#1e40af;border-bottom-color:#f59e0b;font-weight:700;}
 .lbl-f{display:block;font-size:11px;color:var(--muted);font-weight:600;margin-bottom:4px;}
 .fila-tienda td{background:#eef2f8;font-weight:600;}
+.imp-tienda{display:inline-block;margin:0 6px;padding:1px 9px;border-radius:10px;background:#dbeafe;color:#1e3a8a;font-weight:700;white-space:nowrap;}
 .tabulator-cell.col-acciones{white-space:normal !important;line-height:2.5;}   /* los botones caben en dos renglones */
 .modal-f{display:none;position:fixed;inset:0;background:rgba(0,0,0,.35);align-items:flex-start;justify-content:center;padding:30px 16px;overflow-y:auto;z-index:60;}
 .modal-f .caja{background:var(--card);border:1px solid var(--border);border-radius:10px;width:100%;max-width:900px;padding:20px;}
@@ -441,7 +442,7 @@ function pintarPendientes() {
   grupos.forEach(([tid, ls]) => {
     const t = nom(tid), sub = ls.reduce((a, l) => a + l.importe, 0), todas = ls.every(l => l.marcada);
     h += `<tr class="fila-tienda"><td><input type="checkbox" ${todas ? "checked" : ""} onchange="marcarTienda('${tid}', this.checked)"></td>
-      <td colspan="5">${t.codigo} · ${esc(t.nombre)} <span class="meta">${ls.length} líneas</span></td><td style="text-align:right;">${euros(sub)}</td></tr>`;
+      <td colspan="5">${t.codigo} · ${esc(t.nombre)} <span class="imp-tienda">${euros(sub)}</span> <span class="meta">${ls.length} ${ls.length === 1 ? "línea" : "líneas"}</span></td><td style="text-align:right;">${euros(sub)}</td></tr>`;
     ls.forEach(l => { const i = l.idx;
       h += `<tr class="lin-t4"><td><input type="checkbox" ${l.marcada ? "checked" : ""} onchange="marcarLinea(${i}, this.checked)"></td>
         <td><a href="pedidos.html?anyo=${l.anyo}&orden=${l.orden}" target="_blank" style="color:var(--primary);font-weight:600;">${l.anyo}/${l.orden}</a> <span class="meta">línea ${l.linea}</span>${l.reserva ? ' <span style="background:#cffafe;color:#155e75;border-radius:10px;padding:1px 7px;font-size:11px;font-weight:700;" title="Reserva de fecha sin mercancía: entra en la siguiente factura, sin mirar el periodo">📅 RESERVA DE FECHA</span>' : ""}${l.estado === "incidencia" ?' <span style="background:#fee2e2;color:#991b1b;border-radius:10px;padding:1px 7px;font-size:11px;font-weight:700;">⚠ INCIDENCIA (sin terminar)</span>' : l.estado === "terminado_incidencia" ? ' <span style="background:#ffedd5;color:#9a3412;border-radius:10px;padding:1px 7px;font-size:11px;font-weight:700;">⚠ terminado con incidencia</span>' : ""}</td>
