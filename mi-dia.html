@@ -847,8 +847,15 @@ function fin(){ dibujando = false; }
 ["touchstart","mousedown"].forEach(ev => lienzo.addEventListener(ev, ini, { passive:false }));
 ["touchmove","mousemove"].forEach(ev => lienzo.addEventListener(ev, tra, { passive:false }));
 ["touchend","mouseup","mouseleave"].forEach(ev => lienzo.addEventListener(ev, fin));
+// Hoy se ha avisado de que el cliente no está en casa (enviado o esperando cobertura): firmar daría el montaje por hecho
+const ausenteHoy = o => {
+  const hoy = ISO(new Date()), es = (t, d) => t === MOTIVOS[0] && d && ISO(new Date(d)) === hoy;
+  return (o.incidencias || []).some(i => es(i.tipo, i.created_at)) || enCola(o, "incidencia").some(c => es(c.motivo, c.ts));
+};
 function abrirFirma(k){
-  ordenFirma = buscar(k);
+  const o = buscar(k), hecho = o.hecho || o.estado === "completado" || enCola(o, "firma").length > 0;
+  if (!hecho && ausenteHoy(o) && !confirm("⚠ Hoy has avisado de que EL CLIENTE NO ESTÁ EN CASA.\n\nSi guardas la firma, el montaje queda como HECHO HOY. Si no se ha montado, no firmes: con el aviso basta y la oficina buscará otro día.\n\nCancelar = no firmar\nAceptar = sí se ha montado, seguir con la firma")) return;
+  ordenFirma = o;
   document.getElementById("f_cliente").textContent = ordenFirma.nombre_cli + " · " + ordenFirma.domicilio_cli;
   document.getElementById("f_nombre").value = ordenFirma.nombre_cli || ""; document.getElementById("f_dni").value = ""; document.getElementById("f_obs").value = "";
   document.getElementById("p_firma").style.display = "block"; prepararLienzo();
