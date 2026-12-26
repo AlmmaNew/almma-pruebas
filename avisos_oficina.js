@@ -256,7 +256,9 @@
         a.filter(x => (x.tipo === "entrega_24_48" || x.tipo === "reserva_fecha") && !/ (solicita la ENTREGA|pide (la )?(reserva|RESERVA))/.test(x.texto)).forEach(x => g.pon(x, x.texto, x.creado_en, { id: ["avisos", x.id], tipo: x.tipo }));
       }),
       de("cli", async g => {
-        const [a, ci] = await Promise.all([pAvisos, ok(cli.from("citas_montaje").select("id, anyo, orden, fecha_hora, estado, intento_anular_at, respuesta_cliente, respuesta_at, respuesta_preferencia, respuesta_comentario, nota_cliente, nota_cliente_at").eq("respuesta_nueva", true).neq("estado", "cancelada"))]);
+        const [a, nm, ci] = await Promise.all([pAvisos, ok(cli.from("ordenes").select("anyo, orden, no_montado").not("no_montado", "is", null).limit(200)), ok(cli.from("citas_montaje").select("id, anyo, orden, fecha_hora, estado, intento_anular_at, respuesta_cliente, respuesta_at, respuesta_preferencia, respuesta_comentario, nota_cliente, nota_cliente_at").eq("respuesta_nueva", true).neq("estado", "cancelada"))]);
+        // 🚪 no montado por causa del cliente (SQL 225): se quita al darle otro día o quitar la marca en la ficha
+        nm.forEach(o => { const m = o.no_montado; g.pon(o, m.motivo + " (" + dia(m.dia) + ")." + (m.nota ? "\n«" + m.nota + "»" : "") + "\n👉 Hay que darle otro día.", m.at, { tit: "🚪 NO MONTADO", tono: "rojo", rojo: true, quien: m.quien }); });
         ci.forEach(c => {
           const e = { id: ["citas", c.id], enlace: "planificar.html?respuestas=1" }, cu = "Cita del " + dia(c.fecha_hora) + "."; let algo = false;
           const p = (tit, tono, t, f) => { algo = true; g.pon(c, t, f, { ...e, id: g.puesta === c.id ? null : e.id, rojo: tono === "rojo", tit, tono }); g.puesta = c.id; };

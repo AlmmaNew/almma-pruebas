@@ -233,7 +233,7 @@ header .quien{font-size:.8rem;opacity:.85;flex:1;white-space:nowrap;overflow:hid
     <button class="btn pl" onclick="cerrarPantalla('p_incid')">Atrás</button>
     <button class="btn rj" onclick="guardarIncidencia()">ENVIAR AVISO</button>
   </div>
-  <p style="color:var(--gris);font-size:.88rem">El aviso llega a la oficina con las fotos que añadas.</p>
+  <p id="i_nota" style="color:var(--gris);font-size:.95rem"></p>
 </div>
 
 <div class="pantalla" id="p_pend">
@@ -366,7 +366,7 @@ async function cargarPaquete(){
     if (yo) { nombreMontador = yo.nombre; await kvSet("nombre", yo.nombre); document.getElementById("quien").textContent = yo.nombre; }
     else { document.getElementById("quien").textContent = "Oficina"; if (!verTodos) verEquipos(true); }
     // los montadores solo reciben lo suyo (lo decide la seguridad de la base de datos); el administrador recibe todos los equipos
-    const sel = "anyo, orden, importe_pendiente, nombre_cli, domicilio_cli, localidad_cli, telefono_cli, telefono2_cli, num_pedido, estado, con_incidencia, fecha_prev_montaje, horamont, obs_albaran, equipo:ordenes_montadores(montador_id, montadores(nombre)), entregas(id, firmante_nombre, firmante_dni, firmado_at, firma_storage_path), incidencias(id, tipo, descripcion, created_at), fotos:fotos_orden(id, storage_path, categoria, comentario, created_at)";
+    const sel = "anyo, orden, importe_pendiente, nombre_cli, domicilio_cli, localidad_cli, telefono_cli, telefono2_cli, num_pedido, estado, con_incidencia, fecha_prev_montaje, horamont, no_montado, obs_albaran, equipo:ordenes_montadores(montador_id, montadores(nombre)), entregas(id, firmante_nombre, firmante_dni, firmado_at, firma_storage_path), incidencias(id, tipo, descripcion, created_at), fotos:fotos_orden(id, storage_path, categoria, comentario, created_at)";
     const rangos = [[diaN(-1), diaN(diaSig() + 1)]];   // ayer … último día de «Mañana»
     if (esAdmin && fechaLibre && (fechaLibre < rangos[0][0] || fechaLibre >= rangos[0][1])) { const f2 = new Date(fechaLibre + "T12:00:00"); f2.setDate(f2.getDate() + 1); rangos.push([fechaLibre, ISO(f2)]); }
     let data = [], error = null;
@@ -404,7 +404,7 @@ async function cargarPaquete(){
     }
     const ordenes = (data || []).map(o => ({
       anyo:o.anyo, orden:o.orden, pendiente:Math.max(Number(o.importe_pendiente) || 0, 0), cobros:cobros[o.anyo + "/" + o.orden] || [], nombre_cli:o.nombre_cli, domicilio_cli:o.domicilio_cli, localidad_cli:o.localidad_cli,
-      telefono_cli:o.telefono_cli, telefono2_cli:o.telefono2_cli, num_pedido:o.num_pedido, estado:o.estado, con_incidencia:!!o.con_incidencia,
+      telefono_cli:o.telefono_cli, telefono2_cli:o.telefono2_cli, num_pedido:o.num_pedido, estado:o.estado, con_incidencia:!!o.con_incidencia, no_montado:o.no_montado || null,
       dia:String(o.fecha_prev_montaje).slice(0,10), horamont:o.horamont, obs:o.obs_albaran, vendedor:(tiendas[o.anyo + "/" + o.orden] || {}).dependiente || "", tienda:(tiendas[o.anyo + "/" + o.orden] || {}).tienda || "", tel_vendedor:(tiendas[o.anyo + "/" + o.orden] || {}).tv || "", tel_tienda:(tiendas[o.anyo + "/" + o.orden] || {}).tt || "", tel_local:(tiendas[o.anyo + "/" + o.orden] || {}).tl || "",
       equipo:(o.equipo || []).map(e => e.montadores?.nombre).filter(Boolean),
       mio:!!yo && (o.equipo || []).some(e => e.montador_id === yo.id),
@@ -447,10 +447,28 @@ const buscar = k => paquete.ordenes.find(o => o.anyo + "/" + o.orden === k);
 function situacion(o){
   const hecho = o.hecho || o.estado === "completado" || enCola(o, "firma").length > 0;
   const incid = o.estado === "incidencia" || o.con_incidencia || enCola(o, "incidencia").length > 0;
-  return { hecho, incid };
+  return { hecho, incid, noM: hecho ? null : noMontado(o) };
+}
+// Marca «no montado»: vale lo último que se haya hecho en este móvil (aunque espere cobertura) y, si no, lo que diga la oficina
+function noMontado(o){
+  const c = cola.filter(x => (x.tipo === "nomontado" || x.tipo === "quitamarca") && x.anyo === o.anyo && x.orden === o.orden && !(x.tipo === "nomontado" && x.marcada)).sort((a, b) => a.ts - b.ts).pop();
+  return c ? (c.tipo === "nomontado" ? { motivo:c.motivo, nota:c.texto, pend:true } : null) : o.no_montado || null;
+}
+async function quitarNoMontado(k){
+  const o = buscar(k);
+  if (!confirm("¿Al final sí se puede montar?\n\nSe quita la marca «NO MONTADO» y se podrá firmar.")) return;
+  await colaAdd({ tipo:"quitamarca", anyo:o.anyo, orden:o.orden, ts:Date.now() });
+  cola = await colaAll(); pintar(); estadoBarra(); enviarCola(false);
+}
+function bloqueNoMontado(o, m, k){
+  return '<div class="sec" style="border:3px solid #7c2d12;background:#fff7ed"><h3 style="color:#7c2d12">🚪 NO MONTADO</h3><div style="font-weight:700">' + esc(m.motivo) + '</div>' +
+    (m.nota ? '<div style="margin-top:4px;white-space:pre-wrap">' + esc(m.nota) + '</div>' : "") +
+    '<div style="color:var(--gris);font-size:.9rem;margin-top:6px">' + (m.pend ? "⏳ Por enviar a la oficina. " : "La oficina ya lo sabe. ") + 'No se puede firmar.</div>' +
+    '<button class="btn pl" style="width:100%;margin-top:10px" onclick="quitarNoMontado(\'' + k + '\')">↩ Al final sí se puede montar</button></div>';
 }
 function chipEstado(o){
-  const { hecho, incid } = situacion(o);
+  const { hecho, incid, noM } = situacion(o);
+  if (noM) return '<span class="chip" style="background:#7c2d12;color:#fff">🚪 NO MONTADO</span>';
   if (hecho && incid) return '<span class="chip n" style="background:#fecaca;color:#991b1b">✔ TERMINADO · ⚠ CON INCIDENCIA</span>';
   if (hecho) return '<span class="chip v">✔ TERMINADO</span>';
   if (incid) return '<span class="chip n">⚠ INCIDENCIA</span>';
@@ -479,7 +497,7 @@ function pintar(){
   else {
     let grupo = null, diaPrev = null;
     lista.innerHTML = hoy.map(o => {
-      const { hecho, incid } = situacion(o);
+      const { hecho, incid, noM } = situacion(o);
       const dir = [o.domicilio_cli, o.localidad_cli].filter(Boolean).join(", ");
       const k = o.anyo + "/" + o.orden, eq = o.equipo.join(" + ") || "Sin equipo";
       let cab = ""; const multi = dias[diaVista].length > 1;
@@ -493,6 +511,7 @@ function pintar(){
         ((o.vendedor || o.tienda) ? '<div class="eq">🧑‍💼 Vendedor: <b>' + esc([o.vendedor, o.tienda].filter(Boolean).join(" · ")) + '</b></div>' : "") +
         (pendienteReal(o) ? '<div class="eq" style="color:var(--rojo)">💶 Pendiente de pago: <b>' + euros(pendienteReal(o)) + '</b></div>' : "") +
         (o.equipo.length > 1 && !verTodos ? '<div class="eq">Equipo: ' + esc(o.equipo.join(" + ")) + '</div>' : "") +
+        (noM ? '<div class="eq" style="color:#7c2d12;font-weight:700">🚪 ' + esc(noM.motivo) + '</div>' : "") +
         avisoInstr(o) +
         '<div class="ver">Ver detalle ›</div></div>';
     }).join("");
@@ -679,7 +698,7 @@ function bloqueInstrucciones(o){
 }
 function pintarDetalle(){
   const o = detalleK && buscar(detalleK); if (!o) return;
-  const { hecho, incid } = situacion(o);
+  const { hecho, incid, noM } = situacion(o);
   const dir = [o.domicilio_cli, o.localidad_cli].filter(Boolean).join(", ");
   const tel = (o.telefono_cli || "").replace(/[^\d+]/g, ""), tel2 = (o.telefono2_cli || "").replace(/[^\d+]/g, "");
   const mapa = "https://www.google.com/maps/search/?api=1&query=" + encodeURIComponent(dir);
@@ -704,6 +723,7 @@ function pintarDetalle(){
         '<a class="btn az" href="' + mapa + '" target="_blank" rel="noopener">🧭 Cómo llegar</a>' +
         (tel2 ? '<a class="btn az" href="tel:' + tel2 + '" style="grid-column:1/-1">📞 Llamar al 2.º teléfono</a>' : "") +
       '</div></div>' +
+    (noM ? bloqueNoMontado(o, noM, k) : "") +
     bloqueVendedor(o) +
     bloqueCobro(o) +
     bloqueServicios(o) +
@@ -720,7 +740,8 @@ function pintarDetalle(){
     (hecho ? bloqueFirma(o) : "") +
     '<div class="botones">' +
       '<button class="btn na" onclick="abrirIncidencia(\'' + k + '\')">⚠ Problema</button>' +
-      (hecho ? '<button class="btn az" onclick="abrirFirma(\'' + k + '\')">✍ Repetir la firma</button>'
+      (noM ? '<button class="btn gr" disabled><span>🔒 FIRMA BLOQUEADA<br><small style="font-weight:600">(marcado como no montado)</small></span></button>'
+             : hecho ? '<button class="btn az" onclick="abrirFirma(\'' + k + '\')">✍ Repetir la firma</button>'
              : '<button class="btn gr" onclick="abrirFirma(\'' + k + '\')"><span>✔ TERMINADO<br><small style="font-weight:600">(firma del cliente)</small></span></button>') +
     '</div>';
 }
@@ -847,14 +868,9 @@ function fin(){ dibujando = false; }
 ["touchstart","mousedown"].forEach(ev => lienzo.addEventListener(ev, ini, { passive:false }));
 ["touchmove","mousemove"].forEach(ev => lienzo.addEventListener(ev, tra, { passive:false }));
 ["touchend","mouseup","mouseleave"].forEach(ev => lienzo.addEventListener(ev, fin));
-// Hoy se ha avisado de que el cliente no está en casa (enviado o esperando cobertura): firmar daría el montaje por hecho
-const ausenteHoy = o => {
-  const hoy = ISO(new Date()), es = (t, d) => t === MOTIVOS[0] && d && ISO(new Date(d)) === hoy;
-  return (o.incidencias || []).some(i => es(i.tipo, i.created_at)) || enCola(o, "incidencia").some(c => es(c.motivo, c.ts));
-};
 function abrirFirma(k){
-  const o = buscar(k), hecho = o.hecho || o.estado === "completado" || enCola(o, "firma").length > 0;
-  if (!hecho && ausenteHoy(o) && !confirm("⚠ Hoy has avisado de que EL CLIENTE NO ESTÁ EN CASA.\n\nSi guardas la firma, el montaje queda como HECHO HOY. Si no se ha montado, no firmes: con el aviso basta y la oficina buscará otro día.\n\nCancelar = no firmar\nAceptar = sí se ha montado, seguir con la firma")) return;
+  const o = buscar(k);
+  if (noMontado(o)) { toast("🚪 Está marcado como NO MONTADO: no se puede firmar"); return; }
   ordenFirma = o;
   document.getElementById("f_cliente").textContent = ordenFirma.nombre_cli + " · " + ordenFirma.domicilio_cli;
   document.getElementById("f_nombre").value = ordenFirma.nombre_cli || ""; document.getElementById("f_dni").value = ""; document.getElementById("f_obs").value = "";
@@ -862,6 +878,7 @@ function abrirFirma(k){
 }
 async function guardarFirma(){
   const { nombre, dni, aviso } = leerFirmante(document.getElementById("f_nombre").value, document.getElementById("f_dni").value);
+  if (noMontado(ordenFirma)) { cerrarPantalla("p_firma"); toast("🚪 Está marcado como NO MONTADO: no se puede firmar"); return; }
   if (!nombre) { toast("Escribe el nombre de quien firma"); return; }
   if (!pintado) { toast("Falta la firma del cliente"); return; }
   if (aviso && !confirm(aviso + "\n\n¿Guardar así?")) { document.getElementById("f_dni").focus(); return; }
@@ -873,15 +890,24 @@ async function guardarFirma(){
 }
 
 /* ---------- Problema / incidencia (con fotos) ---------- */
-const MOTIVOS = ["El cliente no está en casa", "Faltan piezas o bultos", "Hay una pieza rota o dañada", "No se puede montar (no cabe, falta algo…)", "El cliente rechaza el mueble", "Otro problema"];
+// No montado por causa del cliente: NO es una incidencia (la incidencia es del trabajo). Deja la orden marcada y bloquea la firma (SQL 225)
+const NO_MONT = ["El cliente no está en casa", "El cliente anula la cita en el último momento", "Otro motivo del cliente (escríbelo)"];
+const MOTIVOS = ["Faltan piezas o bultos", "Hay una pieza rota o dañada", "No se puede montar (no cabe, falta algo…)", "El cliente rechaza el mueble", "Otro problema"];
 let ordenInc = null, motivoSel = null, incFotos = [];
 function abrirIncidencia(k){
   ordenInc = buscar(k); motivoSel = null; incFotos = []; document.getElementById("i_texto").value = "";
   document.getElementById("i_cliente").textContent = ordenInc.nombre_cli + " · " + ordenInc.domicilio_cli;
-  document.getElementById("i_opciones").innerHTML = MOTIVOS.map((m, i) => '<button class="btn" id="m' + i + '" onclick="elegirMotivo(' + i + ')">' + esc(m) + '</button>').join("");
+  const s = situacion(ordenInc), bt = (m, i) => '<button class="btn" id="m' + i + '" onclick="elegirMotivo(' + i + ')">' + esc(m) + '</button>', tit = t => '<div style="font-weight:800;margin:6px 0 8px">' + t + '</div>';
+  document.getElementById("i_opciones").innerHTML = (s.hecho || s.noM ? "" : tit("🚪 No se puede montar, por el cliente") + NO_MONT.map(bt).join("")) + tit("⚠ Problema con el trabajo o la mercancía") + MOTIVOS.map((m, i) => bt(m, i + NO_MONT.length)).join("");
+  document.getElementById("i_nota").textContent = "El aviso llega a la oficina con las fotos que añadas.";
   pintarFotosInc(); document.getElementById("p_incid").style.display = "block";
 }
-function elegirMotivo(i){ motivoSel = MOTIVOS[i]; MOTIVOS.forEach((_, j) => document.getElementById("m" + j).classList.toggle("sel", j === i)); }
+function elegirMotivo(i){
+  motivoSel = [...NO_MONT, ...MOTIVOS][i];
+  [...NO_MONT, ...MOTIVOS].forEach((_, j) => { const b = document.getElementById("m" + j); if (b) b.classList.toggle("sel", j === i); });
+  document.getElementById("i_nota").textContent = i < NO_MONT.length ? "El montaje queda marcado como NO MONTADO y no se podrá firmar. No cuenta como incidencia. La oficina le buscará otro día."
+    : "Queda como incidencia. El aviso llega a la oficina con las fotos que añadas.";
+}
 function pintarFotosInc(){
   document.getElementById("i_fotos").innerHTML = incFotos.map((f, i) => '<div class="mini"><div class="im">' + (f.video ? "🎥<br>Vídeo" : '<img src="' + f.url + '" alt="">') + '</div><button class="btn pl" style="min-height:36px;width:100%;margin-top:4px;font-size:.8rem" onclick="quitarFotoInc(' + i + ')">Quitar</button></div>').join("");
 }
@@ -900,9 +926,11 @@ async function guardarIncidencia(){
   if (!motivoSel) { toast("Elige qué ha pasado"); return; }
   const o = ordenInc;
   const fotos = incFotos.map(f => f.video ? { blob:f.blob, contentType:tipoArchivo(f.blob), path:rutaFoto(o).replace(/jpg$/, extArchivo(f.blob)) } : { blob:f.blob, path:rutaFoto(o) });
-  await colaAdd({ tipo:"incidencia", anyo:o.anyo, orden:o.orden, motivo:motivoSel, texto:document.getElementById("i_texto").value.trim() || null, fotos, ts:Date.now() });
+  const noM = NO_MONT.includes(motivoSel), texto = document.getElementById("i_texto").value.trim() || null;
+  if (motivoSel === NO_MONT[2] && !texto) { toast("Escribe qué ha pasado"); document.getElementById("i_texto").focus(); return; }
+  await colaAdd({ tipo:noM ? "nomontado" : "incidencia", anyo:o.anyo, orden:o.orden, motivo:motivoSel.replace(" (escríbelo)", ""), texto, fotos, ts:Date.now() });
   cola = await colaAll(); cerrarPantalla("p_incid"); pintar(); estadoBarra();
-  toast(navigator.onLine ? "✔ Aviso enviado a la oficina" : "✔ Aviso guardado. Se enviará cuando haya cobertura", 5000);
+  toast(noM ? (navigator.onLine ? "🚪 Marcado como NO MONTADO" : "🚪 Marcado como NO MONTADO. Se enviará cuando haya cobertura") : navigator.onLine ? "✔ Aviso enviado a la oficina" : "✔ Aviso guardado. Se enviará cuando haya cobertura", 5000);
   enviarCola(false);
 }
 
@@ -944,6 +972,25 @@ async function enviarUno(it){
       if (o && !(o.servicios || []).some(v => v.id === x.id)) { (o.servicios ||= []).push({ id:x.id, concepto:x.concepto, cantidad:x.cantidad, descripcion:x.descripcion, creado_en:new Date().toISOString() }); }
     }
     await guardarPaquete();
+  } else if (it.tipo === "quitamarca") {
+    const { error } = await client.rpc("quitar_no_montado", { p_anyo:it.anyo, p_orden:it.orden });
+    if (error) throw error;
+    const o = paquete && paquete.ordenes.find(v => v.anyo === it.anyo && v.orden === it.orden); if (o) { o.no_montado = null; await guardarPaquete(); }
+  } else if (it.tipo === "nomontado") {
+    if (!it.marcada) {
+      const { error } = await client.rpc("registrar_no_montado", { p_anyo:it.anyo, p_orden:it.orden, p_motivo:it.motivo, p_nota:it.texto });
+      if (error) throw error;
+      const o = paquete && paquete.ordenes.find(v => v.anyo === it.anyo && v.orden === it.orden); if (o) { o.no_montado = { motivo:it.motivo, nota:it.texto }; await guardarPaquete(); }
+      it.marcada = true; await colaPut(it);
+    }
+    for (const f of (it.fotos || [])) {
+      if (f.hecha) continue;
+      if (vacio(f.blob)) throw new Error("Una foto o vídeo del aviso se ha perdido en el móvil y llega vacío. Avisa a la oficina y vuelve a subirlo desde la galería.");
+      await subirArchivo(client, "ordenes-adjuntos", f.path, f.blob, f.contentType || "image/jpeg", verAvance);
+      const { error: e2 } = await client.from("fotos_orden").insert({ anyo:it.anyo, orden:it.orden, storage_path:f.path, categoria:"otro", comentario:"No montado: " + it.motivo, subida_por:uid });
+      if (e2) throw e2;
+      f.hecha = true; await colaPut(it);
+    }
   } else if (it.tipo === "incidencia") {
     if (!it.incidencia_id) {   // la base de datos registra el aviso y decide el estado de la orden (Incidencia / Completado con incidencias)
       const { data, error } = await client.rpc("registrar_incidencia_montador", { p_anyo:it.anyo, p_orden:it.orden, p_tipo:it.motivo, p_descripcion:it.texto });
@@ -991,7 +1038,7 @@ async function enviarCola(manual){
   if (hubo && !cola.length) { toast("✔ Todo enviado a la oficina"); cargarPaquete(); }
 }
 function abrirPendientes(){
-  const c = document.getElementById("pend_cuerpo"), nom = { foto:"Foto", firma:"Firma de terminado", incidencia:"Aviso de problema", cobro:"Cobro", servicio:"Servicio adicional" };
+  const c = document.getElementById("pend_cuerpo"), nom = { foto:"Foto", firma:"Firma de terminado", incidencia:"Aviso de problema", nomontado:"No montado", quitamarca:"Quitar «No montado»", cobro:"Cobro", servicio:"Servicio adicional" };
   c.innerHTML = cola.length ? cola.map(it => '<div class="tarjeta" style="border-left-color:' + (it.error ? "var(--rojo)" : "var(--naranja)") + '"><b>' + nom[it.tipo] + '</b> · orden ' + it.anyo + '/' + it.orden +
       (it.error ? '<br><span style="color:var(--rojo);font-size:.85rem">No se ha podido enviar: ' + esc(it.error) + '<br>Enséñaselo a la oficina.</span>' + (it.tipo === "foto" ? '<br><button class="btn pl" style="margin-top:8px;min-height:42px;font-size:.9rem" onclick="quitarDeCola(' + it.id + ')">🗑 Quitar de la lista</button>' : "")
         : it.fallo && it.intentos >= 3 ? '<br><span style="color:var(--rojo);font-size:.85rem">No sale después de ' + it.intentos + ' intentos: ' + esc(it.fallo) + '<br>Enséñaselo a la oficina.</span>' + (it.tipo === "foto" ? '<br><button class="btn pl" style="margin-top:8px;min-height:42px;font-size:.9rem" onclick="quitarDeCola(' + it.id + ')">🗑 Quitar de la lista</button>' : "")

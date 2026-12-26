@@ -49,7 +49,7 @@ table{width:100%;border-collapse:collapse;font-size:14.5px;} th{background:#dbea
 <link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="apple-touch-icon.png"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="ALMMA"><script src="pwa.js" defer></script>
 <script src="volver.js" defer></script>
 <script src="fondo_tienda.js?v=6" defer></script>
-<script src="avisos_oficina.js?v=11" defer></script>
+<script src="avisos_oficina.js?v=12" defer></script>
 <link rel="stylesheet" href="estilo_oficina.css">
 <link rel="stylesheet" href="estilo_tienda.css?v=2">
 </head>
@@ -136,7 +136,7 @@ function formAnadir(o) {
   if (!dep) { location.href = "login.html"; return; }
   await exigirCondiciones(client);
   if (dep.es_admin_tienda) destino = "tienda.html";
-  const { data: o, error } = await client.from("ordenes").select("anyo, orden, nombre_cli, domicilio_cli, localidad_cli, telefono_cli, telefono2_cli, num_pedido, estado, fecha_creacion, fecha_prev_recepcion, fecha_recepcion, fecha_prev_montaje, horamont, fecha_montaje, con_incidencia, cierre_motivo, dependiente_id, facturada, anyo_ant, orden_ant, partida, tiendas(nombre)").eq("anyo", anyo).eq("orden", orden).maybeSingle();
+  const { data: o, error } = await client.from("ordenes").select("anyo, orden, nombre_cli, domicilio_cli, localidad_cli, telefono_cli, telefono2_cli, num_pedido, estado, fecha_creacion, fecha_prev_recepcion, fecha_recepcion, fecha_prev_montaje, horamont, fecha_montaje, no_montado, con_incidencia, cierre_motivo, dependiente_id, facturada, anyo_ant, orden_ant, partida, tiendas(nombre)").eq("anyo", anyo).eq("orden", orden).maybeSingle();
   if (error || !o) { document.getElementById("cont").innerHTML = '<span class="muted">No se encuentra esa orden o no tienes acceso a ella.</span>'; return; }
   document.getElementById("titulo").textContent = "Orden " + o.anyo + "/" + o.orden;
   const [li, ci, lf, inc] = await Promise.all([
@@ -155,6 +155,7 @@ function formAnadir(o) {
       k("Creada", f(o.fecha_creacion))+k("Recepción prevista", f(o.fecha_prev_recepcion))+k("Recibida en almacén", f(o.fecha_recepcion))+
       k("Montaje previsto", f(o.fecha_prev_montaje) + (o.horamont ? " · " + esc(o.horamont) : ""))+k("Montaje realizado", f(o.fecha_montaje))+facturaTienda(o, lf.data)+
     '</div></div>'+
+    (o.no_montado ? '<div class="card" style="background:#fff7ed;border:2px solid #7c2d12"><b>🚪 No se pudo montar el ' + f(o.no_montado.dia) + '</b><div>' + esc(o.no_montado.motivo) + '</div>' + (o.no_montado.nota ? '<div>' + esc(o.no_montado.nota) + '</div>' : '') + '<div class="muted">ALMMA le dará otro día.</div></div>' : "") +
     '<div class="opciones" id="opciones" hidden><span class="muted">¿Necesitas algo más con este pedido?</span><span id="op_incid"></span><span id="op_urg"></span><span id="op_res"></span><span id="op_val"></span><span id="op_anu"></span></div>'+
     '<div id="val_cont"></div>'+
     '<div id="anu_cont"></div>'+

@@ -64,7 +64,7 @@ tr.tot td{background:#dbeafe;font-weight:700;border-top:2px solid #2563eb;}
 <link rel="stylesheet" href="estilo_oficina.css">
 <script src="volver.js" defer></script><script src="menu_oficina.js?v=1" defer></script>
 <script src="fondo_tienda.js?v=6" defer></script>
-<script src="avisos_oficina.js?v=11" defer></script>
+<script src="avisos_oficina.js?v=12" defer></script>
 </head>
 <body>
 <div id="toolbar">
@@ -133,7 +133,7 @@ async function cargarMontajes(){
   const fin = new Date(semanaIni.getFullYear(), semanaIni.getMonth(), semanaIni.getDate()+7);
   document.getElementById("rango_semana").textContent = semanaIni.toLocaleDateString("es-ES") + " – " + new Date(+fin-864e5).toLocaleDateString("es-ES");
   const { data, error } = await client.from("ordenes")
-    .select("anyo, orden, nombre_cli, localidad_cli, estado, con_incidencia, fecha_prev_montaje, fecha_montaje, horamont, importe_cobrado, tipo_cobro, facturada, anyo_factura, serie_factura, numero_factura, ordenes_montadores(montador_id), linorden(tipolinea, importe_cobrar, facturada, facturada_anyo, facturada_serie, facturada_factura)")
+    .select("anyo, orden, nombre_cli, localidad_cli, estado, con_incidencia, no_montado, fecha_prev_montaje, fecha_montaje, horamont, importe_cobrado, tipo_cobro, facturada, anyo_factura, serie_factura, numero_factura, ordenes_montadores(montador_id), linorden(tipolinea, importe_cobrar, facturada, facturada_anyo, facturada_serie, facturada_factura)")
     .gte("fecha_prev_montaje", iso(semanaIni)).lt("fecha_prev_montaje", iso(fin)).order("fecha_prev_montaje");
   if (error) { document.getElementById("montajes_tabla").innerHTML = '<span class="muted">Error: '+esc(error.message)+'</span>'; return; }
   ordenesSemana = data || []; rutasCam = {}; urgentes = {};
@@ -204,6 +204,7 @@ function facturasOrden(o){
 }
 const ESTADOS = { en_proceso:"En proceso", recepcionado_parcial:"Recepción parcial", recepcionado_total:"Recepcionada", agendado:"Agendada", completado:"Completada", incidencia:"Incidencia", terminado_incidencia:"Completada" };
 function celdaEstado(o){
+  if (o.no_montado && !montada(o)) return '<span class="etq" style="background:#7c2d12;color:#fff">🚪 No montado</span><div class="muted">' + esc(o.no_montado.motivo) + '</div>';   // SQL 225
   if (!montada(o)) return o.estado === "incidencia" ? '<span class="etq inc">⚠ Incidencia</span>' : esc(ESTADOS[o.estado] || o.estado);
   const inc = o.con_incidencia || o.estado === "terminado_incidencia";
   const f = facturasOrden(o);

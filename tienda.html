@@ -46,7 +46,7 @@ tr.fila{cursor:pointer;} tr.fila:hover td{background:#eff6ff;}
 <link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="apple-touch-icon.png"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="ALMMA"><script src="pwa.js" defer></script>
 <script src="volver.js" defer></script>
 <script src="fondo_tienda.js?v=6" defer></script>
-<script src="avisos_oficina.js?v=11" defer></script>
+<script src="avisos_oficina.js?v=12" defer></script>
 <link rel="stylesheet" href="estilo_oficina.css">
 <link rel="stylesheet" href="estilo_tienda.css?v=1">
 </head>
@@ -235,7 +235,7 @@ const globo = (a, o) => conMensaje.has(a + "/" + o) ? ' <span data-globo="💬 M
 // Icono rojo de incidencia junto al nº de orden (orden en incidencia, o completada con incidencia)
 // Color de la fila y nombre del estado, como en Órdenes
 const claseEst = o => "est-" + (o.cierre_motivo ? "anulada" : (o.estado === "terminado_incidencia" || (o.estado === "completado" && o.con_incidencia)) ? "conincid" : (o.estado || "en_proceso"));
-const textoEst = o => { if (o.cierre_motivo) return "🚫 Cerrada por anulación"; if (claseEst(o) === "est-conincid") return "⚠ Completado con incidencias"; const v = (o.estado || "en_proceso").replace(/_/g, " "); return v.charAt(0).toUpperCase() + v.slice(1); };
+const textoEst = o => { if (o.cierre_motivo) return "🚫 Cerrada por anulación"; if (o.no_montado) return "🚪 No montado: " + o.no_montado.motivo; if (claseEst(o) === "est-conincid") return "⚠ Completado con incidencias"; const v = (o.estado || "en_proceso").replace(/_/g, " "); return v.charAt(0).toUpperCase() + v.slice(1); };
 const iconoIncid = d => !d.cierre_motivo && (d.con_incidencia || d.estado === "incidencia" || d.estado === "terminado_incidencia") ? ' <span data-globo="⚠ Incidencia\nEste pedido tiene una incidencia." style="background:#dc2626;color:#fff;border-radius:10px;padding:0 6px;font-size:11px">⚠</span>' : "";
 
 async function cargarOrdenes(){
@@ -300,7 +300,7 @@ function modoMontajes(m){
 }
 async function cargarMontajes(){
   const cont = document.getElementById("m_tabla"); cont.innerHTML = '<span class="muted">Cargando...</span>';
-  let q = client.from("ordenes").select("anyo, orden, nombre_cli, domicilio_cli, localidad_cli, num_pedido, estado, con_incidencia, cierre_motivo, fecha_prev_montaje, horamont, fecha_montaje, dependiente_id, tiendas(nombre)").limit(500);
+  let q = client.from("ordenes").select("anyo, orden, nombre_cli, domicilio_cli, localidad_cli, num_pedido, estado, con_incidencia, cierre_motivo, fecha_prev_montaje, horamont, fecha_montaje, no_montado, dependiente_id, tiendas(nombre)").limit(500);
   if (tiendaSel) q = q.eq("tienda_id", tiendaSel);
   const [md, mh] = fechas("m");
   if (vistaM === "prox") {
@@ -352,6 +352,7 @@ async function abrirMontaje(i){
   const k = (a,b) => '<div class="k">'+a+'</div><div class="v">'+(b || "—")+'</div>';
   c.innerHTML = k("Cliente", esc(o.nombre_cli)) + k("Vendedor", esc(vendedores[o.dependiente_id] || "")) + k("Dirección", esc([o.domicilio_cli,o.localidad_cli].filter(Boolean).join(" - "))) +
     k("Montaje previsto", fdM(o.fecha_prev_montaje) + (o.horamont ? " · " + esc(o.horamont) : "")) +
+    (o.no_montado ? '<div class="v" style="background:#fff7ed;border-left:4px solid #7c2d12;padding:6px 10px;border-radius:6px"><b>🚪 No se pudo montar: ' + esc(o.no_montado.motivo) + '</b>' + (o.no_montado.nota ? '<div>' + esc(o.no_montado.nota) + '</div>' : '') + '<div class="muted">ALMMA le dará otro día.</div></div>' : "") +
     k("Montaje realizado", o.fecha_montaje ? '<span class="ok">'+new Date(o.fecha_montaje).toLocaleString("es-ES")+'</span>' : "Aún no realizado") +
     '<div class="k">Artículos</div><div class="v">'+((li.data||[]).map(l => (l.cantidad ?? "")+" × "+esc(l.descripcion)).join("<br>") || "—")+'</div>' +
     '<div class="k">Incidencias del montaje</div>' + htmlIncidencias(inc.data) +

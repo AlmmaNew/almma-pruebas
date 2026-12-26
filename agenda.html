@@ -127,7 +127,7 @@ function horas(h) {
 }
 const pasada = (f, m) => { const H = hoy(); if (f !== H) return f < H; const [h, mi] = new Date().toLocaleTimeString("es-ES", { timeZone: "Europe/Madrid", hour: "2-digit", minute: "2-digit", hour12: false }).split(":"); return m + 120 <= +h * 60 + +mi; };
 
-const SEL = "anyo, orden, nombre_cli, domicilio_cli, localidad_cli, telefono_cli, telefono2_cli, telefono_whatsapp, tienda_id, estado, con_incidencia, partida, fecha_recepcion, fecha_creacion, fecha_prev_montaje, fecha_montaje, horamont, cierre_motivo, tiendas(nombre, nombre_comercial), linorden(tipolinea, descripcion, cantidad, proveedor, recibido, recibido_at), ordenes_montadores(montador_id)";
+const SEL = "anyo, orden, nombre_cli, domicilio_cli, localidad_cli, telefono_cli, telefono2_cli, telefono_whatsapp, tienda_id, estado, con_incidencia, no_montado, partida, fecha_recepcion, fecha_creacion, fecha_prev_montaje, fecha_montaje, horamont, cierre_motivo, tiendas(nombre, nombre_comercial), linorden(tipolinea, descripcion, cantidad, proveedor, recibido, recibido_at), ordenes_montadores(montador_id)";
 const CITA = "id, anyo, orden, fecha_hora, hora, equipo_id, estado, franja_desde, respuesta_cliente, respuesta_preferencia, respuesta_comentario, respuesta_nueva, respuesta_at, confirmado_at, nota_cliente, nota_cliente_at, intento_anular_at, intento_tipo, intento_motivo, intento_preferencia";
 let equipos = [], montadores = [], nombres = {}, fest = {}, ausencias = [], pila = [], atrasadas = [], trabajos = [], urgentes = new Set(), ords = {}, yo = null;
 let eqF = "";       // filtro de equipo: "" = todos, o la clave del equipo (id, o "x:nombres" si van personas sin equipo)
@@ -150,7 +150,7 @@ function orden(r) {
   return { n: r.anyo + "/" + r.orden, anyo: r.anyo, orden: r.orden, cli: r.nombre_cli || "Sin nombre", nom: r.nombre_cli || "", loc: (r.localidad_cli || "").trim(), dir: r.domicilio_cli || "", tel1: r.telefono_cli || "", tel2: r.telefono2_cli || "", telW: r.telefono_whatsapp || "",
     tienda: (r.tiendas || {}).nombre_comercial || (r.tiendas || {}).nombre || "", arts, que: arts.slice(0, 2).join(", ") + (arts.length > 2 ? " y más" : ""), estado: r.estado, inc: !!r.con_incidencia || r.estado === "incidencia", partida: !!r.partida,
     rec: r.fecha_recepcion || lin.map(l => l.recibido_at).filter(Boolean).sort().pop() || r.fecha_creacion || "", piezas: lin.filter(l => l.tipolinea === 1).map(l => [(l.proveedor || 0) + "|" + String(l.descripcion || "").trim().replace(/\s+/g, " ").toUpperCase(), +l.cantidad || 1]), todoRec: lin.filter(l => l.tipolinea === 1).every(l => l.recibido_at || l.recibido === "S"),
-    fprev: r.fecha_prev_montaje ? String(r.fecha_prev_montaje).slice(0, 10) : null, hora: r.horamont || "", hecho: !!r.fecha_montaje, cerrada: !!r.cierre_motivo, mont: (r.ordenes_montadores || []).map(x => x.montador_id) };
+    fprev: r.fecha_prev_montaje ? String(r.fecha_prev_montaje).slice(0, 10) : null, hora: r.horamont || "", hecho: !!r.fecha_montaje, noM: r.no_montado, cerrada: !!r.cierre_motivo, mont: (r.ordenes_montadores || []).map(x => x.montador_id) };
 }
 // el equipo es fijo; quién va depende del día (equipos_fechas.js, SQL 217)
 const personas = (q, f) => EquiposFechas.en(q, f);
@@ -251,7 +251,7 @@ const contestados = () => trabajos.filter(t => t.cita && t.est !== "hecho" && t.
 const albaran = (o, extra) => `<div class="alb" data-mueve="o:${o.n}"><button data-n="${o.n}"><span class="n">Albarán ${o.n}${o.tienda ? " · " + esc(o.tienda) : ""}</span><b>${esc(o.cli)}</b><span>${esc([o.loc, o.que].filter(Boolean).join(" · "))}</span>${urgentes.has(o.n) ? '<span class="ojo">Urgente</span>' : ""}${o.inc ? '<span class="ojo">Incidencia</span>' : ""}${primeraTxt(o)}${extra || ""}<span class="go">${extra ? "Cambiar el día" : "Poner día"}</span></button>${tira(o)}</div>`;
 // alguien puso a mano a otras personas en esa orden (o se montó con otras): se dice en la tarjeta
 const vanOtros = t => { const q = equipos.find(x => x.id === t.eq); return !q || !t.o.fprev || t.o.fprev !== t.f || !t.o.mont.length || mismo(personas(q, t.f), t.o.mont) ? "" : `<span><strong>Van ${esc(listaNombres(t.o.mont))}</strong></span>`; };
-const trabajo = (t, conDia) => `<div class="job ${EST[t.est][1]}${conDia || !una() ? "" : suya(t) ? " suya" : " otra-t"}"${t.est === "hecho" || t.est === "cambia" ? "" : ` data-mueve="t:${t.i}"`}><button data-t="${t.i}"><b>${esc(t.o.cli)}</b><span>${esc([t.o.loc, t.o.que].filter(Boolean).join(" · "))}</span>${conDia ? `<span><strong>${esc(cap(corto(t.f)) + " · " + horaTxt(t) + " · " + nomEq(t.eq))}</strong></span>` : horaTxt(t) === t.enHueco ? "" : `<span><strong>${esc(horaTxt(t))}</strong></span>`}${largoT(t.o) ? `<span>Dura ${duraTxt(dura(t.o))}</span>` : ""}${vanOtros(t)}<em>${EST[t.est][0]}</em></button>${tira(t.o)}</div>`;
+const trabajo = (t, conDia) => `<div class="job ${EST[t.est][1]}${conDia || !una() ? "" : suya(t) ? " suya" : " otra-t"}"${t.est === "hecho" || t.est === "cambia" ? "" : ` data-mueve="t:${t.i}"`}><button data-t="${t.i}"><b>${esc(t.o.cli)}</b>${t.o.noM && t.est !== "hecho" ? '<span class="ojo">🚪 No montado</span>' : ""}<span>${esc([t.o.loc, t.o.que].filter(Boolean).join(" · "))}</span>${conDia ? `<span><strong>${esc(cap(corto(t.f)) + " · " + horaTxt(t) + " · " + nomEq(t.eq))}</strong></span>` : horaTxt(t) === t.enHueco ? "" : `<span><strong>${esc(horaTxt(t))}</strong></span>`}${largoT(t.o) ? `<span>Dura ${duraTxt(dura(t.o))}</span>` : ""}${vanOtros(t)}<em>${EST[t.est][0]}</em></button>${tira(t.o)}</div>`;
 const nomTi = o => o.tienda || "Sin tienda", una = () => tienda && tienda !== "*", suya = t => (una() || eqF) && (!una() || nomTi(t.o) === tienda) && (!eqF || t.eq === eqF);   // «una» = hay una tienda elegida: sus montajes se resaltan en los días
 const buscaEn = () => { const b = norm($("busca").value).split(/\s+/).filter(Boolean); return o => { if (tienda && tienda !== "*" && nomTi(o) !== tienda) return false; const t = norm([o.n, o.cli, o.loc, o.tienda, o.que].join(" ")); return b.every(x => t.includes(x)); }; };
 const suplen = (q, f) => mismo(personas(q, f), EquiposFechas.en(q, f, true)) ? "" : `<br><strong>Cambio por unos días</strong> (siempre: ${esc(listaNombres(EquiposFechas.en(q, f, true)))})`;
@@ -497,6 +497,7 @@ function abreTrabajo(i) {
   const c = t.cita, info = largo(t.f) + " · " + horaTxt(t) + " · " + nomEq(t.eq), dice = loQueDice(c);
   const datos = `<p>${esc([t.o.dir, t.o.loc].filter(Boolean).join(", "))}${t.o.que ? "<br>" + esc(t.o.que) : ""}</p>${tira(t.o)}` + (dice ? `<div class="dijo">${dice}</div>` : "");
   if (t.est === "hecho") return hoja(cab(t.o.cli, info) + datos + "<h3>Ya está montado</h3><p>Desde aquí no se cambia.</p>" + ficha(t.o) + CIERRA);
+  if (t.o.noM) return hoja(cab(t.o.cli, info) + datos + `<div class="falta">🚪 No montado: ${esc(t.o.noM.motivo)}${t.o.noM.nota ? " · " + esc(t.o.noM.nota) : ""}</div><p>No es una incidencia. Vuelve a «Sin día» para darle otro.</p><button class="w p" data-a="nomont">Quitar este día y darle otro</button>` + llama(t.o) + ficha(t.o) + CIERRA);
   if (t.est === "cambia") return hoja(cab(t.o.cli, info) + datos + `<p>Se ha propuesto pasarlo al ${esc(corto(diaDe(t.nueva.fecha_hora)))}. Este día sigue en pie hasta que el cliente diga que sí al nuevo.</p>` + ficha(t.o) + CIERRA);
   const abierta = t.est !== "conf", no = t.est === "no" || (c && c.intento_anular_at && c.respuesta_nueva);
   const mover = `<button class="w${no ? " p" : ""}" data-a="mover">Cambiar día u hora</button>`;
@@ -804,7 +805,7 @@ document.addEventListener("click", ev => {
   else if (x.a === "todos-eq") { eqF = ""; pinta(); } else if (x.fuera) { gente = { q: equipos.find(q => q.id === x.fuera) }; fueraEquipo(); } else if (x.pasa) pasaEquipo(x.pasa); else if (x.pasa2) pasaEquipo(x.pasa2, true); else if (x.a === "equipo") pideEquipo(); else if (x.a === "equipo2") creaEquipo(marcados());
   else if (x.a === "avisar") sigue(porAvisar().map(t => t.cita.id)); else if (x.a === "respuestas") abreRespuestas();
   else if (x.a === "wa-aviso") abreEnvio("aviso", sel.t); else if (x.a === "wa-conf") abreEnvio("conf", sel.t);
-  else if (x.a === "wa") abreWhats(); else if (x.a === "wa-hecho") enviado(); else if (x.a === "movil") guardaMovil();
+  else if (x.a === "wa") abreWhats(); else if (x.a === "wa-hecho") enviado(); else if (x.a === "nomont") { const o = sel; haz(async () => { await rpc("devolver_no_montado", { p_anyo: o.anyo, p_orden: o.orden }); return [o.cli + ": quitado el día"]; }); } else if (x.a === "movil") guardaMovil();
   else if (x.a === "wa-no" || x.a === "wa-salta") env.cola && env.cola.length ? sigue(env.cola) : $("hoja").close();
   else if (x.a === "visto") { const t = sel.t; haz(async () => { await rpc("marcar_respuesta_vista", { p_id: t.cita.id }); return ["Visto."]; }); }
   else if (x.a === "cerrar") $("hoja").close(); else if (x.a === "mover" || x.a === "otrodia") pideDia(); else if (x.a === "franjas") { todas = !todas; pideHora(x.f, x.solo); }
@@ -833,6 +834,6 @@ $("busca").addEventListener("input", () => { masLista = 30; pinta(); });
 </script>
 <script src="volver.js"></script><script src="menu_oficina.js?v=1" defer></script>
 <script src="fondo_tienda.js?v=6"></script>
-<script src="avisos_oficina.js?v=11"></script>
+<script src="avisos_oficina.js?v=12"></script>
 <div style="position:fixed;left:0;right:0;bottom:0;z-index:2147483647;background:#ea580c;color:#fff;font:700 12px/1.6 sans-serif;text-align:center;pointer-events:none;opacity:.92">BASE DE PRUEBAS · datos inventados · aquí se puede probar sin miedo</div></body>
 </html>

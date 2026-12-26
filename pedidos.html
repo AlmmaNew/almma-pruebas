@@ -252,7 +252,7 @@ body #panel_detalle .ph-top .estado-pill.claro{color:#422006;}
 <link rel="stylesheet" href="estilo_oficina.css">
 <script src="volver.js" defer></script><script src="menu_oficina.js?v=1" defer></script>
 <script src="fondo_tienda.js?v=6" defer></script>
-<script src="avisos_oficina.js?v=11" defer></script>
+<script src="avisos_oficina.js?v=12" defer></script>
 </head>
 <body>
 
@@ -476,7 +476,7 @@ body #panel_detalle .ph-top .estado-pill.claro{color:#422006;}
   </div>
 </div>
 
-<div id="overlay" onclick="cerrarPanel()"></div>
+<div id="overlay" onclick="cerrarFicha()"></div>
 <div id="visor_tarifa">
   <div class="vt-head"><b id="vt_titulo">Tarifa</b><span class="spacer"></span><button class="secondary btn-mini" onclick="cerrarTarifa()">Cerrar ✕</button></div>
   <iframe id="vt_frame" title="Tarifa"></iframe>
@@ -490,7 +490,7 @@ body #panel_detalle .ph-top .estado-pill.claro{color:#422006;}
       <span id="d_e2448"></span>
       <span id="d_badges"></span>
       <span class="ph-spacer"></span>
-      <button class="secondary ph-btn" onclick="cerrarPanel()" title="Cerrar">✕</button>
+      <button class="secondary ph-btn" onclick="cerrarFicha()" title="Cerrar">✕</button>
     </div>
     <div class="ph-cliente" id="d_cliente"></div>
   </div>
@@ -500,6 +500,7 @@ body #panel_detalle .ph-top .estado-pill.claro{color:#422006;}
     <div class="ph-auditoria" id="d_auditoria"></div>
     <div id="d_anulada" style="display:none;margin-top:10px;background:#f1f5f9;border:2px solid #64748b;border-radius:12px;padding:12px 16px;font-size:14.5px;color:#1e293b;"></div>
     <div id="d_cambios_tienda" style="display:none;"></div>
+    <div id="d_no_montado" style="display:none;margin-top:10px;background:#fff7ed;border:3px solid #7c2d12;border-radius:12px;padding:12px 16px;font-size:14.5px;color:#431407;"></div>
     <div id="d_incid_tienda" style="display:none;margin-top:10px;background:#fff7ed;border:2px solid #f97316;border-radius:12px;padding:8px 14px;font-size:14.5px;color:#431407;"></div>
   </div>
 
@@ -913,6 +914,7 @@ function pintarResumenOrden(o) {
   if (o.facturada === "S") badges.push('<span class="ph-badge" style="background:#dcfce7;color:#166534">✔ Facturada' + enFacturas + '</span>');
   else if (enFacturas) badges.push('<span class="ph-badge" style="background:#dcfce7;color:#166534">Facturada en parte' + enFacturas + '</span>');
   if (o.facturada !== "S" && o.pendiente_facturar) badges.push('<span class="ph-badge" style="background:#fef3c7;color:#92400e">Pendiente de facturar</span>');
+  if (o.no_montado) badges.push('<span class="ph-badge" style="background:#7c2d12;color:#fff">🚪 No montado</span>');
   document.getElementById("d_badges").innerHTML = badges.join("");
 
   const nombre = v("ch_nombre_cli");
@@ -1766,7 +1768,7 @@ async function cargarPedidos() {
   const desdeEfectivo = (incluirAnteriores || hayFechasPrev) ? anyoDesde : Math.max(isNaN(anyoDesde) ? anyoMinimo : anyoDesde, anyoMinimo);
 
   let query = client.from("ordenes")
-    .select("anyo, orden, nombre_cli, num_pedido, estado, con_incidencia, cierre_motivo, fecha_creacion, fecha_prev_montaje, importe_total, creado_por, modificado_por, modificado_at, domicilio_cli, localidad_cli, tiendas ( nombre )")
+    .select("anyo, orden, nombre_cli, num_pedido, estado, con_incidencia, no_montado, cierre_motivo, fecha_creacion, fecha_prev_montaje, importe_total, creado_por, modificado_por, modificado_at, domicilio_cli, localidad_cli, tiendas ( nombre )")
     .order("anyo", { ascending: false })
     .order("orden", { ascending: false })
     .limit(500);
@@ -1986,6 +1988,8 @@ async function abrirPanel(orden) {
   pedidoActivo = { anyo: o.anyo, orden: o.orden };
   facturasPed = [];
   pintarCambiosTiendaFicha(o.anyo, o.orden);   // recuadro rojo si una tienda la cambió estando agendada (SQL 147)
+  fichaTocada = false;
+  pintarNoMontado(o);   // 🚪 no montado por causa del cliente (SQL 225)
   pintarAnulada(o);   // 🚫 quién la anuló, cuándo y por qué (SQL 201)
   pintarIncidenciaFicha(o);   // incidencia: qué ha pasado, aceptada por la tienda y registro de cambios (SQL 160)
   // la caja del albarán de salida de la orden anterior no debe quedarse abierta
@@ -2123,6 +2127,38 @@ function cerrarTarifa() {
   document.getElementById("visor_tarifa").style.display = "none";
   document.getElementById("vt_frame").removeAttribute("src");
 }
+
+// ✕ o pulsar fuera: si la ficha se abrió en su propia ventana, se cierra la ventana (volver.js)
+function cerrarFicha() {
+  const p = new URLSearchParams(location.search), suya = pedidoActivo && +p.get("anyo") === pedidoActivo.anyo && +p.get("orden") === pedidoActivo.orden;
+  cerrarPanel();
+  if (suya && window.almmaEsVentana && almmaEsVentana()) almmaCerrarVentana();
+}
+// algo escrito en la ficha sin grabar: volver.js no reutiliza entonces esta ventana para otra orden
+let fichaTocada = false;
+window.almmaSinGrabar = () => !!pedidoActivo && fichaTocada;
+document.addEventListener("DOMContentLoaded", () => ["input", "change"].forEach(t => document.getElementById("panel_detalle").addEventListener(t, () => fichaTocada = true)));
+
+/* 🚪 Montaje no hecho por causa del cliente (SQL 225): no es una incidencia. La firma queda bloqueada hasta quitar la marca o darle otro día */
+function pintarNoMontado(o) {
+  const box = document.getElementById("d_no_montado"), m = o.no_montado;
+  box.style.display = m ? "block" : "none"; if (!m) { box.innerHTML = ""; return; }
+  box.innerHTML = '<b style="font-size:16px">🚪 NO MONTADO el ' + new Date(m.dia + "T12:00").toLocaleDateString("es-ES", { weekday: "long", day: "numeric", month: "long" }) + '</b>' +
+    '<div style="font-weight:700;margin-top:4px">' + escMont(m.motivo) + '</div>' + (m.nota ? '<div style="white-space:pre-wrap;margin-top:2px">«' + escMont(m.nota) + '»</div>' : "") +
+    '<div style="color:#64748b;font-size:13px;margin-top:4px">Lo apuntó ' + escMont(m.quien || "—") + ' el ' + new Date(m.at).toLocaleString("es-ES", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" }) + '. No es una incidencia. La firma está bloqueada.</div>' +
+    '<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px"><button onclick="devolverNoMontado()">↩ Devolver a Sin agendar</button><button class="secondary" onclick="quitarNoMontado()">Quitar la marca</button></div>';
+}
+async function accionNoMontado(fn, pregunta, hecho) {
+  const { anyo, orden } = pedidoActivo;
+  if (!confirm((fichaTocada ? "⚠ Hay cambios sin grabar en la ficha: se perderán.\n\n" : "") + pregunta)) return;
+  const { error } = await client.rpc(fn, { p_anyo: anyo, p_orden: orden });
+  if (error) { alert("No se ha podido: " + error.message); return; }
+  cargarPedidos(); refrescarAvisos();
+  await abrirPanel({ anyo, orden });
+  alert(hecho);
+}
+const devolverNoMontado = () => accionNoMontado("devolver_no_montado", "La orden pierde el día, la hora y los montadores, y vuelve a la lista para darle otro día.\n\nAl cliente no se le avisa solo. ¿Seguir?", "Hecho. Si tiene toda la mercancía, ya sale en Planificar para darle otro día.");
+const quitarNoMontado = () => accionNoMontado("quitar_no_montado", "¿Quitar la marca «No montado»? La orden sigue con su día y se podrá firmar.", "Marca quitada: ya se puede firmar.");
 
 function cerrarPanel() {
   cerrarTarifa();
@@ -2347,7 +2383,9 @@ async function guardarCabecera() {
     document.getElementById("ch_pendiente_facturar").checked = !!ordNueva.pendiente_facturar;
     bloquearMontaje(ordNueva);
     pintarResumenOrden(ordNueva);
+    pintarNoMontado(ordNueva);
   }
+  fichaTocada = false;
   cargarPedidos();
   refrescarAvisos();   // si se ha cambiado la tienda, la base de datos deja un aviso (SQL 194)
   pintarCambiosTiendaFicha(pedidoActivo.anyo, pedidoActivo.orden);
@@ -4036,7 +4074,8 @@ async function cargarConMensaje() {
 }
 const globo = (a, o) => conMensaje.has(a + "/" + o) ? ' <span data-globo="💬 Mensaje sin leer\nLa tienda ha escrito en el chat de esta orden." style="background:#dc2626;color:#fff;border-radius:10px;padding:0 6px;font-size:11px">💬</span>' : "";
 // Icono rojo de incidencia junto al nº de orden (orden en incidencia, o completada con incidencia)
-const iconoIncid = d => !d.cierre_motivo && (d.con_incidencia || d.estado === "incidencia" || d.estado === "terminado_incidencia") ? ' <span data-globo="⚠ Incidencia\nEsta orden tiene una incidencia." style="background:#dc2626;color:#fff;border-radius:10px;padding:0 6px;font-size:11px">⚠</span>' : "";
+const iconoNoMont = d => d.no_montado ? ' <span data-globo="🚪 No montado\n' + escMont(d.no_montado.motivo) + '. Hay que darle otro día." style="background:#7c2d12;color:#fff;border-radius:10px;padding:0 6px;font-size:11px">🚪</span>' : "";
+const iconoIncid = d => iconoNoMont(d) + (!d.cierre_motivo && (d.con_incidencia || d.estado === "incidencia" || d.estado === "terminado_incidencia") ? ' <span data-globo="⚠ Incidencia\nEsta orden tiene una incidencia." style="background:#dc2626;color:#fff;border-radius:10px;padding:0 6px;font-size:11px">⚠</span>' : "");
 async function avisoChat() {
   const { data } = await client.rpc("chat_sin_leer", { p_anyo: pedidoActivo.anyo, p_orden: pedidoActivo.orden });
   const b = document.getElementById("chat_aviso");

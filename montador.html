@@ -211,6 +211,7 @@ canvas#firma_canvas{border:1px solid var(--border);border-radius:8px;width:100%;
   <button class="secondary btn-mini" id="foto_boton" style="margin-top:8px;" onclick="subirFoto()">+ Subir foto o vídeo</button>
 
   <h4>Firma de entrega</h4>
+  <div id="aviso_no_montado" class="mini-list"></div>
   <div id="entrega_previa" class="mini-list"></div>
   <div id="entrega_previa_botones" style="display:none;margin-bottom:10px;">
     <button type="button" class="secondary btn-mini" onclick="rehacerFirma()">Volver a firmar</button>
@@ -299,7 +300,7 @@ async function cargarMontajes() {
   const trozos = (s) => s.split("-").map(Number);
   const diaTexto = (f) => `${f.getFullYear()}-${String(f.getMonth() + 1).padStart(2, "0")}-${String(f.getDate()).padStart(2, "0")}`;
   let consulta = client.from("ordenes")
-    .select("anyo, orden, nombre_cli, domicilio_cli, localidad_cli, telefono_cli, estado, con_incidencia, fecha_prev_montaje, horamont, mio:ordenes_montadores!inner(montador_id), equipo:ordenes_montadores(montadores(nombre)), fotos:fotos_orden(id), " + embedFirmas)
+    .select("anyo, orden, nombre_cli, domicilio_cli, localidad_cli, telefono_cli, estado, con_incidencia, no_montado, fecha_prev_montaje, horamont, mio:ordenes_montadores!inner(montador_id), equipo:ordenes_montadores(montadores(nombre)), fotos:fotos_orden(id), " + embedFirmas)
     .eq("mio.montador_id", yo.id);
   // los rangos incluyen el día "hasta" entero
   if (fPrevDesde) consulta = consulta.gte("fecha_prev_montaje", fPrevDesde);
@@ -342,7 +343,7 @@ async function cargarMontajes() {
         const v = (cell.getValue() || "en_proceso").replace(/_/g, " ");
         const d = cell.getRow().getData();
         // solo texto (sin "globos"): estado, nº de fotos y FIRMADO
-        return v.charAt(0).toUpperCase() + v.slice(1) +
+        return (d.no_montado ? "<strong>🚪 NO MONTADO</strong> · " : "") + v.charAt(0).toUpperCase() + v.slice(1) +
           (d.num_fotos ? ` · ${d.num_fotos} ${d.num_fotos === 1 ? "foto" : "fotos"}` : "") +
           (d.firmado_at ? ` · <strong>FIRMADO</strong>` : "");
       } },
@@ -397,6 +398,10 @@ async function abrirPanel(orden) {
   await cargarFotos();
   await cargarDocumentos();
   await cargarEntregaPrevia();
+  // no montado por causa del cliente (SQL 225): sin firma hasta quitar la marca
+  const noM = orden.no_montado;
+  document.getElementById("aviso_no_montado").innerHTML = noM ? '<div class="item" style="background:#fff7ed;border:3px solid #7c2d12;color:#431407"><b>🚪 NO MONTADO: ' + escM(noM.motivo) + '</b>' + (noM.nota ? "<br>" + escM(noM.nota) : "") + '<br>La firma está bloqueada.<br><button class="secondary btn-mini" style="margin-top:8px" onclick="quitarNoMontado()">↩ Al final sí se puede montar</button></div>' : "";
+  if (noM) { document.getElementById("seccion_firmar").style.display = "none"; document.getElementById("entrega_previa_botones").style.display = "none"; }
   limpiarFirma();
 
   document.getElementById("panel_detalle").style.display = "block";
@@ -573,6 +578,14 @@ async function cargarEntregaPrevia() {
 
   document.getElementById("entrega_previa_botones").style.display = "block";
   document.getElementById("seccion_firmar").style.display = "none";
+}
+
+async function quitarNoMontado() {
+  if (!confirm("¿Al final sí se puede montar? Se quita la marca «No montado» y se podrá firmar.")) return;
+  const { error } = await client.rpc("quitar_no_montado", { p_anyo: pedidoActivo.anyo, p_orden: pedidoActivo.orden });
+  if (error) { alert("No se ha podido: " + error.message); return; }
+  document.getElementById("aviso_no_montado").innerHTML = "";
+  await cargarEntregaPrevia(); cargarMontajes();
 }
 
 function rehacerFirma() {
