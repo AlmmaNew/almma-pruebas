@@ -11,6 +11,7 @@
 <script src="alertas_direccion.js?v=2"></script>
 <script src="recordatorios.js"></script>
 <script src="menu_oficina.js?v=1"></script>
+<script src="juego.js?v=1" defer></script>
 <style>
 :root{--primary:#2563eb;--bg:#f5f6fa;--card:#fff;--border:#e2e4eb;--text:#1f2430;--muted:#6b7280;}
 *{box-sizing:border-box;}
@@ -147,6 +148,7 @@ async function init() {
   if (!esStaff) grupos.push(G("👤 Mi cuenta", "#475569", [B("❓", "Ayuda / Help", "Guías de uso paso a paso", "ayuda_tienda.html"),
     B("👤", "Mi perfil", "Mi nombre, teléfono, contraseña y email", "perfil.html")]));
   pintarGrupos(grupos.filter(g => g.botones.length), aps);
+  if (!esStaff && window.montarJuego) montarJuego(document.getElementById("nada_bus"));   // «Carga el camión», solo las tiendas
   cargarBuzon();
   if (st && st.es_admin) avisoAusencias(user.id);
   if (esStaff) { avisoRecordatorios(); avisoRespuestas(); }
