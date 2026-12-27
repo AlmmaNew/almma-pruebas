@@ -7,7 +7,7 @@
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.1/dist/umd/supabase.js" integrity="sha384-FwcSWLQVADltHPNUvAcFYVAWQOxfo21+ooyn1d4/w2k41CctUzs4Fn9o3nO11RE7" crossorigin="anonymous"></script>
 <script src="sesion.js"></script>
 <script src="tiendas_activas.js"></script>
-<script src="busqueda.js"></script>
+<script src="busqueda.js?v=2"></script>
 <link href="https://cdn.jsdelivr.net/npm/tabulator-tables@5.6.1/dist/css/tabulator.min.css" rel="stylesheet">
 <script src="https://cdn.jsdelivr.net/npm/tabulator-tables@5.6.1/dist/js/tabulator.min.js"></script>
 <style>
@@ -451,8 +451,8 @@ async function buscarArticulos() {
   }
   aviso.textContent = "Buscando...";
   let q = client.from("articulos").select("*").order("articulo").limit(300);
-  if (codigo) q = q.ilike("articulo", patronBusq(codigo));
-  if (desc) q = q.ilike("descripcion", patronBusq(desc));
+  if (codigo) q = q.filter("articulo", "imatch", regexBusq(codigo));
+  if (desc) q = q.filter("descripcion", "imatch", regexBusq(desc));
   if (tienda) {
     const m = tienda.match(/^(\d+)/);   // "354" o "354 · TEMPUR SEALY": manda el código
     if (m) q = q.eq("proveedor", parseInt(m[1], 10));
@@ -487,7 +487,7 @@ async function buscarEnCatalogo() {
   if (cfg.requiereBusqueda) {
     if (texto.length < 2) { avisoBox.textContent = "Escribe al menos 2 caracteres."; renderTabla(cfg, []); return; }
     avisoBox.textContent = "Buscando...";
-    const or = cfg.buscarCampos.map(c => `${c}.ilike.${patronBusq(texto)}`).join(",");
+    const or = cfg.buscarCampos.map(c => `${c}.imatch."${regexBusq(texto)}"`).join(",");
     const { data, error } = await client.from(cfg.tabla).select("*").or(or).order(cfg.orden).limit(200);
     if (error) { avisoBox.textContent = "Error: " + error.message; return; }
     avisoBox.textContent = `${data.length} resultados.`;

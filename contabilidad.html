@@ -6,6 +6,7 @@
 <title>ALMMA - Contabilidad</title>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.1/dist/umd/supabase.js" integrity="sha384-FwcSWLQVADltHPNUvAcFYVAWQOxfo21+ooyn1d4/w2k41CctUzs4Fn9o3nO11RE7" crossorigin="anonymous"></script>
 <script src="sesion.js"></script>
+<script src="busqueda.js?v=2"></script>
 <script src="calendario.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
 <style>
@@ -339,8 +340,8 @@ function vLiq(){
 
 /* ===================== LIBRO DE FACTURAS ===================== */
 function listaLibro(){
-  const q=V.lib.q.toLowerCase();
-  let F=facturas().filter(f=>(!q||(f.cli+' '+f.num+' '+fnum(f.num)+' '+f.conc).toLowerCase().includes(q))&&(!V.lib.cli||f.cli===V.lib.cli)&&(!V.lib.serie||f.serie===V.lib.serie)&&(!V.lib.trim||f.trim===V.lib.trim)&&(V.lib.est===''||(V.lib.est==='p'?f.pend>0.005:f.pend<=0.005)));
+  const q=normBusq(V.lib.q);
+  let F=facturas().filter(f=>(!q||normBusqDato(f.cli+' '+f.num+' '+fnum(f.num)+' '+f.conc).includes(q))&&(!V.lib.cli||f.cli===V.lib.cli)&&(!V.lib.serie||f.serie===V.lib.serie)&&(!V.lib.trim||f.trim===V.lib.trim)&&(V.lib.est===''||(V.lib.est==='p'?f.pend>0.005:f.pend<=0.005)));
   const k=V.lib.sort,d=V.lib.dir;
   F.sort((a,b)=>{const x=a[k],y=b[k];const c=(typeof x==='string'&&typeof y==='string')?x.localeCompare(y,'es',{numeric:true}):(x>y?1:x<y?-1:0);return c*d||b.id-a.id;});
   return F;
@@ -365,8 +366,8 @@ function vLibro(){
 
 /* ===================== COBROS ===================== */
 function vCobros(){
-  const q=V.cob.q.toLowerCase();
-  const C=S.cobros.map((c,i)=>Object.assign({i},c)).filter(c=>(!q||(c.cli+' '+c.num+' '+c.obs).toLowerCase().includes(q))&&(!V.cob.mes||mesDe(c.fecha)===+V.cob.mes)).sort((a,b)=>b.fecha>a.fecha?1:b.fecha<a.fecha?-1:b.i-a.i);
+  const q=normBusq(V.cob.q);
+  const C=S.cobros.map((c,i)=>Object.assign({i},c)).filter(c=>(!q||normBusqDato(c.cli+' '+c.num+' '+c.obs).includes(q))&&(!V.cob.mes||mesDe(c.fecha)===+V.cob.mes)).sort((a,b)=>b.fecha>a.fecha?1:b.fecha<a.fecha?-1:b.i-a.i);
   const tot=C.reduce((s,c)=>s+c.imp,0),ef=C.filter(c=>c.forma==='EFECTIVO').reduce((s,c)=>s+c.imp,0);
   return cab('Registro de cobros — un apunte por cada pago','Cada vez que un cliente paga, se apunta aquí y la factura se actualiza sola.','Cobros + macro «Registrar cobro»')+
   `<div class="bar"><button data-cobrar="">+ Registrar cobro</button><div><label class="l">Buscar</label><input id="cq" value="${esc(V.cob.q)}" placeholder="cliente, nº factura…"></div><div><label class="l">Mes</label><select id="cmes"><option value="">Todos</option>${MES.map((m,i)=>`<option value="${i+1}" ${V.cob.mes==i+1?'selected':''}>${m}</option>`).join('')}</select></div></div>

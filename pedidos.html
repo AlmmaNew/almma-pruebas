@@ -8,7 +8,7 @@
 <script src="sesion.js"></script>
 <script src="calendario.js"></script>
 <script src="tiendas_activas.js"></script>
-<script src="busqueda.js"></script>
+<script src="busqueda.js?v=2"></script>
 <script src="distancia.js?v=2"></script>
 <script src="completar_pedido.js"></script>
 <script src="subir_archivos.js"></script>
@@ -773,6 +773,7 @@ body #panel_detalle .ph-top .estado-pill.claro{color:#422006;}
       <textarea id="ch_observaciones" rows="10"></textarea>
     </div>
     <button onclick="guardarObservaciones()">Guardar observaciones</button>
+    <div id="obs_incidencias" class="mini-list" style="margin-top:14px;"></div>
   </div>
 
   <!-- DOCUMENTOS ADJUNTOS -->
@@ -1776,8 +1777,8 @@ async function cargarPedidos() {
   if (!isNaN(desdeEfectivo)) query = query.gte("anyo", desdeEfectivo);
   if (!isNaN(anyoHasta)) query = query.lte("anyo", anyoHasta);
   if (!isNaN(pedido)) query = query.eq("orden", pedido);
-  if (cliente) query = query.ilike("nombre_cli", patronBusq(cliente));
-  if (numPedido) query = query.ilike("num_pedido", patronBusq(numPedido));
+  if (cliente) query = query.filter("nombre_cli", "imatch", regexBusq(cliente));
+  if (numPedido) query = query.filter("num_pedido", "imatch", regexBusq(numPedido));
   // Dirección: se quita el tipo de vía del principio («calle», «c/», «avda.»…), porque cada orden lo tiene escrito de una manera
   // Cada palabra tiene que ser el PRINCIPIO de una palabra de la dirección («colon» → Colón, no Barcelona ni Marcelino); los números, enteros
   if (direccion) query = query.filter("domicilio_cli", "imatch", regexPalabras(direccion.replace(/^\s*(calle|carrer|c\/|cl\.?|c\.|avenida|avinguda|avda\.?|av\.?|plaza|pla[çc]a|pza\.?|pl\.?|paseo|passeig|p[º°]\.?|camino|cam[ií]|carretera|ctra\.?|partida|pda\.?|urbanizaci[oó]n|urb\.?)(\s+|(?<=[\/.])\s*)/i, "") || direccion));
@@ -2076,7 +2077,7 @@ async function abrirPanel(orden) {
   // el resto se carga a la vez, por detrás
   await Promise.all([
     llenarSelectDependiente(o.tienda_id, o.dependiente_id),
-    Promise.all([pintarMontadores(o), cargarEquipoFicha(o, miApertura)]).then(() => { if (miApertura === aperturaPanel) pintarResumenOrden(o); }),
+    Promise.all([pintarMontadores(o), cargarEquipoFicha(o, miApertura)]).then(() => { if (miApertura === aperturaPanel) { pintarResumenOrden(o); pintarIncidencias(); } }),
     cargarCitaPendiente(o, miApertura),
     cargarUrgente(o, miApertura),
     cargarTiempoTotal(o, miApertura),
@@ -3567,7 +3568,7 @@ function buscarArticulosLinea(texto, espera) {
   debounceArt = setTimeout(async () => {
     const tienda = tiendaDeLaOrden();
     let consulta = client.from("articulos").select("articulo, descripcion, importe, porcentaje").order("articulo").limit(texto ? 15 : 50);
-    if (texto) consulta = consulta.or(`articulo.ilike.${patronBusq(texto)},descripcion.ilike.${patronBusq(texto)}`);
+    if (texto) consulta = consulta.or(`articulo.imatch."${regexBusq(texto)}",descripcion.imatch."${regexBusq(texto)}"`);
     if (tienda && tienda.codigo !== null && tienda.codigo !== undefined) consulta = consulta.eq("proveedor", tienda.codigo);
     else if (!texto) { caja.style.display = "none"; return; }
     const { data } = await consulta;
@@ -3618,7 +3619,7 @@ document.getElementById("ln_fabricante_buscar").addEventListener("input", (e) =>
   const caja = document.getElementById("ln_fabricante_sugerencias");
   if (texto.length < 2) { caja.style.display = "none"; return; }
   debounceFab = setTimeout(async () => {
-    const { data } = await client.from("fabricantes").select("codigo, nombre").ilike("nombre", patronBusq(texto)).limit(15);
+    const { data } = await client.from("fabricantes").select("codigo, nombre").filter("nombre", "imatch", regexBusq(texto)).limit(15);
     caja.innerHTML = (data || []).map(f =>
       `<div data-cod="${f.codigo}" data-nom="${escMont(f.nombre || "")}">${escMont(f.nombre)}</div>`
     ).join("");
@@ -3860,27 +3861,59 @@ async function confirmarTraspaso() {
 
 // --- incidencias ---
 
+/* Se enseñan en dos sitios con la misma fecha, hora y persona (petición de Arturo, 27-12-2026): la pestaña Incidencias, donde se
+   cambian, y debajo de las Observaciones, solo para leer. No se copia el texto: se lee siempre de la tabla `incidencias`. */
 async function cargarIncidencias() {
-  const { data } = await client.from("incidencias")
-    .select("id, tipo, descripcion, estado, created_at")
-    .eq("anyo", pedidoActivo.anyo).eq("orden", pedidoActivo.orden)
-    .order("created_at", { ascending: false });
-
-  const cont = document.getElementById("lista_incidencias");
-  cont.innerHTML = (data || []).map(i => `
+  const { anyo, orden } = pedidoActivo;
+  const [{ data }, { data: om }] = await Promise.all([
+    client.from("incidencias").select("id, tipo, descripcion, estado, created_at, creado_por")
+      .eq("anyo", anyo).eq("orden", orden).order("created_at", { ascending: false }),
+    client.from("ordenes_montadores").select("montador_id, montadores(nombre)").eq("anyo", anyo).eq("orden", orden)]);
+  const ids = [...new Set((data || []).map(i => i.creado_por).filter(Boolean))];
+  const [st, mo] = ids.length ? await Promise.all([
+    client.from("staff").select("user_id, nombre").in("user_id", ids),
+    client.from("montadores").select("id, nombre, staff_user_id").in("staff_user_id", ids)]) : [{}, {}];
+  if (!pedidoActivo || pedidoActivo.anyo !== anyo || pedidoActivo.orden !== orden) return;   // ya se ha abierto otra orden
+  incidenciasCargadas = data || [];
+  incidenciasQuien = { van: om || [], staff: st.data || [], montadores: mo.data || [] };
+  pintarIncidencias();
+}
+// «LUIS · 👷 Equipo 1 (LUIS / PEPE)». El equipo solo sale si quien la puso va en esta orden (si no, no se sabe con quién iba)
+function quienIncidencia(i) {
+  const { van, staff, montadores } = incidenciasQuien;
+  const m = montadores.find(x => x.staff_user_id === i.creado_por), s = staff.find(x => x.user_id === i.creado_por);
+  const nombre = (m && m.nombre) || (s && s.nombre) || "";
+  if (!m || !van.some(v => v.montador_id === m.id)) return nombre;
+  const nombres = van.map(v => (v.montadores || {}).nombre || "?").sort().join(" / "), ids = van.map(v => v.montador_id).sort().join();
+  const dia = new Date(i.created_at).toLocaleDateString("sv-SE", { timeZone: "Europe/Madrid" });
+  const e = equiposFicha.find(x => [...new Set(EquiposFechas.en(x, dia))].sort().join() === ids);
+  const clave = t => t.split("/").map(x => normBusqDato(x).trim()).sort().join("/");
+  if (e && clave(e.nombre) !== clave(nombres)) return `${nombre} · 👷 ${e.nombre} (${nombres})`;
+  return van.length > 1 ? `${nombre} · 👷 Equipo ${nombres}` : nombre;
+}
+function pintarIncidencias() {
+  const firma = i => { const q = quienIncidencia(i); return new Date(i.created_at).toLocaleString("es-ES") + (q ? " · " + escMont(q) : ""); };
+  const estados = [["abierta", "Abierta"], ["en_proceso", "En proceso"], ["resuelta", "Resuelta"]];
+  document.getElementById("lista_incidencias").innerHTML = incidenciasCargadas.map(i => `
     <div class="item">
       <strong>${escMont(i.tipo) || "Incidencia"}</strong> —
       <select onchange="cambiarEstadoIncidencia('${i.id}', this.value)">
-        ${[["abierta", "Abierta"], ["en_proceso", "En proceso"], ["resuelta", "Resuelta"]].map(([v, t]) => `<option value="${v}" ${i.estado === v ? "selected" : ""}>${t}</option>`).join("")}
+        ${estados.map(([v, t]) => `<option value="${v}" ${i.estado === v ? "selected" : ""}>${t}</option>`).join("")}
       </select>
       <div class="meta">${escMont(i.descripcion)}</div>
-      <div class="meta">${new Date(i.created_at).toLocaleString("es-ES")}</div>
+      <div class="meta">${firma(i)}</div>
       <button class="secondary btn-mini" onclick="editarIncidencia('${i.id}')">Editar</button>
       <button class="secondary btn-mini" style="color:#dc2626;" onclick="borrarIncidencia('${i.id}')">Borrar</button>
     </div>`).join("") || '<div class="meta">Sin incidencias.</div>';
-  incidenciasCargadas = data || [];
+  document.getElementById("obs_incidencias").innerHTML = !incidenciasCargadas.length ? "" :
+    "<strong>⚠️ Incidencias de esta orden</strong>" + incidenciasCargadas.map(i => `
+    <div class="item">
+      <div class="meta">${firma(i)}</div>
+      <strong>${escMont(i.tipo) || "Incidencia"}</strong> (${escMont((estados.find(x => x[0] === i.estado) || [0, i.estado])[1])})
+      <div style="white-space:pre-wrap;">${escMont(i.descripcion)}</div>
+    </div>`).join("") + '<div class="meta">Para cambiarlas o borrarlas: pestaña ⚠️ Incidencias.</div>';
 }
-let incidenciasCargadas = [];
+let incidenciasCargadas = [], incidenciasQuien = { van: [], staff: [], montadores: [] };
 
 async function cambiarEstadoIncidencia(id, estado) {
   const { error } = await client.from("incidencias").update({ estado, resuelto_at: estado === "resuelta" ? new Date().toISOString() : null }).eq("id", id);

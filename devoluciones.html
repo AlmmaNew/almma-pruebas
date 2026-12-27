@@ -6,6 +6,7 @@
 <title>ALMMA - Gestión de Devoluciones</title>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.1/dist/umd/supabase.js" integrity="sha384-FwcSWLQVADltHPNUvAcFYVAWQOxfo21+ooyn1d4/w2k41CctUzs4Fn9o3nO11RE7" crossorigin="anonymous"></script>
 <script src="sesion.js"></script>
+<script src="busqueda.js?v=2"></script>
 <script src="calendario.js"></script>
 <script src="tiendas_activas.js"></script>
 <script src="imprimir_movil.js"></script>
@@ -179,12 +180,12 @@ async function cargar() {
 function tab(v) { vista = v; $("t_stock").classList.toggle("on", v === "stock"); $("t_mov").classList.toggle("on", v === "mov"); document.querySelectorAll(".mov").forEach(e => e.style.display = v === "mov" ? "" : "none"); pintar(); }
 function limpiar() { ["f_tienda","f_fab","f_orden","f_cli","f_txt","f_desde","f_hasta","f_sent"].forEach(i => $(i).value = ""); pintar(); }
 function filtrados(conFechas) {
-  const t = $("f_tienda").value, fab = fabCod($("f_fab").value), fabTxtOnly = $("f_fab").value.trim().toLowerCase(), o = $("f_orden").value, c = $("f_cli").value.trim().toLowerCase(), q = $("f_txt").value.trim().toLowerCase();
+  const t = $("f_tienda").value, fab = fabCod($("f_fab").value), fabTxtOnly = normBusq($("f_fab").value), o = $("f_orden").value, c = normBusq($("f_cli").value), q = normBusq($("f_txt").value);
   const d1 = $("f_desde").value, d2 = $("f_hasta").value, se = $("f_sent").value;
   return MOV.filter(m =>
-    (!t || m.tienda_id === t) && (!$("f_fab").value.trim() || (fab != null ? m.fabricante === fab : fn(m.fabricante).toLowerCase().includes(fabTxtOnly))) &&
-    (!o || String(m.orden_num) === o) && (!c || String(m.cliente_final || "").toLowerCase().includes(c)) &&
-    (!q || [m.articulo, m.descripcion, m.albaran, m.pedido_fabricante, m.ubicacion, m.observaciones].some(x => String(x || "").toLowerCase().includes(q))) &&
+    (!t || m.tienda_id === t) && (!$("f_fab").value.trim() || (fab != null ? m.fabricante === fab : normBusqDato(fn(m.fabricante)).includes(fabTxtOnly))) &&
+    (!o || String(m.orden_num) === o) && (!c || normBusqDato(m.cliente_final).includes(c)) &&
+    (!q || [m.articulo, m.descripcion, m.albaran, m.pedido_fabricante, m.ubicacion, m.observaciones].some(x => normBusqDato(x).includes(q))) &&
     (!conFechas || ((!d1 || String(m.fecha) >= d1) && (!d2 || String(m.fecha) <= d2) && (!se || m.sentido === se))));
 }
 function pintar() {

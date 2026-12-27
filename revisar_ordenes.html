@@ -6,6 +6,7 @@
 <title>ALMMA - Revisar órdenes antiguas</title>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.1/dist/umd/supabase.js" integrity="sha384-FwcSWLQVADltHPNUvAcFYVAWQOxfo21+ooyn1d4/w2k41CctUzs4Fn9o3nO11RE7" crossorigin="anonymous"></script>
 <script src="sesion.js"></script>
+<script src="busqueda.js?v=2"></script>
 <style>
 /* ALMMA · Revisar órdenes antiguas sin cerrar (27-11-2026, migracion/152_revision_ordenes_viejas.sql).
    Lista de órdenes sin montar ni cerrar con la mercancía recibida (o creadas) hace más de X días, con lo que se sabe de cada una
@@ -146,10 +147,10 @@ async function cargar() {
   pintar();
 }
 function visibles(ignorarCat) {
-  const q = $("f_q").value.trim().toLowerCase(), edad = $("f_edad").value, t = $("f_tienda").value, ocultar = $("f_ocultar").checked;
+  const q = normBusq($("f_q").value), edad = $("f_edad").value, t = $("f_tienda").value, ocultar = $("f_ocultar").checked;
   return filas.filter(r => (ignorarCat || !cat || r.categoria === cat) && (!t || r.tienda_id === t) && (!ocultar || !revisadas.has(r.anyo + "/" + r.orden)) &&
     (!edad || (edad === "1" ? r.dias <= 365 : edad === "2" ? r.dias > 365 && r.dias <= 730 : edad === "5" ? r.dias > 730 && r.dias <= 1825 : r.dias > 1825)) &&
-    (!q || [r.anyo + "/" + r.orden, r.nombre_cli, r.num_pedido, r.localidad_cli, r.telefono_cli, r.articulos, tiendas.get(r.tienda_id)].join(" ").toLowerCase().includes(q)));
+    (!q || normBusqDato([r.anyo + "/" + r.orden, r.nombre_cli, r.num_pedido, r.localidad_cli, r.telefono_cli, r.articulos, tiendas.get(r.tienda_id)].join(" ")).includes(q)));
 }
 function pintar() {
   const base = visibles(true);

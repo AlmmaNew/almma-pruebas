@@ -7,7 +7,7 @@
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.1/dist/umd/supabase.js" integrity="sha384-FwcSWLQVADltHPNUvAcFYVAWQOxfo21+ooyn1d4/w2k41CctUzs4Fn9o3nO11RE7" crossorigin="anonymous"></script>
 <script src="sesion.js"></script>
 <script src="calendario.js"></script>
-<script src="busqueda.js"></script>
+<script src="busqueda.js?v=2"></script>
 <script src="subir_archivos.js"></script>
 <script src="reducir_video.js"></script>
 <link href="https://cdn.jsdelivr.net/npm/tabulator-tables@5.6.1/dist/css/tabulator.min.css" rel="stylesheet">
@@ -305,7 +305,7 @@ async function cargarMontajes() {
   // los rangos incluyen el día "hasta" entero
   if (fPrevDesde) consulta = consulta.gte("fecha_prev_montaje", fPrevDesde);
   if (fPrevHasta) { const [a, m, d] = trozos(fPrevHasta); consulta = consulta.lt("fecha_prev_montaje", diaTexto(new Date(a, m - 1, d + 1))); }
-  if (fCliente) consulta = consulta.ilike("nombre_cli", patronBusq(fCliente));
+  if (fCliente) consulta = consulta.filter("nombre_cli", "imatch", regexBusq(fCliente));
   if (fRealDesde) { const [a, m, d] = trozos(fRealDesde); consulta = consulta.gte("firmas.firmado_at", new Date(a, m - 1, d).toISOString()); }
   if (fRealHasta) { const [a, m, d] = trozos(fRealHasta); consulta = consulta.lt("firmas.firmado_at", new Date(a, m - 1, d + 1).toISOString()); }
   const { data: crudos, error } = await consulta
