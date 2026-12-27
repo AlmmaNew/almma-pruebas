@@ -428,8 +428,8 @@
       // pedidos nuevos de la tienda que siguen sin importe (SQL 230)
       let nImp = 0;
       if (!tienda) for (const f of ver.filter(f => f.textos.some(x => /^Pedido NUEVO/.test(x.t))).slice(0, 40)) {
-        const { data: l4, error: e4 } = await cli.from("linorden").select("importe_cobrar").eq("anyo", f.anyo).eq("orden", f.orden).eq("tipolinea", 4);
-        if (!e4 && !l4.some(l => Number(l.importe_cobrar))) nImp++;
+        const { data: l4, error: e4 } = await cli.from("linorden").select("importe_cobrar, recargo_24_48, cargo_24_48").eq("anyo", f.anyo).eq("orden", f.orden).eq("tipolinea", 4);
+        if (!e4 && !l4.some(l => Number(l.importe_cobrar) && !l.recargo_24_48 && !l.cargo_24_48)) nImp++;
       }
       const ojo = (!nImp ? "" : vi ? "⚠ Este pedido todavía no tiene importe. Si lo quitas ahora, tendrás que acordarte de ponerlo.\n\n" : "⚠ " + nImp + (nImp === 1 ? " de estos pedidos todavía no tiene importe.\n\n" : " de estos pedidos todavía no tienen importe.\n\n")) + (!sin ? "" : vi ? "⚠ No consta que se haya avisado a la tienda. «Visto» no le manda nada.\n\nSi pulsas Aceptar, se quita sin avisarla.\n\n" : "⚠ En " + sin + " de estas órdenes no consta que se haya avisado a la tienda. «Visto» no les manda nada.\n\n");
       if (!confirm(ojo + (vi ? "¿Marcar como visto? Este aviso dejará de salir para toda la " + (tienda ? "tienda." : "oficina.") : "¿Marcar como vistos los avisos de " + ver.length + (tienda ? " pedidos" : " órdenes") + (filtro ? " de " + filtro : "") + "? Dejarán de salir para toda la " + (tienda ? "tienda." : "oficina.")))) return;

@@ -348,7 +348,7 @@ function pintarE2448Tienda(formulario) {
         '<div style="margin-top:10px;display:flex;gap:8px;flex-wrap:wrap"><button class="az" id="e48_btn" onclick="solicitarE2448Tienda()">🚚 Enviar la solicitud a ALMMA</button><button onclick="pintarE2448Tienda()">Cancelar</button></div></div>';
     }
   } else if (e.estado === "solicitada") {
-    h += '<div class="e48-esp">⏳ <b>Solicitada la entrega en ' + plz + ' horas</b> el ' + fh(e.solicitada_at) + (e.solicitada_quien ? ' por ' + esc(e.solicitada_quien) : "") + '. ALMMA la está mirando según su carga de trabajo y te responderá. Te saldrá en los avisos 🚚 Urgentes y reservas.' +
+    h += '<div class="e48-esp">⏳ <b>Solicitada la entrega en ' + plz + ' horas</b> el ' + fh(e.solicitada_at) + (e.solicitada_quien ? ' por ' + esc(e.solicitada_quien) : "") + '. ALMMA la está mirando según su carga de trabajo y te responderá. Te saldrá en los avisos 🚚 Urgentes y reservas. El coste queda apuntado: si ALMMA dice que no, se borra.' +
       (e.solicitada_nota ? '<div style="margin-top:4px">Tu nota: «' + esc(e.solicitada_nota) + '»</div>' : "") + '</div>';
   } else if (e.estado === "propuesta") {
     h += '<div class="e48-si">✅ <b>ALMMA puede hacer la entrega en ' + plz + ' horas.</b> Coste: ' + precio + '.' + (e.respuesta_oficina ? '<div style="margin-top:4px">ALMMA: «' + esc(e.respuesta_oficina) + '»</div>' : "") + '</div>' +
@@ -438,7 +438,7 @@ function pintarReservaTienda(formulario) {
         '<div style="margin-top:10px;display:flex;gap:8px;flex-wrap:wrap"><button class="az" style="background:#0891b2;border-color:#0e7490;color:#fff" id="rt_btn" onclick="pedirReservaTienda()">📅 Enviar la petición a ALMMA</button><button onclick="pintarReservaTienda()">Cancelar</button></div>';
     }
   } else if (r.estado === "solicitada") {
-    h += '<div class="e48-esp">⏳ <b>Pedida la fecha: ' + diaRT(r) + '</b> (' + fh(r.solicitada_at) + (r.solicitada_quien ? ', ' + esc(r.solicitada_quien) : "") + '). ALMMA lo mira según su carga y te responderá; te saldrá en los avisos 🚚 Urgentes y reservas.' +
+    h += '<div class="e48-esp">⏳ <b>Pedida la fecha: ' + diaRT(r) + '</b> (' + fh(r.solicitada_at) + (r.solicitada_quien ? ', ' + esc(r.solicitada_quien) : "") + '). ALMMA lo mira según su carga y te responderá; te saldrá en los avisos 🚚 Urgentes y reservas. El coste queda apuntado: si ALMMA dice que no, se borra.' +
       (r.solicitada_nota ? '<div style="margin-top:4px">Tu nota: «' + esc(r.solicitada_nota) + '»</div>' : "") + '</div>' +
       '<div style="margin-top:8px"><button onclick="anularReservaTienda()">✖ Ya no la necesito</button></div>';
   } else {

@@ -2480,9 +2480,9 @@ async function pintarImporteNuevo(anyo, orden) {
   const caja = document.getElementById("imp_nuevo"); if (!caja) return;
   importeNuevo = null;
   const sigue = () => caja.isConnected && pedidoActivo && pedidoActivo.anyo === anyo && pedidoActivo.orden === orden;
-  const { data: ls, error } = await client.from("linorden").select("linea, articulo, importe, importe_cobrar").eq("anyo", anyo).eq("orden", orden).eq("tipolinea", 4).order("linea");
+  const { data: ls, error } = await client.from("linorden").select("linea, articulo, importe, importe_cobrar, recargo_24_48, cargo_24_48").eq("anyo", anyo).eq("orden", orden).eq("tipolinea", 4).order("linea");
   if (error || !sigue()) return;
-  const total = ls.reduce((s, l) => s + Number(l.importe_cobrar || 0), 0);
+  const total = ls.filter(l => !l.recargo_24_48 && !l.cargo_24_48).reduce((s, l) => s + Number(l.importe_cobrar || 0), 0);
   const enLineas = '<button type="button" class="secondary" onclick="irAImportes()">✎ Ver en Líneas</button>';
   if (total) { caja.innerHTML = '<div class="imp-n ok">💶 <b>Importe puesto: ' + eurImp(total) + "</b> " + enLineas + "</div>"; return; }
   const tarifa = await prepararTarifaLinea(), t = tiendaDeLaOrden();
@@ -2819,7 +2819,7 @@ function pintarSolicitudE2448() {
   c.innerHTML = '<div class="e2448-sol">🙋 <b>La tienda solicita la entrega urgente en ' + plz + ' horas</b>' + (e.solicitada_quien ? ' (' + escMont(e.solicitada_quien) + ')' : "") + ' · ' + fhE(e.solicitada_at) + ' · hace ' + haceE(e.solicitada_at) +
       (e.solicitada_nota ? '<div style="margin-top:4px">«' + escMont(e.solicitada_nota) + '»</div>' : "") +
       (e.importe_tienda ? '<div style="margin-top:4px;color:#92400e">💶 La orden no tenía importe y <b>la tienda ha puesto ' + eurE(e.importe_tienda) + '</b> (línea «IMPORTE INDICADO POR LA TIENDA»). Revísalo en la pestaña Líneas; si lo cambias, el recargo se recalcula solo.</div>' : "") +
-      '<div class="meta" style="margin-top:4px">La tienda sabe que tiene un coste adicional (' + condTxtE2448(plz) + (serviciosE2448() ? ': recargo ahora ' + eurE(recargoE2448(serviciosE2448(), cd.pct, cd.minimo)) : '') + '). Mira la carga de estos días y contesta: si dices que sí (puedes cambiar el plazo), ella acepta (o no) la condición desde su pantalla.</div></div>' +
+      '<div class="meta" style="margin-top:4px">La tienda sabe que tiene un coste adicional (' + condTxtE2448(plz) + (serviciosE2448() ? ': recargo ahora ' + eurE(recargoE2448(serviciosE2448(), cd.pct, cd.minimo)) : '') + '). Mira la carga de estos días y contesta: ella ya aceptó la condición al pedirla.</div><div style="margin-top:4px">💶 El recargo ya está en <b>Líneas</b>, pendiente. Si dices que sí, se queda; si dices que no, se borra.</div></div>' +
     '<div id="e2448_carga" class="e2448-carga"><span class="meta">Mirando la carga de los próximos días…</span></div>' +
     (serviciosE2448() > 0 ? '' : '<div class="e2448-pend gris" style="margin-top:8px">⚠ <b>Esta orden no tiene importe de venta</b>: pon primero el importe en las líneas de importes para poder responder que sí.</div>') +
     (cocinaE2448() ? '<div class="e2448-pend gris" style="margin-top:8px">🍳 <b>No se puede decir que sí</b>: ' + cocinaE2448() + (soloAlmacenE2448() ? '.' : ', y las cocinas no tienen entrega urgente.') + '</div>' : '') +
@@ -2876,7 +2876,8 @@ async function responderSolicitudE2448(si) {
   const { data, error } = await client.rpc("responder_solicitud_24_48", p);
   if (error) { alert("No se ha podido responder: " + error.message); return; }
   e2448 = data; pintarE2448(); etqE2448(); cargarLlamadas(); refrescarAvisos();
-  if (data && data.estado === "confirmada") { cargarLineas(); cargarReserva(pedidoActivo, aperturaPanel); }   // SQL 176: ya lleva la línea del recargo; 178: ya no se puede reservar fecha
+  cargarLineas();   // la línea del recargo queda firme o se borra (SQL 232)
+  if (data && data.estado === "confirmada") cargarReserva(pedidoActivo, aperturaPanel);   // SQL 176: ya lleva la línea del recargo; 178: ya no se puede reservar fecha
 }
 function haceE(v) {
   const m = Math.max(0, Math.round((Date.now() - new Date(v)) / 6e4));
@@ -3131,7 +3132,7 @@ function pintarReserva(formulario) {
   }
   if (r.estado === "solicitada") {
     c.innerHTML = '<div class="e2448-sol">🙋 <b>Piden reservar el ' + diaR(r) + '</b>' + (r.solicitada_quien ? ' (' + escMont(r.solicitada_quien) + ')' : "") + ' · ' + fhE(r.solicitada_at) +
-      (r.solicitada_nota ? '<div style="margin-top:4px">«' + escMont(r.solicitada_nota) + '»</div>' : "") + '<div class="meta" style="margin-top:4px">' + precios + '</div></div>' +
+      (r.solicitada_nota ? '<div style="margin-top:4px">«' + escMont(r.solicitada_nota) + '»</div>' : "") + '<div class="meta" style="margin-top:4px">' + precios + '</div><div style="margin-top:4px">💶 El importe ya está en <b>Líneas</b>, pendiente. Si dices que sí, pasa a la orden de cobro; si dices que no, se borra.</div></div>' +
       '<div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:10px;"><button onclick="pintarReserva(\'si\')">✅ Sí, reservar</button>' +
       '<button class="secondary" onclick="responderReserva(false)">✖ No podemos</button><a href="planificar.html" target="_blank" class="meta" style="align-self:center">📍 Ver la carga en Planificar</a></div>';
     return;
@@ -3153,7 +3154,7 @@ async function pedirReserva() {
   const { error } = await client.rpc("solicitar_reserva_fecha", { p_anyo: reservaOrden.anyo, p_orden: reservaOrden.orden, p_fecha: f,
     p_franja: document.getElementById("rs_franja").value || null, p_nota: document.getElementById("rs_nota").value.trim() || null });
   if (error) { alert("No se ha podido apuntar: " + error.message); return; }
-  await cargarReserva(reservaOrden, aperturaPanel); cargarLlamadas(); refrescarAvisos();
+  await cargarReserva(reservaOrden, aperturaPanel); cargarLineas(); cargarLlamadas(); refrescarAvisos();
   if (reserva && reserva.estado === "solicitada") pintarReserva("si");   // la oficina la acepta a continuación
 }
 async function responderReserva(si) {
@@ -3200,7 +3201,7 @@ async function noLlegoReserva() {
 }
 async function trasCambioReserva() {
   const o = reservaOrden;
-  await cargarReserva(o, aperturaPanel); cargarLlamadas(); refrescarAvisos();
+  await cargarReserva(o, aperturaPanel); cargarLineas(); cargarLlamadas(); refrescarAvisos();
   // la orden cambia de fecha y estado: se refresca la cabecera
   const { data } = await client.from("ordenes").select("*").eq("anyo", o.anyo).eq("orden", o.orden).maybeSingle();
   // (si no, «💾 Grabar cambios» volvería a poner la fecha, la franja, el estado y el equipo de antes)
@@ -3469,7 +3470,7 @@ async function verFotoMontaje(path) {
 
 async function cargarLineas() {
   const { data: lineas } = await client.from("linorden")
-    .select("linea, tipolinea, articulo, descripcion, cantidad, importe, porcentaje, importe_cobrar, ubicacion, albaran, bultos, peso_kg, control_stock, recibido, recibido_at, tienda_anadio_quien, tienda_anadio_at, tienda_recoger")
+    .select("linea, tipolinea, articulo, descripcion, cantidad, importe, porcentaje, importe_cobrar, ubicacion, albaran, bultos, peso_kg, control_stock, recibido, recibido_at, tienda_anadio_quien, tienda_anadio_at, tienda_recoger, cargo_24_48, pendiente_aceptar")
     .eq("anyo", pedidoActivo.anyo).eq("orden", pedidoActivo.orden).order("linea");
 
   // albarán del transportista con el que se casó cada línea (si se registró con "Entrada por albarán")
@@ -3512,7 +3513,7 @@ async function cargarLineas() {
       return `<tr class="${claseTipo} ${pendiente ? "lin-pendiente" : ""}">
         <td><button class="secondary btn-mini" style="color:#dc2626;" data-d="${escMont(l.descripcion || l.articulo || "")}" onclick="borrarLinea(${l.linea}, this.dataset.d)">Borrar</button></td>
         <td>${{ 1: "Mercancía", 2: "Devolución", 3: "Texto", 4: "Servicio" }[l.tipolinea] || ""}</td>
-        <td>${escMont(l.descripcion || l.articulo || "")}${l.control_stock === 'S' ? ' <span class="meta" style="color:var(--muted);font-size:11px;">(stock)</span>' : ''}${lineaDeTienda(l)}</td>
+        <td>${escMont(l.descripcion || l.articulo || "")}${l.control_stock === 'S' ? ' <span class="meta" style="color:var(--muted);font-size:11px;">(stock)</span>' : ''}${lineaDeTienda(l)}${l.pendiente_aceptar ? '<br><span style="display:inline-block;margin-top:3px;background:#fef3c7;color:#92400e;border-radius:10px;padding:1px 8px;font-size:12px;font-weight:600;">⏳ Se borra sola si respondes que no</span>' : ''}</td>
         <td>${l.cantidad ?? ""}</td>
         <td>${l.importe ?? ""}</td>
         <td>${l.porcentaje !== null && l.porcentaje !== undefined ? Math.round(l.porcentaje * 100) / 100 : ""}</td>
@@ -3558,7 +3559,7 @@ async function abrirPartir() {
   if (o.fecha_montaje || o.cierre_motivo || ["completado", "terminado_incidencia"].includes(o.estado)) { alert("Esta orden ya está montada o cerrada: no se puede partir."); return; }
   const merc = lin.filter(l => l.tipolinea !== 4), imp = lin.filter(l => l.tipolinea === 4);
   if (merc.length < 2) { alert("Esta orden solo tiene un artículo: no hay nada que partir.\n\nSi es una línea con varias unidades (por ejemplo, 6 sillas), edítala para dejar las que se entregan ya y añade otra línea con las que faltan."); return; }
-  const fijo = l => l.facturada ? "ya facturada" : l.borrador_id ? "en un borrador de factura" : l.recargo_24_48 || l.cargo_24_48 ? (/^DEVOLUCIÓN/.test(l.descripcion || "") ? "devolución de la reserva" : "de la entrega urgente") : "";
+  const fijo = l => l.facturada ? "ya facturada" : l.borrador_id ? "en un borrador de factura" : l.recargo_24_48 || l.cargo_24_48 ? (/^DEVOLUCIÓN/.test(l.descripcion || "") ? "devolución de la reserva" : /^RESERVA/.test(l.descripcion || "") ? "de la reserva de fecha" : "de la entrega urgente") : "";
   const hayRec = merc.some(recibidaL);
   partir = { anyo, orden, merc, imp: imp.filter(l => !fijo(l)), cobros: {}, vuelta: 0 };
   const op = (n, v, t, si) => `<label class="pt-op"><input type="radio" name="pt_${n}" value="${v}"${si ? " checked" : ""}> ${t}</label>`;
