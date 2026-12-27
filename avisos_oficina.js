@@ -359,7 +359,7 @@
     const o = fichas[clave(f)] || {}, k = clave(f);
     return '<div class="av-f' + (f.enMarcha ? " marcha" : "") + '"><div class="q">' + esc(o.cli || "Sin nombre") + '</div><div class="s"><span class="n">' + (tienda ? "Pedido " : "Orden ") + k + "</span>" + (o.tienda ? "<span>🏬 " + esc(o.tienda) + "</span>" : "") + (o.loc ? "<span>📍 " + esc(o.loc) + "</span>" : "") + (f.equipo ? "<span>👷 " + esc(f.equipo) + "</span>" : "") + "</div>" +
       bloques(f.textos) +
-      '<div class="bs"><a class="bt p" data-abrir="' + k + '" data-tab="' + pestana(f) + '" href="' + enlace(f) + '">' + (abierto === "chat" ? "💬 Leer y contestar" : tienda && abierto === "incid" ? "Aceptar o modificar" : tienda ? "Abrir el pedido" : "Abrir la orden") + '</a>' + (f.enlace ? '<a class="bt" href="' + f.enlace + '">💬 Respuestas de clientes</a>' : "") +
+      '<div class="bs"><a class="bt p" data-abrir="' + k + '" data-tab="' + pestana(f) + '" href="' + enlace(f) + '">' + (abierto === "chat" ? "💬 Leer y contestar" : tienda && abierto === "incid" ? "Aceptar o modificar" : tienda ? "Abrir el pedido" : f.textos.some(x => /^Pedido NUEVO/.test(x.t)) ? "💶 Abrir y poner el importe" : "Abrir la orden") + '</a>' + (f.enlace ? '<a class="bt" href="' + f.enlace + '">💬 Respuestas de clientes</a>' : "") +
       (!tienda && ["chat", "cli", "urg", "incid"].includes(abierto) ? '<a class="bt" data-abrir="' + k + '" data-tab="tab_montadores" href="pedidos.html?anyo=' + f.anyo + "&orden=" + f.orden + '&tab=tab_montadores" data-globo="👷 Para montadores\nElige si este aviso sale en el albarán o en la hoja de carga.">👷 Para montadores</a>' : "") +
       (f.sinAvisar ? '<button type="button" class="bt av" data-avisar="' + k + '">📣 Avisar a la tienda</button>' : "") +
       (sePuedeQuitar(f) ? '<button type="button" class="bt" data-visto="' + k + '">✔ Visto</button>' : f.candado ? '<span style="align-self:center;color:#475569;font-size:13px" data-globo="🔒 No lo puedes quitar\nSolo el vendedor de este pedido o el administrador de la tienda.">🔒 Lo quita su vendedor o el administrador</span>' : "") + "</div></div>";
@@ -425,7 +425,13 @@
       const ver = (listas[abierto] || []).filter(f => sePuedeQuitar(f) && (vi ? clave(f) === vi.dataset.visto : !filtro || (fichas[clave(f)] || {}).tienda === filtro));
       if (!ver.length) return;
       const sin = ver.filter(f => f.sinAvisar).length;
-      const ojo = !sin ? "" : vi ? "⚠ No consta que se haya avisado a la tienda. «Visto» no le manda nada.\n\nSi pulsas Aceptar, se quita sin avisarla.\n\n" : "⚠ En " + sin + " de estas órdenes no consta que se haya avisado a la tienda. «Visto» no les manda nada.\n\n";
+      // pedidos nuevos de la tienda que siguen sin importe (SQL 230)
+      let nImp = 0;
+      if (!tienda) for (const f of ver.filter(f => f.textos.some(x => /^Pedido NUEVO/.test(x.t))).slice(0, 40)) {
+        const { data: l4, error: e4 } = await cli.from("linorden").select("importe_cobrar").eq("anyo", f.anyo).eq("orden", f.orden).eq("tipolinea", 4);
+        if (!e4 && !l4.some(l => Number(l.importe_cobrar))) nImp++;
+      }
+      const ojo = (!nImp ? "" : vi ? "⚠ Este pedido todavía no tiene importe. Si lo quitas ahora, tendrás que acordarte de ponerlo.\n\n" : "⚠ " + nImp + (nImp === 1 ? " de estos pedidos todavía no tiene importe.\n\n" : " de estos pedidos todavía no tienen importe.\n\n")) + (!sin ? "" : vi ? "⚠ No consta que se haya avisado a la tienda. «Visto» no le manda nada.\n\nSi pulsas Aceptar, se quita sin avisarla.\n\n" : "⚠ En " + sin + " de estas órdenes no consta que se haya avisado a la tienda. «Visto» no les manda nada.\n\n");
       if (!confirm(ojo + (vi ? "¿Marcar como visto? Este aviso dejará de salir para toda la " + (tienda ? "tienda." : "oficina.") : "¿Marcar como vistos los avisos de " + ver.length + (tienda ? " pedidos" : " órdenes") + (filtro ? " de " + filtro : "") + "? Dejarán de salir para toda la " + (tienda ? "tienda." : "oficina.")))) return;
       const b = vi || todos; b.disabled = true; b.textContent = "Guardando…"; await quitar(ver);
       if (typeof window.alQuitarAvisos === "function") window.alQuitarAvisos(ver);

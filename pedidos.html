@@ -247,12 +247,17 @@ body #panel_detalle .ph-top .estado-pill.claro{color:#422006;}
 .e2448-op:has(input:checked){outline:2px solid #2563eb;background:#eff6ff;}/* Pestañas de la ficha (25-12-2026): a la vista las que se usan a diario; las demás, en «Ver más». Una de las otras sale también si está abierta o tiene aviso. */
 #panel_detalle .tabs:not(.todas) .tab-btn.mas:not(.activa):not(:has(span:not([style*="none"]))){display:none;}
 #panel_detalle .tabs .tab-mas{background:transparent;border:2px dashed #8b8061;color:#1d1a12;box-shadow:none;padding:7px 14px;font-size:14px;}
+.imp-n{margin-top:10px;border:2px solid #15803d;border-radius:12px;background:#f0fdf4;padding:12px 14px;font-size:15px}.imp-n.ok{display:flex;gap:10px;align-items:center;flex-wrap:wrap;padding:8px 14px}
+.imp-t{font-weight:800;color:#14532d;margin-bottom:8px}.imp-t small{font-weight:400;color:#475569;margin-left:8px;font-size:13px}
+.imp-c{display:flex;gap:10px 12px;align-items:flex-end;flex-wrap:wrap}.imp-c label{font-size:13px;font-weight:600;color:#334155}.imp-c label.g{flex:1 1 220px;max-width:340px}
+.imp-c input,.imp-c select{display:block;width:100%;box-sizing:border-box;margin-top:3px;padding:9px 10px;font-size:16px;border:1px solid #94a3b8;border-radius:8px;background:#fff}.imp-c input{width:130px}.imp-c input[readonly]{background:#e2e8f0}
+.imp-c .r{font-size:13px;font-weight:600;color:#334155}.imp-c .r b{display:block;font-size:20px;color:#14532d;padding:5px 0;min-width:90px}
 </style>
 <link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="apple-touch-icon.png"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="ALMMA"><script src="pwa.js" defer></script>
 <link rel="stylesheet" href="estilo_oficina.css">
 <script src="volver.js" defer></script><script src="menu_oficina.js?v=1" defer></script>
 <script src="fondo_tienda.js?v=6" defer></script>
-<script src="avisos_oficina.js?v=13" defer></script>
+<script src="avisos_oficina.js?v=14" defer></script>
 </head>
 <body>
 
@@ -2412,6 +2417,85 @@ let montadoresAsignadosOriginal = [];
 /* Aviso en rojo: una TIENDA ha cambiado datos o añadido mercancía en una orden que ya estaba agendada (SQL 147,
    completar_orden_con_pedido). No se quita al abrir la orden: hay que revisar la cita y pulsar «Marcar visto». */
 const citaAviso = x => x.fecha_prev_montaje ? new Date(x.fecha_prev_montaje).toLocaleDateString("es-ES", { day: "numeric", month: "short" }) + (x.horamont ? " " + x.horamont : "") : "";
+/* ---------- 💶 Importe de un pedido que ha creado la tienda (SQL 230) ----------
+   El pedido nace con una línea de importes vacía que la tienda no ve. Se rellena aquí, en el propio aviso: concepto, precio y «a cobrar».
+   Conceptos: los de la tarifa nueva si ya le toca a esa tienda; si no, los artículos de la tienda (el de montaje es su código + «01»). */
+let importeNuevo = null;   // { anyo, orden, linea, conceptos }
+const eurImp = n => Number(n).toLocaleString("es-ES", { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + " €";
+async function pintarImporteNuevo(anyo, orden) {
+  const caja = document.getElementById("imp_nuevo"); if (!caja) return;
+  importeNuevo = null;
+  const sigue = () => caja.isConnected && pedidoActivo && pedidoActivo.anyo === anyo && pedidoActivo.orden === orden;
+  const { data: ls, error } = await client.from("linorden").select("linea, articulo, importe, importe_cobrar").eq("anyo", anyo).eq("orden", orden).eq("tipolinea", 4).order("linea");
+  if (error || !sigue()) return;
+  const total = ls.reduce((s, l) => s + Number(l.importe_cobrar || 0), 0);
+  const enLineas = '<button type="button" class="secondary" onclick="irAImportes()">✎ Ver en Líneas</button>';
+  if (total) { caja.innerHTML = '<div class="imp-n ok">💶 <b>Importe puesto: ' + eurImp(total) + "</b> " + enLineas + "</div>"; return; }
+  const tarifa = await prepararTarifaLinea(), t = tiendaDeLaOrden();
+  let cs = [], sel = "";
+  if (tarifa) { cs = tarifa.precios.filter(p => !/^X/.test(p.codigo)).map(p => ({ cod: p.codigo, desc: p.descripcion, por: p.porcentaje, imp: p.importe, fijo: p.importe !== null && p.importe !== undefined && !PUEDE_TARIFAS })); sel = "M01"; }
+  else if (t && t.codigo) {
+    const { data } = await client.from("articulos").select("articulo, descripcion, importe, porcentaje").eq("proveedor", t.codigo).gt("porcentaje", 0).order("articulo").limit(80);
+    cs = (data || []).map(a => ({ cod: a.articulo, desc: a.descripcion || a.articulo, por: Math.round(a.porcentaje * 100) / 100, imp: a.importe || null })); sel = t.codigo + "01";
+  }
+  if (!sigue()) return;
+  if (!cs.length) { caja.innerHTML = '<div class="imp-n">💶 <b>Falta el importe.</b> ' + enLineas + "</div>"; return; }
+  const vacia = ls.find(l => !l.articulo && !l.importe);
+  importeNuevo = { anyo, orden, linea: vacia ? vacia.linea : null, conceptos: cs };
+  caja.innerHTML = '<div class="imp-n"><div class="imp-t">💶 Falta el importe <small>La tienda no lo ve</small></div><div class="imp-c">' +
+    '<label class="g">Concepto<select id="in_con" onchange="conceptoImporteNuevo()">' + (cs.some(c => c.cod === sel) ? "" : '<option value="">— elegir —</option>') +
+    cs.map(c => '<option value="' + escMont(c.cod) + '"' + (c.cod === sel ? " selected" : "") + ">" + escMont(c.desc.trim()) + (Number(c.por) !== 100 ? " · " + Number(c.por).toLocaleString("es-ES") + " %" : "") + "</option>").join("") + "</select></label>" +
+    '<label><span id="in_tit">Precio del pedido</span><input id="in_imp" inputmode="decimal" autocomplete="off" placeholder="0,00" oninput="calcImporteNuevo()" onkeydown="if(event.key===\'Enter\')guardarImporteNuevo()"></label>' +
+    '<div class="r">A cobrar<b id="in_cob">—</b></div>' +
+    '<button type="button" id="in_ok" onclick="guardarImporteNuevo()">💾 Guardar importe y marcar visto</button>' + enLineas + "</div></div>";
+  // escribir aquí no cuenta como cambio sin grabar de la ficha: tiene su propio botón
+  caja.oninput = caja.onchange = e => e.stopPropagation();
+  conceptoImporteNuevo();
+}
+const conceptoSel = () => importeNuevo && importeNuevo.conceptos.find(c => c.cod === document.getElementById("in_con").value);
+// «1.234,50», «1234.50» y «1234,5» valen
+function numeroEs(v) { v = String(v).replace(/[€\s]/g, ""); if (v.includes(",")) v = v.replace(/\./g, "").replace(",", "."); else if (/^\d{1,3}(\.\d{3})+$/.test(v)) v = v.replace(/\./g, ""); return /^\d+(\.\d+)?$/.test(v) ? Math.round(parseFloat(v) * 100) / 100 : NaN; }
+function conceptoImporteNuevo() {
+  const c = conceptoSel(), i = document.getElementById("in_imp");
+  document.getElementById("in_tit").textContent = c && Number(c.por) === 100 ? "Importe" : "Precio del pedido";
+  if (c && c.imp) { i.value = String(c.imp).replace(".", ","); i.dataset.auto = "1"; } else if (i.dataset.auto) { i.value = ""; i.dataset.auto = ""; }
+  i.readOnly = !!(c && c.fijo);
+  calcImporteNuevo();
+}
+function calcImporteNuevo() {
+  const c = conceptoSel(), n = numeroEs(document.getElementById("in_imp").value), v = c && n > 0 ? Math.round(n * c.por) / 100 : null;
+  document.getElementById("in_cob").textContent = v === null ? "—" : eurImp(v);
+  return v;
+}
+async function guardarImporteNuevo() {
+  const x = importeNuevo, c = conceptoSel(), n = numeroEs(document.getElementById("in_imp").value), cobrar = calcImporteNuevo(), b = document.getElementById("in_ok");
+  if (!x || b.disabled) return;
+  if (!c) { alert("Elige el concepto."); return; }
+  if (!cobrar) { alert("Escribe el precio, por ejemplo 1.250,00."); document.getElementById("in_imp").focus(); return; }
+  b.disabled = true;
+  const datos = { articulo: c.cod, descripcion: c.desc.trim(), cantidad: 1, importe: n, porcentaje: c.por, importe_cobrar: cobrar };
+  let r;
+  if (x.linea !== null) r = await client.from("linorden").update(datos).eq("anyo", x.anyo).eq("orden", x.orden).eq("linea", x.linea).eq("tipolinea", 4).is("importe_cobrar", null).select("importe_cobrar");
+  else {
+    const { data: u } = await client.from("linorden").select("linea").eq("anyo", x.anyo).eq("orden", x.orden).order("linea", { ascending: false }).limit(1).maybeSingle();
+    r = await client.from("linorden").insert({ anyo: x.anyo, orden: x.orden, linea: (u?.linea || 0) + 1, tipolinea: 4, ...datos }).select("importe_cobrar");
+  }
+  if (r.error || !(r.data || []).length) {
+    b.disabled = false;
+    alert(r.error ? "No se pudo guardar el importe: " + r.error.message : "Otra persona acaba de poner el importe de esta orden. Se vuelve a cargar.");
+    if (!r.error) { pintarImporteNuevo(x.anyo, x.orden); cargarLineas(); }
+    return;
+  }
+  const real = Number(r.data[0].importe_cobrar);   // la tarifa puede subirlo al mínimo de montaje
+  if (Math.abs(real - cobrar) > 0.01) alert("Guardado. A cobrar: " + eurImp(real) + " (es el mínimo de montaje de su tarifa).");
+  await marcarCambiosTiendaVistos(x.anyo, x.orden, true);
+  if (pedidoActivo && pedidoActivo.anyo === x.anyo && pedidoActivo.orden === x.orden) await cargarLineas();
+}
+// abre la línea de importes en la pestaña Líneas, para lo que no cabe en el aviso (varios conceptos, descripción…)
+async function irAImportes() {
+  const { anyo, orden } = pedidoActivo, l = await asegurarLinea4(anyo, orden);
+  cambiarTab("tab_lineas"); await cargarLineas(); if (l) await editarLinea(l);
+}
 // recuadro rojo dentro de la ficha de la orden
 async function pintarCambiosTiendaFicha(anyo, orden){
   const box = document.getElementById("d_cambios_tienda");
@@ -2424,9 +2508,11 @@ async function pintarCambiosTiendaFicha(anyo, orden){
   const caja = (x, b) => recuadroAviso(leerAviso(x.detalle, "cambio"), { fecha: x.creado_at, quien: x.quien,
     extra: citaAviso(x) ? "<span>📅 " + (x.visto ? "Cita que tenía" : "Revisa la cita que tenía") + ": <b>" + escMont(citaAviso(x)) + "</b></span>" : "", botones: b });
   // lo ya visto no se pierde: queda plegado debajo, del más nuevo al más antiguo
-  box.innerHTML = nuevos.map((x, i) => caja(x, i === nuevos.length - 1 ? boton : "")).join("") +
+  const pedidoNuevo = nuevos.some(x => /^Pedido NUEVO/.test(x.detalle));   // lo ha creado la tienda: aquí mismo se pone el importe (SQL 230)
+  box.innerHTML = nuevos.map((x, i) => caja(x, i === nuevos.length - 1 ? boton : "")).join("") + (pedidoNuevo ? '<div id="imp_nuevo"></div>' : "") +
     (vistos.length ? '<details class="avz-h"><summary>🏬 Cambios anteriores en esta orden (' + vistos.length + ') · ver</summary>' + vistos.map(x => caja(x, "")).join("") + "</details>" : "");
   box.style.display = "block";
+  if (pedidoNuevo) pintarImporteNuevo(anyo, orden); else importeNuevo = null;
 }
 // --- incidencia (SQL 160): «qué ha pasado» (lo ve la tienda), si la tienda la aceptó y el registro de cambios ---
 async function pintarIncidenciaFicha(o){
@@ -2471,7 +2557,10 @@ async function guardarIncidenciaFicha(anyo, orden){
   const { data: o } = await client.from("ordenes").select("anyo, orden, anyo_ant, orden_ant, partida, estado, con_incidencia, fecha_montaje").eq("anyo", anyo).eq("orden", orden).maybeSingle();
   if (o) pintarIncidenciaFicha(o);
 }
-async function marcarCambiosTiendaVistos(anyo, orden){
+async function marcarCambiosTiendaVistos(anyo, orden, conImporte){
+  // pedido nuevo de la tienda sin importe: se avisa antes de quitarlo (se puede quitar igual)
+  if (!conImporte && importeNuevo && importeNuevo.anyo === anyo && importeNuevo.orden === orden && document.getElementById("in_ok") &&
+      !confirm("Este pedido todavía no tiene importe.\n\n¿Marcarlo como visto igualmente? Tendrás que ponerlo más tarde en la pestaña Líneas.")) return;
   const { data: { user } } = await client.auth.getUser();
   const { error } = await client.from("avisos_cambios_tienda").update({ visto: true, visto_at: new Date().toISOString(), visto_por: user ? user.id : null }).eq("anyo", anyo).eq("orden", orden).eq("visto", false);
   if (error) { alert("No se pudo marcar: " + error.message); return; }
