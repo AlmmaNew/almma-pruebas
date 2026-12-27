@@ -12,6 +12,7 @@
 <script src="recordatorios.js"></script>
 <script src="menu_oficina.js?v=1"></script>
 <script src="juego.js?v=3" defer></script>
+<script src="juego_oficina.js?v=1" defer></script>
 <style>
 :root{--primary:#2563eb;--bg:#f5f6fa;--card:#fff;--border:#e2e4eb;--text:#1f2430;--muted:#6b7280;}
 *{box-sizing:border-box;}
@@ -119,6 +120,7 @@ async function init() {
     document.querySelector("main").prepend(document.querySelector(".cabini"), document.getElementById("res_bus"), document.getElementById("avisos_oficina"));
     if (new URLSearchParams(location.search).has("buscar")) document.getElementById("buscar").focus();
     aps = apartadosOficina(st, finanzas);
+    if (window.montarJuegoOficina) montarJuegoOficina(document.querySelector(".cabini"));   // «El día en la oficina», arriba a la derecha
   } else {
     const { data: dep } = await client.from("dependientes").select("es_admin_tienda, nombre, tienda_id").eq("user_id", user.id).maybeSingle();
     if (!dep) { await client.auth.signOut(); location.href = "login.html"; return; }
