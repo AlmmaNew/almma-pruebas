@@ -127,9 +127,9 @@ function horas(h) {
 }
 const pasada = (f, m) => { const H = hoy(); if (f !== H) return f < H; const [h, mi] = new Date().toLocaleTimeString("es-ES", { timeZone: "Europe/Madrid", hour: "2-digit", minute: "2-digit", hour12: false }).split(":"); return m + 120 <= +h * 60 + +mi; };
 
-const SEL = "anyo, orden, nombre_cli, domicilio_cli, localidad_cli, telefono_cli, telefono2_cli, telefono_whatsapp, tienda_id, estado, con_incidencia, no_montado, partida, fecha_recepcion, fecha_creacion, fecha_prev_montaje, fecha_montaje, horamont, cierre_motivo, tiendas(nombre, nombre_comercial), linorden(tipolinea, descripcion, cantidad, proveedor, recibido, recibido_at), ordenes_montadores(montador_id)";
+const SEL = "anyo, orden, nombre_cli, domicilio_cli, localidad_cli, telefono_cli, telefono2_cli, telefono_whatsapp, tienda_id, estado, con_incidencia, no_montado, partida, fecha_recepcion, fecha_creacion, fecha_prev_montaje, fecha_limite, fecha_montaje, horamont, cierre_motivo, tiendas(nombre, nombre_comercial), linorden(tipolinea, descripcion, cantidad, proveedor, recibido, recibido_at), ordenes_montadores(montador_id)";
 const CITA = "id, anyo, orden, fecha_hora, hora, equipo_id, estado, franja_desde, respuesta_cliente, respuesta_preferencia, respuesta_comentario, respuesta_nueva, respuesta_at, confirmado_at, nota_cliente, nota_cliente_at, intento_anular_at, intento_tipo, intento_motivo, intento_preferencia";
-let equipos = [], montadores = [], nombres = {}, fest = {}, ausencias = [], pila = [], atrasadas = [], trabajos = [], urgentes = new Set(), ords = {}, yo = null;
+let pidenDia = {}, equipos = [], montadores = [], nombres = {}, fest = {}, ausencias = [], pila = [], atrasadas = [], trabajos = [], urgentes = new Set(), ords = {}, yo = null;
 let eqF = "";       // filtro de equipo: "" = todos, o la clave del equipo (id, o "x:nombres" si van personas sin equipo)
 let tienda = "";   // filtro: "" = todas, "*" = todas agrupadas por tienda, o el nombre de una
 let tOrden = {}, tArt = {}, geo = {}, fuera = new Set(), antiguas = [], recDia = null, recEnv = new Map(), recHay = new Set(), semana = false, semIni = null;
@@ -150,7 +150,7 @@ function orden(r) {
   return { n: r.anyo + "/" + r.orden, anyo: r.anyo, orden: r.orden, cli: r.nombre_cli || "Sin nombre", nom: r.nombre_cli || "", loc: (r.localidad_cli || "").trim(), dir: r.domicilio_cli || "", tel1: r.telefono_cli || "", tel2: r.telefono2_cli || "", telW: r.telefono_whatsapp || "",
     tienda: (r.tiendas || {}).nombre_comercial || (r.tiendas || {}).nombre || "", arts, que: arts.slice(0, 2).join(", ") + (arts.length > 2 ? " y más" : ""), estado: r.estado, inc: !!r.con_incidencia || r.estado === "incidencia", partida: !!r.partida,
     rec: r.fecha_recepcion || lin.map(l => l.recibido_at).filter(Boolean).sort().pop() || r.fecha_creacion || "", piezas: lin.filter(l => l.tipolinea === 1).map(l => [(l.proveedor || 0) + "|" + String(l.descripcion || "").trim().replace(/\s+/g, " ").toUpperCase(), +l.cantidad || 1]), todoRec: lin.filter(l => l.tipolinea === 1).every(l => l.recibido_at || l.recibido === "S"),
-    fprev: r.fecha_prev_montaje ? String(r.fecha_prev_montaje).slice(0, 10) : null, hora: r.horamont || "", hecho: !!r.fecha_montaje, noM: r.no_montado, cerrada: !!r.cierre_motivo, mont: (r.ordenes_montadores || []).map(x => x.montador_id) };
+    fprev: r.fecha_prev_montaje ? String(r.fecha_prev_montaje).slice(0, 10) : null, hora: r.horamont || "", lim: r.fecha_limite || null, hecho: !!r.fecha_montaje, noM: r.no_montado, cerrada: !!r.cierre_motivo, mont: (r.ordenes_montadores || []).map(x => x.montador_id) };
 }
 // el equipo es fijo; quién va depende del día (equipos_fechas.js, SQL 217)
 const personas = (q, f) => EquiposFechas.en(q, f);
@@ -182,14 +182,17 @@ async function cargar() {
   recDia = rec ? rec.fecha : null; recEnv = rec ? rec.enviados : new Map(); recHay = new Set(rec ? rec.ordenes.map(k) : []);
   const citaDe = Object.fromEntries(abiertas.map(c => [k(c), c])), confDe = Object.fromEntries(confirmadas.map(c => [k(c), c])), nuevas = {};
   const mete = l => l.filter(r => !r.cierre_motivo && !esMenut(r)).map(r => { const o = orden(r); return nuevas[o.n] = o; });
+  // lo que ha pedido la tienda y sigue sin contestar: un día reservado o entrega urgente (SQL 173 y 163)
+  const [pr, pu] = await Promise.all([client.from("reservas_fecha").select("anyo, orden, fecha").eq("estado", "solicitada"), client.from("entregas_24_48").select("anyo, orden, plazo_horas").eq("estado", "solicitada")]);
+  pidenDia = {}; (pr.data || []).forEach(x => pidenDia[x.anyo + "/" + x.orden] = "La tienda pide el " + corto(x.fecha)); (pu.data || []).forEach(x => pidenDia[x.anyo + "/" + x.orden] = "La tienda pide entrega en " + (x.plazo_horas || 48) + " horas");
   const a = mete(sinDia), b = mete(incid).filter(o => o.todoRec), c = mete(conDia), d = mete(viejas);
   // órdenes con cita abierta que no han venido en ninguna lista
   const faltan = {}; abiertas.filter(x => !nuevas[k(x)]).forEach(x => (faltan[x.anyo] ||= []).push(x.orden));
   for (const [y, l] of Object.entries(faltan)) mete(await pide(O().eq("anyo", +y).in("orden", l)));
   primeras = await EquiposFechas.iniciales(client, Object.values(nuevas).filter(o => (o.inc || o.partida) && !o.hecho), equipos, H);
   ords = nuevas; urgentes = new Set([...urg, ...e48].map(k));
-  const orden1 = (x, y) => urgentes.has(y.n) - urgentes.has(x.n) || (x.rec < y.rec ? -1 : 1);
-  const lim = suma(H, -VIEJA), vieja = o => !urgentes.has(o.n) && !o.inc && String(o.rec).slice(0, 10) < lim, sin = [...a, ...b].filter(o => !citaDe[o.n] && !fuera.has(o.n)).sort(orden1);
+  const orden1 = (x, y) => urgentes.has(y.n) - urgentes.has(x.n) || (x.lim || "9").localeCompare(y.lim || "9") || (x.rec < y.rec ? -1 : 1);
+  const lim = suma(H, -VIEJA), vieja = o => !urgentes.has(o.n) && !o.lim && !o.inc && String(o.rec).slice(0, 10) < lim, sin = [...a, ...b].filter(o => !citaDe[o.n] && !fuera.has(o.n)).sort(orden1);
   pila = sin.filter(o => !vieja(o)); antiguas = sin.filter(vieja);
   atrasadas = d.filter(o => !citaDe[o.n]);
   trabajos = [];
@@ -225,7 +228,7 @@ const cargado = (f, e, menos) => { const l = del(f, e, undefined, menos); return
 function convienen(o) {
   const r = [], larga = Math.max(120, dura(o) || 0);
   for (const f of dias()) for (const q of equipos.filter(x => x.activo)) {
-    if (ausentes(q, f).length || cargado(f, q.id, o.n) || (!del(f, q.id, undefined, o.n).length && dobles(q, f, undefined, x => del(f, x.id).length).length)) continue;   // ni si su gente ya va ese día con otro equipo
+    if ((o.lim && o.lim >= hoy() && f > o.lim) || ausentes(q, f).length || cargado(f, q.id, o.n) || (!del(f, q.id, undefined, o.n).length && dobles(q, f, undefined, x => del(f, x.id).length).length)) continue;   // ni si su gente ya va ese día con otro equipo
     const h = FRANJAS.map(x => x * 60).find(m => !pasada(f, m) && !choca(f, q.id, m, m + larga, o.n) && (larga <= 150 || m + larga <= 1140 || m === FRANJAS[0] * 60)); if (h == null) continue;
     r.push({ f, q, h, c: pasaCerca(o, f, q.id) });
   }
@@ -248,7 +251,7 @@ const porAvisar = () => trabajos.filter(t => t.est === "prop" && t.f >= hoy()).s
 const porRecordar = () => trabajos.filter(t => t.f === recDia && t.est === "conf" && recHay.has(t.o.n) && !recEnv.has(t.o.n)).sort((a, b) => (a.min ?? 0) - (b.min ?? 0));
 const contestados = () => trabajos.filter(t => t.cita && t.est !== "hecho" && t.est !== "cambia" && (t.est === "no" || t.cita.respuesta_nueva));
 
-const albaran = (o, extra) => `<div class="alb" data-mueve="o:${o.n}"><button data-n="${o.n}"><span class="n">Albarán ${o.n}${o.tienda ? " · " + esc(o.tienda) : ""}</span><b>${esc(o.cli)}</b><span>${esc([o.loc, o.que].filter(Boolean).join(" · "))}</span>${urgentes.has(o.n) ? '<span class="ojo">Urgente</span>' : ""}${o.inc ? '<span class="ojo">Incidencia</span>' : ""}${primeraTxt(o)}${extra || ""}<span class="go">${extra ? "Cambiar el día" : "Poner día"}</span></button>${tira(o)}</div>`;
+const albaran = (o, extra) => `<div class="alb" data-mueve="o:${o.n}"><button data-n="${o.n}"><span class="n">Albarán ${o.n}${o.tienda ? " · " + esc(o.tienda) : ""}</span><b>${esc(o.cli)}</b><span>${esc([o.loc, o.que].filter(Boolean).join(" · "))}</span>${urgentes.has(o.n) ? '<span class="ojo">Urgente</span>' : ""}${o.lim && !o.hecho ? '<span class="ojo">Hasta el ' + corto(o.lim) + (o.lim < hoy() ? " (ya ha pasado)" : "") + '</span>' : ""}${pidenDia[o.n] ? '<span class="ojo">' + pidenDia[o.n] + ' (sin contestar)</span>' : ""}${o.inc ? '<span class="ojo">Incidencia</span>' : ""}${primeraTxt(o)}${extra || ""}<span class="go">${extra ? "Cambiar el día" : "Poner día"}</span></button>${tira(o)}</div>`;
 // alguien puso a mano a otras personas en esa orden (o se montó con otras): se dice en la tarjeta
 const vanOtros = t => { const q = equipos.find(x => x.id === t.eq); return !q || !t.o.fprev || t.o.fprev !== t.f || !t.o.mont.length || mismo(personas(q, t.f), t.o.mont) ? "" : `<span><strong>Van ${esc(listaNombres(t.o.mont))}</strong></span>`; };
 const trabajo = (t, conDia) => `<div class="job ${EST[t.est][1]}${conDia || !una() ? "" : suya(t) ? " suya" : " otra-t"}"${t.est === "hecho" || t.est === "cambia" ? "" : ` data-mueve="t:${t.i}"`}><button data-t="${t.i}"><b>${esc(t.o.cli)}</b>${t.o.noM && t.est !== "hecho" ? '<span class="ojo">🚪 No montado</span>' : ""}<span>${esc([t.o.loc, t.o.que].filter(Boolean).join(" · "))}</span>${conDia ? `<span><strong>${esc(cap(corto(t.f)) + " · " + horaTxt(t) + " · " + nomEq(t.eq))}</strong></span>` : horaTxt(t) === t.enHueco ? "" : `<span><strong>${esc(horaTxt(t))}</strong></span>`}${largoT(t.o) ? `<span>Dura ${duraTxt(dura(t.o))}</span>` : ""}${vanOtros(t)}<em>${EST[t.est][0]}</em></button>${tira(t.o)}</div>`;
@@ -615,6 +618,7 @@ function coloca(f, e, m, visto) {
   if (t && t.f === f && t.eq === e && t.min === m) return $("hoja").close();
   if (t && (t.est === "conf" || t.est === "avisada")) ojos.push("El cliente ya " + (t.est === "conf" ? "tiene confirmado" : "está avisado para") + " el " + largo(t.f).toLowerCase() + ", " + horaTxt(t) + ". Habrá que avisarle del cambio.");
   if (!visto) { if (!laborable(f)) ojos.push(fest[f] ? "Ese día es festivo (" + fest[f] + ")." : "Ese día es fin de semana."); const a = ausentes(q, f); if (a.length) ojos.push("Ese día no está: " + a.join(", ") + "."); }
+  if (o.lim && f > o.lim) ojos.push("Hay que entregarlo como muy tarde el " + largo(o.lim).toLowerCase() + ".");
   const fin = m + Math.max(120, dura(o) || 0), x = choca(f, e, m, fin, o.n);
   if (x && (largoT(o) || largoT(x.o))) ojos.push(largoT(o) ? "Este montaje dura " + duraTxt(dura(o)) + " y ese día ya tienen a " + x.o.cli + " (" + horaTxt(x) + ")." : "A esa hora aún están con " + x.o.cli + ", que dura " + duraTxt(dura(x.o)) + ".");
   if (!ojos.length) return pon(f, e, m);

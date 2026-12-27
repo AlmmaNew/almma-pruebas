@@ -475,6 +475,22 @@ body #panel_detalle .ph-top .estado-pill.claro{color:#422006;}
         <label for="no_dni_cli">DNI</label>
         <input id="no_dni_cli">
       </div>
+      <div class="campo">
+        <label for="no_total">Precio de venta (con IVA)</label>
+        <input id="no_total" inputmode="decimal" autocomplete="off" placeholder="0,00">
+      </div>
+      <div class="campo">
+        <label for="no_cuenta">Entrega a cuenta</label>
+        <input id="no_cuenta" inputmode="decimal" autocomplete="off" placeholder="0,00">
+      </div>
+      <div class="campo">
+        <label for="no_cobra">¿Quién cobra el resto?</label>
+        <select id="no_cobra"><option value="">-- si queda algo por cobrar --</option><option value="almma">ALMMA, al entregar</option><option value="tienda">La tienda</option></select>
+      </div>
+      <div class="campo">
+        <label for="no_limite">⏰ Fecha límite de entrega</label>
+        <input id="no_limite" type="date">
+      </div>
     </div>
     <button onclick="crearNuevaOrden()">Crear</button>
     <button class="secondary" onclick="cerrarModalNuevaOrden()">Cancelar</button>
@@ -492,6 +508,7 @@ body #panel_detalle .ph-top .estado-pill.claro{color:#422006;}
       <span class="ph-num" id="d_titulo"></span>
       <span id="d_estado_pill"></span>
       <span id="d_urgente"></span>
+      <span id="d_limite"></span>
       <span id="d_e2448"></span>
       <span id="d_badges"></span>
       <span class="ph-spacer"></span>
@@ -636,6 +653,7 @@ body #panel_detalle .ph-top .estado-pill.claro{color:#422006;}
       <div class="bloque-titulo">Montaje previsto</div>
       <div class="form-grid">
         <div class="campo"><label>Fecha prevista de montaje</label><input id="ch_fecha_prev_montaje" type="date" oninput="marcarFechaVacia('ch_fecha_prev_montaje')"><span class="fecha-vacia" id="ch_fecha_prev_montaje_vacia">0/0/0</span></div>
+        <div class="campo"><label>⏰ Fecha límite de entrega</label><input id="ch_fecha_limite" type="date" title="Hay que montarlo ese día como muy tarde. Solo avisa: no agenda ni reserva nada"></div>
         <div class="campo"><label>Hora prevista</label><input id="ch_horamont" placeholder="ej. 10:30"></div>
         <div class="campo" id="campo_tiempo_total" style="display:none;"><label>⏱ Tiempo total de la orden</label><select id="ch_tiempo_total" onchange="guardarTiempoTotal()"></select><span class="meta" id="tiempo_total_estado" style="font-size:11px;"></span></div>
       </div>
@@ -1185,7 +1203,7 @@ async function abrirModalNuevaOrden() {
   document.getElementById("no_estado_pdf").textContent = "";
   document.getElementById("no_avisos_pdf").style.display = "none";
   document.getElementById("no_lineas_pdf").innerHTML = "";
-  ["no_num_pedido", "no_nombre_cli", "no_domicilio_cli", "no_localidad_cli", "no_provincia_cli", "no_telefono_cli", "no_telefono2_cli", "no_dni_cli"]
+  ["no_num_pedido", "no_nombre_cli", "no_domicilio_cli", "no_localidad_cli", "no_provincia_cli", "no_telefono_cli", "no_telefono2_cli", "no_dni_cli", "no_total", "no_cuenta", "no_limite", "no_cobra"]
     .forEach(id => document.getElementById(id).value = "");
   document.getElementById("modal_nueva_orden").style.display = "flex";
 }
@@ -1279,6 +1297,7 @@ async function leerPdfNuevaOrden() {
     poner("no_localidad_cli", data.localidad_cli);
     poner("no_num_pedido", data.num_pedido);
     const avisosTienda = await elegirTiendaYVendedorDesdePdf(data);
+    poner("no_total", data.importe_total && String(data.importe_total).replace(".", ",")); poner("no_cuenta", data.entrega_a_cuenta != null && String(data.entrega_a_cuenta).replace(".", ",")); poner("no_limite", data.fecha_entrega);
     lineasPdfNuevaOrden = (data.lineas || []).map(l => ({ descripcion: l.descripcion, cantidad: l.cantidad || 1, fabricante: l.fabricante || null }));
     pintarLineasPdfNuevaOrden();
     pdfNuevaOrden = archivo;
@@ -1437,6 +1456,8 @@ async function crearNuevaOrden() {
   errorBox.style.display = "none";
   const tiendaId = document.getElementById("no_tienda").value;
   if (!tiendaId) { errorBox.textContent = "Selecciona una tienda."; errorBox.style.display = "block"; return; }
+  const venta = leerDatosVenta();
+  if (venta.error) { errorBox.textContent = venta.error; errorBox.style.display = "block"; return; }
   // el PDF dice de qué tienda es: si se ha elegido otra, se pregunta (Arturo, 18-12-2026: orden 2026/3257 en la tienda equivocada)
   if (pdfNuevaOrden && tiendaPdfNueva && tiendaPdfNueva.id !== tiendaId) {
     const elegida = (tiendasNuevaOrden.find(t => t.id === tiendaId) || {}).nombre || "otra tienda";
@@ -1461,6 +1482,7 @@ async function crearNuevaOrden() {
           await resolverFabricantesLineas(cambios.lineas);   // solo las que se van a añadir
           const r = await CompletarPedido.aplicar(client, anyo, orden, cambios);
           lineasPdfNuevaOrden = [];
+          await ponerDatosVenta(anyo, orden, venta);
           const fallos = await guardarPdfEnOrdenNueva(anyo, orden);   // sin líneas: solo guarda el documento
           alert("Orden " + anyo + "/" + orden + ": " + CompletarPedido.resumen(r) + ". No se ha creado ninguna orden nueva." + (fallos ? "\n\nNo se pudo guardar " + fallos + ": añádelo a mano." : "\nEl documento se ha guardado en la orden."));
         } catch (e) { errorBox.textContent = e.message; errorBox.style.display = "block"; return; }
@@ -1492,6 +1514,7 @@ async function crearNuevaOrden() {
   if (error) { errorBox.textContent = "No se pudo crear: " + error.message; errorBox.style.display = "block"; return; }
 
   const nueva = data[0];
+  await ponerDatosVenta(nueva.anyo, nueva.orden, venta);
   if (pdfNuevaOrden || lineasPdfNuevaOrden.length) {
     const fallos = await guardarPdfEnOrdenNueva(nueva.anyo, nueva.orden);
     if (fallos) alert(`La orden ${nueva.anyo}/${nueva.orden} se creó, pero no se pudo guardar: ${fallos}. Añádelo a mano desde la orden.`);
@@ -1504,6 +1527,20 @@ async function crearNuevaOrden() {
     cambiarTab("tab_lineas");
     await editarLinea(linea4);
   }
+}
+
+// Precio de venta, entrega a cuenta, quién cobra el resto y fecha límite de la orden nueva (SQL 231)
+function leerDatosVenta() {
+  const v = id => document.getElementById(id).value.trim(), t = v("no_total") ? numeroEs(v("no_total")) : 0, c = v("no_cuenta") ? numeroEs(v("no_cuenta")) : 0, cobra = v("no_cobra");
+  if (!(t >= 0) || !(c >= 0)) return { error: "Los importes solo pueden llevar números, por ejemplo 1.250,50." };
+  if (c > t) return { error: "La entrega a cuenta es mayor que el precio de venta." };
+  if (t > c && !cobra) return { error: "Elige quién cobra al cliente lo que queda (" + eurImp(t - c) + ")." };
+  return { importe_total: t || null, entrega_a_cuenta: t ? c : null, cobra: t > c ? cobra : null, fecha_limite: v("no_limite") || null };
+}
+async function ponerDatosVenta(anyo, orden, d) {
+  if (!d.importe_total && !d.fecha_limite) return;
+  const { error } = await client.rpc("datos_venta_tienda", { p_anyo: anyo, p_orden: orden, p_datos: d });
+  if (error) alert("Orden " + anyo + "/" + orden + ": no se han podido guardar los importes o la fecha límite (" + error.message + "). Ponlos a mano en la ficha.");
 }
 
 // Toda orden lleva una línea 4 (importes/servicio). Si no tiene, se crea vacía; devuelve su número de línea.
@@ -1547,6 +1584,12 @@ async function completarConPedido(input) {
     if (cambios === null) { estado.textContent = ""; return; }
     await resolverFabricantesLineas(cambios.lineas);   // antes de tocar nada: si se cancela, no se cambia la orden
     await CompletarPedido.aplicar(client, anyo, orden, cambios);
+    if (data.importe_total || data.fecha_entrega) {   // no pisa un importe que ya estuviera puesto (SQL 231)
+      const { data: oi } = await client.from("ordenes").select("importe_total").eq("anyo", anyo).eq("orden", orden).maybeSingle();
+      const t = data.importe_total, c = Math.min(data.entrega_a_cuenta || 0, t || 0), poner = t && !(oi && Number(oi.importe_total));
+      const cobra = poner && t > c ? (confirm("El pedido es de " + eurImp(t) + " y el cliente ha dejado " + eurImp(c) + " a cuenta.\n\n¿Cobra ALMMA los " + eurImp(t - c) + " que quedan?\n\nAceptar = los cobra ALMMA al entregar · Cancelar = los cobra la tienda") ? "almma" : "tienda") : null;
+      await ponerDatosVenta(anyo, orden, { importe_total: poner ? t : null, entrega_a_cuenta: c, cobra, fecha_limite: data.fecha_entrega && new Date(data.fecha_entrega + "T23:59") >= new Date() ? data.fecha_entrega : null });
+    }
     const ruta = `${anyo}/${orden}/documentos/${Date.now()}_${nombreSeguroArchivo(archivo)}`;
     const up = await client.storage.from("ordenes-adjuntos").upload(ruta, archivo, { contentType: archivo.type || "application/pdf" });
     if (!up.error) await client.from("documentos_orden").insert({ anyo, orden, storage_path: ruta, nombre: file.name });
@@ -1774,7 +1817,7 @@ async function cargarPedidos() {
   const desdeEfectivo = (incluirAnteriores || hayFechasPrev) ? anyoDesde : Math.max(isNaN(anyoDesde) ? anyoMinimo : anyoDesde, anyoMinimo);
 
   let query = client.from("ordenes")
-    .select("anyo, orden, nombre_cli, num_pedido, estado, con_incidencia, no_montado, cierre_motivo, fecha_creacion, fecha_prev_montaje, importe_total, creado_por, modificado_por, modificado_at, domicilio_cli, localidad_cli, tiendas ( nombre )")
+    .select("anyo, orden, nombre_cli, num_pedido, estado, con_incidencia, no_montado, cierre_motivo, fecha_creacion, fecha_prev_montaje, fecha_limite, importe_total, creado_por, modificado_por, modificado_at, domicilio_cli, localidad_cli, tiendas ( nombre )")
     .order("anyo", { ascending: false })
     .order("orden", { ascending: false })
     .limit(500);
@@ -1809,7 +1852,7 @@ async function cargarPedidos() {
 
   const columnas = [
     { title: "Año", field: "anyo", width: 70 },
-    { title: "Orden", field: "orden", width: 130, formatter: (c) => { const d = c.getData(); return d.orden + iconoIncid(d) + globo(d.anyo, d.orden); } },
+    { title: "Orden", field: "orden", width: 130, formatter: (c) => { const d = c.getData(); return d.orden + iconoIncid(d) + globo(d.anyo, d.orden) + (d.fecha_limite ? "<div>" + etqLimite(d) + "</div>" : ""); } },
     { title: "Cliente", field: "nombre_cli", minWidth: 220 },
     { title: "Dirección", field: "domicilio_cli", minWidth: 200 },
     { title: "Población", field: "localidad_cli", minWidth: 130 },
@@ -1912,6 +1955,14 @@ function nombreEquipoOrden(dia, nombres) {
    resaltada en Planificar (lista, tabla de equipos y mapa) y en el Listado de rutas. No toca la orden (ni estado ni fechas)
    y no tiene nada que ver con la 🚚 Entrega 24h–48h (no lleva precio ni plazo). Se puede poner aunque falte mercancía. */
 let urgentePed = null, urgenteOrden = null;
+// ⏰ fecha límite de entrega (SQL 231): etiqueta en la cabecera de la ficha y en el listado. Roja si ya ha pasado, si quedan 3 días o menos o si está agendada para después
+function etqLimite(o) {
+  if (!o.fecha_limite || o.fecha_montaje || o.cierre_motivo || ["completado", "terminado_incidencia"].includes(o.estado)) return "";
+  const h = new Date(); h.setHours(0, 0, 0, 0);
+  const d = Math.round((new Date(o.fecha_limite + "T00:00") - h) / 864e5), tarde = o.fecha_prev_montaje && String(o.fecha_prev_montaje).slice(0, 10) > o.fecha_limite, f = o.fecha_limite.slice(8) + "/" + o.fecha_limite.slice(5, 7);
+  return '<span class="ph-badge" title="Fecha límite de entrega: ' + f + "/" + o.fecha_limite.slice(0, 4) + '" style="background:' + (d <= 3 || tarde ? "#dc2626;color:#fff" : "#fde68a;color:#451a03") + '">⏰ Hasta el ' + f + (d < 0 ? " · pasada" : tarde ? " · agendada después" : "") + "</span>";
+}
+function pintarLimite(o) { document.getElementById("d_limite").innerHTML = etqLimite(o); }
 function pestanaUrgente() {   // color de la pestaña y etiqueta en la cabecera de la ficha
   document.getElementById("d_urgente").innerHTML = urgentePed ? '<span class="ph-badge" style="background:#f59e0b;color:#451a03">⚡ URGENTE</span>' : "";
   const b = document.getElementById("btn_tab_urgente");
@@ -2048,6 +2099,7 @@ async function abrirPanel(orden) {
   document.getElementById("ch_fecha_prev_recepcion").value = fechaInput(o.fecha_prev_recepcion);
   document.getElementById("ch_fecha_recepcion").value = fechaInput(o.fecha_recepcion);
   document.getElementById("ch_fecha_prev_montaje").value = fechaInput(o.fecha_prev_montaje);
+  document.getElementById("ch_fecha_limite").value = o.fecha_limite || ""; pintarLimite(o);
   document.getElementById("ch_fecha_montaje").value = fechaInput(o.fecha_montaje);
   ["ch_fecha_prev_recepcion", "ch_fecha_recepcion", "ch_fecha_prev_montaje", "ch_fecha_montaje"].forEach(marcarFechaVacia);
   document.getElementById("ch_horamont").value = o.horamont || "";
@@ -2377,6 +2429,7 @@ async function guardarCabecera() {
     dni_cli: document.getElementById("ch_dni_cli").value.trim() || null,
     fecha_prev_recepcion: document.getElementById("ch_fecha_prev_recepcion").value || null,
     fecha_recepcion: document.getElementById("ch_fecha_recepcion").value || null,
+    fecha_limite: document.getElementById("ch_fecha_limite").value || null,
     ...(montajeCerrado ? {} : { fecha_prev_montaje: document.getElementById("ch_fecha_prev_montaje").value || null, horamont: document.getElementById("ch_horamont").value.trim() || null }),
     ...(montajeDesbloqueado ? { fecha_montaje: combinarFechaHora(document.getElementById("ch_fecha_montaje").value, document.getElementById("ch_hora_montaje").value) } : {}),
     estado: document.getElementById("ch_estado").value,
@@ -2403,6 +2456,7 @@ async function guardarCabecera() {
     bloquearMontaje(ordNueva);
     pintarResumenOrden(ordNueva);
     pintarNoMontado(ordNueva);
+    pintarLimite(ordNueva);
   }
   fichaTocada = false;
   cargarPedidos();
@@ -2459,6 +2513,8 @@ function conceptoImporteNuevo() {
   const c = conceptoSel(), i = document.getElementById("in_imp");
   document.getElementById("in_tit").textContent = c && Number(c.por) === 100 ? "Importe" : "Precio del pedido";
   if (c && c.imp) { i.value = String(c.imp).replace(".", ","); i.dataset.auto = "1"; } else if (i.dataset.auto) { i.value = ""; i.dataset.auto = ""; }
+  const venta = document.getElementById("ch_importe_total").value;   // el precio de venta que ha puesto la tienda (SQL 231)
+  if (c && Number(c.por) !== 100 && !c.imp && !i.value && Number(venta) > 0) { i.value = venta.replace(".", ","); i.dataset.auto = "1"; }
   i.readOnly = !!(c && c.fijo);
   calcImporteNuevo();
 }

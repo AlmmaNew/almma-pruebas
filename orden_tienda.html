@@ -136,7 +136,7 @@ function formAnadir(o) {
   if (!dep) { location.href = "login.html"; return; }
   await exigirCondiciones(client);
   if (dep.es_admin_tienda) destino = "tienda.html";
-  const { data: o, error } = await client.from("ordenes").select("anyo, orden, nombre_cli, domicilio_cli, localidad_cli, telefono_cli, telefono2_cli, num_pedido, estado, fecha_creacion, fecha_prev_recepcion, fecha_recepcion, fecha_prev_montaje, horamont, fecha_montaje, no_montado, con_incidencia, cierre_motivo, dependiente_id, facturada, anyo_ant, orden_ant, partida, tiendas(nombre)").eq("anyo", anyo).eq("orden", orden).maybeSingle();
+  const { data: o, error } = await client.from("ordenes").select("anyo, orden, nombre_cli, domicilio_cli, localidad_cli, telefono_cli, telefono2_cli, num_pedido, estado, fecha_creacion, fecha_prev_recepcion, fecha_recepcion, fecha_prev_montaje, fecha_limite, horamont, fecha_montaje, no_montado, con_incidencia, cierre_motivo, dependiente_id, facturada, anyo_ant, orden_ant, partida, tiendas(nombre)").eq("anyo", anyo).eq("orden", orden).maybeSingle();
   if (error || !o) { document.getElementById("cont").innerHTML = '<span class="muted">No se encuentra esa orden o no tienes acceso a ella.</span>'; return; }
   document.getElementById("titulo").textContent = "Orden " + o.anyo + "/" + o.orden;
   const [li, ci, lf, inc] = await Promise.all([
@@ -153,7 +153,7 @@ function formAnadir(o) {
       k("Cliente", esc(o.nombre_cli))+k("Dirección", esc([o.domicilio_cli, o.localidad_cli].filter(Boolean).join(" - ")))+
       k("Teléfono", esc([o.telefono_cli, o.telefono2_cli].filter(Boolean).join(" / ")))+k("Referencia de pedido", esc(o.num_pedido))+k("Vendedor", esc(vend && vend.nombre))+
       k("Creada", f(o.fecha_creacion))+k("Recepción prevista", f(o.fecha_prev_recepcion))+k("Recibida en almacén", f(o.fecha_recepcion))+
-      k("Montaje previsto", f(o.fecha_prev_montaje) + (o.horamont ? " · " + esc(o.horamont) : ""))+k("Montaje realizado", f(o.fecha_montaje))+facturaTienda(o, lf.data)+
+      k("Montaje previsto", f(o.fecha_prev_montaje) + (o.horamont ? " · " + esc(o.horamont) : ""))+(o.fecha_limite ? k("Fecha límite de entrega", f(o.fecha_limite)) : "")+k("Montaje realizado", f(o.fecha_montaje))+facturaTienda(o, lf.data)+
     '</div></div>'+
     (o.no_montado ? '<div class="card" style="background:#fff7ed;border:2px solid #7c2d12"><b>🚪 No se pudo montar el ' + f(o.no_montado.dia) + '</b><div>' + esc(o.no_montado.motivo) + '</div>' + (o.no_montado.nota ? '<div>' + esc(o.no_montado.nota) + '</div>' : '') + '<div class="muted">ALMMA le dará otro día.</div></div>' : "") +
     '<div class="opciones" id="opciones" hidden><span class="muted">¿Necesitas algo más con este pedido?</span><span id="op_incid"></span><span id="op_urg"></span><span id="op_res"></span><span id="op_val"></span><span id="op_anu"></span></div>'+

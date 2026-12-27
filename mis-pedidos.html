@@ -51,6 +51,8 @@ input,select,textarea{padding:8px 10px;border:1px solid var(--border);border-rad
 .ped-c{display:flex;justify-content:space-between;align-items:center;gap:10px;} .ped-c b{font-size:16px;} .ped-doc{font-size:12.5px;color:#475569;margin:4px 0 10px;overflow-wrap:anywhere;} .ped-lee{color:#1d4ed8;font-weight:600;margin:8px 0 0;}
 .ped-av{margin:0 0 10px;padding:8px 10px 8px 28px;background:#fffbeb;border:1px solid #fcd34d;border-radius:8px;color:#92400e;font-size:13px;} .ped h4{margin:14px 0 6px;}
 .ped input.falta{background:#fffbeb;border-color:#f59e0b;} .ped-l{display:grid;grid-template-columns:64px 1fr auto;gap:6px;margin-bottom:6px;} .ped-l input{min-width:0;} .ped-l small{grid-column:2;color:#475569;} .ped-b{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px;}
+.cu-cob{font-size:14px;margin-top:8px;} .cu-ok{color:#166534;} .cu-r{display:flex;gap:8px;align-items:flex-start;cursor:pointer;margin-top:6px;} .cu-r input{width:auto;flex:none;margin:3px 0 0;} .cu-r small,.cu-in small{display:block;color:#475569;font-size:12.5px;}
+.cu-op{border:1px solid #cbd5e1;border-radius:8px;padding:4px 10px 10px;margin-top:6px;font-size:14px;} .cu-op.on{border-color:#2563eb;background:#f8fbff;} .cu-in{margin:8px 0 0 24px;} .cu-in > input{width:100%;margin-top:6px;} .cu-in ul{margin:8px 0;padding-left:18px;font-size:13px;color:#374151;} .cu-in p{margin:4px 0;} .cu-f{display:flex;gap:8px;flex-wrap:wrap;} .cu-ac{background:#fffbeb;border:1px solid #fcd34d;border-radius:8px;padding:6px 10px 8px;}
 #pie_nuevo{position:sticky;bottom:-40px;z-index:1;background:#fff;padding:10px 0 2px;display:flex;gap:12px;align-items:center;justify-content:flex-end;flex-wrap:wrap;} #pie_nota{flex:1;min-width:180px;font-size:13px;color:#475569;} #btn_crear,#btn_cerrar{font-size:16px;font-weight:700;padding:12px 22px;}
 @media(max-width:700px){#modal_nuevo{padding:10px 6px;} #pie_nuevo{bottom:-10px;} #modal_nuevo .card{padding:14px;} .ped input{font-size:16px;} #btn_crear,#btn_cerrar{width:100%;}}
 /* dentro de «Mi tienda» solo se ve la ventana de nuevo pedido */
@@ -242,7 +244,8 @@ const CAMPOS_PED = [["nombre_cli", "Cliente"], ["telefono_cli", "Teléfono"], ["
 let peds = [], sigPed = 1, leyendo = 0, creando = false;
 const ped = id => peds.find(p => p.id === id);
 const elPed = id => document.getElementById("ped_" + id);
-const pedVacio = () => ({ id: sigPed++, estado: "mano", archivos: [], lineas: [], avisos: [], error: "", hecho: "", nombre_cli: "", telefono_cli: "", domicilio_cli: "", localidad_cli: "", num_pedido: "" });
+const pedVacio = () => ({ id: sigPed++, estado: "mano", archivos: [], lineas: [], avisos: [], error: "", hecho: "", nombre_cli: "", telefono_cli: "", domicilio_cli: "", localidad_cli: "", num_pedido: "",
+  total: "", cuenta: "", cobra: "", cuando: "", fecha: "", fechaDoc: "", dia: "", franja: "", plazo: 0, nota: "", acepto: false, notas: [] });
 const lineaVacia = () => ({ descripcion: "", cantidad: 1, fabricante: null });
 
 function abrirModalNuevo() {
@@ -251,7 +254,7 @@ function abrirModalNuevo() {
   document.getElementById("peds").innerHTML = "";
   document.getElementById("pdf_pedido").value = "";
   avisoArriba("");
-  pintarPie();
+  pintarPie(); cargarCondiciones();
   document.getElementById("modal_nuevo").style.display = "flex";
 }
 function cerrarModalNuevo() {
@@ -303,9 +306,16 @@ async function leerEn(p, file) {
       throw new Error(mensaje || "No se ha podido leer.");
     }
     CAMPOS_PED.forEach(([k]) => { if (!p[k].trim() && data[k]) p[k] = String(data[k]); });
+    const din = v => Number(v).toLocaleString("es-ES", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    if (!p.total && data.importe_total) p.total = din(data.importe_total);
+    if (!p.cuenta && data.entrega_a_cuenta != null) p.cuenta = din(data.entrega_a_cuenta);
+    if (!p.cuando && data.fecha_entrega) {
+      if (data.fecha_entrega >= hoyIso()) { p.cuando = "limite"; p.fecha = p.fechaDoc = data.fecha_entrega; }
+      else p.avisos.push("El documento pone una fecha de entrega que ya ha pasado (" + diaTxt(data.fecha_entrega) + ").");
+    }
     const ls = (data.lineas && data.lineas.length) ? data.lineas : (data.material ? [{ cantidad: 1, descripcion: data.material }] : []);
     p.lineas = p.lineas.filter(l => l.descripcion.trim()).concat(ls.map(l => ({ descripcion: String(l.descripcion || "").trim() || "Artículo del pedido", cantidad: entero(l.cantidad), fabricante: l.fabricante || null })));
-    p.avisos = p.avisos.concat(data.avisos || []);
+    p.avisos = p.avisos.concat((data.avisos || []).filter(a => !/no (indica|aparece|consta|figura|trae).*(fecha de entrega|importe|total|a cuenta)/i.test(a)));   // eso ya se pregunta aquí
   } catch (e) {
     p.error = e.message + " Escribe los datos a mano: el documento se guardará igual con el pedido.";
   }
@@ -326,6 +336,8 @@ function juntarConAnterior(id) {
   if (!a || creando) return;
   if (ocupado(a) || ocupado(p)) { alert("Espera a que termine de leerse."); return; }
   CAMPOS_PED.forEach(([k]) => { if (!a[k].trim()) a[k] = p[k]; });
+  ["total", "cuenta", "cobra"].forEach(k => { if (!a[k]) a[k] = p[k]; });
+  if (!a.cuando) ["cuando", "fecha", "fechaDoc", "dia", "franja", "plazo", "nota", "acepto"].forEach(k => a[k] = p[k]);
   a.lineas = a.lineas.concat(p.lineas).filter(l => l.descripcion.trim()); if (!a.lineas.length) a.lineas = [lineaVacia()];
   a.archivos = a.archivos.concat(p.archivos); a.avisos = a.avisos.concat(p.avisos); a.error = "";
   peds.splice(i, 1); elPed(id).remove(); pintarPed(a); pintarPie();
@@ -341,13 +353,100 @@ function masLinea(id) { const p = ped(id); p.lineas.push(lineaVacia()); pintarPe
 function menosLinea(id, i) { const p = ped(id); p.lineas.splice(i, 1); if (!p.lineas.length) p.lineas = [lineaVacia()]; pintarPed(p); }
 function cambiaCampo(id, k, el) { ped(id)[k] = el.value; el.classList.toggle("falta", !el.value.trim() && k !== "num_pedido"); }
 
+/* ---------- importes y cuándo hay que entregarlo (SQL 231, 27-12-2026) ----------
+   Precio de venta y entrega a cuenta: si vienen en el documento, ya puestos. «¿Para cuándo?»: sin prisa, fecha límite (gratis, solo avisa a ALMMA),
+   reservar un día (20 €) o entrega urgente 24/48 h. Las dos últimas se piden al crear el pedido y ALMMA contesta sí o no, como desde la ficha.
+   La cuenta de la urgente es la misma que costeImp48() de orden_tienda.html y condicion_24_48() de la base: si cambia una, cambiar las otras. */
+let COND = null, FESTIVOS = {};
+async function cargarCondiciones() {
+  COND = null; const t = tiendaSel || (dependiente && dependiente.tienda_id); if (!t) return;
+  const [c, f] = await Promise.all([client.rpc("condiciones_pedido", { p_tienda: t }), client.from("festivos").select("fecha, nombre").gte("fecha", hoyIso())]);
+  if (t !== (tiendaSel || (dependiente && dependiente.tienda_id))) return;
+  COND = c.data || null; FESTIVOS = Object.fromEntries((f.data || []).map(x => [x.fecha, x.nombre || "festivo"]));
+  peds.forEach(p => { if (!ocupado(p) && p.estado !== "creado") pintarCuando(p); });
+}
+const isoDia = d => d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
+const hoyIso = () => isoDia(new Date()), mananaIso = () => { const d = new Date(); d.setDate(d.getDate() + 1); return isoDia(d); };
+const diaTxt = f => new Date(f + "T12:00").toLocaleDateString("es-ES", { weekday: "long", day: "numeric", month: "long", year: "numeric" });
+const eur = v => Number(v || 0).toLocaleString("es-ES", { minimumFractionDigits: 2, maximumFractionDigits: 2, useGrouping: true }) + " €";
+// «1.250,50», «1250.5», «1.250» -> número; vacío -> null; lo que no sea un importe -> NaN
+function numEs(t) {
+  t = String(t ?? "").replace(/[€\s]/g, ""); if (!t) return null;
+  if (t.includes(",")) t = t.replace(/\./g, "").replace(",", "."); else if (/^\d{1,3}(\.\d{3})+$/.test(t)) t = t.replace(/\./g, "");
+  return /^\d+(\.\d{1,2})?$/.test(t) ? Number(t) : NaN;
+}
+const quedaPed = p => { const t = numEs(p.total), c = numEs(p.cuenta) || 0; return t > 0 && c <= t ? Math.round((t - c) * 100) / 100 : 0; };
+function costeUrg(p, h) {
+  const v = numEs(p.total); if (!COND || !(v > 0) || COND.montaje_pct == null) return null;
+  const b = v * COND.montaje_pct / 100, c = COND["h" + h], serv = Math.max(Math.round(b * 100) / 100, Number(COND.montaje_minimo || 0));
+  return serv + Math.round(Math.max(b * (1 + Number(c.pct) / 100), serv) - serv + 1e-9) + Number(c.minimo);
+}
+function cambiaDato(id, k, v) { const p = ped(id); p[k] = v; if (k === "plazo" || k === "total") p.acepto = false; if (k === "total" || k === "cuenta") { pintarCobro(p); if (p.cuando === "urgente") pintarCuando(p); } else if (k === "plazo") pintarCuando(p); }
+function eligeCuando(id, v) { const p = ped(id); p.cuando = v; p.acepto = false; pintarCuando(p); }
+function pintarCobro(p) {
+  const el = document.getElementById("cob_" + p.id), q = quedaPed(p); if (!el) return;
+  if (!q) { el.innerHTML = numEs(p.total) > 0 ? '<span class="cu-ok">✔ Pagado del todo: no hay que cobrar nada al cliente.</span>' : ""; return; }
+  el.innerHTML = "Quedan <b>" + eur(q) + "</b>. ¿Quién se los cobra al cliente? *" + [["almma", "ALMMA, al entregar"], ["tienda", "La tienda"]].map(([v, t]) =>
+    '<label class="cu-r"><input type="radio" name="cobra_' + p.id + '"' + (p.cobra === v ? " checked" : "") + ' onchange="ped(' + p.id + ").cobra='" + v + "'\"> " + t + "</label>").join("");
+}
+function pintarCuando(p) {
+  const el = document.getElementById("cua_" + p.id); if (!el) return;
+  const cd = "cambiaDato(" + p.id + ",", op = (v, t, s, dentro) => '<div class="cu-op' + (p.cuando === v ? " on" : "") + '"><label class="cu-r"><input type="radio" name="cuando_' + p.id + '"' + (p.cuando === v ? " checked" : "") + ' onchange="eligeCuando(' + p.id + ",'" + v + "')\"> <span><b>" + t + "</b>" + (s ? "<small>" + s + "</small>" : "") + "</span></label>" + (p.cuando === v && dentro ? '<div class="cu-in">' + dentro() + "</div>" : "") + "</div>";
+  const acepto = t => '<label class="cu-r cu-ac"><input type="checkbox"' + (p.acepto ? " checked" : "") + ' onchange="' + cd + "'acepto',this.checked)\"> <span>" + t + "</span></label>";
+  const nota = '<input placeholder="¿Algo que debamos saber? (opcional)" maxlength="500" value="' + esc(p.nota) + '" oninput="' + cd + "'nota',this.value)\">";
+  el.innerHTML = "<h4>¿Para cuándo lo necesita el cliente? *</h4>" +
+    op("sin", "Sin prisa", "Se monta cuando llegue toda la mercancía. Sin coste.") +
+    op("limite", "Antes de un día concreto", "Lo tendremos en cuenta al darle día. Sin coste, pero no es una fecha reservada.", () =>
+      '<label>Como muy tarde, el <input type="date" min="' + hoyIso() + '" value="' + esc(p.fecha) + '" onchange="' + cd + "'fecha',this.value)\"></label>" + (p.fechaDoc && p.fecha === p.fechaDoc ? "<small>Fecha que pone en el documento.</small>" : "")) +
+    (COND && COND.reserva ? op("reserva", "Reservar un día de montaje", "Coste: " + eur(COND.precio_reserva) + " (IVA no incluido). ALMMA te confirma si puede.", () =>
+      '<div class="cu-f"><input type="date" aria-label="Día" min="' + mananaIso() + '" value="' + esc(p.dia) + '" onchange="' + cd + "'dia',this.value)\">" +
+      '<select aria-label="Franja" onchange="' + cd + "'franja',this.value)\">" + [["", "Mañana o tarde, me da igual"], ["manana", "Por la mañana"], ["tarde", "Por la tarde"]].map(([v, t]) => '<option value="' + v + '"' + (p.franja === v ? " selected" : "") + ">" + t + "</option>").join("") + "</select></div>" +
+      "<ul><li>De lunes a viernes, sin festivos. La mercancía tiene que estar en el almacén antes de ese día.</li><li>Si la anulas <b>con 48 horas o más</b> (2 días laborables): los " + eur(COND.precio_reserva) + " se devuelven en la factura de este pedido.</li><li><b>Con menos de 48 horas</b>, o si llega el día y falta la mercancía: no se devuelven.</li></ul>" + nota +
+      acepto("Entiendo lo que cuesta la reserva y su anulación.")) : "") +
+    (COND && COND.urgente ? op("urgente", "Entrega urgente en 24 o 48 horas", "Solo si la mercancía ya está o llega ya. Tiene un coste añadido. ALMMA te confirma si puede.", () =>
+      COND.montaje_pct == null ? "<p>En tu tarifa el precio de la entrega urgente no se puede calcular aquí. Elige otra opción, crea el pedido y pídela a ALMMA por el chat del pedido.</p>"
+      : !(numEs(p.total) > 0) ? "<p>Escribe arriba el <b>precio total de venta</b> y verás lo que cuesta.</p>"
+      : [24, 48].map(h => '<label class="cu-r"><input type="radio" name="plazo_' + p.id + '"' + (+p.plazo === h ? " checked" : "") + ' onchange="' + cd + "'plazo'," + h + ')"> <span><b>En ' + h + " horas</b> · montaje y urgencia: <b>" + eur(costeUrg(p, h)) + "</b></span></label>").join("") +
+        "<small>IVA no incluido; no contempla servicios adicionales. Las horas son laborables y cuentan desde que ALMMA lo confirma.</small>" + nota +
+        (p.plazo ? acepto("Entiendo que la entrega en " + p.plazo + " horas cuesta <b>" + eur(costeUrg(p, p.plazo)) + "</b> por este pedido. Si ALMMA dice que sí, queda confirmada. Solo si no se puede hacer porque la mercancía no está o por otro motivo ajeno a ALMMA, se cobran " + eur(COND.no_hecha) + " en lugar de lo anterior.") : "")) : "");
+}
+// lo que falta por contestar en una tarjeta («» = nada)
+function faltaVenta(p) {
+  const t = numEs(p.total), c = numEs(p.cuenta);
+  if (Number.isNaN(t) || Number.isNaN(c)) return "Escribe los importes solo con números, por ejemplo 1.250,50.";
+  if (c > 0 && !(t > 0)) return "Has puesto una entrega a cuenta: falta el precio total de venta.";
+  if (c > t) return "La entrega a cuenta es mayor que el precio de venta.";
+  if (quedaPed(p) && !p.cobra) return "Falta decir quién cobra al cliente los " + eur(quedaPed(p)) + " que quedan.";
+  if (!p.cuando) return "Falta contestar para cuándo lo necesita el cliente.";
+  if (p.cuando === "limite") return !p.fecha ? "Pon la fecha límite." : p.fecha < hoyIso() ? "La fecha límite ya ha pasado." : "";
+  if (p.cuando === "reserva") {
+    if (!p.dia) return "Elige el día que quieres reservar."; if (p.dia < mananaIso()) return "La reserva tiene que ser a partir de mañana.";
+    if ([0, 6].includes(new Date(p.dia + "T12:00").getDay())) return "Elige un día de lunes a viernes para la reserva."; if (FESTIVOS[p.dia]) return "El " + diaTxt(p.dia) + " es festivo: elige otro día.";
+  }
+  if (p.cuando === "urgente") { if (!(costeUrg(p, 48) > 0)) return COND && COND.montaje_pct == null ? "La entrega urgente no se puede pedir aquí: elige otra opción." : "Para la entrega urgente hace falta el precio total de venta."; if (!p.plazo) return "Elige 24 o 48 horas."; }
+  return ["reserva", "urgente"].includes(p.cuando) && !p.acepto ? "Marca la casilla de las condiciones." : "";
+}
+const datosVenta = p => { const t = numEs(p.total); return { importe_total: t || null, entrega_a_cuenta: t ? numEs(p.cuenta) || 0 : null, cobra: quedaPed(p) ? p.cobra : null, fecha_limite: p.cuando === "limite" ? p.fecha : null }; };
+// con el pedido ya creado: pide la reserva o la urgente. Si no se puede, se dice y el pedido sigue creado
+async function pedirCuando(p) {
+  if (p.cuando === "limite") p.notas.push("⏰ Fecha límite: " + diaTxt(p.fecha) + ".");
+  if (p.cuando !== "reserva" && p.cuando !== "urgente") return;
+  const res = p.cuando === "reserva", que = res ? "la reserva del " + diaTxt(p.dia) : "la entrega en " + p.plazo + " horas";
+  let error; try {
+    ({ error } = res ? await client.rpc("solicitar_reserva_fecha", { p_anyo: p.anyo, p_orden: p.orden, p_fecha: p.dia, p_franja: p.franja || null, p_nota: p.nota.trim() || null })
+      : await client.rpc("solicitar_entrega_24_48", { p_anyo: p.anyo, p_orden: p.orden, p_nota: p.nota.trim() || null, p_plazo: +p.plazo, p_importe: numEs(p.total) }));
+  } catch (e) { error = e; }
+  p.notas.push(!error ? (res ? "📅" : "🚚") + " Pedida " + que + ". ALMMA te contestará: te saldrá en los avisos."
+    : "⚠ No se ha podido pedir " + que + ": " + (/ya tiene importe/.test(error.message) ? "este pedido ya tenía precio puesto y el coste puede ser otro" : error.message) + ". Pídela desde el pedido, donde verás las condiciones.");
+}
+
 function pintarPed(p) {
   let el = elPed(p.id);
   if (!el) { el = document.createElement("section"); el.id = "ped_" + p.id; document.getElementById("peds").appendChild(el); }
   const vivos = peds.filter(x => x.estado !== "creado"), n = peds.indexOf(p) + 1;
   el.className = "ped " + (p.estado === "creado" ? "hecho" : p.error ? "mal" : "");
   const docs = p.archivos.map(a => a.name).concat(p.origen ? [p.origen.name] : []).map(x => "📄 " + esc(x)).join(" · ");
-  if (p.estado === "creado") { el.innerHTML = '<div class="ped-c"><b>✔ ' + esc(p.nombre_cli) + "</b></div><p>" + esc(p.hecho) + "</p>" + (p.docPend ? '<button type="button" onclick="reintentarDocs(' + p.id + ')">↻ Volver a guardar el documento</button>' : ""); return; }
+  if (p.estado === "creado") { el.innerHTML = '<div class="ped-c"><b>✔ ' + esc(p.nombre_cli) + "</b></div><p>" + esc(p.hecho) + "</p>" + p.notas.map(n => "<p>" + esc(n) + "</p>").join("") + (p.notas.some(n => n.startsWith("⚠")) ? '<p><a href="orden_tienda.html?anyo=' + p.anyo + "&orden=" + p.orden + '" target="_blank">Abrir el pedido</a></p>' : "") + (p.docPend ? '<button type="button" onclick="reintentarDocs(' + p.id + ')">↻ Volver a guardar el documento</button>' : ""); return; }
   if (ocupado(p)) { el.innerHTML = '<div class="ped-c"><b>Pedido ' + n + '</b><button type="button" class="secondary" onclick="quitarPed(' + p.id + ')">✕ Quitar</button></div><div class="ped-doc">' + docs + '</div><p class="ped-lee">⏳ ' + (p.estado === "cola" ? "En espera…" : "Leyendo el documento…") + "</p>"; return; }
   el.innerHTML = '<div class="ped-c"><b>Pedido ' + n + '</b><button type="button" class="secondary" onclick="quitarPed(' + p.id + ')">✕ Quitar</button></div>' +
     (docs ? '<div class="ped-doc">' + docs + "</div>" : "") +
@@ -360,7 +459,10 @@ function pintarPed(p) {
       '<button type="button" class="secondary" title="Quitar este artículo" aria-label="Quitar este artículo" onclick="menosLinea(' + p.id + "," + i + ')">✕</button>' + (l.fabricante ? "<small>Fabricante: " + esc(l.fabricante) + "</small>" : "") + "</div>").join("") + "</div>" +
     '<div class="ped-b"><button type="button" class="secondary" onclick="masLinea(' + p.id + ')">+ Otro artículo</button>' +
     '<label class="bot">📎 Añadir otra hoja de este pedido<input type="file" accept="application/pdf,.pdf,image/*" hidden onchange="otraHoja(' + p.id + ',this)"></label>' +
-    (p.archivos.length && vivos.indexOf(p) > 0 ? '<button type="button" class="secondary" onclick="juntarConAnterior(' + p.id + ')">⤴ Es otra hoja del pedido de arriba</button>' : "") + "</div>";
+    (p.archivos.length && vivos.indexOf(p) > 0 ? '<button type="button" class="secondary" onclick="juntarConAnterior(' + p.id + ')">⤴ Es otra hoja del pedido de arriba</button>' : "") + "</div>" +
+    '<h4>Precio de venta y cobro</h4><div class="form-grid">' + [["total", "Precio total de venta (con IVA)"], ["cuenta", "Entrega a cuenta (ya pagado)"]].map(([k, t]) => '<div class="campo"><label for="' + k + "_" + p.id + '">' + t + '</label><input id="' + k + "_" + p.id + '" inputmode="decimal" autocomplete="off" placeholder="0,00" value="' + esc(p[k]) + '" oninput="cambiaDato(' + p.id + ",'" + k + "',this.value)\"></div>").join("") + '</div><div class="cu-cob" id="cob_' + p.id + '"></div><div class="cu" id="cua_' + p.id + '"></div>';
+  pintarCobro(p); pintarCuando(p);
+
   // aviso de distancia tienda -> cliente (distancia.js): más de 30 km se marca en rojo
   const d = DistanciaTienda.vincular({ client, dir: "domicilio_cli_" + p.id, loc: "localidad_cli_" + p.id, caja: "km_" + p.id, tiendaId: () => tiendaSel || (dependiente && dependiente.tienda_id) });
   if (p.domicilio_cli.trim() && p.localidad_cli.trim()) d.refrescar();
@@ -421,7 +523,7 @@ async function guardarPdfSoporte(anyo, orden, file) {
 async function crearPedidos() {
   if (creando || peds.some(ocupado)) return;
   const lista = peds.filter(p => p.estado !== "creado");
-  lista.forEach(p => { p.error = !p.nombre_cli.trim() ? "Falta el nombre del cliente." : !p.lineas.some(l => l.descripcion.trim()) ? "Escribe al menos un artículo." : ""; });
+  lista.forEach(p => { p.error = !p.nombre_cli.trim() ? "Falta el nombre del cliente." : !p.lineas.some(l => l.descripcion.trim()) ? "Escribe al menos un artículo." : faltaVenta(p); });
   const mal = lista.filter(p => p.error);
   if (mal.length) { mal.forEach(pintarPed); avisoArriba(mal.length === 1 ? "Falta algo en un pedido (en rojo). No se ha creado ninguno todavía." : "Falta algo en " + mal.length + " pedidos (en rojo). No se ha creado ninguno todavía."); elPed(mal[0].id).scrollIntoView({ block: "center" }); return; }
   avisoArriba(""); creando = true; pintarPie();
@@ -448,15 +550,18 @@ async function crearUno(p) {
     const cambios = await CompletarPedido.comparar(client, anyo, orden, { ...c, lineas }, { tienda: true });
     if (cambios === null) { p.error = "Sin crear: has pulsado Cancelar."; return; }
     const r = await CompletarPedido.aplicar(client, anyo, orden, cambios);
+    const dv = datosVenta(p);
+    if (dv.importe_total || dv.fecha_limite) { const { error } = await client.rpc("datos_venta_tienda", { p_anyo: anyo, p_orden: orden, p_datos: dv }); if (error) p.notas.push("⚠ No se han podido guardar los importes o la fecha límite: " + error.message + ". Díselo a ALMMA por el chat del pedido."); }
     p.hecho = "Pedido " + anyo + "/" + orden + ": " + CompletarPedido.resumen(r) + ". No se ha creado ninguno nuevo.";
   } else {
     const { data, error } = await client.rpc("crear_pedido", { p_nombre_cli: c.nombre_cli, p_domicilio_cli: c.domicilio_cli, p_localidad_cli: c.localidad_cli,
-      p_telefono_cli: c.telefono_cli, p_num_pedido: c.num_pedido, p_lineas: lineas, p_tienda_id: tiendaSel || null });
+      p_telefono_cli: c.telefono_cli, p_num_pedido: c.num_pedido, p_lineas: lineas, p_tienda_id: tiendaSel || null, p_datos: datosVenta(p) });
     if (error) throw error;
     ({ anyo, orden } = data[0]);
     p.hecho = "Pedido " + anyo + "/" + orden + " creado. ALMMA ya lo tiene.";
   }
   p.estado = "creado"; p.error = ""; p.anyo = anyo; p.orden = orden; p.docPend = p.archivos; p.hechoBase = p.hecho; pedidoCreado = true;
+  await pedirCuando(p);
   await guardarDocs(p);
 }
 // el pedido ya existe: si un documento no se puede guardar, se dice y se puede repetir (sin volver a crear el pedido)
