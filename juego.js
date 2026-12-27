@@ -1,5 +1,5 @@
-/* «Carga el camión» (27-12-2026, petición de Arturo): juego corto en el Inicio de las TIENDAS, para que apetezca abrir la web.
-   Un camión distinto cada día, el mismo para todas las tiendas, y después todos los que se quiera. Hay que llenar la caja con los muebles, sin girarlos.
+/* «Carga el camión» (27-12-2026, petición de Arturo): juego corto para los ratos libres. En el Inicio de las TIENDAS (arriba a la derecha) y en Mi día de los montadores, con un botón que lo abre.
+   Un camión distinto cada día, el mismo para todos, y después todos los que se quiera. Hay que llenar la caja con los muebles, sin girarlos.
    Los camiones se generan partiendo la caja llena en piezas: siempre tienen solución. No usa la base de datos: la racha se guarda en el navegador. */
 (function () {
   const COL = 7, FIL = 5, GUARDA = "almma_juego_camion";
@@ -116,8 +116,9 @@
   function crear() {
     const st = document.createElement("style");
     st.textContent = `
-#jc_tarj{display:flex;align-items:center;gap:14px;width:100%;margin-top:18px;padding:14px 18px;border:1px solid #bfdbfe;border-radius:12px;background:#eff6ff;color:#1f2430;font:inherit;text-align:left;cursor:pointer;}
-#jc_tarj:hover{border-color:#2563eb;} #jc_tarj .e{font-size:30px;} #jc_tarj b{display:block;font-size:16px;color:#1e3a8a;} #jc_tarj span span{font-size:13.5px;color:#475569;}
+header #jc_tarj{display:flex;align-items:center;gap:10px;padding:5px 14px 5px 10px;border:1px solid #bfdbfe;border-radius:10px;background:#eff6ff;color:#1f2430;font:inherit;line-height:1.25;text-align:left;cursor:pointer;}
+header #jc_tarj:hover{border-color:#2563eb;} #jc_tarj .e{font-size:24px;line-height:1;} header #jc_tarj b{display:block;white-space:nowrap;font-size:14.5px;color:#1e3a8a;} header #jc_tarj span span{display:block;font-size:12.5px;color:#475569;}
+@media (max-width:700px){header #jc_tarj{gap:7px;padding:7px 10px;} header #jc_tarj .e{font-size:19px;} header #jc_tarj span span{display:none;}}
 #jc{--h:min(56px,calc((100vw - 98px)/7));width:min(540px,calc(100vw - 16px));max-width:none;max-height:calc(100dvh - 16px);border:0;border-radius:16px;padding:18px;background:#fff;color:#1f2430;font-family:inherit;overflow-x:hidden;}
 #jc::backdrop{background:rgba(15,23,42,.6);} #jc [hidden]{display:none!important;}
 #jc .cab{display:flex;align-items:flex-start;gap:10px;} #jc h2{margin:0;font-size:22px;flex:1;} #jc h2 small{display:block;font-size:14px;font-weight:500;color:#475569;} #jc_reloj{font-size:20px;font-weight:700;font-variant-numeric:tabular-nums;padding-top:5px;}
@@ -133,13 +134,13 @@
 #jc_caja .jc-p{position:absolute;} .jc-p.fija i{cursor:default;opacity:.8;} .jc-p.vuela{position:fixed;z-index:5;margin:0;} .jc-p.vuela i{pointer-events:none;opacity:.9;}
 #jc_suelo{--h:min(30px,calc((100vw - 92px)/11));display:flex;flex-wrap:wrap;gap:14px;align-items:flex-end;justify-content:center;min-height:120px;padding:12px;margin-top:12px;background:#f1f5f9;border-radius:10px;}
 #jc_suelo .jc-p{pointer-events:auto;} .jc-p.sel{outline:3px solid #f59e0b;outline-offset:4px;border-radius:3px;} .jc-p:focus-visible,.jc-c:focus-visible{outline:3px solid #f59e0b;outline-offset:1px;z-index:2;}
-#jc .pie{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px;}
+#jc .jc-pie{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px;}
 @media (prefers-reduced-motion:no-preference){#jc_camion.sale{animation:jc_sale 1.6s ease-in .5s 1 both;} @keyframes jc_sale{0%{transform:none}70%{transform:translateX(120vw)}70.01%{transform:translateX(-120vw)}100%{transform:none}}}`;
     document.head.appendChild(st);
     ventana = document.createElement("dialog"); ventana.id = "jc"; ventana.setAttribute("aria-labelledby", "jc_tit");
     ventana.innerHTML = '<div class="cab"><h2 id="jc_tit">Carga el camión<small id="jc_sub"></small></h2><span id="jc_reloj" aria-label="Tiempo">0:00</span><button type="button" class="b" id="jc_x" aria-label="Cerrar el juego">✕</button></div>' +
       '<div id="jc_info" aria-live="polite"></div><div id="jc_camion"><div id="jc_caja"></div><div id="jc_cabina"></div><span class="jc-r" style="left:34px"></span><span class="jc-r" style="right:30px"></span></div><div id="jc_suelo"></div>' +
-      '<div class="pie"><button type="button" class="b pr" id="jc_otro">Cargar otro camión</button><button type="button" class="b" id="jc_pista">Dame una pista</button><button type="button" class="b" id="jc_vaciar">Vaciar el camión</button></div>';
+      '<div class="jc-pie"><button type="button" class="b pr" id="jc_otro">Cargar otro camión</button><button type="button" class="b" id="jc_pista">Dame una pista</button><button type="button" class="b" id="jc_vaciar">Vaciar el camión</button></div>';
     document.body.appendChild(ventana);
     $("#jc_x").onclick = () => ventana.close(); $("#jc_pista").onclick = pista;
     $("#jc_vaciar").onclick = () => { J.piezas.forEach(p => { if (!p.fija) p.en = null; }); elegida = null; pintar(); };
@@ -155,12 +156,13 @@
   }
   function tarjeta() {
     const t = document.getElementById("jc_tarj"); if (!t) return; const r = racha(), hecho = leer().ultimo === dia();
-    t.innerHTML = '<span class="e" aria-hidden="true">🚚</span><span><b>Carga el camión</b><span>' + (hecho ? "El de hoy ya está cargado (" + reloj(leer().seg || 0) + "). Puedes practicar con otros." : "¿Un rato libre? Coloca los muebles del camión de hoy.") + (r ? " Llevas " + r + (r === 1 ? " día seguido." : " días seguidos.") : "") + "</span></span>";
+    t.innerHTML = t.dataset.corto ? '<span class="e" aria-hidden="true">🚚</span> Juego' : '<span class="e" aria-hidden="true">🚚</span><span><b>Carga el camión</b><span>' + (hecho ? "Hoy ya está cargado" : "¿Un rato libre? Juega") + (r ? " · " + r + (r === 1 ? " día" : " días seguidos") : "") + "</span></span>";
+    t.title = "Carga el camión: " + (hecho ? "el de hoy ya está cargado (" + reloj(leer().seg || 0) + "), puedes practicar con otros" : "coloca los muebles del camión de hoy");
   }
-  // la llama inicio.html solo para las cuentas de tienda
-  window.montarJuego = function (detrasDe) {
+  // pone el botón delante de «antesDe». La llaman inicio.html (solo las cuentas de tienda) y mi-dia.html (corto: solo «🚚 Juego», para el móvil)
+  window.montarJuego = function (antesDe, corto) {
     if (document.getElementById("jc_tarj")) return;
-    const t = document.createElement("button"); t.type = "button"; t.id = "jc_tarj"; t.onclick = abrir; detrasDe.after(t);
+    const t = document.createElement("button"); t.type = "button"; t.id = "jc_tarj"; if (corto) t.dataset.corto = "1"; t.onclick = abrir; antesDe.before(t);
     if (!ventana) crear(); tarjeta();
   };
 })();
