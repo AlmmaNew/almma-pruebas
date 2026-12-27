@@ -75,7 +75,7 @@
     if (tipo === "orden_completa") return r("📦 Mercancía completa", "verde", "<p>" + marca(t.replace(/: orden completa\./, ".")) + "</p>");
     if (tipo === "valoracion_baja") return r("⭐ Valoración baja", "rojo", cuerpoAviso(t));
     if (tipo === "entrega_24_48") return r("🚚 Entrega urgente", "morado", cuerpoAviso(t));
-    if (tipo === "reserva_fecha") return r("📅 Reserva de fecha", "morado", cuerpoAviso(t));
+    if (tipo === "reserva_fecha") return /ANULA la reserva/.test(t) ? r("🚫 La tienda ha anulado la reserva", "rojo", cuerpoAviso(t)) : r("📅 Reserva de fecha", "morado", cuerpoAviso(t));
     return r("🔔 Aviso", "gris", cuerpoAviso(t));
   };
   const cuando = d => d ? new Date(d).toLocaleString("es-ES", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }).replace(", ", " · ") : "";
