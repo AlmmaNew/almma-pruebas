@@ -76,6 +76,24 @@ const PLANTILLAS = {
       "Para cualquier duda, pueden llamarnos al " + TEL + ".\n\n" +
       "Muchas gracias por su confianza.\n\nUn saludo,\nALMMA almacén y montaje"
   },
+  subirPedidos: {
+    nombre: "Novedad: subir varios pedidos a la vez", carta: false,
+    asunto: "Ya puedes subir varios pedidos a la vez en ALMMA",
+    texto: "Hola, {tienda}:\n\n" +
+      "Hemos mejorado la forma de enviarnos los pedidos desde vuestra cuenta de ALMMA. Ahora podéis subir varios a la vez, sin tener que copiar los datos a mano.\n\n" +
+      "Cómo se hace:\n\n" +
+      "1. Entrad en https://almma.es con vuestro usuario y pulsad «Nuevo pedido».\n" +
+      "2. Pulsad «Subir PDF o fotos» y elegid los pedidos. Podéis subir hasta 15 de una vez.\n" +
+      "3. Cada pedido sale en su recuadro con los datos ya rellenados. Revisadlos y corregid lo que haga falta.\n" +
+      "4. Pulsad «Crear». Nosotros recibimos el aviso al momento y vosotros veis el número de cada pedido.\n\n" +
+      "Tres consejos:\n\n" +
+      "- Comprobad siempre el teléfono y la dirección del cliente: los necesitamos para avisarle y concertar el montaje.\n" +
+      "- Si el pedido indica el fabricante de cada mueble, mejor: así identificamos antes la mercancía cuando llega al almacén.\n" +
+      "- Si no tenéis el documento, también podéis escribir el pedido a mano en la misma pantalla.\n\n" +
+      "Si ese cliente ya tiene un pedido abierto, el programa os lo dirá, para que podáis completarlo en lugar de crear otro.\n\n" +
+      "Tenéis la explicación completa en el apartado «Ayuda». Si algo no os sale bien, responded a este correo y os ayudamos.\n\n" +
+      "Gracias por vuestra confianza.\n\nUn saludo,\nALMMA · Servicios para el mueble"
+  },
   blanco: { nombre: "En blanco", asunto: "", texto: "Estimados clientes de {tienda}:\n\n\n\nUn saludo,\nALMMA almacén y montaje" }
 };
 
@@ -104,7 +122,8 @@ async function init() {
   if (lo.error) { $("main").innerHTML = '<div class="aviso">Falta preparar la base de datos para esta pantalla (SQL 186). Avisa a Arturo.</div>'; return; }
   LOTES = lo.data || [];
   pintar();
-  ponerPlantilla(FIN ? "tarifas2027" : "blanco");
+  const mod = new URLSearchParams(location.search).get("modelo");   // correos.html?modelo=subirPedidos abre ya con ese modelo
+  ponerPlantilla(PLANTILLAS[mod] ? mod : FIN ? "tarifas2027" : "blanco");
   comprobarAuto();
 }
 async function todo(fab) { let r = [], d = 0; for (;;) { const { data, error } = await fab().range(d, d + 999); if (error) throw error; r = r.concat(data || []); if (!data || data.length < 1000) return r; d += 1000; } }
@@ -148,7 +167,7 @@ function pintar() {
   $("filtro").value = V.filtro;
   pintarArchivos(); pintarLotes(); pintarTiendas();
 }
-function ponerPlantilla(k) { const p = PLANTILLAS[k]; if (!p) return; $("asunto").value = p.asunto; $("texto").value = p.texto; $("plantilla").value = ""; cambiado(); }
+function ponerPlantilla(k) { const p = PLANTILLAS[k]; if (!p) return; $("asunto").value = p.asunto; $("texto").value = p.texto; $("con_carta").checked = p.carta !== false; $("plantilla").value = ""; cambiado(); }
 // si cambia el correo, el que se estaba enviando se cierra: lo siguiente es un correo nuevo
 function cambiado() { if (LOTE && (LOTE.asunto !== $("asunto").value || LOTE.texto !== $("texto").value || LOTE.con_carta !== $("con_carta").checked)) { LOTE = null; ENVIOS = []; pintarLotes(); pintarTiendas(); } }
 
