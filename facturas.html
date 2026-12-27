@@ -184,11 +184,15 @@ input,select{padding:8px 10px;border:1px solid var(--border);border-radius:6px;f
     <div><label class="lbl-f">Tienda</label><input id="fp_tienda" placeholder="Código o parte del nombre" oninput="pintarPendDebounce()" autocomplete="off"></div>
     <div><label class="lbl-f">Montaje desde</label><input id="fp_desde" type="date" onchange="pintarPendientes()"></div>
     <div><label class="lbl-f">Montaje hasta</label><input id="fp_hasta" type="date" onchange="pintarPendientes()"></div>
+    <label style="display:flex;gap:6px;align-items:center;font-size:13px;padding-bottom:9px;cursor:pointer;"><input type="checkbox" id="fp_cero" style="width:auto;" onchange="pintarPendientes()"> Solo con importe 0 €</label>
     <button class="secondary" onclick="limpiarPendientes()">Quitar filtros</button>
+    <button class="secondary" id="fp_ver_ocultas" onclick="cambiarOcultas()" style="display:none;"></button>
     <span id="aviso_p" class="meta" style="margin-left:auto;"></span>
   </div>
   <div style="display:flex;gap:12px;flex-wrap:wrap;align-items:center;padding:8px 24px;border-top:1px solid var(--border);margin-top:8px;">
     <button id="fp_emitir" onclick="abrirEmision()" disabled>Facturar lo marcado…</button>
+    <button class="secondary" id="fp_ocultar" onclick="abrirOcultar(pend.filter(l => l.marcada))" disabled>🙈 Ocultar lo marcado…</button>
+    <button id="fp_devolver" onclick="devolverOcultas()" style="display:none;" disabled>↩ Devolver lo marcado a la lista</button>
     <button class="secondary" onclick="abrirLibre()">Factura con conceptos propios…</button>
     <span class="meta">Al pulsar te pregunta con qué serie y te enseña el resumen (y un PDF de prueba) antes de emitir nada.</span>
   </div>
@@ -247,6 +251,21 @@ input,select{padding:8px 10px;border:1px solid var(--border);border-radius:6px;f
     <button id="em_pdf" class="secondary" onclick="vistaPreviaPendientes()" disabled>Ver PDF de cómo quedará</button>
     <button id="em_ok" onclick="emitirPendientes()" disabled>Crear borrador</button>
     <button class="secondary" onclick="cerrarEmision()">Cancelar</button>
+  </div>
+</div></div>
+
+<!-- ventana para ocultar líneas de Pendientes (SQL 229) -->
+<div id="modal_oc" class="modal-f"><div class="caja" style="max-width:560px;">
+  <button class="secondary" style="float:right;" onclick="cerrarOcultar()">✕</button>
+  <h3 style="margin-top:0;">🙈 Ocultar de Pendientes</h3>
+  <div id="oc_resumen"></div>
+  <label class="lbl-f" style="margin-top:12px;">¿Por qué?</label>
+  <div id="oc_motivos" style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:8px;"></div>
+  <input id="oc_motivo" style="width:100%;" maxlength="300" placeholder="Elige uno o escríbelo (opcional)">
+  <p class="meta">No se factura ni se borra nada: solo deja de salir en esta lista. Se puede devolver desde «Ver ocultas». Los montajes nuevos de la tienda seguirán saliendo, y si a una línea oculta se le cambia el importe, vuelve a salir.</p>
+  <div style="display:flex;gap:8px;margin-top:14px;flex-wrap:wrap;">
+    <button id="oc_ok" onclick="guardarOcultar()">🙈 Ocultar</button>
+    <button class="secondary" onclick="cerrarOcultar()">Cancelar</button>
   </div>
 </div></div>
 
@@ -405,27 +424,59 @@ function cargarDebounce() { clearTimeout(debounce); debounce = setTimeout(cargar
 function limpiar() { ["ff_anyo", "ff_serie", "ff_tipo", "ff_tienda", "ff_desde", "ff_hasta", "ff_imin", "ff_imax"].forEach(i => { g(i).value = ""; }); g("ff_anyo").value = origenActual === "web" ? "" : new Date().getFullYear(); cargar(); }
 
 // ---------------------------------------------------------------- PENDIENTES
+let verOcultas = false, numOcultas = 0, paraOcultar = [];   // líneas ocultas a propósito (tabla facturacion_ocultas, SQL 229)
 let pend = [];          // todas las líneas por facturar: {anyo, orden, linea, tienda_id, ..., marcada}
 async function cargarPendientes() {
+  const marcadas = new Set(pend.filter(l => l.marcada).map(claveLin));
   g("aviso_p").textContent = "Cargando...";
   const t0 = performance.now();
   // una sola llamada a la función facturas_pendientes() (migracion/53_facturas_pendientes_rapido.sql): la base empieza por las líneas pendientes, que son pocas
-  const { data, error } = await client.rpc("facturas_pendientes");
+  const [rv, ro] = await Promise.all([client.rpc("facturas_pendientes"), client.rpc("facturas_pendientes", { p_ocultas: true })]);
+  numOcultas = (ro.data || []).length;
+  if (!numOcultas) verOcultas = false;
+  const { data, error } = verOcultas ? ro : rv;
   if (error) { g("aviso_p").textContent = "Error: " + error.message; return; }
   pend = (data || []).map((l, i) => ({ anyo: l.anyo, orden: l.orden, num_pedido: l.num_pedido, nombre_cli: l.nombre_cli, fecha_montaje: l.fecha_montaje, tienda_id: l.tienda_id,
     linea: l.linea, descripcion: l.descripcion, importe: Number(l.importe_cobrar), importe_base: l.importe, porcentaje: l.porcentaje,
-    cobrado: l.importe_cobrado, forma_cobro: l.tipo_cobro, estado: l.estado, reserva: !!l.reserva, marcada: false, idx: i }));
+    cobrado: l.importe_cobrado, forma_cobro: l.tipo_cobro, estado: l.estado, reserva: !!l.reserva, oculta: l.oculta_at ? { motivo: l.oculta_motivo, at: l.oculta_at, por: l.oculta_por } : null, marcada: marcadas.has(claveLin(l)), idx: i }));
   pintarPendientes();
   console.log(`pendientes: ${pend.length} líneas en ${Math.round(performance.now() - t0)} ms`);
 }
 let debP = null;
 function pintarPendDebounce() { clearTimeout(debP); debP = setTimeout(pintarPendientes, 250); }
-function limpiarPendientes() { ["fp_tienda", "fp_desde", "fp_hasta"].forEach(i => { g(i).value = ""; }); pintarPendientes(); }
+function limpiarPendientes() { ["fp_tienda", "fp_desde", "fp_hasta"].forEach(i => { g(i).value = ""; }); g("fp_cero").checked = false; pintarPendientes(); }
+const claveLin = l => l.anyo + "/" + l.orden + "/" + l.linea;
+function cambiarOcultas() { verOcultas = !verOcultas; pend = []; cargarPendientes(); }
+function ocultarTienda(tid) { abrirOcultar(visiblesPend().filter(l => l.tienda_id === tid)); }
+function abrirOcultar(ls) {
+  if (!ls.length) return;
+  paraOcultar = ls;
+  const nom = [...new Set(ls.map(l => l.tienda_id))].map(id => esc((tiendasLista.find(t => t.id === id) || {}).nombre || "")), ceros = ls.filter(l => !l.importe).length;
+  g("oc_resumen").innerHTML = `Vas a ocultar <strong>${ls.length} ${ls.length === 1 ? "línea" : "líneas"}</strong> de <strong>${nom.length > 4 ? nom.length + " tiendas" : nom.join(", ")}</strong>, por <strong>${euros(ls.reduce((a, l) => a + l.importe, 0))}</strong>${ceros ? ` (${ceros} con importe 0 €)` : ""}.`;
+  g("oc_motivos").innerHTML = ["Importe a 0 €", "Ya no trabajamos con esta tienda", "Es muy antiguo"].map(m => `<button type="button" class="secondary btn-mini" onclick="g('oc_motivo').value = this.textContent">${m}</button>`).join("");
+  g("oc_motivo").value = ceros === ls.length ? "Importe a 0 €" : "";
+  g("modal_oc").style.display = "flex";
+}
+function cerrarOcultar() { g("modal_oc").style.display = "none"; paraOcultar = []; }
+async function enviarOcultar(ls, ocultar, motivo) {
+  const { error } = await client.rpc("ocultar_de_pendientes", { p_lineas: ls.map(l => ({ anyo: l.anyo, orden: l.orden, linea: l.linea })), p_ocultar: ocultar, p_motivo: motivo || null });
+  if (error) { alert("No se ha podido guardar: " + error.message); return false; }
+  ls.forEach(l => { l.marcada = false; });
+  await cargarPendientes();
+  return true;
+}
+async function guardarOcultar() {
+  g("oc_ok").disabled = true;
+  if (await enviarOcultar(paraOcultar, true, g("oc_motivo").value.trim())) cerrarOcultar();
+  g("oc_ok").disabled = false;
+}
+function devolverOcultas() { enviarOcultar(pend.filter(l => l.marcada), false); }
 function visiblesPend() {
   const palabras = sinAcentos(g("fp_tienda").value).split(/\s+/).filter(Boolean);
   const d = g("fp_desde").value, h = g("fp_hasta").value;
   const ok = new Set(tiendasLista.filter(t => palabras.every(p => sinAcentos(t.codigo + " " + t.nombre).includes(p))).map(t => t.id));
-  return pend.filter(l => ok.has(l.tienda_id)
+  const cero = g("fp_cero").checked;
+  return pend.filter(l => ok.has(l.tienda_id) && (!cero || !l.importe)
     // las reservas de fecha (SQL 173) no tienen montaje: entran en la siguiente factura, sin mirar el periodo
     && (l.reserva || ((!d || (l.fecha_montaje || "").slice(0, 10) >= d) && (!h || (l.fecha_montaje || "").slice(0, 10) <= h))));
 }
@@ -442,18 +493,22 @@ function pintarPendientes() {
   grupos.forEach(([tid, ls]) => {
     const t = nom(tid), sub = ls.reduce((a, l) => a + l.importe, 0), todas = ls.every(l => l.marcada);
     h += `<tr class="fila-tienda"><td><input type="checkbox" ${todas ? "checked" : ""} onchange="marcarTienda('${tid}', this.checked)"></td>
-      <td colspan="5">${t.codigo} · ${esc(t.nombre)} <span class="imp-tienda">${euros(sub)}</span> <span class="meta">${ls.length} ${ls.length === 1 ? "línea" : "líneas"}</span></td><td style="text-align:right;">${euros(sub)}</td></tr>`;
+      <td colspan="5">${t.codigo} · ${esc(t.nombre)} <span class="imp-tienda">${euros(sub)}</span> <span class="meta">${ls.length} ${ls.length === 1 ? "línea" : "líneas"}</span>${verOcultas ? "" : ` <button class="secondary btn-mini" style="margin-left:8px;" onclick="ocultarTienda('${tid}')" title="Quitar de esta lista las líneas de esta tienda que se ven ahora">🙈 Ocultar tienda</button>`}</td><td style="text-align:right;">${euros(sub)}</td></tr>`;
     ls.forEach(l => { const i = l.idx;
       h += `<tr class="lin-t4"><td><input type="checkbox" ${l.marcada ? "checked" : ""} onchange="marcarLinea(${i}, this.checked)"></td>
         <td><a href="pedidos.html?anyo=${l.anyo}&orden=${l.orden}" target="_blank" style="color:var(--primary);font-weight:600;">${l.anyo}/${l.orden}</a> <span class="meta">línea ${l.linea}</span>${l.reserva ? ' <span style="background:#cffafe;color:#155e75;border-radius:10px;padding:1px 7px;font-size:11px;font-weight:700;" title="Reserva de fecha sin mercancía: entra en la siguiente factura, sin mirar el periodo">📅 RESERVA DE FECHA</span>' : ""}${l.estado === "incidencia" ?' <span style="background:#fee2e2;color:#991b1b;border-radius:10px;padding:1px 7px;font-size:11px;font-weight:700;">⚠ INCIDENCIA (sin terminar)</span>' : l.estado === "terminado_incidencia" ? ' <span style="background:#ffedd5;color:#9a3412;border-radius:10px;padding:1px 7px;font-size:11px;font-weight:700;">⚠ terminado con incidencia</span>' : ""}</td>
-        <td>${esc(l.num_pedido)}</td><td>${esc(l.nombre_cli)}</td><td>${fechaES(l.fecha_montaje)}</td><td>${esc(l.descripcion)}</td>
+        <td>${esc(l.num_pedido)}</td><td>${esc(l.nombre_cli)}</td><td>${fechaES(l.fecha_montaje)}</td><td>${esc(l.descripcion)}${l.oculta ? `<div class="meta">🙈 ${esc(l.oculta.motivo || "Sin motivo")} · ${fechaES(l.oculta.at)}${l.oculta.por ? " · " + esc(l.oculta.por) : ""}</div>` : ""}</td>
         <td style="text-align:right;font-weight:600;">${euros(l.importe)}</td></tr>`; });
   });
   g("tabla_pend").innerHTML = vis.length
     ? `<table class="lineas-table"><tr><th style="width:36px;"><input type="checkbox" onchange="marcarTodasPend(this.checked)"></th>
        <th>Orden</th><th>Referencia de pedido</th><th>Cliente final</th><th>F. montaje</th><th>Concepto</th><th style="text-align:right;">A facturar</th></tr>${h}</table>`
-    : '<p class="meta" style="padding:16px;">No hay líneas pendientes de facturar con esos filtros.</p>';
-  g("aviso_p").textContent = `${vis.length} líneas pendientes en ${grupos.length} tiendas · ${euros(vis.reduce((a, l) => a + l.importe, 0))}${vis.length < pend.length ? ` (de ${pend.length} en total)` : ""}`;
+    : '<p class="meta" style="padding:16px;">No hay líneas ' + (verOcultas ? "ocultas" : "pendientes de facturar") + ' con esos filtros.</p>';
+  g("fp_ver_ocultas").style.display = numOcultas || verOcultas ? "" : "none";
+  g("fp_ver_ocultas").textContent = verOcultas ? "← Volver a Pendientes" : `🙈 Ver ocultas (${numOcultas})`;
+  g("fp_emitir").style.display = g("fp_ocultar").style.display = verOcultas ? "none" : "";
+  g("fp_devolver").style.display = verOcultas ? "" : "none";
+  g("aviso_p").textContent = `${vis.length} líneas ${verOcultas ? "OCULTAS" : "pendientes"} en ${grupos.length} tiendas · ${euros(vis.reduce((a, l) => a + l.importe, 0))}${vis.length < pend.length ? ` (de ${pend.length} en total)` : ""}`;
   totalesPend();
 }
 function marcarLinea(i, v) { pend[i].marcada = v; pintarPendientes(); }
@@ -465,8 +520,8 @@ function totalesPend() {
   const nt = new Set(sel.map(l => l.tienda_id)).size;
   g("fp_totales").innerHTML = sel.length
     ? `<strong>${sel.length}</strong> líneas marcadas de <strong>${nt}</strong> ${nt === 1 ? "tienda (1 factura)" : "tiendas (" + nt + " facturas)"} · Base <strong>${euros(base)}</strong>`
-    : '<span class="meta">Marca las líneas (o una tienda entera) que quieras facturar.</span>';
-  g("fp_emitir").disabled = !sel.length;
+    : `<span class="meta">Marca las líneas (o una tienda entera) que quieras ${verOcultas ? "devolver a la lista" : "facturar u ocultar"}.</span>`;
+  g("fp_emitir").disabled = g("fp_ocultar").disabled = g("fp_devolver").disabled = !sel.length;
 }
 const grupoSeleccion = () => {
   const m = new Map();
