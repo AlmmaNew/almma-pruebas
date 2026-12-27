@@ -440,7 +440,7 @@ async function crearUno(p) {
   let anyo, orden;
   // ¿ya tiene ese cliente una orden abierta? Se ofrece completarla en vez de duplicarla (completar_pedido.js)
   let abiertas = [];
-  try { abiertas = await CompletarPedido.buscarAbiertas(client, tiendaSel, c.nombre_cli); } catch (_) { abiertas = []; }   // si falla esta comprobación, no se bloquea la creación
+  try { abiertas = await CompletarPedido.buscarAbiertas(client, tiendaSel, c.nombre_cli, c.num_pedido); } catch (_) { abiertas = []; }   // si falla esta comprobación, no se bloquea la creación
   const eleccion = abiertas.length ? await CompletarPedido.elegirOrden(c.nombre_cli, abiertas) : "nueva";
   if (eleccion === null) { p.error = "Sin crear: has pulsado Cancelar."; return; }
   if (eleccion !== "nueva") {

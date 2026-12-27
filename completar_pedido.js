@@ -37,7 +37,7 @@
     return f;
   }
 
-  async function buscarAbiertas(client, tiendaId, nombre) {
+  async function buscarAbiertas(client, tiendaId, nombre, numPedido) {
     const A = palabras(nombre);
     if (!A.length || !tiendaId) return [];
     const { data, error } = await client.from("ordenes")
@@ -45,10 +45,13 @@
       .eq("tienda_id", tiendaId).not("estado", "in", "(completado,terminado_incidencia)").is("fecha_montaje", null)
       .order("fecha_creacion", { ascending: false }).limit(2000);
     if (error || !data) return [];   // si falla la búsqueda no se bloquea nada: se crea la orden como siempre
-    return data.filter(o => {
+    // las que más se parecen, delante: mismo nº de pedido, luego más palabras del nombre en común; a igualdad, la más nueva
+    const ref = sinAc(numPedido).replace(/[^a-z0-9]/g, "");
+    return data.map(o => {
       const B = palabras(o.nombre_cli), com = A.filter(w => B.includes(w)).length;
-      return com >= 1 && com >= Math.min(2, A.length, B.length);
-    }).slice(0, 5);
+      const misma = ref && sinAc(o.num_pedido).replace(/[^a-z0-9]/g, "") === ref;
+      return { o, vale: com >= 1 && com >= Math.min(2, A.length, B.length), nota: (misma ? 100 : 0) + com * 2 / (A.length + B.length || 1) };
+    }).filter(x => x.vale).sort((a, b) => b.nota - a.nota).slice(0, 5).map(x => x.o);
   }
 
   // devuelve {anyo, orden} si es la misma mercancía, "nueva" si quiere crear otra, o null si cancela
