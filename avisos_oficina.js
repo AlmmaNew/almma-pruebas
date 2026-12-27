@@ -67,6 +67,7 @@
       ? r("💶 Precio puesto por la tienda", "morado", cuerpoAviso(t.replace(/^Entrega urgente: l/, "L")))
       : /^Pedido ANULADO/.test(t) ? r("🚫 La tienda ha anulado el pedido", "rojo", cuerpoAviso(t.replace(/^Pedido ANULADO[^.]*\.\s*/, "")))
       : /^Pedido RECUPERADO/.test(t) ? r("↩ La tienda ha recuperado el pedido", "naranja", cuerpoAviso(t.replace(/^Pedido RECUPERADO[^.]*\.\s*/, "")))
+      : /^Pedido NUEVO/.test(t) ? r("🆕 Pedido nuevo de la tienda: revísalo", "azul", cuerpoAviso(t.replace(/^Pedido NUEVO[^.]*\.\s*/, "")))
       : /^Mercancía añadida/.test(t) ? r("➕ La tienda ha añadido mercancía", "naranja", cuerpoAviso(t))
       : r("🔄 La tienda ha cambiado la orden", "rojo", cuerpoAviso(t));
     if ((m = /^([\s\S]*?) ha adjuntado: ([\s\S]*)$/.exec(t))) return r("📎 Archivo nuevo", "naranja", campo("Archivo", "<b>" + eh(m[2]) + "</b>") + campo("Lo ha subido", eh(m[1])));
@@ -117,7 +118,7 @@
     { id: "incid", ico: "⚠️", t: "Incidencias", c: "#dc2626", d: "Incidencias que abre, acepta o cambia una tienda." },
     { id: "chat", ico: "💬", t: "Mensajes", c: "#2563eb", d: "Mensajes de las tiendas sin leer. Se quitan solos al leerlos en la orden." },
     { id: "urg", ico: "🚚", t: "Urgentes y reservas", c: "#7c3aed", d: "Entregas en 24–48 h y reservas de fecha." },
-    { id: "cambios", ico: "✏️", t: "Cambios y archivos", c: "#c2410c", d: "Lo que las tiendas cambian o añaden en las órdenes, cambios de tienda y archivos que suben." },
+    { id: "cambios", ico: "✏️", t: "Pedidos nuevos y cambios", c: "#c2410c", d: "Los pedidos que crean las tiendas, para revisarlos. Lo que las tiendas cambian o añaden en las órdenes, cambios de tienda y archivos que suben." },
     { id: "listas", ico: "📦", t: "Completas: avisar a la tienda", c: "#15803d", d: "Ha llegado toda la mercancía y falta decírselo a la tienda. Pulsa «📣 Avisar a la tienda»: «✔ Visto» solo quita el aviso, no le manda nada. Se quitan solas cuando la orden tiene día de montaje. No es el número de órdenes sin agendar: ese está en Planificar." },
     { id: "cli", ico: "🙋", t: "Clientes", c: "#0f766e", d: "Respuestas a la cita del montaje y valoraciones bajas." },
     { id: "serv", ico: "🔧", t: "Servicios del montador", c: "#a16207", d: "Lo que el montador ha hecho de más. Se quitan con «✔ Visto»." },

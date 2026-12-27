@@ -40,7 +40,7 @@ a.boton{display:flex;align-items:center;gap:12px;padding:9px 8px;border-radius:9
 a.boton:hover{background:#f1f5f9;}
 a.boton .ico{font-size:22px;width:30px;text-align:center;flex:none;}
 a.boton b{display:block;font-size:15px;color:#1e3a8a;} a.boton span{display:block;font-size:12.5px;color:var(--muted);line-height:1.3;}
-a.boton.oculto,.grupo.oculto{display:none;}
+a.boton.oculto,.grupo.oculto,body.oficina .mas.oculto{display:none;}
 #nada_bus{display:none;color:var(--muted);padding:10px 2px;}
 /* Buscador (11-12-2026): apartados de dentro de las pantallas (pestañas, catálogos…) */
 #res_bus{display:none;margin-bottom:18px;background:#fffbeb;border:1px solid #fde68a;border-radius:12px;padding:12px 10px 8px;}
@@ -71,7 +71,7 @@ body.oficina #res_bus,body.oficina #buzon{border:3px solid #1d1a12;border-radius
 </style>
 <link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="apple-touch-icon.png"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="ALMMA"><script src="pwa.js" defer></script>
 <script src="fondo_tienda.js?v=6" defer></script>
-<script src="avisos_oficina.js?v=12" defer></script>
+<script src="avisos_oficina.js?v=13" defer></script>
 </head>
 <body>
 <header><div class="logo">ALMMA</div><div class="quien" id="quien"></div><button onclick="logout()">Salir</button></header>
@@ -279,7 +279,10 @@ function pintarGrupos(grupos, aps) {
     document.querySelectorAll("#botones .grupo").forEach(s => {
       let n = 0;
       s.querySelectorAll("a.boton").forEach(a => { const ok = casa(a.dataset.t); a.classList.toggle("oculto", !ok); n += ok; });
-      s.classList.toggle("oculto", !n); hay += n; s.querySelectorAll("details.mas").forEach(d => { d.open = !!toks.length; });
+      s.classList.toggle("oculto", !n); hay += n; s.querySelectorAll("details.mas").forEach(d => {   // al buscar, «Ver más» solo sale si dentro hay algo que coincide
+        const v = d.querySelectorAll("a.boton:not(.oculto)").length;
+        d.open = !!toks.length; d.classList.toggle("oculto", !v); d.querySelector("summary").textContent = "Ver más (" + v + ")";
+      });
     });
     const enTit = x => toks.every(t => normBusqDato(x.t).includes(t));   // los que lo llevan en el nombre, delante
     const encontrados = toks.length ? aps.filter(x => casa(normBusqDato(x.t + " " + x.d + " " + x.claves)))

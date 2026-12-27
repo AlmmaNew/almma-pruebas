@@ -41,8 +41,18 @@ input,select,textarea{padding:8px 10px;border:1px solid var(--border);border-rad
 .sugerencias{display:none;position:absolute;top:100%;left:0;right:0;background:#fff;border:1px solid var(--border);border-radius:8px;box-shadow:0 10px 20px -10px rgba(0,0,0,.2);max-height:220px;overflow-y:auto;z-index:5;}
 .sugerencias div{padding:8px 10px;cursor:pointer;font-size:13px;}
 .sugerencias div:hover{background:#f5f6fa;}
-#modal_nuevo{display:none;position:fixed;inset:0;background:rgba(0,0,0,.25);align-items:flex-start;justify-content:center;padding:40px 16px;overflow-y:auto;z-index:10;}
-#modal_nuevo .card{width:100%;max-width:640px;margin:0;}
+#modal_nuevo{display:none;position:fixed;inset:0;background:rgba(0,0,0,.25);align-items:flex-start;justify-content:center;padding:40px 16px;overflow-y:auto;z-index:10000;}
+#modal_nuevo .card{width:100%;max-width:760px;margin:0;}
+#zona_subir{border:2px dashed #93c5fd;border-radius:12px;background:#f8fbff;padding:18px;text-align:center;margin-bottom:14px;}
+#zona_subir.encima{background:#dbeafe;border-color:#2563eb;} #zona_subir p{margin:10px 0;color:#374151;font-size:14px;}
+.bot{display:inline-block;background:#fff;color:var(--text);border:1px solid var(--border);border-radius:6px;padding:8px 16px;font-size:14px;cursor:pointer;}
+.bot.grande{background:#2563eb;color:#fff;border-color:#2563eb;font-size:17px;font-weight:700;padding:13px 24px;border-radius:10px;}
+.ped{border:1px solid #cbd5e1;border-left:5px solid #2563eb;border-radius:10px;padding:14px;margin-bottom:14px;background:#fff;} .ped.mal{border-left-color:#dc2626;} .ped.hecho{border-left-color:#16a34a;background:#f0fdf4;} .ped.hecho p{margin:6px 0 0;}
+.ped-c{display:flex;justify-content:space-between;align-items:center;gap:10px;} .ped-c b{font-size:16px;} .ped-doc{font-size:12.5px;color:#475569;margin:4px 0 10px;overflow-wrap:anywhere;} .ped-lee{color:#1d4ed8;font-weight:600;margin:8px 0 0;}
+.ped-av{margin:0 0 10px;padding:8px 10px 8px 28px;background:#fffbeb;border:1px solid #fcd34d;border-radius:8px;color:#92400e;font-size:13px;} .ped h4{margin:14px 0 6px;}
+.ped input.falta{background:#fffbeb;border-color:#f59e0b;} .ped-l{display:grid;grid-template-columns:64px 1fr auto;gap:6px;margin-bottom:6px;} .ped-l input{min-width:0;} .ped-l small{grid-column:2;color:#475569;} .ped-b{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px;}
+#pie_nuevo{position:sticky;bottom:-40px;z-index:1;background:#fff;padding:10px 0 2px;display:flex;gap:12px;align-items:center;justify-content:flex-end;flex-wrap:wrap;} #pie_nota{flex:1;min-width:180px;font-size:13px;color:#475569;} #btn_crear,#btn_cerrar{font-size:16px;font-weight:700;padding:12px 22px;}
+@media(max-width:700px){#modal_nuevo{padding:10px 6px;} #pie_nuevo{bottom:-10px;} #modal_nuevo .card{padding:14px;} .ped input{font-size:16px;} #btn_crear,#btn_cerrar{width:100%;}}
 /* dentro de «Mi tienda» solo se ve la ventana de nuevo pedido */
 body.emb{background:transparent;} body.emb > *:not(#modal_nuevo):not(.emergente){display:none !important;}   /* .emergente = avisos que salen encima (p. ej. «ya tiene una orden abierta»): si se ocultaban, la ventana se quedaba parada */
 /* --- listados con el formato de las líneas de la orden: cabecera azul, filas alternas y banda de color a la izquierda --- */
@@ -88,7 +98,7 @@ body.emb{background:transparent;} body.emb > *:not(#modal_nuevo):not(.emergente)
 <link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="apple-touch-icon.png"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="ALMMA"><script src="pwa.js" defer></script>
 <script src="volver.js" defer></script>
 <script src="fondo_tienda.js?v=6" defer></script>
-<script src="avisos_oficina.js?v=12" defer></script>
+<script src="avisos_oficina.js?v=13" defer></script>
 <link rel="stylesheet" href="estilo_oficina.css">
 <link rel="stylesheet" href="estilo_tienda.css?v=1">
 </head>
@@ -113,54 +123,23 @@ body.emb{background:transparent;} body.emb > *:not(#modal_nuevo):not(.emergente)
 <div class="leyenda-listado" id="leyenda_estados"></div>
 <div class="tabla-scroll"><div id="tabla_pedidos"></div></div>
 
-<!-- modal nuevo pedido -->
+<!-- nuevo pedido: uno o varios a la vez -->
 <div id="modal_nuevo">
   <div class="card">
-    <button class="secondary" onclick="cerrarModalNuevo()" style="float:right;">✕</button>
+    <button class="secondary" onclick="cerrarModalNuevo()" style="float:right;" aria-label="Cerrar">✕</button>
     <h3 style="margin-top:0;">Nuevo pedido<span id="nuevo_tienda" style="font-weight:400;color:#6b7280"></span></h3>
-    <p id="aviso" class="aviso-ok"></p>
+    <div id="zona_subir">
+      <label class="bot grande">📄 Subir PDF o fotos<input type="file" id="pdf_pedido" accept="application/pdf,.pdf,image/*" multiple hidden></label>
+      <p>Puedes elegir <b>varios pedidos a la vez</b> o arrastrarlos aquí. Se rellenan solos y tú los revisas.</p>
+      <button type="button" class="secondary" onclick="pedidoAMano()">✍ No tengo documento: escribirlo a mano</button>
+    </div>
     <p id="error" class="error"></p>
-
-    <!-- lectura de PDF: rellena el formulario, NO crea el pedido (migracion/63_funcion_leer_pdf_pedido.ts) -->
-    <div style="border:1px dashed var(--border);border-radius:8px;padding:10px 12px;margin-bottom:14px;">
-      <label for="pdf_pedido" style="font-weight:600;">Sube el PDF o la foto del pedido (factura o albarán)</label>
-      <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:6px;">
-        <input type="file" id="pdf_pedido" accept="application/pdf,.pdf,image/*">
-        <span id="estado_pdf" style="color:var(--muted);font-size:13px;"></span>
-      </div>
-      <ul id="avisos_pdf" style="display:none;margin:8px 0 0 18px;padding:0;color:#92400e;font-size:13px;"></ul>
+    <div id="peds"></div>
+    <div id="pie_nuevo">
+      <span id="pie_nota"></span>
+      <button type="button" id="btn_crear" style="display:none" onclick="crearPedidos()"></button>
+      <button type="button" id="btn_cerrar" style="display:none" onclick="cerrarModalNuevo()">Terminar</button>
     </div>
-
-    <div class="form-grid">
-      <div class="campo">
-        <label for="nombre_cli">Cliente</label>
-        <input id="nombre_cli" required>
-      </div>
-      <div class="campo">
-        <label for="telefono_cli">Teléfono</label>
-        <input id="telefono_cli">
-      </div>
-      <div class="campo" style="grid-column:1/-1;">
-        <label for="domicilio_cli">Dirección</label>
-        <input id="domicilio_cli">
-        <div id="km_cli"></div>
-      </div>
-      <div class="campo">
-        <label for="localidad_cli">Localidad</label>
-        <input id="localidad_cli">
-      </div>
-      <div class="campo">
-        <label for="num_pedido">Nº pedido / albarán</label>
-        <input id="num_pedido">
-      </div>
-    </div>
-
-    <h4>Líneas del pedido (leídas del documento)</h4>
-    <table class="lineas-table" id="tabla_lineas_nuevo">
-      <tr><th>Descripción</th><th>Cant.</th><th></th></tr>
-    </table>
-
-    <button style="margin-top:18px;" onclick="crearPedido()">Crear pedido</button>
   </div>
 </div>
 
@@ -172,17 +151,12 @@ const client = supabase.createClient(
   "https://gdwrbhcklpemxseudchu.supabase.co",
   "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Imdkd3JiaGNrbHBlbXhzZXVkY2h1Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTYyMzAzNjYsImV4cCI6MjExMTgwNjM2Nn0.p-TuVZbvDFs4WcYtzMXnzBIxidwH5fNpW_K76vjhBJ0"
 );
-// aviso de distancia tienda -> cliente (distancia.js): más de 30 km se marca en rojo
-const distCli = DistanciaTienda.vincular({ client, dir: "domicilio_cli", loc: "localidad_cli", caja: "km_cli", tiendaId: () => tiendaSel || (dependiente && dependiente.tienda_id) });
-
 let tabla = null;
 let dependiente = null;
 let misTiendas = [], tiendaSel = "";
 const _qs = new URLSearchParams(location.search), EMBEBIDO = _qs.get("embebido") === "1";
 let pedidoCreado = false;
 if (EMBEBIDO) document.body.classList.add("emb");
-let lineasNuevoPedido = [];
-let pdfAdjunto = null; // el PDF leído con "Leer PDF": se guarda con el pedido como soporte
 
 async function comprobarSesion() {
   const { data: { user } } = await client.auth.getUser();
@@ -260,45 +234,144 @@ async function cargarPedidos() {
   }
 }
 
+/* ---------- NUEVO PEDIDO: uno o varios a la vez (27-12-2026) ----------
+   Cada PDF o foto es una tarjeta (`peds`) que se lee sola, dos a la vez, y se puede corregir. Si no se lee, se escribe a mano: el documento
+   se guarda igual. Nada se crea hasta pulsar el botón de abajo. Las líneas van con el artículo genérico «18206 VARIOS» y su texto en la descripción. */
+const ARTICULO_GENERICO = "18206", MAX_PEDIDOS = 15;
+const CAMPOS_PED = [["nombre_cli", "Cliente"], ["telefono_cli", "Teléfono"], ["domicilio_cli", "Dirección"], ["localidad_cli", "Localidad"], ["num_pedido", "Nº pedido / albarán"]];
+let peds = [], sigPed = 1, leyendo = 0, creando = false;
+const ped = id => peds.find(p => p.id === id);
+const elPed = id => document.getElementById("ped_" + id);
+const pedVacio = () => ({ id: sigPed++, estado: "mano", archivos: [], lineas: [], avisos: [], error: "", hecho: "", nombre_cli: "", telefono_cli: "", domicilio_cli: "", localidad_cli: "", num_pedido: "" });
+const lineaVacia = () => ({ descripcion: "", cantidad: 1, fabricante: null });
+
 function abrirModalNuevo() {
   document.getElementById("nuevo_tienda").textContent = misTiendas.length > 1 ? " · " + ((misTiendas.find(x => x.id === tiendaSel) || {}).nombre || "") : "";
-  lineasNuevoPedido = [];
-  renderLineas();
-  document.getElementById("aviso").style.display = "none";
-  document.getElementById("error").style.display = "none";
+  peds = [];
+  document.getElementById("peds").innerHTML = "";
   document.getElementById("pdf_pedido").value = "";
-  pdfAdjunto = null;
-  document.getElementById("estado_pdf").textContent = "";
-  document.getElementById("avisos_pdf").style.display = "none";
+  avisoArriba("");
+  pintarPie();
   document.getElementById("modal_nuevo").style.display = "flex";
 }
-
 function cerrarModalNuevo() {
+  if (creando) return;
+  const sin = peds.filter(p => p.estado !== "creado").length;
+  if (sin && !confirm((sin === 1 ? "Hay un pedido sin crear" : "Hay " + sin + " pedidos sin crear") + ". Si cierras, se pierde lo que has puesto.\n\n¿Cerrar?")) return;
+  peds = [];
   document.getElementById("modal_nuevo").style.display = "none";
   if (EMBEBIDO) parent.postMessage({ ap: "nuevo_pedido", creado: pedidoCreado }, location.origin);
 }
+function avisoArriba(t) { const e = document.getElementById("error"); e.textContent = t; e.style.display = t ? "block" : "none"; }
 
-function quitarLinea(i) {
-  lineasNuevoPedido.splice(i, 1);
-  renderLineas();
-}
-
-// el texto que viene de un PDF no es de fiar: se escapa antes de pintarlo
+// el texto que viene de un documento no es de fiar: se escapa antes de pintarlo
 function esc(s) {
   return String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 }
 
-function renderLineas() {
-  const tabla = document.getElementById("tabla_lineas_nuevo");
-  tabla.innerHTML = "<tr><th>Descripción</th><th>Cant.</th><th></th></tr>" +
-    lineasNuevoPedido.map((l, i) =>
-      `<tr><td>${esc(l.descripcion)}</td><td>${esc(l.cantidad)}</td>
-       <td><button type="button" class="secondary" onclick="quitarLinea(${i})">Quitar</button></td></tr>`
-    ).join("");
+function anadirArchivos(lista) {
+  if (creando) return;
+  const l = [...lista], caben = Math.max(0, MAX_PEDIDOS - peds.length);
+  avisoArriba(l.length > caben ? "Como mucho " + MAX_PEDIDOS + " pedidos de una vez: crea estos y sube después los demás." : "");
+  l.slice(0, caben).forEach(f => { const p = Object.assign(pedVacio(), { estado: "cola", origen: f }); peds.push(p); pintarPed(p); });
+  pintarPie(); leerCola();
 }
+function pedidoAMano() {
+  if (creando || peds.length >= MAX_PEDIDOS) return;
+  const p = pedVacio(); p.lineas = [lineaVacia()]; peds.push(p); pintarPed(p); pintarPie();
+  elPed(p.id).querySelector("input").focus();
+}
+function leerCola() {
+  while (leyendo < 2) {
+    const p = peds.find(x => x.estado === "cola"); if (!p) return;
+    leyendo++; p.estado = "leyendo"; pintarPed(p);
+    leerEn(p, p.origen).finally(() => { leyendo--; p.origen = null; p.estado = "listo"; if (!p.lineas.length) p.lineas = [lineaVacia()]; if (ped(p.id)) { pintarPed(p); pintarPie(); } leerCola(); });
+  }
+}
+// lee el archivo y rellena lo que falte en la tarjeta (con una segunda hoja, los artículos se suman)
+async function leerEn(p, file) {
+  let archivo;
+  try { archivo = await prepararArchivo(file); }
+  catch (e) { p.error = file.name + ": " + e.message; return; }
+  p.archivos.push(archivo);
+  try {
+    const b64 = await pdfABase64(archivo);
+    const { data, error } = await client.functions.invoke("leer-pdf-pedido", { body: archivo.type === "application/pdf" ? { pdf_base64: b64 } : { archivo_base64: b64, media_type: archivo.type } });
+    if (error) {
+      let mensaje = "";   // si la función contestó con un mensaje propio, se enseña ese
+      try { const cuerpo = await error.context.json(); if (cuerpo && cuerpo.error) mensaje = cuerpo.error; } catch (_) {}
+      throw new Error(mensaje || "No se ha podido leer.");
+    }
+    CAMPOS_PED.forEach(([k]) => { if (!p[k].trim() && data[k]) p[k] = String(data[k]); });
+    const ls = (data.lineas && data.lineas.length) ? data.lineas : (data.material ? [{ cantidad: 1, descripcion: data.material }] : []);
+    p.lineas = p.lineas.filter(l => l.descripcion.trim()).concat(ls.map(l => ({ descripcion: String(l.descripcion || "").trim() || "Artículo del pedido", cantidad: entero(l.cantidad), fabricante: l.fabricante || null })));
+    p.avisos = p.avisos.concat(data.avisos || []);
+  } catch (e) {
+    p.error = e.message + " Escribe los datos a mano: el documento se guardará igual con el pedido.";
+  }
+}
+// la cantidad tiene que ser un entero >= 1 (si viene «2,5» o texto, el pedido no se podría crear)
+const entero = v => Math.max(1, Math.round(parseFloat(String(v).replace(",", ".")) || 1));
 
-// Artículo genérico "18206 VARIOS": cada línea del PDF va como una línea con su texto en la descripción.
-const ARTICULO_GENERICO_PDF = "18206";
+async function otraHoja(id, input) {
+  const p = ped(id), f = input.files[0]; if (!p || !f || creando) return;
+  p.estado = "leyendo"; p.error = ""; pintarPed(p); pintarPie();
+  await leerEn(p, f);
+  p.estado = "listo"; if (!p.lineas.length) p.lineas = [lineaVacia()];
+  if (ped(id)) { pintarPed(p); pintarPie(); }
+}
+// dos fotos del mismo pedido subidas a la vez: se junta con la tarjeta de encima
+function juntarConAnterior(id) {
+  const i = peds.findIndex(p => p.id === id), p = peds[i], a = peds.slice(0, i).reverse().find(x => x.estado !== "creado");
+  if (!a || creando) return;
+  if (ocupado(a) || ocupado(p)) { alert("Espera a que termine de leerse."); return; }
+  CAMPOS_PED.forEach(([k]) => { if (!a[k].trim()) a[k] = p[k]; });
+  a.lineas = a.lineas.concat(p.lineas).filter(l => l.descripcion.trim()); if (!a.lineas.length) a.lineas = [lineaVacia()];
+  a.archivos = a.archivos.concat(p.archivos); a.avisos = a.avisos.concat(p.avisos); a.error = "";
+  peds.splice(i, 1); elPed(id).remove(); pintarPed(a); pintarPie();
+}
+const ocupado = p => p.estado === "cola" || p.estado === "leyendo";
+function quitarPed(id) {
+  if (creando) return;
+  const p = ped(id); if ((p.nombre_cli || p.archivos.length) && !confirm("¿Quitar este pedido de la lista? No se creará.")) return;
+  peds = peds.filter(x => x.id !== id); elPed(id).remove(); peds.forEach(pintarPed); pintarPie();
+}
+function cambiaLinea(id, i, k, v) { const l = ped(id).lineas[i]; l[k] = v; }
+function masLinea(id) { const p = ped(id); p.lineas.push(lineaVacia()); pintarPed(p); const t = elPed(id).querySelectorAll(".ln-d"); t[t.length - 1].focus(); }
+function menosLinea(id, i) { const p = ped(id); p.lineas.splice(i, 1); if (!p.lineas.length) p.lineas = [lineaVacia()]; pintarPed(p); }
+function cambiaCampo(id, k, el) { ped(id)[k] = el.value; el.classList.toggle("falta", !el.value.trim() && k !== "num_pedido"); }
+
+function pintarPed(p) {
+  let el = elPed(p.id);
+  if (!el) { el = document.createElement("section"); el.id = "ped_" + p.id; document.getElementById("peds").appendChild(el); }
+  const vivos = peds.filter(x => x.estado !== "creado"), n = peds.indexOf(p) + 1;
+  el.className = "ped " + (p.estado === "creado" ? "hecho" : p.error ? "mal" : "");
+  const docs = p.archivos.map(a => a.name).concat(p.origen ? [p.origen.name] : []).map(x => "📄 " + esc(x)).join(" · ");
+  if (p.estado === "creado") { el.innerHTML = '<div class="ped-c"><b>✔ ' + esc(p.nombre_cli) + "</b></div><p>" + esc(p.hecho) + "</p>" + (p.docPend ? '<button type="button" onclick="reintentarDocs(' + p.id + ')">↻ Volver a guardar el documento</button>' : ""); return; }
+  if (ocupado(p)) { el.innerHTML = '<div class="ped-c"><b>Pedido ' + n + '</b><button type="button" class="secondary" onclick="quitarPed(' + p.id + ')">✕ Quitar</button></div><div class="ped-doc">' + docs + '</div><p class="ped-lee">⏳ ' + (p.estado === "cola" ? "En espera…" : "Leyendo el documento…") + "</p>"; return; }
+  el.innerHTML = '<div class="ped-c"><b>Pedido ' + n + '</b><button type="button" class="secondary" onclick="quitarPed(' + p.id + ')">✕ Quitar</button></div>' +
+    (docs ? '<div class="ped-doc">' + docs + "</div>" : "") +
+    (p.error ? '<p class="error" style="display:block">' + esc(p.error) + "</p>" : "") +
+    (p.avisos.length ? '<ul class="ped-av">' + p.avisos.map(a => "<li>" + esc(a) + "</li>").join("") + "</ul>" : "") +
+    '<div class="form-grid">' + CAMPOS_PED.map(([k, t]) => '<div class="campo"' + (k === "domicilio_cli" ? ' style="grid-column:1/-1"' : "") + '><label for="' + k + "_" + p.id + '">' + t + (k === "nombre_cli" ? " *" : "") + '</label><input id="' + k + "_" + p.id + '" value="' + esc(p[k]) + '"' +
+      (!p[k].trim() && k !== "num_pedido" ? ' class="falta"' : "") + (k === "telefono_cli" ? ' inputmode="tel"' : "") + ' oninput="cambiaCampo(' + p.id + ",'" + k + '\',this)">' + (k === "domicilio_cli" ? '<div id="km_' + p.id + '"></div>' : "") + "</div>").join("") + "</div>" +
+    '<h4>Artículos *</h4><div class="ped-ls">' + p.lineas.map((l, i) => '<div class="ped-l"><input class="ln-c" type="number" min="1" step="1" aria-label="Cantidad" value="' + esc(l.cantidad) + '" oninput="cambiaLinea(' + p.id + "," + i + ",'cantidad',this.value)\">" +
+      '<input class="ln-d" aria-label="Artículo" placeholder="Artículo, medidas, color…" maxlength="500" value="' + esc(l.descripcion) + '" oninput="cambiaLinea(' + p.id + "," + i + ",'descripcion',this.value)\">" +
+      '<button type="button" class="secondary" title="Quitar este artículo" aria-label="Quitar este artículo" onclick="menosLinea(' + p.id + "," + i + ')">✕</button>' + (l.fabricante ? "<small>Fabricante: " + esc(l.fabricante) + "</small>" : "") + "</div>").join("") + "</div>" +
+    '<div class="ped-b"><button type="button" class="secondary" onclick="masLinea(' + p.id + ')">+ Otro artículo</button>' +
+    '<label class="bot">📎 Añadir otra hoja de este pedido<input type="file" accept="application/pdf,.pdf,image/*" hidden onchange="otraHoja(' + p.id + ',this)"></label>' +
+    (p.archivos.length && vivos.indexOf(p) > 0 ? '<button type="button" class="secondary" onclick="juntarConAnterior(' + p.id + ')">⤴ Es otra hoja del pedido de arriba</button>' : "") + "</div>";
+  // aviso de distancia tienda -> cliente (distancia.js): más de 30 km se marca en rojo
+  const d = DistanciaTienda.vincular({ client, dir: "domicilio_cli_" + p.id, loc: "localidad_cli_" + p.id, caja: "km_" + p.id, tiendaId: () => tiendaSel || (dependiente && dependiente.tienda_id) });
+  if (p.domicilio_cli.trim() && p.localidad_cli.trim()) d.refrescar();
+}
+function pintarPie() {
+  const n = peds.filter(p => p.estado !== "creado").length, lee = peds.filter(ocupado).length, b = document.getElementById("btn_crear"), c = document.getElementById("btn_cerrar");
+  b.style.display = n ? "" : "none"; b.disabled = creando || !!lee;
+  b.textContent = creando ? "Creando…" : lee ? "⏳ Leyendo " + lee + (lee === 1 ? " documento…" : " documentos…") : n === 1 ? "✅ Crear el pedido" : "✅ Crear los " + n + " pedidos";
+  c.style.display = !n && peds.length ? "" : "none";
+  document.getElementById("pie_nota").textContent = n && !lee && !creando ? "Revisa sobre todo el teléfono, la dirección y las cantidades." : "";
+}
 
 function pdfABase64(file) {
   return new Promise((ok, ko) => {
@@ -309,65 +382,8 @@ function pdfABase64(file) {
   });
 }
 
-async function leerPdfPedido() {
-  const estado = document.getElementById("estado_pdf");
-  const avisos = document.getElementById("avisos_pdf");
-  const boton = document.getElementById("pdf_pedido");
-  const errorBox = document.getElementById("error");
-  errorBox.style.display = "none";
-  avisos.style.display = "none";
-  avisos.innerHTML = "";
-
-  const file = document.getElementById("pdf_pedido").files[0];
-  if (!file) { estado.textContent = "Elige un PDF."; return; }
-  if (file.size > 25 * 1024 * 1024) { estado.textContent = "El archivo pesa demasiado."; return; }
-
-  boton.disabled = true;
-  pdfAdjunto = null;
-  lineasNuevoPedido = []; renderLineas();
-  estado.textContent = "Leyendo el documento…";
-  try {
-    const archivo = await prepararArchivo(file);
-    const archivo_base64 = await pdfABase64(archivo);   // los PDF van como pdf_base64 (vale también para la función antigua)
-    const { data, error } = await client.functions.invoke("leer-pdf-pedido", { body: archivo.type === "application/pdf" ? { pdf_base64: archivo_base64 } : { archivo_base64, media_type: archivo.type } });
-    if (error) {
-      // si la función contestó con un mensaje propio, se enseña ese
-      let mensaje = "No se pudo leer el PDF.";
-      try { const cuerpo = await error.context.json(); if (cuerpo?.error) mensaje = cuerpo.error; } catch (_) {}
-      throw new Error(mensaje);
-    }
-
-    // solo se rellena lo que el PDF trae; lo que no trae se deja como estaba
-    const poner = (id, v) => { if (v) document.getElementById(id).value = v; };
-    poner("nombre_cli", data.nombre_cli);
-    poner("telefono_cli", data.telefono_cli);
-    poner("domicilio_cli", data.domicilio_cli);
-    poner("localidad_cli", data.localidad_cli);
-    poner("num_pedido", data.num_pedido);
-    // una línea por artículo del documento (si la función antigua devuelve "material", una sola)
-    const lineas = (data.lineas && data.lineas.length) ? data.lineas : (data.material ? [{ cantidad: 1, descripcion: data.material }] : []);
-    if (lineas.length) {
-      // la cantidad tiene que ser un entero >= 1 (si la IA devuelve "2,5" o texto, el pedido no se podía crear)
-      lineasNuevoPedido = lineas.map(l => ({ articulo: ARTICULO_GENERICO_PDF, descripcion: String(l.descripcion || "").trim() || "Artículo del pedido", cantidad: Math.max(1, Math.round(parseFloat(String(l.cantidad).replace(",", ".")) || 1)) }));
-      renderLineas();
-    }
-    pdfAdjunto = archivo;
-    estado.textContent = "Listo. Revisa los datos antes de crear el pedido. El documento se guardará con el pedido.";
-    if (data.avisos && data.avisos.length) {
-      avisos.innerHTML = data.avisos.map(a => `<li>${esc(a)}</li>`).join("");
-      avisos.style.display = "block";
-    }
-  } catch (e) {
-    estado.textContent = "";
-    errorBox.textContent = e.message;
-    errorBox.style.display = "block";
-  } finally {
-    boton.disabled = false;
-  }
-}
-
-// Prepara el archivo para leerlo: un PDF se manda tal cual; una FOTO se reduce a 2000 px y se pasa a JPG
-// (así pesa poco, la IA la lee igual y entra en el límite). Devuelve el archivo que se leerá Y se guardará.
+// Prepara el archivo: un PDF se manda tal cual; una FOTO se reduce a 2000 px y se pasa a JPG (pesa poco y se lee igual).
+// Devuelve el archivo que se leerá Y se guardará.
 async function prepararArchivo(file) {
   if (file.type === "application/pdf" || /\.pdf$/i.test(file.name)) {
     if (file.size > 5 * 1024 * 1024) throw new Error("El PDF pesa más de 5 MB.");
@@ -401,88 +417,64 @@ async function guardarPdfSoporte(anyo, orden, file) {
   return errFila ? errFila.message : null;
 }
 
-// --- ¿Ese cliente ya tiene una orden abierta? Se busca, se elige y se compara con completar_pedido.js (CompletarPedido) ---
-
-async function crearPedido() {
-  try { await crearPedidoInterno(); }
-  catch (e) { const b = document.getElementById("error"); b.textContent = "No se pudo crear el pedido: " + (e && e.message ? e.message : e); b.style.display = "block"; }
-}
-async function crearPedidoInterno() {
-  const errorBox = document.getElementById("error");
-  const avisoBox = document.getElementById("aviso");
-  errorBox.style.display = "none";
-  avisoBox.style.display = "none";
-
-  const nombre_cli = document.getElementById("nombre_cli").value.trim();
-  if (!nombre_cli) { errorBox.textContent = "Falta el nombre del cliente."; errorBox.style.display = "block"; return; }
-  if (lineasNuevoPedido.length === 0) { errorBox.textContent = "Sube el PDF del pedido para que se lean las líneas."; errorBox.style.display = "block"; return; }
-
-  const domicilio_cli = document.getElementById("domicilio_cli").value.trim();
-  const localidad_cli = document.getElementById("localidad_cli").value.trim();
-  const telefono_cli = document.getElementById("telefono_cli").value.trim();
-  const num_pedido = document.getElementById("num_pedido").value.trim();
-
-  // ¿ya tiene ese cliente una orden abierta? Si hay PDF, se ofrece completarla en vez de duplicar:
-  // se compara la cabecera campo a campo y la mercancía (completar_pedido.js) y se aplica lo elegido
-  if (pdfAdjunto) {
-    let abiertas = [];
-    try { abiertas = await CompletarPedido.buscarAbiertas(client, tiendaSel, nombre_cli); } catch (_) { abiertas = []; }   // si falla esta comprobación, no se bloquea la creación
-    if (abiertas.length) {
-      const eleccion = await CompletarPedido.elegirOrden(nombre_cli, abiertas);
-      if (eleccion === null) return;   // cancelar: no se hace nada
-      if (eleccion !== "nueva") {
-        const { anyo, orden } = eleccion;
-        const cambios = await CompletarPedido.comparar(client, anyo, orden,
-          { nombre_cli, telefono_cli, domicilio_cli, localidad_cli, num_pedido, lineas: lineasNuevoPedido }, { tienda: true });
-        if (cambios === null) return;  // cancelar en la comparación: no se toca nada
-        const r = await CompletarPedido.aplicar(client, anyo, orden, cambios);
-        pedidoCreado = true;
-        const fallo = await guardarPdfSoporte(anyo, orden, pdfAdjunto);
-        pdfAdjunto = null;
-        avisoBox.textContent = "Orden " + anyo + "/" + orden + ": " + CompletarPedido.resumen(r) + ". No se ha creado ninguna orden nueva." +
-          (fallo ? " Pero el documento no se pudo guardar (" + fallo + "): guárdalo aparte y mándaselo a ALMMA." : " Documento guardado en la orden.");
-        avisoBox.style.display = "block";
-        cargarPedidos();
-        if (!fallo) setTimeout(cerrarModalNuevo, r.aviso_oficina ? 7000 : 3500);
-        return;
-      }
-    }
+/* ---------- crear los pedidos de la lista, uno detrás de otro ---------- */
+async function crearPedidos() {
+  if (creando || peds.some(ocupado)) return;
+  const lista = peds.filter(p => p.estado !== "creado");
+  lista.forEach(p => { p.error = !p.nombre_cli.trim() ? "Falta el nombre del cliente." : !p.lineas.some(l => l.descripcion.trim()) ? "Escribe al menos un artículo." : ""; });
+  const mal = lista.filter(p => p.error);
+  if (mal.length) { mal.forEach(pintarPed); avisoArriba(mal.length === 1 ? "Falta algo en un pedido (en rojo). No se ha creado ninguno todavía." : "Falta algo en " + mal.length + " pedidos (en rojo). No se ha creado ninguno todavía."); elPed(mal[0].id).scrollIntoView({ block: "center" }); return; }
+  avisoArriba(""); creando = true; pintarPie();
+  document.getElementById("peds").inert = true;   // mientras se crean no se toca nada
+  for (const p of lista) {
+    try { await crearUno(p); } catch (e) { p.error = "No se pudo crear: " + (e && e.message ? e.message : e); }
+    pintarPed(p);
   }
-
-  const { data, error } = await client.rpc("crear_pedido", {
-    p_nombre_cli: nombre_cli,
-    p_domicilio_cli: domicilio_cli,
-    p_localidad_cli: localidad_cli,
-    p_telefono_cli: telefono_cli,
-    p_num_pedido: num_pedido,
-    p_lineas: lineasNuevoPedido.map(l => ({ articulo: l.articulo, descripcion: l.descripcion, cantidad: Math.max(1, Math.round(Number(l.cantidad) || 1)) })),
-    p_tienda_id: tiendaSel || null,
-  });
-
-  if (error) { errorBox.textContent = "No se pudo crear el pedido: " + error.message; errorBox.style.display = "block"; return; }
-
-  const { anyo, orden } = data[0];
-  pedidoCreado = true;
-  avisoBox.textContent = `Pedido ${anyo}/${orden} creado correctamente.`;
-  avisoBox.style.display = "block";
-
-  // el PDF leído se guarda como soporte de la orden (migracion/64_documentos_de_la_orden.sql)
-  if (pdfAdjunto) {
-    const fallo = await guardarPdfSoporte(anyo, orden, pdfAdjunto);
-    if (fallo) {
-      avisoBox.textContent += " Pero el documento no se pudo guardar con el pedido (" + fallo + "). Guárdalo aparte y mándaselo a ALMMA.";
-      pdfAdjunto = null;
-      cargarPedidos();
-      return; // no se cierra la ventana para que se lea el aviso
-    }
-    pdfAdjunto = null;
-    avisoBox.textContent += " Documento guardado como soporte.";
-  }
-  cargarPedidos();
-  setTimeout(cerrarModalNuevo, 1200);
+  creando = false; document.getElementById("peds").inert = false; pintarPie(); cargarPedidos();
+  const quedan = lista.filter(p => p.estado !== "creado").length;
+  if (quedan) avisoArriba((quedan === 1 ? "Queda un pedido" : "Quedan " + quedan + " pedidos") + " sin crear. Los que salen en verde ya están creados.");
 }
+async function crearUno(p) {
+  const c = Object.fromEntries(CAMPOS_PED.map(([k]) => [k, p[k].trim()]));
+  const lineas = p.lineas.filter(l => l.descripcion.trim()).map(l => ({ articulo: ARTICULO_GENERICO, descripcion: l.descripcion.trim(), cantidad: entero(l.cantidad), fabricante: l.fabricante || null }));
+  let anyo, orden;
+  // ¿ya tiene ese cliente una orden abierta? Se ofrece completarla en vez de duplicarla (completar_pedido.js)
+  let abiertas = [];
+  try { abiertas = await CompletarPedido.buscarAbiertas(client, tiendaSel, c.nombre_cli); } catch (_) { abiertas = []; }   // si falla esta comprobación, no se bloquea la creación
+  const eleccion = abiertas.length ? await CompletarPedido.elegirOrden(c.nombre_cli, abiertas) : "nueva";
+  if (eleccion === null) { p.error = "Sin crear: has pulsado Cancelar."; return; }
+  if (eleccion !== "nueva") {
+    ({ anyo, orden } = eleccion);
+    const cambios = await CompletarPedido.comparar(client, anyo, orden, { ...c, lineas }, { tienda: true });
+    if (cambios === null) { p.error = "Sin crear: has pulsado Cancelar."; return; }
+    const r = await CompletarPedido.aplicar(client, anyo, orden, cambios);
+    p.hecho = "Pedido " + anyo + "/" + orden + ": " + CompletarPedido.resumen(r) + ". No se ha creado ninguno nuevo.";
+  } else {
+    const { data, error } = await client.rpc("crear_pedido", { p_nombre_cli: c.nombre_cli, p_domicilio_cli: c.domicilio_cli, p_localidad_cli: c.localidad_cli,
+      p_telefono_cli: c.telefono_cli, p_num_pedido: c.num_pedido, p_lineas: lineas, p_tienda_id: tiendaSel || null });
+    if (error) throw error;
+    ({ anyo, orden } = data[0]);
+    p.hecho = "Pedido " + anyo + "/" + orden + " creado. ALMMA ya lo tiene.";
+  }
+  p.estado = "creado"; p.error = ""; p.anyo = anyo; p.orden = orden; p.docPend = p.archivos; p.hechoBase = p.hecho; pedidoCreado = true;
+  await guardarDocs(p);
+}
+// el pedido ya existe: si un documento no se puede guardar, se dice y se puede repetir (sin volver a crear el pedido)
+async function guardarDocs(p) {
+  const faltan = [];
+  for (const f of p.docPend || []) { let fallo; try { fallo = await guardarPdfSoporte(p.anyo, p.orden, f); } catch (e) { fallo = e.message; } if (fallo) faltan.push(f); }
+  p.docPend = faltan.length ? faltan : null;
+  p.hecho = p.hechoBase + (faltan.length ? " Pero no se ha podido guardar: " + faltan.map(f => f.name).join(", ") + "." : p.archivos.length ? " Documento guardado." : "");
+}
+async function reintentarDocs(id) { const p = ped(id); if (!p.docPend) return; elPed(id).querySelector("button").disabled = true; await guardarDocs(p); pintarPed(p); }
 
-document.getElementById("pdf_pedido").addEventListener("change", () => { if (document.getElementById("pdf_pedido").files[0]) leerPdfPedido(); });
+document.getElementById("pdf_pedido").addEventListener("change", e => { anadirArchivos(e.target.files); e.target.value = ""; });
+(function () {   // arrastrar y soltar encima de la ventana
+  const z = document.getElementById("modal_nuevo"), caja = document.getElementById("zona_subir");
+  z.addEventListener("dragover", e => { e.preventDefault(); caja.classList.add("encima"); });
+  z.addEventListener("dragleave", e => { if (!z.contains(e.relatedTarget)) caja.classList.remove("encima"); });
+  z.addEventListener("drop", e => { e.preventDefault(); caja.classList.remove("encima"); if (e.dataTransfer.files.length) anadirArchivos(e.dataTransfer.files); });
+})();
 comprobarSesion();
 // leyendas de color de los listados
 (function () {
