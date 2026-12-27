@@ -159,9 +159,9 @@ async function iniciar() {
   if (st.es_montador) $("btn_modo_mont").style.display = "";
   try {
     TIENDAS = await paginar(() => client.from("tiendas").select("id, nombre").order("nombre"));
-    FABS = await paginar(() => client.from("fabricantes").select("codigo, nombre").order("nombre"));
+    FABS = await paginar(() => client.from("fabricantes").select("codigo, nombre").is("fusionado_en", null).order("nombre"));
   } catch (e) { $("aviso").textContent = "Error cargando catálogos: " + e.message; }
-  // tiendas: solo las activas (tiendas_activas.js); fabricantes: con pedidos en los últimos 2 años (SQL 103; sin él se ven todos)
+  // tiendas: solo las activas (tiendas_activas.js); fabricantes: los que han servido mercancía en los 2 últimos años (SQL 227)
   T_ACT = await idsTiendasActivas(client);
   try {
     const rf = await client.rpc("fabricantes_activos", { p_anyo_desde: new Date().getFullYear() - 1 });

@@ -1393,21 +1393,21 @@ async function resolverFabricante(nombre) {
   if (!FABS_PED) {
     FABS_PED = [];
     for (let desde = 0; ; desde += 1000) {
-      const { data } = await client.from("fabricantes").select("codigo, nombre, nombre_comercial").order("codigo").range(desde, desde + 999);
+      const { data } = await client.from("fabricantes").select("codigo, nombre, nombre_comercial, fusionado_en").order("codigo").range(desde, desde + 999);
       FABS_PED.push(...(data || [])); if (!data || data.length < 1000) break;
     }
     try { const { data: e } = await client.from("fabricantes_equivalentes").select("nombre_a, nombre_b"); EQUIV_PED = (e || []).map(x => [sinAcentos(x.nombre_a).trim(), sinAcentos(x.nombre_b).trim()]); } catch (_) {}
   }
   const n = sinAcentos(nombre).trim(), eq = [n, ...EQUIV_PED.filter(p => p.includes(n)).flat()];
   const exacto = FABS_PED.find(f => eq.includes(sinAcentos(f.nombre).trim()) || eq.includes(sinAcentos(f.nombre_comercial).trim()));
-  if (exacto) return exacto.codigo;
-  const cand = FABS_PED.map(f => ({ f, sc: Math.max(parecidoFab(nombre, f.nombre), parecidoFab(nombre, f.nombre_comercial)) })).filter(x => x.sc >= 0.5).sort((a, b) => b.sc - a.sc).slice(0, 6);
+  if (exacto) return exacto.fusionado_en || exacto.codigo;   // repetido ya fusionado → el que se quedó (SQL 227)
+  const cand = FABS_PED.map(f => ({ f, sc: Math.max(parecidoFab(nombre, f.nombre), parecidoFab(nombre, f.nombre_comercial)) })).filter(x => x.sc >= 0.5).sort((a, b) => b.sc - a.sc).filter((x, i, l) => l.findIndex(z => (z.f.fusionado_en || z.f.codigo) === (x.f.fusionado_en || x.f.codigo)) === i).slice(0, 6);
   if (cand.length) {
     const r = prompt(`El fabricante «${nombre}» del pedido no está tal cual en la base de datos, pero hay parecidos:\n\n` + cand.map((x, k) => `${k + 1}) ${x.f.nombre} (cód. ${x.f.codigo})`).join("\n") +
       `\n\nEscribe el número del que es,\no 0 para crear «${nombre}» como fabricante nuevo,\no deja vacío para dejar las líneas sin fabricante.`);
     if (r === null) throw new Error("Cancelado: elige el fabricante antes de crear la orden.");
     const k = parseInt(r, 10);
-    if (k >= 1 && k <= cand.length) return cand[k - 1].f.codigo;
+    if (k >= 1 && k <= cand.length) return cand[k - 1].f.fusionado_en || cand[k - 1].f.codigo;
     if (k !== 0) return null;
   } else if (!confirm(`El fabricante «${nombre}» del pedido no existe en la base de datos y no hay ninguno parecido.\n\n¿Quieres crearlo?`)) return null;
   const cod = FABS_PED.reduce((m, f) => Math.max(m, f.codigo || 0), 0) + 1;
@@ -3619,9 +3619,9 @@ document.getElementById("ln_fabricante_buscar").addEventListener("input", (e) =>
   const caja = document.getElementById("ln_fabricante_sugerencias");
   if (texto.length < 2) { caja.style.display = "none"; return; }
   debounceFab = setTimeout(async () => {
-    const { data } = await client.from("fabricantes").select("codigo, nombre").filter("nombre", "imatch", regexBusq(texto)).limit(15);
+    const { data } = await client.rpc("buscar_fabricantes", { p_patron: regexBusq(texto) });   // solo los que están a la vista; si no hay, los antiguos (SQL 227)
     caja.innerHTML = (data || []).map(f =>
-      `<div data-cod="${f.codigo}" data-nom="${escMont(f.nombre || "")}">${escMont(f.nombre)}</div>`
+      `<div data-cod="${f.codigo}" data-nom="${escMont(f.nombre || "")}">${escMont(f.nombre)}${f.antiguo ? ' <small style="color:#64748b">· antiguo</small>' : ""}</div>`
     ).join("");
     caja.style.display = data && data.length ? "block" : "none";
   }, 250);

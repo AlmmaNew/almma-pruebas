@@ -340,7 +340,7 @@ function cambiarCatalogo(cat) {
   if (esArticulos) prepararFiltrosArticulos();
   document.getElementById("lbl_antiguos").style.display = (cat === "fabricantes" || cat === "dependientes" || cat === "tiendas") ? "inline-flex" : "none";
   document.getElementById("chk_antiguos").checked = false;
-  document.getElementById("txt_antiguos").textContent = cat === "tiendas" ? "Ver antiguas (sin órdenes en los últimos 3 meses)" : "Ver antiguos (no usados en los últimos 3 años)";
+  document.getElementById("txt_antiguos").textContent = cat === "tiendas" ? "Ver antiguas (sin órdenes en los últimos 3 meses)" : cat === "fabricantes" ? "Ver antiguos (sin mercancía recibida en los 2 últimos años)" : "Ver antiguos (no usados en los últimos 3 años)";
   cargarCatalogo();
 }
 
@@ -366,7 +366,8 @@ async function cargarCatalogo() {
   }
   if (error) { avisoBox.textContent = "Error: " + error.message; return; }
 
-  // fabricantes y vendedores: por defecto solo los usados en los últimos 3 años (migracion/81)
+  if (catalogoActivo === "fabricantes") data = data.filter(f => !f.fusionado_en);   // repetidos: solo sale el que se quedó (SQL 227)
+  // vendedores: por defecto solo los usados en los últimos 3 años (migracion/81); fabricantes: los de los 2 últimos años (SQL 227)
   ocultosAntiguos = 0;
   if (["fabricantes", "dependientes", "tiendas"].includes(catalogoActivo) && !document.getElementById("chk_antiguos").checked) {
     const rpc = { fabricantes: "fabricantes_recientes", dependientes: "dependientes_recientes", tiendas: "tiendas_recientes" }[catalogoActivo];

@@ -314,11 +314,13 @@ async function comprobarSesion() {
   document.getElementById("ent_almacen").innerHTML = (almacenes || []).map(a => `<option value="${a.codigo}">${a.texto || a.codigo}</option>`).join("");
   document.getElementById("ent_fecha").value = new Date().toISOString().slice(0, 10);
 
-  const { data: fabricantes } = await client.from("fabricantes").select("codigo, nombre").order("nombre");
-  let actF = null;   // solo fabricantes con pedidos en los últimos 2 años (SQL 103; sin él se ven todos)
+  const fabricantes = [];   // de 1000 en 1000: el servidor no da más de golpe
+  for (let d = 0; ; d += 1000) { const { data } = await client.from("fabricantes").select("codigo, nombre, fusionado_en").order("nombre").order("codigo").range(d, d + 999); fabricantes.push(...(data || [])); if (!data || data.length < 1000) break; }
+  let actF = null;   // solo los que han servido mercancía en los 2 últimos años, sin repetidos (SQL 227)
   try { const r = await client.rpc("fabricantes_activos", { p_anyo_desde: new Date().getFullYear() - 1 }); if (!r.error) actF = new Set((r.data || []).map(x => x.codigo)); } catch (_) {}
   document.getElementById("dl_fabricantes").innerHTML = (fabricantes || []).filter(f => !actF || actF.has(f.codigo)).map(f => `<option value="${(f.nombre || "").replace(/"/g, "&quot;")}">`).join("");
-  (fabricantes || []).forEach(f => { if (f.nombre) { fabricantesPorNombre[f.nombre.toLowerCase()] = f.codigo; fabricantesPorCodigo[f.codigo] = f.nombre; } });
+  (fabricantes || []).forEach(f => { if (f.nombre) { fabricantesPorNombre[f.nombre.toLowerCase()] = f.fusionado_en || f.codigo; fabricantesPorCodigo[f.codigo] = f.nombre; } });
+  (fabricantes || []).forEach(f => { if (f.fusionado_en) fabricantesPorCodigo[f.codigo] = fabricantesPorCodigo[f.fusionado_en] || f.nombre; });   // el nombre del que se quedó
 }
 
 function cambiarPestana(p) {
@@ -699,9 +701,9 @@ document.getElementById("ent_fabricante_buscar").addEventListener("input", (e) =
   const caja = document.getElementById("ent_fabricante_sugerencias");
   if (texto.length < 2) { caja.style.display = "none"; return; }
   debounceFab = setTimeout(async () => {
-    const { data } = await client.from("fabricantes").select("codigo, nombre").filter("nombre", "imatch", regexBusq(texto)).limit(15);
+    const { data } = await client.rpc("buscar_fabricantes", { p_patron: regexBusq(texto) });   // solo los que están a la vista; si no hay, los antiguos (SQL 227)
     caja.innerHTML = (data || []).map(f =>
-      `<div data-cod="${f.codigo}" data-nom="${escAlb(f.nombre || "")}">${escAlb(f.nombre)}</div>`
+      `<div data-cod="${f.codigo}" data-nom="${escAlb(f.nombre || "")}">${escAlb(f.nombre)}${f.antiguo ? ' <small style="color:#64748b">· antiguo</small>' : ""}</div>`
     ).join("");
     caja.style.display = data && data.length ? "block" : "none";
   }, 250);

@@ -168,13 +168,14 @@ const FAB_STOP=new Set(['muebles','mueble','mobiliario','sl','sa','scoop','coop'
 const FAB_GEN=['fabricantes varios','varios','tienda','texto',''];
 // Fabricantes que son el mismo con otro nombre (confirmados por ALMMA). En la app real: tabla editable en Sistema → Fabricantes.
 const FAB_EQUIV=[['kazzano','dormisur'],['tetrys','tetris'],['gugel','tomasella']];
+const FAB_FUS={};   // nombre viejo de un fabricante repetido → nombre del que se quedó (SQL 227)
 let ALIAS_L=[];try{ALIAS_L=JSON.parse(localStorage.getItem('almma_fab_equiv')||'[]');}catch(e){}
 const guardaAlias=()=>{try{localStorage.setItem('almma_fab_equiv',JSON.stringify(ALIAS_L));}catch(e){}};
 const aliasIdx=(df,lf)=>ALIAS_L.findIndex(a=>a.kd===norm(df).trim()&&a.kl===norm(lf).trim());
 const fabToks=s=>new Set(norm(s).split(/[^a-z0-9]+/).filter(t=>t.length>=3&&!FAB_STOP.has(t)));
 // 'ok' = mismo fabricante · 'gen' = línea con fabricante genérico · 'no' = OTRO fabricante (no se puede ligar)
 function fabOk(i,lf){const n=norm(lf).trim();if(FAB_GEN.includes(n))return 'gen';const df=DOCS[i].fabricante;
-  if(aliasIdx(df,lf)>=0)return 'ok';const a=fabToks(df);for(const t of fabToks(lf))if(a.has(t))return 'ok';
+  if(aliasIdx(df,lf)>=0||norm(FAB_FUS[norm(df).trim()]).trim()===n)return 'ok';const a=fabToks(df);for(const t of fabToks(lf))if(a.has(t))return 'ok';
   const ca=norm(df).replace(/[^a-z0-9]/g,''),cb=n.replace(/[^a-z0-9]/g,'');if(ca.length>=5&&cb.length>=5&&(ca.includes(cb)||cb.includes(ca)))return 'ok';
   for(const g of FAB_EQUIV){if(g.some(t=>norm(df).includes(t))&&g.some(t=>n.includes(t)))return 'ok';}return 'no';}
 function marcaMismo(fab){const df=DOCS[cur].fabricante;if(aliasIdx(df,fab)<0){ALIAS_L.push({df,lf:fab,kd:norm(df).trim(),kl:norm(fab).trim()});guardaAlias();}toast('Anotado: «'+fab+'» y «'+df+'» son el mismo fabricante. Puedes deshacerlo en la línea o en la lista de la izquierda.');pinta();}
@@ -595,14 +596,14 @@ function parecido(a,b){const A=palabras(a),B=palabras(b);if(!A.length||!B.length
   return ok/Math.max(A.length,B.length)+(ok/Math.min(A.length,B.length))/10;}
 async function resuelveFabricante(nombre){
   nombre=(nombre||'').trim();if(!nombre)return null;
-  if(!FABS)FABS=await paginar(()=>client.from("fabricantes").select("codigo,nombre,nombre_comercial").order("codigo"));
+  if(!FABS)FABS=await paginar(()=>client.from("fabricantes").select("codigo,nombre,nombre_comercial,fusionado_en").order("codigo"));
   const n=norm(nombre).trim(),eq=[n,...FAB_EQUIV.filter(p=>p.includes(n)).flat()];
-  const exacto=FABS.find(f=>eq.includes(norm(f.nombre).trim())||eq.includes(norm(f.nombre_comercial).trim()));if(exacto)return exacto.codigo;
-  const cand=FABS.map(f=>({f,sc:Math.max(parecido(nombre,f.nombre),parecido(nombre,f.nombre_comercial))})).filter(x=>x.sc>=0.5).sort((a,b)=>b.sc-a.sc).slice(0,6);
+  const exacto=FABS.find(f=>eq.includes(norm(f.nombre).trim())||eq.includes(norm(f.nombre_comercial).trim()));if(exacto)return exacto.fusionado_en||exacto.codigo;
+  const cand=FABS.map(f=>({f,sc:Math.max(parecido(nombre,f.nombre),parecido(nombre,f.nombre_comercial))})).filter(x=>x.sc>=0.5).sort((a,b)=>b.sc-a.sc).filter((x,i,l)=>l.findIndex(z=>(z.f.fusionado_en||z.f.codigo)===(x.f.fusionado_en||x.f.codigo))===i).slice(0,6);
   if(cand.length){
     const r=prompt('El fabricante «'+nombre+'» no está tal cual en la base de datos, pero hay parecidos:\n\n'+cand.map((x,k)=>(k+1)+') '+x.f.nombre+' (cód. '+x.f.codigo+')').join('\n')+'\n\nEscribe el número del que es,\no 0 para crear «'+nombre+'» como fabricante nuevo,\no deja vacío para dejar las líneas sin fabricante.');
     if(r===null)throw new Error('Cancelado: elige el fabricante antes de crear la orden.');
-    const k=parseInt(r,10);if(k>=1&&k<=cand.length)return cand[k-1].f.codigo;
+    const k=parseInt(r,10);if(k>=1&&k<=cand.length)return cand[k-1].f.fusionado_en||cand[k-1].f.codigo;
     if(k!==0)return null;}
   else if(!confirm('El fabricante «'+nombre+'» no existe en la base de datos y no hay ninguno parecido.\n\n¿Quieres crearlo?'))return null;
   const cod=FABS.reduce((m,f)=>Math.max(m,f.codigo||0),0)+1;
@@ -679,11 +680,12 @@ async function cargarOrdenes(){
   const desde=new Date();desde.setMonth(desde.getMonth()-9);const ds=desde.toISOString().slice(0,10);
   const ords=await paginar(()=>client.from("ordenes").select("anyo,orden,estado,nombre_cli,num_pedido,proveedor,tienda_id,fecha_creacion,fecha_montaje,anyo_ant,orden_ant,partida,cierre_motivo").gte("fecha_creacion",ds).order("anyo").order("orden"));
   const tiendas=await paginar(()=>client.from("tiendas").select("id,nombre"));
-  const fabs=await paginar(()=>client.from("fabricantes").select("codigo,nombre"));
+  const fabs=await paginar(()=>client.from("fabricantes").select("codigo,nombre,fusionado_en").order("codigo"));
   const minPorAnyo={};ords.forEach(o=>{if(!(o.anyo in minPorAnyo)||o.orden<minPorAnyo[o.anyo])minPorAnyo[o.anyo]=o.orden;});
   let lins=[];for(const a of Object.keys(minPorAnyo))lins=lins.concat(await paginar(()=>client.from("linorden").select("anyo,orden,linea,articulo,descripcion,cantidad,recibido,proveedor").eq("anyo",a).or("tipolinea.eq.1,tipolinea.is.null").gte("orden",minPorAnyo[a]).order("orden").order("linea")));
   try{const e=await client.from("fabricantes_equivalentes").select("nombre_a,nombre_b");if(e.data)e.data.forEach(x=>FAB_EQUIV.push([norm(x.nombre_a),norm(x.nombre_b)]));}catch(_){}
   const tN={};tiendas.forEach(t=>tN[t.id]=t.nombre);const fN={};fabs.forEach(f=>fN[f.codigo]=f.nombre);
+  fabs.forEach(f=>{if(f.fusionado_en&&fN[f.fusionado_en]&&f.nombre)FAB_FUS[norm(f.nombre).trim()]=fN[f.fusionado_en];});   // repetidos fusionados: el albarán puede traer el nombre viejo
   const porOrd={};lins.forEach(l=>{(porOrd[l.anyo+"/"+l.orden]=porOrd[l.anyo+"/"+l.orden]||[]).push(l);});
   ORD=ords.map(o=>{const ls=porOrd[o.anyo+"/"+o.orden]||[];const t=tN[o.tienda_id]||'';
     const x={i:o.orden,a:o.anyo,tid:o.tienda_id,t,c:o.nombre_cli||'',p:o.num_pedido||'',e:o.estado||'',anul:!!o.cierre_motivo,d:(o.fecha_creacion||'').slice(0,10),fm:(o.fecha_montaje||'').slice(0,10),ant:o.orden_ant&&!o.partida?o.anyo_ant+'/'+o.orden_ant:'',
