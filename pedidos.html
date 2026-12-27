@@ -10,7 +10,7 @@
 <script src="tiendas_activas.js"></script>
 <script src="busqueda.js?v=2"></script>
 <script src="distancia.js?v=2"></script>
-<script src="completar_pedido.js"></script>
+<script src="completar_pedido.js?v=2"></script>
 <script src="subir_archivos.js"></script>
 <script src="reducir_video.js"></script>
 <script src="instrucciones_orden.js"></script>
@@ -1468,21 +1468,21 @@ async function crearNuevaOrden() {
   const nombreCli = document.getElementById("no_nombre_cli").value.trim();
   if (pdfNuevaOrden && nombreCli) {
     let abiertas = [];
-    try { abiertas = await CompletarPedido.buscarAbiertas(client, tiendaId, nombreCli); } catch (_) { abiertas = []; }
+    try { abiertas = await CompletarPedido.buscarAbiertas(client, tiendaId, nombreCli, document.getElementById("no_num_pedido").value, document.getElementById("no_telefono_cli").value); } catch (_) { abiertas = []; }
     if (abiertas.length) {
       const eleccion = await CompletarPedido.elegirOrden(nombreCli, abiertas);
       if (eleccion === null) return;
+      if (eleccion.nada) { if (eleccion.abrir) window.open(eleccion.abrir, "almma_pedidos_otra"); errorBox.textContent = eleccion.nada; errorBox.style.display = "block"; return; }
       if (eleccion !== "nueva") {
         const { anyo, orden } = eleccion;
         const v = id => document.getElementById(id).value.trim();
         try {
           const cambios = await CompletarPedido.comparar(client, anyo, orden, { nombre_cli: nombreCli, telefono_cli: v("no_telefono_cli"),
-            domicilio_cli: v("no_domicilio_cli"), localidad_cli: v("no_localidad_cli"), num_pedido: v("no_num_pedido"), lineas: lineasPdfNuevaOrden });
+            domicilio_cli: v("no_domicilio_cli"), localidad_cli: v("no_localidad_cli"), num_pedido: v("no_num_pedido"), lineas: lineasPdfNuevaOrden, venta, fecha_limite: venta.fecha_limite }, { recuperar: eleccion.recuperar });
           if (cambios === null) return;
           await resolverFabricantesLineas(cambios.lineas);   // solo las que se van a añadir
           const r = await CompletarPedido.aplicar(client, anyo, orden, cambios);
           lineasPdfNuevaOrden = [];
-          await ponerDatosVenta(anyo, orden, venta);
           const fallos = await guardarPdfEnOrdenNueva(anyo, orden);   // sin líneas: solo guarda el documento
           alert("Orden " + anyo + "/" + orden + ": " + CompletarPedido.resumen(r) + ". No se ha creado ninguna orden nueva." + (fallos ? "\n\nNo se pudo guardar " + fallos + ": añádelo a mano." : "\nEl documento se ha guardado en la orden."));
         } catch (e) { errorBox.textContent = e.message; errorBox.style.display = "block"; return; }
@@ -1580,16 +1580,12 @@ async function completarConPedido(input) {
       if (oo && oo.tienda_id && oo.tienda_id !== tPdf.id &&
           !confirm(`⚠ Este pedido es de «${tPdf.nombre}», pero la orden ${anyo}/${orden} es de «${oo.tiendas?.nombre || "otra tienda"}».\n\n¿Seguro que es la orden correcta? (Aceptar = seguir; Cancelar = no tocar nada)`)) { estado.textContent = ""; return; }
     }
-    const cambios = await CompletarPedido.comparar(client, anyo, orden, { ...data, lineas: data.lineas || [] });
+    const cambios = await CompletarPedido.comparar(client, anyo, orden, { ...data, lineas: data.lineas || [],
+      venta: { importe_total: data.importe_total, entrega_a_cuenta: Math.min(data.entrega_a_cuenta || 0, data.importe_total || 0) },
+      fecha_limite: data.fecha_entrega && new Date(data.fecha_entrega + "T23:59") >= new Date() ? data.fecha_entrega : null });
     if (cambios === null) { estado.textContent = ""; return; }
     await resolverFabricantesLineas(cambios.lineas);   // antes de tocar nada: si se cancela, no se cambia la orden
     await CompletarPedido.aplicar(client, anyo, orden, cambios);
-    if (data.importe_total || data.fecha_entrega) {   // no pisa un importe que ya estuviera puesto (SQL 231)
-      const { data: oi } = await client.from("ordenes").select("importe_total").eq("anyo", anyo).eq("orden", orden).maybeSingle();
-      const t = data.importe_total, c = Math.min(data.entrega_a_cuenta || 0, t || 0), poner = t && !(oi && Number(oi.importe_total));
-      const cobra = poner && t > c ? (confirm("El pedido es de " + eurImp(t) + " y el cliente ha dejado " + eurImp(c) + " a cuenta.\n\n¿Cobra ALMMA los " + eurImp(t - c) + " que quedan?\n\nAceptar = los cobra ALMMA al entregar · Cancelar = los cobra la tienda") ? "almma" : "tienda") : null;
-      await ponerDatosVenta(anyo, orden, { importe_total: poner ? t : null, entrega_a_cuenta: c, cobra, fecha_limite: data.fecha_entrega && new Date(data.fecha_entrega + "T23:59") >= new Date() ? data.fecha_entrega : null });
-    }
     const ruta = `${anyo}/${orden}/documentos/${Date.now()}_${nombreSeguroArchivo(archivo)}`;
     const up = await client.storage.from("ordenes-adjuntos").upload(ruta, archivo, { contentType: archivo.type || "application/pdf" });
     if (!up.error) await client.from("documentos_orden").insert({ anyo, orden, storage_path: ruta, nombre: file.name });

@@ -147,7 +147,7 @@ body.emb{background:transparent;} body.emb > *:not(#modal_nuevo):not(.emergente)
 
 <script src="condiciones.js"></script>
 <script src="distancia.js?v=2"></script>
-<script src="completar_pedido.js"></script>
+<script src="completar_pedido.js?v=2"></script>
 <script>
 const client = supabase.createClient(
   "https://gdwrbhcklpemxseudchu.supabase.co",
@@ -446,7 +446,7 @@ function pintarPed(p) {
   const vivos = peds.filter(x => x.estado !== "creado"), n = peds.indexOf(p) + 1;
   el.className = "ped " + (p.estado === "creado" ? "hecho" : p.error ? "mal" : "");
   const docs = p.archivos.map(a => a.name).concat(p.origen ? [p.origen.name] : []).map(x => "📄 " + esc(x)).join(" · ");
-  if (p.estado === "creado") { el.innerHTML = '<div class="ped-c"><b>✔ ' + esc(p.nombre_cli) + "</b></div><p>" + esc(p.hecho) + "</p>" + p.notas.map(n => "<p>" + esc(n) + "</p>").join("") + (p.notas.some(n => n.startsWith("⚠")) ? '<p><a href="orden_tienda.html?anyo=' + p.anyo + "&orden=" + p.orden + '" target="_blank">Abrir el pedido</a></p>' : "") + (p.docPend ? '<button type="button" onclick="reintentarDocs(' + p.id + ')">↻ Volver a guardar el documento</button>' : ""); return; }
+  if (p.estado === "creado") { el.innerHTML = '<div class="ped-c"><b>✔ ' + esc(p.nombre_cli) + "</b></div><p>" + esc(p.hecho) + "</p>" + p.notas.map(n => "<p>" + esc(n) + "</p>").join("") + (p.abrir ? '<p><a href="' + esc(p.abrir) + '" target="_blank">Abrir el pedido</a></p>' : "") + (p.anyo && p.notas.some(n => n.startsWith("⚠")) ? '<p><a href="orden_tienda.html?anyo=' + p.anyo + "&orden=" + p.orden + '" target="_blank">Abrir el pedido</a></p>' : "") + (p.docPend ? '<button type="button" onclick="reintentarDocs(' + p.id + ')">↻ Volver a guardar el documento</button>' : ""); return; }
   if (ocupado(p)) { el.innerHTML = '<div class="ped-c"><b>Pedido ' + n + '</b><button type="button" class="secondary" onclick="quitarPed(' + p.id + ')">✕ Quitar</button></div><div class="ped-doc">' + docs + '</div><p class="ped-lee">⏳ ' + (p.estado === "cola" ? "En espera…" : "Leyendo el documento…") + "</p>"; return; }
   el.innerHTML = '<div class="ped-c"><b>Pedido ' + n + '</b><button type="button" class="secondary" onclick="quitarPed(' + p.id + ')">✕ Quitar</button></div>' +
     (docs ? '<div class="ped-doc">' + docs + "</div>" : "") +
@@ -542,20 +542,21 @@ async function crearUno(p) {
   let anyo, orden;
   // ¿ya tiene ese cliente una orden abierta? Se ofrece completarla en vez de duplicarla (completar_pedido.js)
   let abiertas = [];
-  try { abiertas = await CompletarPedido.buscarAbiertas(client, tiendaSel, c.nombre_cli, c.num_pedido); } catch (_) { abiertas = []; }   // si falla esta comprobación, no se bloquea la creación
-  const eleccion = abiertas.length ? await CompletarPedido.elegirOrden(c.nombre_cli, abiertas) : "nueva";
+  try { abiertas = await CompletarPedido.buscarAbiertas(client, tiendaSel, c.nombre_cli, c.num_pedido, c.telefono_cli); } catch (_) { abiertas = []; }   // si falla esta comprobación, no se bloquea la creación
+  const eleccion = abiertas.length ? await CompletarPedido.elegirOrden(c.nombre_cli, abiertas, { tienda: true }) : "nueva";
   if (eleccion === null) { p.error = "Sin crear: has pulsado Cancelar."; return; }
+  if (eleccion.nada) {   // ya entregado, incidencia o se monta hoy: no hay que crear nada (SQL 236)
+    p.estado = "creado"; p.error = ""; p.hecho = eleccion.nada; p.anyo = p.orden = null; p.abrir = eleccion.abrir || ""; return;
+  }
   if (eleccion !== "nueva") {
     ({ anyo, orden } = eleccion);
-    const cambios = await CompletarPedido.comparar(client, anyo, orden, { ...c, lineas }, { tienda: true });
+    const cambios = await CompletarPedido.comparar(client, anyo, orden, { ...c, lineas, venta: datosVenta(p), fecha_limite: datosVenta(p).fecha_limite }, { tienda: true, recuperar: eleccion.recuperar });
     if (cambios === null) { p.error = "Sin crear: has pulsado Cancelar."; return; }
     const r = await CompletarPedido.aplicar(client, anyo, orden, cambios);
-    const dv = datosVenta(p);
-    if (dv.importe_total || dv.fecha_limite) { const { error } = await client.rpc("datos_venta_tienda", { p_anyo: anyo, p_orden: orden, p_datos: dv }); if (error) p.notas.push("⚠ No se han podido guardar los importes o la fecha límite: " + error.message + ". Díselo a ALMMA por el chat del pedido."); }
     p.hecho = "Pedido " + anyo + "/" + orden + ": " + CompletarPedido.resumen(r) + ". No se ha creado ninguno nuevo.";
   } else {
     const { data, error } = await client.rpc("crear_pedido", { p_nombre_cli: c.nombre_cli, p_domicilio_cli: c.domicilio_cli, p_localidad_cli: c.localidad_cli,
-      p_telefono_cli: c.telefono_cli, p_num_pedido: c.num_pedido, p_lineas: lineas, p_tienda_id: tiendaSel || null, p_datos: datosVenta(p) });
+      p_telefono_cli: c.telefono_cli, p_num_pedido: c.num_pedido, p_lineas: lineas, p_tienda_id: tiendaSel || null, p_datos: { ...datosVenta(p), otra_compra: abiertas.length > 0 } });
     if (error) throw error;
     ({ anyo, orden } = data[0]);
     p.hecho = "Pedido " + anyo + "/" + orden + " creado. ALMMA ya lo tiene.";

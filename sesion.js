@@ -35,7 +35,7 @@
     };
   }
   // funciones que solo LEEN (las demás se cortan en modo vista)
-  const SOLO_LEER = /^(mi_|mis_|soy_|is_|es_|puede_|current_|nombres_|ordenes_con_chat_sin_leer$|condicion_24_48$|condiciones_aceptadas$|condiciones_pedido$|coste_anular_reserva$|reserva_fecha_tienda$|entrega_24_48_tienda$|incidencia_abierta_de$|fabricantes_para_instrucciones$|facturas_pendientes$|factura_publica$|tarifa_de_tienda$|precio_tarifa_tienda$|tiendas_activas$)/;
+  const SOLO_LEER = /^(mi_|mis_|soy_|is_|es_|puede_|current_|nombres_|ordenes_con_chat_sin_leer$|condicion_24_48$|condiciones_aceptadas$|condiciones_pedido$|antes_de_completar$|coste_anular_reserva$|reserva_fecha_tienda$|entrega_24_48_tienda$|incidencia_abierta_de$|fabricantes_para_instrucciones$|facturas_pendientes$|factura_publica$|tarifa_de_tienda$|precio_tarifa_tienda$|tiendas_activas$)/;
   function cortar(url, metodo, cuerpo) {
     if (metodo === "GET" || metodo === "HEAD") return false;
     if (/\/auth\/v1\/(token|logout)\b/.test(url)) return false;                         // renovar o cerrar la sesión (la de esta pestaña)
