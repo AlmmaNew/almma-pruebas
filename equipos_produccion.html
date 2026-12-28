@@ -61,6 +61,7 @@ tr.det td{background:#fbfdff;font-size:12.5px;}
 <body>
 <div id="toolbar">
   <h1>👷 Producción por equipo</h1>
+  <label>Mes <select id="f_mes" onchange="elegirMes(this.value)"></select></label>
   <label>Montados desde <input type="date" id="f_desde"></label>
   <label>hasta <input type="date" id="f_hasta"></label>
   <button onclick="ponerMes(0)">Este mes</button>
@@ -101,6 +102,16 @@ const SERV_TEXTO = [
 const servDeTexto = d => { const t = String(d || ""); if (/el[eé]ctric/i.test(t) && !/inst/i.test(t)) return null; const m = SERV_TEXTO.find(([, re]) => re.test(t)); return m ? m[0] : null; };
 let D = null, vista = "equipo", abiertos = new Set();
 
+// desplegable «Mes»: los 24 últimos meses y los dos últimos años enteros; con fechas puestas a mano dice «Otras fechas»
+const MESES = (() => { const h = new Date(), o = [], ult = (a, m) => isoLocal(new Date(a, m + 1, 0));
+  for (let i = 0; i < 24; i++) { const a = new Date(h.getFullYear(), h.getMonth() - i, 1), n = a.toLocaleDateString("es-ES", { month: "long", year: "numeric" }).replace(" de ", " "); o.push([isoLocal(a) + "|" + ult(a.getFullYear(), a.getMonth()), n[0].toUpperCase() + n.slice(1)]); }
+  for (const a of [h.getFullYear(), h.getFullYear() - 1]) o.push([a + "-01-01|" + a + "-12-31", "Todo " + a]);
+  return o; })();
+function pintarMeses() {
+  const v = $("f_desde").value + "|" + $("f_hasta").value, esta = MESES.some(m => m[0] === v);
+  $("f_mes").innerHTML = (esta ? "" : '<option value="" selected>Otras fechas</option>') + MESES.map(([k, n]) => '<option value="' + k + '"' + (k === v ? " selected" : "") + '>' + n + '</option>').join("");
+}
+function elegirMes(v) { if (!v) return; [$("f_desde").value, $("f_hasta").value] = v.split("|"); cargar(); }
 function ponerMes(delta) {
   const h = new Date(), a = new Date(h.getFullYear(), h.getMonth() + delta, 1), b = new Date(a.getFullYear(), a.getMonth() + 1, 0);
   $("f_desde").value = isoLocal(a); $("f_hasta").value = isoLocal(b); cargar();
@@ -121,7 +132,10 @@ async function porOrdenes(tabla, campos, pares, extra) {
   return (await Promise.all(peticiones)).flat();
 }
 
+let cargaNum = 0;
 async function cargar() {
+  pintarMeses();
+  const n = ++cargaNum;   // si se cambia de mes antes de que acabe, vale solo la última carga
   const desde = $("f_desde").value, hasta = $("f_hasta").value;
   if (!desde || !hasta) return;
   $("estado").textContent = "Cargando…"; $("panel").innerHTML = "";
@@ -141,6 +155,7 @@ async function cargar() {
     // precios de la tarifa nueva de cada tienda: { tienda: { código: importe } } (muebles manda sobre descanso y cocinas, como en precio_tarifa_tienda)
     const pTar = {}, tar = {}; precios.forEach(p => (pTar[p.tarifa_id] ||= {})[p.codigo] = Number(p.importe) || 0);
     ["cocina", "descanso", "mueble"].forEach(f => asig.filter(a => a.familia === f).forEach(a => Object.assign(tar[a.tienda_id] ||= {}, pTar[a.tarifa_id] || {})));
+    if (n !== cargaNum) return;
     const nomM = {}; mon.forEach(m => nomM[m.id] = m.nombre);
     const k = (a, n) => a + "/" + n;
     const deTar = a => /^[MDKX]\d\d$/.test(a || "");   // la línea ya está hecha con un artículo de las tarifas nuevas
@@ -177,7 +192,7 @@ async function cargar() {
     }), nomM, tar, mon: Object.fromEntries(mon.map(m => [m.id, m])) };
     $("estado").textContent = ords.length + " montajes entre el " + fDia(desde) + " y el " + fDia(hasta) + ".";
     pintar();
-  } catch (e) { $("estado").textContent = "No se pudo cargar: " + (e.message || e); }
+  } catch (e) { if (n === cargaNum) $("estado").textContent = "No se pudo cargar: " + (e.message || e); }
 }
 
 // agrupa: por equipo (clave = montadores) o por montador. Por montador, importes y unidades son SU PARTE (÷ nº de montadores de la orden).
