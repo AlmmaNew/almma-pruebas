@@ -133,7 +133,7 @@ async function cargar() {
       porOrdenes("ordenes_montadores", "anyo, orden, montador_id", pares),
       porOrdenes("linorden", "anyo, orden, linea, descripcion, cantidad, importe, porcentaje, importe_cobrar, facturada", pares, q => q.eq("tipolinea", 4)),
       porOrdenes("servicios_orden", "anyo, orden, concepto, cantidad, descripcion, linea", pares),
-      todas(() => client.from("montadores").select("id, nombre")),
+      todas(() => client.from("montadores").select("id, nombre, activo, especial")),
       todas(() => client.from("equipos_montaje").select("id, nombre, montadores"))]);
     const nomM = {}; mon.forEach(m => nomM[m.id] = m.nombre);
     const k = (a, n) => a + "/" + n;
@@ -167,7 +167,7 @@ async function cargar() {
       let pvp = lm.length ? lm.reduce((a, l) => a + Number(l.importe) * Number(l.cantidad || 1), 0) : lp.reduce((a, l) => Math.max(a, Number(l.importe) * Number(l.cantidad || 1)), 0);
       if (!pvp) pvp = Number(o.importe_total || 0);
       return { ...o, clave: x, ids, eq: nomEquipo(ids), imp, fac, impServ, impMont: imp - impServ, pvp, serv: sv };
-    }), nomM };
+    }), nomM, mon: Object.fromEntries(mon.map(m => [m.id, m])) };
     $("estado").textContent = ords.length + " montajes entre el " + fDia(desde) + " y el " + fDia(hasta) + ".";
     pintar();
   } catch (e) { $("estado").textContent = "No se pudo cargar: " + (e.message || e); }
@@ -221,15 +221,70 @@ function pintar() {
     });
   });
   const totC = c => { let n = 0, e = 0; D.ords.forEach(o => o.serv.filter(s => s.c === c).forEach(s => { n += Number(s.cantidad || 1); e += s.eur || 0; })); return celdaC(n, e); };
-  h += '<tr class="total"><td>Total</td><td class="n">' + tot.n + '</td><td class="n">' + eur(tot.mont) + '</td><td class="n">' + eur(tot.servE) + '</td><td class="n">' + eur(tot.imp) + '</td><td class="n">' + eur(tot.fac) + '</td>' +
+  h += '<tr class="total"><td>Total</td><td class="n">' + tot.n + '</td><td class="n">' + eur(tot.pvp) + '</td><td class="n">' + eur(tot.mont) + '</td><td class="n">' + eur(tot.servE) + '</td><td class="n">' + eur(tot.imp) + '</td><td class="n">' + eur(tot.fac) + '</td>' +
     cs.map(c => '<td class="n">' + totC(c) + '</td>').join("") + '</tr></table></div>';
   h += '<div class="muted">Pincha en un ' + (porEq ? "equipo" : "montador") + ' para ver sus montajes. Importes sin IVA, de lo que se cobra (líneas de importes de la orden). «Servicios extra» = lo que se cobra por las recogidas, agujeros, elementos… que apunta el montador en Mi día (cada uno tiene su línea en la orden) y las líneas que escribe la oficina con esos servicios (📝: se reconocen por el texto, p. ej. «Retirada sofa», «Agujeros pasacables», «INST.ELEC»); «Montaje» = el resto. ' +
     (porEq ? "" : "Por montador, importes y unidades son su parte: se reparten a partes iguales entre los montadores de la orden. ") +
     (tot.sinP ? "Los servicios en amarillo no tienen línea de importe en la orden (no se han cobrado). " : "") + 'Las órdenes sin montadores apuntados salen aparte.</div>';
+  h += extraHTML();
   h += simuladorHTML(gs);
   $("panel").innerHTML = h;
 }
 function abrir(c) { abiertos.has(c) ? abiertos.delete(c) : abiertos.add(c); pintar(); }
+
+/* ---------- 🎁 Extra a los empleados (28-12-2026, Arturo: motivar a cada uno por lo suyo) ----------
+   Montadores: un % (15) de lo que se cobra por los servicios extra que hace cada uno, a partes iguales entre los que van en la orden.
+   Oficina: un % (5) de TODOS los servicios extra, a partes iguales entre las personas de la oficina.
+   Solo cálculo en pantalla: no guarda nada en la base de datos ni en las nóminas (los ajustes se recuerdan en este navegador).
+   Los dueños (Arturo y Jose), los «montadores» especiales (Recoge…, Sin montador) y los dados de baja salen sin marcar: no cobran, pero se pueden marcar. */
+const EXT_DEF = { pctMont: 15, pctOfi: 5, nOfi: 2, pctSS: 33, soloFac: false, quien: {} };
+let EXT = (() => { try { return { ...EXT_DEF, ...JSON.parse(localStorage.getItem("almma_extra_emp") || "{}") }; } catch (e) { return { ...EXT_DEF }; } })();
+let extAbierto = localStorage.getItem("almma_extra_abierto") !== "0";
+const extDet = new Set();
+const guardaExt = () => { try { localStorage.setItem("almma_extra_emp", JSON.stringify(EXT)); } catch (e) {} };
+const esDuenyo = n => /^(arturo|jos[eé])$/i.test(String(n || "").trim());
+const cobraExtra = id => EXT.quien[id] ?? (() => { const m = D.mon[id] || {}; return !m.especial && m.activo !== false && !esDuenyo(m.nombre); })();
+function extraDatos() {
+  const P = {}; let todos = 0, sinImp = 0;
+  D.ords.forEach(o => o.serv.forEach(s => {
+    if (s.eur == null) { sinImp++; return; }
+    if (!s.eur || (EXT.soloFac && !s.fac)) return;
+    todos += s.eur;
+    o.ids.forEach(i => { const p = P[i] ||= { id: i, nombre: D.nomM[i] || "?", eur: 0, serv: [] }; p.eur += s.eur / o.ids.length; p.serv.push({ o, s, parte: s.eur / o.ids.length }); });
+  }));
+  // quien ha montado en el periodo pero no ha hecho ningún servicio extra sale también, con 0 €
+  D.ords.forEach(o => o.ids.forEach(i => { if (!(D.mon[i] || {}).especial) P[i] ||= { id: i, nombre: D.nomM[i] || "?", eur: 0, serv: [] }; }));
+  const gente = Object.values(P).map(p => ({ ...p, si: !!cobraExtra(p.id) })).sort((a, b) => b.si - a.si || b.eur - a.eur);
+  return { gente, todos, sinImp };
+}
+function extraHTML() {
+  const { gente, todos, sinImp } = extraDatos(), pm = nume(EXT.pctMont) / 100, po = nume(EXT.pctOfi) / 100, n = Math.max(0, Math.round(nume(EXT.nOfi)));
+  const totM = gente.filter(p => p.si).reduce((a, p) => a + p.eur * pm, 0), totO = n ? todos * po : 0, tot = totM + totO, conSS = tot * (1 + nume(EXT.pctSS) / 100);
+  const campo = (k, w) => '<input inputmode="decimal" style="width:' + w + 'px" value="' + esc(EXT[k]) + '" onchange="EXT.' + k + '=nume(this.value);guardaExt();pintar()">';
+  let h = '<details class="tarjeta" id="extra" style="margin-top:16px" ' + (extAbierto ? "open" : "") + ' ontoggle="extAbierto=this.open;localStorage.setItem(\'almma_extra_abierto\', this.open?\'1\':\'0\')">' +
+    '<summary style="cursor:pointer;font-weight:800;font-size:15px">🎁 Extra a los empleados por los servicios extra <span class="muted" style="font-weight:400">(cálculo de prueba: no se guarda ni pasa a las nóminas)</span></summary>';
+  h += '<div style="display:flex;flex-wrap:wrap;gap:10px 22px;margin:12px 0;align-items:center"><label>🧑‍🔧 Montadores: ' + campo("pctMont", 55) + ' % de los servicios que hacen</label>' +
+    '<label>🖥 Oficina: ' + campo("pctOfi", 55) + ' % de todos, entre ' + campo("nOfi", 45) + ' personas</label><label>Seguridad Social: ' + campo("pctSS", 55) + ' %</label>' +
+    '<label><input type="checkbox" ' + (EXT.soloFac ? "checked" : "") + ' onchange="EXT.soloFac=this.checked;guardaExt();pintar()"> Contar solo lo ya facturado a la tienda</label></div>';
+  h += '<div class="tiles"><div class="tile"><div class="k">Servicios extra cobrados</div><div class="v">' + eur(todos) + '</div><div class="muted">sin IVA, en las fechas de arriba</div></div>' +
+    '<div class="tile"><div class="k">Extra a repartir</div><div class="v">' + eur(tot) + '</div><div class="muted">montadores ' + eur(totM) + ' + oficina ' + eur(totO) + '</div></div>' +
+    '<div class="tile"><div class="k">Coste con Seg. Social</div><div class="v">' + eur(conSS) + '</div><div class="muted">aproximado</div></div>' +
+    '<div class="tile"><div class="k">Queda para ALMMA</div><div class="v">' + eur(todos - conSS) + '</div><div class="muted">de los servicios extra</div></div></div>';
+  h += '<div class="tw"><table><tr><th>Cobra</th><th>Quién</th><th class="n">Servicios</th><th class="n">Su parte de lo cobrado</th><th class="n">%</th><th class="n">Su extra</th></tr>';
+  gente.forEach(p => {
+    const ab = extDet.has(p.id);
+    h += '<tr class="grupo" onclick="verExtra(\'' + p.id + '\')"' + (p.si ? "" : ' style="opacity:.55"') + '><td><input type="checkbox" aria-label="' + esc(p.nombre) + ' cobra extra" ' + (p.si ? "checked" : "") + ' onclick="event.stopPropagation()" onchange="EXT.quien[\'' + p.id + '\']=this.checked;guardaExt();pintar()"></td><td>' + (ab ? "▾ " : "▸ ") + '<b>' + esc(p.nombre) + '</b></td>' +
+      '<td class="n">' + p.serv.length + '</td><td class="n">' + eur(p.eur) + '</td><td class="n">' + (p.si ? ud(nume(EXT.pctMont)) + " %" : "—") + '</td><td class="n"><b>' + (p.si ? eur(p.eur * pm) : "no cobra") + '</b></td></tr>';
+    if (ab) h += p.serv.length ? p.serv.map(({ o, s, parte }) => '<tr class="det"><td></td><td><a href="pedidos.html?anyo=' + o.anyo + '&orden=' + o.orden + '" target="_blank">' + o.clave + '</a> · ' + fDia(o.fecha_montaje) + ' · ' + esc(o.nombre_cli || "") + ' <span class="chip">' + esc(txtServ(s)) + '</span></td>' +
+      '<td></td><td class="n">' + eur(s.eur) + (o.ids.length > 1 ? ' ÷ ' + o.ids.length + ' = ' + eur(parte) : "") + '</td><td></td><td class="n">' + (p.si ? eur(parte * pm) : "") + '</td></tr>').join("") : '<tr class="det"><td></td><td colspan="5">Ningún servicio extra cobrado en estas fechas.</td></tr>';
+  });
+  if (n) h += '<tr><td></td><td><b>Oficina</b> <span class="muted">(' + n + (n === 1 ? " persona" : " personas, a partes iguales") + ')</span></td><td></td><td class="n">' + eur(todos) + '</td><td class="n">' + ud(nume(EXT.pctOfi)) + ' %</td><td class="n"><b>' + eur(totO) + '</b>' + (n > 1 ? '<div class="muted">' + eur(totO / n) + ' cada una</div>' : "") + '</td></tr>';
+  h += '<tr class="total"><td></td><td>Total</td><td></td><td></td><td></td><td class="n">' + eur(tot) + '</td></tr></table></div>';
+  h += '<div class="muted" style="margin-top:8px">Pincha en un nombre para ver de qué servicios sale su extra. Cada servicio se reparte a partes iguales entre los que fueron a ese montaje; la parte de quien no está marcado no se le paga a nadie. ' +
+    (sinImp ? '<b>' + sinImp + (sinImp === 1 ? " servicio apuntado no tiene" : " servicios apuntados no tienen") + ' importe en la orden y no cuenta' + (sinImp === 1 ? "" : "n") + '.</b> ' : "") + 'Para saber lo de un mes, elige arriba ese mes.</div></details>';
+  return h;
+}
+function verExtra(id) { extDet.has(id) ? extDet.delete(id) : extDet.add(id); pintar(); }
 
 /* ---------- 💶 Simular el pago (18-12-2026, Arturo: «calcular qué porcentaje les puedo asignar según volumen para valorar el gasto total») ----------
    Solo cálculo en pantalla: no guarda nada en la base de datos (los ajustes se recuerdan en este navegador).
