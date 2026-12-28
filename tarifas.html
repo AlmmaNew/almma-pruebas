@@ -334,7 +334,7 @@ async function copiarTarifa() {
   if (!nombre) return;
   const { data: nueva, error } = await client.from("tarifas").insert({ nombre: nombre.trim(), archivo: null, familia: t.familia }).select("id").single();
   if (error) { alert("No se pudo crear la tarifa: " + error.message); return; }
-  const filas = PRECIOS.filter(p => p.tarifa_id === tid).map(p => ({ tarifa_id: nueva.id, codigo: p.codigo, importe: p.importe, porcentaje: p.porcentaje }));
+  const filas = PRECIOS.filter(p => p.tarifa_id === tid).map(p => ({ tarifa_id: nueva.id, codigo: p.codigo, importe: p.importe, porcentaje: p.porcentaje, ...(HAY164 ? { en_pdf: p.en_pdf, descripcion_pdf: p.descripcion_pdf } : {}) }));
   const r = await client.from("tarifa_precios").insert(filas);
   if (r.error) { alert("Tarifa creada, pero no se pudieron copiar los precios: " + r.error.message); }
   await cargarTodo(); $("sel_tarifa").value = nueva.id; pintarPrecios();
