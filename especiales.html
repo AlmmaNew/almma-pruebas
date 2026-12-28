@@ -1,0 +1,149 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ALMMA - Peticiones especiales</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.1/dist/umd/supabase.js" integrity="sha384-FwcSWLQVADltHPNUvAcFYVAWQOxfo21+ooyn1d4/w2k41CctUzs4Fn9o3nO11RE7" crossorigin="anonymous"></script>
+<script src="sesion.js"></script>
+<style>
+/* ALMMA · Peticiones especiales (28-12-2026, petición de Arturo): arreglos raros y esporádicos, cada uno con su pantalla en el grupo «🧰» del menú.
+   Esta: pasar líneas de una orden a otra que ya existe, con mover_lineas() (migracion/237). Quien protege los datos es la base de datos. */
+*{box-sizing:border-box;} body{margin:0;font:16px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Arial,sans-serif;color:#1d1a12;background:#fdfbf5;}
+main{max-width:1200px;margin:0 auto;padding:18px 20px 70px;} h2{font-size:19px;margin:0 0 10px;}
+button,input{font:inherit;} button{cursor:pointer;}
+.dos{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:16px;align-items:start;} @media(max-width:860px){.dos{grid-template-columns:minmax(0,1fr);}}
+.caja{background:#fff;border:2px solid #d8cfb2;border-radius:14px;padding:16px;margin-bottom:16px;}
+.busca{display:flex;gap:8px;} .busca input{flex:1;min-width:0;} .caja input[type=text]{min-height:46px;padding:6px 12px;border:2px solid #8b8061;border-radius:10px;background:#fff;width:100%;}
+.caja button{min-height:46px;padding:8px 18px;border:2px solid #1d1a12;border-radius:12px;background:#fff;color:#1d1a12;font-weight:700;} .caja button.pri{background:#1d1a12;color:#ffd23f;font-size:17px;} .caja button:disabled{opacity:.4;cursor:default;}
+.ref{font-size:21px;font-weight:800;margin:12px 0 2px;overflow-wrap:anywhere;} .dat{color:#3f3a2b;overflow-wrap:anywhere;} .est{display:inline-block;border-radius:8px;padding:2px 10px;background:#f1ead2;font-weight:700;font-size:14px;margin-top:6px;}
+.lin{display:flex;gap:10px;align-items:flex-start;padding:10px;border:1px solid #e6dfc8;border-radius:10px;margin-top:8px;} label.lin{cursor:pointer;} label.lin:hover{background:#fff9e3;} .lin.no{opacity:.6;background:#f7f5ee;} .lin.va{background:#fff3c4;border-color:#b98900;}
+.lin input{width:22px;height:22px;margin:1px 0 0;flex:none;} .lin span{min-width:0;overflow-wrap:anywhere;} .lin small{display:block;color:#5b5442;font-size:14px;}
+.mal{color:#a11616;font-weight:700;margin-top:10px;} .ojo{background:#fff3c4;border:2px solid #d9a400;border-radius:10px;padding:10px 12px;margin:10px 0;} .bien{background:#dcfce7;border:2px solid #15803d;border-radius:10px;padding:12px;margin-bottom:16px;}
+.chk{display:flex;gap:10px;align-items:center;margin:12px 0;} .chk input{width:22px;height:22px;flex:none;} .ult{border-top:1px solid #e6dfc8;padding:10px 0;overflow-wrap:anywhere;} .ult:first-of-type{border-top:0;} a{color:#1546b8;}
+</style>
+
+<link rel="stylesheet" href="estilo_oficina.css">
+<link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="apple-touch-icon.png"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="ALMMA"><script src="pwa.js" defer></script>
+<script src="volver.js" defer></script><script src="menu_oficina.js?v=2" defer></script>
+<script src="fondo_tienda.js?v=6" defer></script>
+<script src="avisos_oficina.js?v=14" defer></script>
+</head>
+<body>
+<main hidden>
+  <div id="hecho" role="status"></div>
+  <div class="dos">
+    <section class="caja"><h2>1. ¿Dónde está ahora?</h2>
+      <form class="busca" data-l="de"><input type="text" id="n_de" inputmode="text" autocomplete="off" aria-label="Número de la orden donde está la línea" placeholder="Nº de orden (3421 o 2025/3421)"><button>Buscar</button></form><div id="v_de"></div></section>
+    <section class="caja"><h2>2. ¿A qué orden va?</h2>
+      <form class="busca" data-l="a"><input type="text" id="n_a" inputmode="text" autocomplete="off" aria-label="Número de la orden a la que va" placeholder="Nº de orden (3421 o 2025/3421)"><button>Buscar</button></form><div id="v_a"></div></section>
+  </div>
+  <section class="caja" id="paso3" hidden><h2>3. Comprueba y guarda</h2><div id="resumen"></div>
+    <label for="motivo"><b>¿Por qué se cambia?</b></label><input type="text" id="motivo" maxlength="500" placeholder="Por ejemplo: la tienda puso la referencia equivocada">
+    <label class="chk" id="l_avisar"><input type="checkbox" id="avisar"> <span>Avisar a la tienda por el chat de las dos órdenes</span></label>
+    <button class="pri" id="guardar">🔀 Pasar a la otra orden</button></section>
+  <section class="caja"><h2>Últimos cambios</h2><div id="ultimos">Cargando…</div></section>
+</main>
+
+<script>
+const client = supabase.createClient(
+  "https://gdwrbhcklpemxseudchu.supabase.co",
+  "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Imdkd3JiaGNrbHBlbXhzZXVkY2h1Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTYyMzAzNjYsImV4cCI6MjExMTgwNjM2Nn0.p-TuVZbvDFs4WcYtzMXnzBIxidwH5fNpW_K76vjhBJ0"
+);
+const $ = id => document.getElementById(id), esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const EST = { en_proceso: "En proceso", recepcionado_parcial: "Recepción parcial", recepcionado_total: "Recepcionada", agendado: "Agendada", completado: "Montada", terminado_incidencia: "Montada con incidencia", incidencia: "Incidencia" };
+const eur = n => Number(n || 0).toLocaleString("es-ES", { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + " €";
+const O = { de: null, a: null }, marcadas = new Set(), turno = { de: 0, a: 0 };
+const num = o => o.anyo + "/" + o.orden, montada = o => !!o.fecha_montaje || ["completado", "terminado_incidencia"].includes(o.estado);
+const recibida = l => !!l.recibido_at || l.recibido === "S", esImporte = l => l.tipolinea === 4;
+
+// por qué no se puede mover una línea (la base de datos lo comprueba igual)
+function pega(l) {
+  if (l.facturada) return "Ya está facturada";
+  if (l.borrador_id) return "Está en un borrador de factura";
+  if (l.recargo_24_48 || l.cargo_24_48 || l.pendiente_aceptar) return "Es de una entrega urgente o de una reserva de fecha";
+  if (!esImporte(l) && O.de && O.a && montada(O.de) !== montada(O.a)) return "Una orden está montada y la otra no: solo se pueden pasar importes";
+  return "";
+}
+async function buscar(lado) {
+  const v = $("n_" + lado).value.trim(), m = v.match(/^(?:(\d{4})\s*[\/-]\s*)?(\d{1,6})$/), t = ++turno[lado];
+  O[lado] = null; if (lado === "de") marcadas.clear(); $("hecho").innerHTML = "";
+  if (!m) { pintar(); $("v_" + lado).innerHTML = v ? '<p class="mal">Escribe solo el número de la orden, por ejemplo 3421 o 2025/3421.</p>' : ""; return; }
+  const anyo = Number(m[1] || new Date().getFullYear()), orden = Number(m[2]);
+  $("v_" + lado).innerHTML = "<p>Buscando…</p>";
+  const [r, l] = await Promise.all([
+    client.from("ordenes").select("anyo, orden, num_pedido, nombre_cli, localidad_cli, estado, fecha_montaje, fecha_prev_montaje, tienda_id, cierre_motivo, tiendas(nombre, nombre_comercial)").eq("anyo", anyo).eq("orden", orden).maybeSingle(),
+    client.from("linorden").select("linea, tipolinea, descripcion, articulo, cantidad, importe, importe_cobrar, recibido, recibido_at, facturada, borrador_id, recargo_24_48, cargo_24_48, pendiente_aceptar").eq("anyo", anyo).eq("orden", orden).order("linea")]);
+  if (t !== turno[lado]) return;   // ya se ha buscado otra
+  const mal = r.error || l.error;
+  if (!mal && r.data) O[lado] = { ...r.data, lineas: l.data || [] };
+  pintar();
+  if (mal) $("v_" + lado).innerHTML = `<p class="mal">No se ha podido buscar: ${esc(mal.message)}</p>`;
+  else if (!r.data) $("v_" + lado).innerHTML = `<p class="mal">No existe la orden ${anyo}/${orden}.${m[1] ? "" : " Si es de otro año, escríbelo delante: " + (anyo - 1) + "/" + orden + "."}</p>`;
+}
+const nomTienda = o => (o.tiendas && (o.tiendas.nombre_comercial || o.tiendas.nombre)) || "Sin tienda";
+function ficha(o, lado) {
+  const cab = `<p class="ref">Ref. ${esc(o.num_pedido || "(sin referencia)")}</p><div class="dat"><a href="pedidos.html?anyo=${o.anyo}&orden=${o.orden}" target="_blank">Orden ${num(o)}</a> · ${esc(o.nombre_cli || "Sin cliente")}${o.localidad_cli ? " · " + esc(o.localidad_cli) : ""}<br>${esc(nomTienda(o))}</div>
+    <span class="est">${o.cierre_motivo ? "Anulada o cerrada" : montada(o) ? "Montada" : esc(EST[o.estado] || o.estado)}</span>`;
+  if (o.cierre_motivo) return cab + '<p class="mal">Está anulada o cerrada. Recupérala antes desde su ficha.</p>';
+  return cab + (o.lineas.length ? "" : "<p>No tiene ninguna línea.</p>") + o.lineas.map(l => {
+    const det = esImporte(l) ? "Importe · se cobran " + eur(l.importe_cobrar) : l.tipolinea === 3 ? "Texto" : recibida(l) ? "Artículo · recibido" : "Artículo · sin recibir", p = lado === "de" ? pega(l) : "";
+    const txt = `<span>${esc(l.cantidad ?? 1)} × ${esc(l.descripcion || l.articulo || "(sin descripción)")}<small>${det}${p ? " · <b>" + p + "</b>" : ""}</small></span>`;
+    if (lado !== "de") return `<div class="lin">${txt}</div>`;
+    return `<label class="lin${p ? " no" : marcadas.has(l.linea) ? " va" : ""}"><input type="checkbox" data-n="${l.linea}" ${p ? "disabled" : ""} ${marcadas.has(l.linea) ? "checked" : ""}>${txt}</label>`;
+  }).join("");
+}
+function pintar() {
+  if (O.de) O.de.lineas.forEach(l => { if (pega(l)) marcadas.delete(l.linea); });
+  ["de", "a"].forEach(k => { if (O[k]) $("v_" + k).innerHTML = ficha(O[k], k); });   // si no hay orden, se queda el aviso que haya puesto buscar()
+  const { de, a } = O, listo = de && a && marcadas.size && !de.cierre_motivo && !a.cierre_motivo && num(de) !== num(a);
+  $("paso3").hidden = !listo;
+  if (de && a && num(de) === num(a)) $("v_a").innerHTML = '<p class="mal">Es la misma orden. Escribe otra.</p>';
+  if (!listo) return;
+  const van = de.lineas.filter(l => marcadas.has(l.linea)), arts = van.filter(l => !esImporte(l)), imps = van.filter(esImporte), ojos = [];
+  if (de.tienda_id !== a.tienda_id) ojos.push(`Son de <b>tiendas distintas</b>: ${esc(nomTienda(de))} y ${esc(nomTienda(a))}.` + (imps.length ? " Los importes se facturarán a la segunda y no se recalculan con su tarifa." : ""));
+  if (arts.length && !de.lineas.some(l => !esImporte(l) && !marcadas.has(l.linea))) ojos.push(`La orden ${num(de)} se queda <b>sin artículos</b>. Si ya no hace falta, anúlala después desde su ficha.`);
+  if (arts.length && !imps.length) ojos.push("Los <b>importes no se mueven solos</b>: si también cambia lo que se cobra por el montaje, marca su línea o corrígela en la ficha.");
+  if (arts.length && !montada(a) && a.estado === "agendado" && arts.some(l => !recibida(l))) ojos.push(`La orden ${num(a)} ya tiene día de montaje y le va a llegar un artículo <b>sin recibir</b>.`);
+  if (imps.length && montada(a) && !montada(de)) ojos.push(`La orden ${num(a)} ya está montada: el importe saldrá en Pendientes de facturar.`);
+  $("resumen").innerHTML = `<p>${van.length === 1 ? "Pasa" : "Pasan"} de la orden <b>${num(de)}</b> (ref. ${esc(de.num_pedido || "-")}) a la <b>${num(a)}</b> (ref. ${esc(a.num_pedido || "-")}):</p>` + van.map(l => `<div class="lin va"><span>${esc(l.cantidad ?? 1)} × ${esc(l.descripcion || l.articulo)}${esImporte(l) ? " · " + eur(l.importe_cobrar) : ""}</span></div>`).join("") + ojos.map(x => `<div class="ojo">⚠ ${x}</div>`).join("");
+  const sePuedeAvisar = arts.length > 0 && de.tienda_id && de.tienda_id === a.tienda_id;
+  $("l_avisar").style.display = sePuedeAvisar ? "" : "none"; if (!sePuedeAvisar) $("avisar").checked = false;
+}
+async function guardar() {
+  const { de, a } = O, motivo = $("motivo").value.trim(), otra = de.tienda_id !== a.tienda_id, n = marcadas.size;
+  if (!motivo) { alert("Escribe por qué se cambia."); $("motivo").focus(); return; }
+  if (!confirm(`¿Pasar ${n === 1 ? "1 línea" : n + " líneas"} de la orden ${num(de)} a la ${num(a)}?` + (otra ? "\n\nOJO: son de tiendas distintas." : ""))) return;
+  $("guardar").disabled = true;
+  try {
+    const { data, error } = await client.rpc("mover_lineas", { p_anyo: de.anyo, p_orden: de.orden, p_lineas: [...marcadas], p_anyo_a: a.anyo, p_orden_a: a.orden, p_motivo: motivo, p_otra_tienda: otra, p_avisar: $("avisar").checked });
+    if (error) { alert("No se ha cambiado nada: " + error.message); return; }
+    $("motivo").value = ""; $("avisar").checked = false;
+    await Promise.all([buscar("de"), buscar("a")]); ultimos();
+    const ir = o => `<a href="pedidos.html?anyo=${o.anyo}&orden=${o.orden}" target="_blank">${num(o)}</a>`;
+    $("hecho").innerHTML = `<div class="bien">✔ Hecho: ${data.movidas === 1 ? "la línea ha pasado" : data.movidas + " líneas han pasado"} de la orden ${ir(de)} a la ${ir(a)}. Está apuntado en Llamadas de las dos.${data.sin_mercancia ? " La " + num(de) + " se ha quedado sin artículos." : ""}</div>`;
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  } finally { $("guardar").disabled = false; }
+}
+async function ultimos() {
+  const { data, error } = await client.from("llamadas_orden").select("anyo, orden, notas, creado_por, fecha").like("notas", "🔀 Pasa a la orden %").order("fecha", { ascending: false }).limit(15);
+  if (error) { $("ultimos").textContent = "No se han podido cargar: " + error.message; return; }
+  const ids = [...new Set((data || []).map(x => x.creado_por).filter(Boolean))], st = ids.length ? (await client.from("staff").select("user_id, nombre").in("user_id", ids)).data || [] : [];
+  $("ultimos").innerHTML = (data || []).map(x => `<div class="ult"><b>${new Date(x.fecha).toLocaleString("es-ES", { dateStyle: "short", timeStyle: "short" })}</b> · ${esc((st.find(s => s.user_id === x.creado_por) || {}).nombre || "")} · <a href="pedidos.html?anyo=${x.anyo}&orden=${x.orden}" target="_blank">${x.anyo}/${x.orden}</a><br>${esc(x.notas)}</div>`).join("") || "Todavía no se ha hecho ninguno.";
+}
+document.querySelectorAll(".busca").forEach(f => f.addEventListener("submit", e => { e.preventDefault(); buscar(f.dataset.l); }));
+$("v_de").addEventListener("change", e => { const n = Number(e.target.dataset.n); if (!n) return; e.target.checked ? marcadas.add(n) : marcadas.delete(n); pintar(); const c = document.querySelector(`#v_de [data-n="${n}"]`); if (c) c.focus(); });
+$("guardar").onclick = guardar;
+(async () => {
+  const { data } = await client.auth.getSession(), u = data.session && data.session.user;
+  if (!u) { location.replace("login.html?volver=especiales.html"); return; }
+  const { data: s } = await client.from("staff").select("solo_montajes, solo_deca").eq("user_id", u.id).maybeSingle();
+  if (!s || s.solo_montajes || s.solo_deca) { location.replace("inicio.html"); return; }
+  document.querySelector("main").hidden = false; ultimos();
+  const p = new URLSearchParams(location.search);   // especiales.html?anyo=&orden= abre ya con esa orden
+  if (p.get("orden")) { $("n_de").value = (p.get("anyo") ? p.get("anyo") + "/" : "") + p.get("orden"); buscar("de"); }
+})();
+
+</script>
+<div style="position:fixed;left:0;right:0;bottom:0;z-index:2147483647;background:#ea580c;color:#fff;font:700 12px/1.6 sans-serif;text-align:center;pointer-events:none;opacity:.92">BASE DE PRUEBAS · datos inventados · aquí se puede probar sin miedo</div></body>
+</html>

@@ -26,7 +26,7 @@ h1,h2,h3{line-height:1.1;margin:0;} [hidden]{display:none !important;}
 header,main{padding:16px;} header{padding-bottom:4px;}
 h1{font-size:30px;} header p{margin:4px 0 0;}
 .faltan{display:flex;gap:10px;flex-wrap:wrap;margin-top:12px;}
-#imprimir{border:2px solid var(--ink);background:transparent;border-radius:12px;min-height:44px;padding:4px 14px;font-weight:700;} @media(max-width:760px){#imprimir{display:none;}}
+#imprimir,#b-ords{border:2px solid var(--ink);background:transparent;border-radius:12px;min-height:44px;padding:4px 14px;font-weight:700;} #b-ords[aria-expanded=true]{background:var(--ink);color:var(--bg);} @media(max-width:760px){#imprimir{display:none;}}
 .faltan button{border:3px solid var(--ink);background:var(--paper);border-radius:14px;min-height:52px;padding:6px 16px;font-weight:700;} .faltan .hay{background:var(--red);border-color:var(--red);color:#fff;}
 .tabs{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:12px;}
 .tabs button{border:3px solid var(--ink);background:transparent;border-radius:14px;min-height:56px;font-weight:700;font-size:18px;}
@@ -59,7 +59,7 @@ h2{font-size:24px;margin-bottom:10px;}
 dialog{border:0;border-radius:20px 20px 0 0;background:var(--paper);color:var(--ink);width:min(620px,100%);max-width:none;max-height:92vh;margin:auto auto 0;padding:20px 18px 40px;overflow-y:auto;}
 dialog::backdrop{background:#000a;}
 dialog h2{font-size:26px;margin:0 0 2px;} dialog p{margin:0 0 14px;color:var(--soft);overflow-wrap:anywhere;}
-#visor,#ficha{width:100%;height:100%;max-height:none;border-radius:0;margin:0;padding:0;overflow:hidden;} #visor[open],#ficha[open]{display:flex;flex-direction:column;}
+#visor{width:100%;height:100%;max-height:none;border-radius:0;margin:0;padding:0;overflow:hidden;} #visor[open]{display:flex;flex-direction:column;}
 .vb{display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding:8px 12px;background:var(--ink);color:#fff;flex:none;} .vb b{flex:1 1 200px;overflow-wrap:anywhere;} .vb button,.vb a{border:1px solid #fff8;background:transparent;color:#fff;border-radius:10px;min-height:44px;padding:8px 14px;text-decoration:none;font-weight:700;} .vb .c{background:var(--bg);color:var(--ink);border-color:var(--bg);}
 #vc{flex:1;overflow:auto;background:#6b6656;text-align:center;padding:10px;} #vc img,#vc canvas{max-width:100%;height:auto;background:#fff;display:block;margin:0 auto 10px;} #vc p{color:#fff;font-size:19px;padding:30px;} #fc{flex:1;display:flex;} #fc iframe{border:0;flex:1;width:100%;}
 .g{display:grid;grid-template-columns:1fr 1fr;gap:10px;} .g.f{grid-template-columns:repeat(3,1fr);}
@@ -74,6 +74,17 @@ dialog h2{font-size:26px;margin:0 0 2px;} dialog p{margin:0 0 14px;color:var(--s
 .solo-raton{display:none;}
 .g .bien{border-color:var(--ok);background:#e9f7ee;text-align:left;padding:8px 14px;} .fila .conv,.conv>h3,.hueco.conv,.w.conv{background:#d8f3e1;} .hueco.conv{border-radius:8px;outline:3px solid var(--ok);} .fila .conv small:last-child{color:var(--ok);font-weight:700;} .rep{display:flex;gap:12px;align-items:center;border-top:2px solid var(--line);padding:8px 0;} .rep input{width:26px;height:26px;flex:none;} .rep button{flex:1;text-align:left;background:none;border:0;padding:4px 0;} .rep button.w{flex:0 0 110px;margin:0;text-align:center;border:3px solid var(--ink);} .rep small{display:block;color:var(--soft);}
 .modo{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:6px;flex:none;} .modo h2{flex:1 1 220px;margin:0;} .modo button{border:3px solid var(--ink);background:var(--paper);border-radius:12px;min-height:46px;padding:4px 14px;font-weight:700;} .sem .docs{display:none;} .sem h3 button{border:0;background:none;padding:4px 0;font-weight:700;text-decoration:underline;} .sem .eq{align-self:stretch;}
+/* las órdenes al lado: la mitad derecha de la pantalla (en el móvil, entera). La agenda sigue viva en la otra mitad */
+#lado{position:fixed;inset:0;z-index:40;display:flex;flex-direction:column;background:var(--paper);} body.arrastra #lado iframe{pointer-events:none;}
+#l-todo{display:none;}
+@media(min-width:1000px){
+  #lado{left:50vw;border-left:4px solid var(--ink);} #l-todo{display:block;} body.lado-todo #lado{left:0;border:0;}
+  body.con-lado{width:50vw;} body.con-lado header{flex-wrap:wrap;gap:8px;} body.con-lado header>div:first-child{flex:1 1 100%;} body.con-lado header p{display:none;}
+  body.con-lado main{grid-template-columns:minmax(200px,34%) minmax(0,1fr);gap:12px;} body.con-lado #toast{right:calc(50vw + 12px);}
+  body.con-lado #hoja{width:min(620px,calc(50vw - 24px));margin:auto auto auto max(12px,calc(25vw - 310px));} body.con-lado #hoja::backdrop{background:linear-gradient(90deg,#000a 50%,transparent 50%);}
+  /* el menú común, recogido en «☰ Menú» como en el móvil: en media pantalla no cabe entero */
+  body.con-lado #mn .t,body.con-lado #mn .h,body.con-lado #mn .b .gr,body.con-lado #mn .b .bus{display:none;} body.con-lado #mn .b .ham{display:inline-flex;background:#ffd23f;color:#1d1a12;} body.con-lado #mn .caja{width:calc(50vw - 32px);}
+}
 /* arrastrar */
 [data-mueve]{user-select:none;-webkit-user-select:none;} .docs a,.docs img{-webkit-user-drag:none;}
 #papel{position:fixed;z-index:60;left:0;top:0;width:240px;pointer-events:none;background:#fff;border:3px solid var(--blue);border-radius:10px;padding:10px 12px;box-shadow:0 12px 26px #0006;transform:rotate(-2deg);font-weight:700;}
@@ -89,12 +100,12 @@ body.arrastra,body.arrastra *{cursor:grabbing !important;} body.arrastra .libre{
   #pila,#dias{display:flex;flex-direction:column;min-height:0;} #lista{flex:1;overflow-y:auto;padding:3px 6px 3px 3px;}
   #equipos{flex:1;min-height:0;overflow:auto;display:grid;grid-auto-flow:column;grid-auto-columns:minmax(220px,1fr);gap:12px;align-items:start;padding:3px;} #equipos.sem{grid-auto-columns:minmax(165px,1fr);gap:8px;} .sem .eq{padding:8px;} .eq{margin:0;} .nuevo{min-height:120px;}
 }
-@media print{html,body{background:#fff;padding:0;display:block;height:auto;overflow:visible;} #toolbar,header,#pila,.fila,#toast,.nopr,.vaciox{display:none !important;} #dias{display:block !important;} main{display:block;padding:0;} #equipos{display:block;overflow:visible;} #equipos .job{opacity:1 !important;box-shadow:none !important;} .eq{border:1px solid #000;break-inside:avoid;margin-bottom:10px;}}
+@media print{html,body{background:#fff;padding:0;display:block;height:auto;overflow:visible;} #toolbar,header,#pila,.fila,#toast,.nopr,.vaciox{display:none !important;} #dias{display:block !important;} main{display:block;padding:0;} #equipos{display:block;overflow:visible;} #equipos .job{opacity:1 !important;box-shadow:none !important;} #lado{display:none;} body.con-lado{width:auto;} .eq{border:1px solid #000;break-inside:avoid;margin-bottom:10px;}}
 </style>
 </head>
 <body data-v="pila">
 <div id="toolbar"><a href="inicio.html">Inicio</a><a href="planificar.html">Ir a Planificar montajes</a></div>
-<header><div><h1>¿Qué día lo montamos?</h1><p><span class="solo-raton">Arrastra el albarán hasta la hora del equipo que va. También puedes tocarlo.</span><span class="sin-raton">Toca un albarán, o toca una hora libre.</span></p></div><button id="imprimir">Imprimir</button>
+<header><div><h1>¿Qué día lo montamos?</h1><p><span class="solo-raton">Arrastra el albarán hasta la hora del equipo que va. También puedes tocarlo.</span><span class="sin-raton">Toca un albarán, o toca una hora libre.</span></p></div><button id="b-ords" data-a="ordenes" aria-expanded="false" aria-controls="lado">📋 Consultar órdenes</button><button id="imprimir">Imprimir</button>
 <div class="faltan"><button id="b-avisar" data-a="avisar"></button><button id="b-resp" data-a="respuestas"></button><button id="b-rec" data-a="recordar" hidden></button></div>
 <div class="tabs"><button id="t-pila">Sin día</button><button id="t-dias">Por días</button></div></header>
 <main>
@@ -103,7 +114,7 @@ body.arrastra,body.arrastra *{cursor:grabbing !important;} body.arrastra .libre{
 </main>
 <dialog id="hoja" aria-labelledby="ht"><div id="hc"></div></dialog>
 <dialog id="visor" aria-label="Documento de la orden"><div class="vb"><b id="vt"></b><button data-a="vant">Anterior</button><button data-a="vsig">Siguiente</button><a id="vab" target="_blank" rel="noopener">Abrir aparte</a><button class="c" data-a="vcerrar">Cerrar</button></div><div id="vc"></div></dialog>
-<dialog id="ficha" aria-label="Orden"><div class="vb"><b id="ft"></b><button class="c" data-a="fcerrar">Cerrar y volver a la agenda</button></div><div id="fc"></div></dialog>
+<aside id="lado" aria-label="Órdenes" hidden><div class="vb"><b id="ft"></b><button id="l-lista" data-a="lista">Buscar otra orden</button><button id="l-todo" data-a="ltodo">Toda la pantalla</button><button class="c" data-a="fcerrar">Cerrar</button></div><div id="fc"></div></aside>
 <div id="toast" role="status" hidden><span id="tt"></span><button id="undo" hidden>Deshacer</button></div>
 <script>
 const client = supabase.createClient("https://gdwrbhcklpemxseudchu.supabase.co", "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Imdkd3JiaGNrbHBlbXhzZXVkY2h1Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTYyMzAzNjYsImV4cCI6MjExMTgwNjM2Nn0.p-TuVZbvDFs4WcYtzMXnzBIxidwH5fNpW_K76vjhBJ0");
@@ -419,11 +430,18 @@ async function verDoc(n, i) {
   finally { if (pdf) pdf.destroy(); }
 }
 const pasaDoc = d => { const n = (docs[vis.n] || []).length; verDoc(vis.n, (vis.i + d + n) % n); };
-/* la ficha de la orden, encima de la mesa */
+/* las órdenes al lado de la agenda (28-12-2026, petición de Arturo): la pantalla Órdenes para buscar (sin o) o la ficha de una */
 function verFicha(o, tab) {
-  $("ft").textContent = "Orden " + o.n + " · " + o.cli;
-  const f = document.createElement("iframe"); f.title = "Orden " + o.n; f.src = "pedidos.html?anyo=" + o.anyo + "&orden=" + o.orden + (tab ? "&tab=" + tab : "");
-  $("fc").replaceChildren(f); $("ficha").showModal();
+  $("ft").textContent = o ? "Orden " + o.n + " · " + o.cli : "Órdenes"; $("l-lista").hidden = !o;
+  const f = document.createElement("iframe"); f.title = $("ft").textContent; 
+  f.onload = () => { try { const s = f.contentDocument.createElement("style"); s.textContent = "#menubar,#toolbar{display:none !important}"; f.contentDocument.head.appendChild(s); } catch (e) {} };   // sin su menú ni su «Volver»/«Salir»: aquí sacarían de la agenda
+  f.src = "pedidos.html" + (o ? "?anyo=" + o.anyo + "&orden=" + o.orden + (tab ? "&tab=" + tab : "") : "");
+  $("fc").replaceChildren(f); $("hoja").close(); $("lado").hidden = false; document.body.classList.add("con-lado"); $("b-ords").setAttribute("aria-expanded", "true");
+}
+function ladoTodo(si) { document.body.classList.toggle("lado-todo", si); $("l-todo").textContent = si ? "Media pantalla" : "Toda la pantalla"; }
+function cierraLado() {
+  $("lado").hidden = true; $("fc").innerHTML = ""; document.body.classList.remove("con-lado"); ladoTodo(false); $("b-ords").setAttribute("aria-expanded", "false");
+  cargar().catch(e => avisa("No se ha podido actualizar: " + e.message));
 }
 
 /* ---- ventanas ---- */
@@ -793,7 +811,8 @@ document.addEventListener("click", ev => {
   const v = ev.target.closest("[data-ver]");
   if (v) { if (ev.ctrlKey || ev.metaKey) return; ev.preventDefault(); const [n, i] = v.dataset.ver.split("|"); return verDoc(n, +i); }
   const b = ev.target.closest("button"); if (!b) return; const x = b.dataset;
-  if (x.a === "vcerrar") return $("visor").close(); if (x.a === "vant") return pasaDoc(-1); if (x.a === "vsig") return pasaDoc(1); if (x.a === "fcerrar") return $("ficha").close();
+  if (x.a === "vcerrar") return $("visor").close(); if (x.a === "vant") return pasaDoc(-1); if (x.a === "vsig") return pasaDoc(1); if (x.a === "fcerrar") return cierraLado(); if (x.a === "ltodo") return ladoTodo(!document.body.classList.contains("lado-todo"));
+  if (x.a === "ordenes") return $("lado").hidden ? verFicha() : cierraLado(); if (x.a === "lista") return verFicha();
   if (ocupado) return;
   const tres = (s, fn) => { const [f, e, m] = s.split("|"); fn(f, e, +m); };
   if (x.n) { sel = ords[x.n]; todas = false; pideDia(); } else if (x.t) abreTrabajo(+x.t); else if (x.d) { dia = x.d; pinta(); } else if (x.dia) { todas = false; pideHora(x.dia); }
@@ -820,7 +839,6 @@ document.addEventListener("click", ev => {
 document.addEventListener("change", e => { if (e.target.id === "otro" && e.target.value >= hoy()) { todas = false; pideHora(e.target.value); } });
 $("hoja").addEventListener("click", e => { if (e.target === $("hoja")) $("hoja").close(); });
 $("visor").addEventListener("close", () => { vis = null; $("vc").innerHTML = ""; });
-$("ficha").addEventListener("close", () => { $("fc").innerHTML = ""; $("hoja").close(); cargar().catch(e => avisa("No se ha podido actualizar: " + e.message)); });
 $("tienda").addEventListener("change", e => { tienda = e.target.value; masLista = 30; pinta(); $("lista").scrollTop = 0; });
 $("equipo").addEventListener("change", e => { eqF = e.target.value; const t = trabajos.filter(x => x.eq === eqF && x.f >= hoy() && x.est !== "cambia").sort((a, b) => a.f < b.f ? -1 : 1)[0]; if (t) { dia = t.f; if (semana) semIni = t.f; } pinta(); $("lista").scrollTop = 0; });   // se abre su primer día con algo
 $("busca").addEventListener("input", () => { masLista = 30; pinta(); });
@@ -836,7 +854,7 @@ $("busca").addEventListener("input", () => { masLista = 30; pinta(); });
   setInterval(mira, 60000); document.addEventListener("visibilitychange", mira);
 })();
 </script>
-<script src="volver.js"></script><script src="menu_oficina.js?v=1" defer></script>
+<script src="volver.js"></script><script src="menu_oficina.js?v=2" defer></script>
 <script src="fondo_tienda.js?v=6"></script>
 <script src="avisos_oficina.js?v=14"></script>
 <div style="position:fixed;left:0;right:0;bottom:0;z-index:2147483647;background:#ea580c;color:#fff;font:700 12px/1.6 sans-serif;text-align:center;pointer-events:none;opacity:.92">BASE DE PRUEBAS · datos inventados · aquí se puede probar sin miedo</div></body>

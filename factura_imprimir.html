@@ -178,7 +178,7 @@ async function iniciar() {
   document.getElementById("estado").textContent = `${orden.length} factura(s) lista(s) para imprimir. Elige "Guardar como PDF" en el cuadro de impresión si prefieres un fichero.`;
   document.title = orden.length === 1 ? "Factura " + numeroFactura(orden[0], ss) : `Facturas (${orden.length})`;
   await rellenarQr();
-  if (params.get("albaranes") === "1") await anyadirAlbaranes(orden, lins || []);
+  if (params.get("albaranes") === "1") await anyadirAlbaranes(orden, lins || [], ordenPorClave);
   else if (claves.length) document.getElementById("b_alb").style.display = "";
   paginarFacturas();   // después de los albaranes: las páginas de más se ponen justo detrás de su factura
   if (params.get("descargar") === "1") { await descargarPdf(); return; }
@@ -191,14 +191,15 @@ function conAlbaranes() {
 }
 
 // Detrás de cada factura se adjuntan los albaranes de entrega (con la firma del cliente) de las órdenes que se facturan en ella.
-async function anyadirAlbaranes(facturas, lins) {
+async function anyadirAlbaranes(facturas, lins, ordenPorClave) {
   const est = document.getElementById("estado");
   est.textContent = "Preparando los albaranes de entrega…";
   const hojas = [...document.querySelectorAll("#hojas > .hoja")];
   let total = 0;
   for (let i = 0; i < facturas.length; i++) {
     const c = facturas[i];
-    const claves = [...new Set(lins.filter(l => l.anyo === c.anyo && l.serie === c.serie && l.factura === c.factura && l.anyoord).map(l => `${l.anyoord}/${l.numeroord}`))];
+    // en el mismo orden en que salen las órdenes en la factura (Arturo, 28-12-2026)
+    const claves = [...new Set(gruposDe(lins.filter(l => l.anyo === c.anyo && l.serie === c.serie && l.factura === c.factura), ordenPorClave).map(g => g.orden).filter(Boolean))];
     let html = "";
     for (const k of claves) {
       const [a, n] = k.split("/").map(Number);
@@ -293,19 +294,9 @@ async function rellenarQr(tokenFijo) {
   }
 }
 
-function hoja(c, lineas, ss, originales, tiendaPorId, ordenPorClave) {
-  const s = ss[c.serie] || {};
-  const proforma = c.tipo_factura === "proforma";
-  const emisor = c.emisor || { nombre: s.emisor_nombre, nif: s.emisor_nif, direccion: s.emisor_direccion, cp_localidad: s.emisor_cp_localidad, iban: s.emisor_iban, con_cabecera: s.con_cabecera !== false };
-  // el CIF E98819030 dejó de usarse el 06/06/2026: desde esa fecha toda factura sale con el de Arturo Vera Sierra
-  if (emisor.nif === "E98819030" && String(c.ffactura || "").slice(0, 10) >= "2026-06-06") emisor.nif = "22690383D";
-  const conCabecera = !proforma && emisor.con_cabecera !== false && !!emisor.nombre;
-  const conLogo = [1, 2].includes(Number(c.serie));   // la serie 3 es de otra empresa: sale sin el logo de ALMMA
-  const r = c.receptor || tiendaPorId[c.tienda_id] || {};
-  const orig = c.rectifica_factura ? originales.find(o => o.anyo === c.rectifica_anyo && o.serie === c.rectifica_serie && o.factura === c.rectifica_factura) : null;
-  const retPct = x => x.impbruto ? Math.round(Math.abs(x.retencion) / Math.abs(x.impbruto) * 10000) / 100 : 0;
-  const pct = c.iva_pct ?? (c.impbruto ? Math.round(c.impiva / c.impbruto * 10000) / 100 : 0);
-
+// Las líneas de una factura agrupadas por orden, en el orden en que se imprimen (fecha de montaje y número de orden).
+// Lo usan la hoja de la factura y los albaranes que van detrás: así salen siempre en el mismo orden.
+function gruposDe(lineas, ordenPorClave) {
   // cada línea completa sus datos con los de la orden si la factura no los guardó
   const filas = lineas.map(l => {
     const o = ordenPorClave[`${l.anyoord}/${l.numeroord}`] || {};
@@ -323,6 +314,23 @@ function hoja(c, lineas, ss, originales, tiendaPorId, ordenPorClave) {
     g.lineas.push(l);
   });
   grupos.sort((a, b) => (a.fecha || "9999").localeCompare(b.fecha || "9999") || a.clave.localeCompare(b.clave, undefined, { numeric: true }));
+  return grupos;
+}
+
+function hoja(c, lineas, ss, originales, tiendaPorId, ordenPorClave) {
+  const s = ss[c.serie] || {};
+  const proforma = c.tipo_factura === "proforma";
+  const emisor = c.emisor || { nombre: s.emisor_nombre, nif: s.emisor_nif, direccion: s.emisor_direccion, cp_localidad: s.emisor_cp_localidad, iban: s.emisor_iban, con_cabecera: s.con_cabecera !== false };
+  // el CIF E98819030 dejó de usarse el 06/06/2026: desde esa fecha toda factura sale con el de Arturo Vera Sierra
+  if (emisor.nif === "E98819030" && String(c.ffactura || "").slice(0, 10) >= "2026-06-06") emisor.nif = "22690383D";
+  const conCabecera = !proforma && emisor.con_cabecera !== false && !!emisor.nombre;
+  const conLogo = [1, 2].includes(Number(c.serie));   // la serie 3 es de otra empresa: sale sin el logo de ALMMA
+  const r = c.receptor || tiendaPorId[c.tienda_id] || {};
+  const orig = c.rectifica_factura ? originales.find(o => o.anyo === c.rectifica_anyo && o.serie === c.rectifica_serie && o.factura === c.rectifica_factura) : null;
+  const retPct = x => x.impbruto ? Math.round(Math.abs(x.retencion) / Math.abs(x.impbruto) * 10000) / 100 : 0;
+  const pct = c.iva_pct ?? (c.impbruto ? Math.round(c.impiva / c.impbruto * 10000) / 100 : 0);
+
+  const grupos = gruposDe(lineas, ordenPorClave);
 
   const cuerpo = grupos.map(g => {
     const cobrado = Number(g.cobrado || 0), forma = formaCobroTexto(g.forma);

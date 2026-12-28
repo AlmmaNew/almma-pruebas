@@ -46,7 +46,7 @@ body.solo .panel{padding:10px 14px;}
 @media (max-width:700px){body table:not(#almcal *){display:block;max-width:100%;overflow-x:auto;}}
 </style>
 <link rel="stylesheet" href="estilo_oficina.css">
-<script src="volver.js" defer></script><script src="menu_oficina.js?v=1" defer></script>
+<script src="volver.js" defer></script><script src="menu_oficina.js?v=2" defer></script>
 <script src="fondo_tienda.js?v=6" defer></script>
 <script src="avisos_oficina.js?v=14" defer></script>
 </head>
@@ -126,13 +126,13 @@ body.solo .panel{padding:10px 14px;}
 <!-- ============ ENVIAR TARIFAS 2027 ============ -->
 <div class="panel" id="p_envio">
   <p class="aviso">Un PDF por tienda con una carta («desde el 1 de enero de 2027 se aplican las nuevas tarifas») y la tabla de <b>su</b> tarifa, con los precios
-  que hay ahora en «Precios de cada tarifa». <b>✉️ Enviar</b> sube el PDF, abre tu correo con el email de la tienda, el asunto y el texto escritos (con un enlace al PDF que vale 30 días)
-  y lo apunta como enviado. Si prefieres adjuntarlo, bájalo con <b>⬇</b> y arrástralo al correo.</p>
+  que hay ahora en «Precios de cada tarifa». <b>Enviar</b> le manda el correo a la tienda con su PDF y lo apunta como enviado. Con <b>📄</b> lo ves antes.</p>
+  <div id="env_modo"></div>
   <div id="env_sin_sql" class="candado" style="display:none">Falta ejecutar en Supabase el <b>SQL 164</b>: sin él no se puede elegir qué sale en el PDF ni se apuntan los envíos.</div>
   <div class="barra">
     <div><label>Buscar tienda</label><input id="env_buscar" oninput="pintarEnvio()" placeholder="nombre, localidad, tarifa..."></div>
-    <div><label>Mostrar</label><select id="env_filtro" onchange="pintarEnvio()"><option value="">Todas</option><option value="pend">Sin enviar</option><option value="sinemail">Sin email</option><option value="env">Ya enviadas</option></select></div>
-    <label style="display:flex;gap:6px;align-items:center;font-size:13px;color:var(--text);font-weight:400"><input type="checkbox" id="env_defecto" onchange="pintarEnvio()"> Ver también las tiendas activas que van con la tarifa por defecto</label>
+    <div><label>Mostrar</label><select id="env_filtro" onchange="pintarEnvio()"><option value="">Todas</option><option value="pend">Sin enviar</option><option value="sinemail">Sin email</option><option value="env">Ya enviadas</option><option value="sintarifa">Sin tarifa puesta</option></select></div>
+    <label id="env_defecto_l" style="display:flex;gap:6px;align-items:center;font-size:13px;color:var(--text);font-weight:400"><input type="checkbox" id="env_defecto" onchange="pintarEnvio()"> Ver también las tiendas activas que van con la tarifa por defecto</label>
   </div>
   <div class="barra">
     <button class="secondary" onclick="marcarEnvioTodas()">☑ Marcar las que faltan (con email)</button>
@@ -419,7 +419,7 @@ function pintarEstad() {
 
 /* ---------------- ENVIAR TARIFAS 2027 (Arturo, 07-12-2026; SQL 164) ----------------
    Un PDF por tienda (carta + tabla de SU tarifa con los precios de la web) y un listado para mandárselo por correo.
-   El correo se abre con mailto: (el navegador no puede adjuntar archivos): lleva un enlace firmado al PDF (30 días), subido a
+   Sale por Resend con el PDF adjunto (ver «envío automático»). Si el servicio no responde, se abre con mailto: (no puede adjuntar): lleva un enlace firmado al PDF (30 días), subido a
    ordenes-adjuntos/0/0/tarifas2027/… (empieza por 0/0/: solo la oficina lo ve, como el PDF de pendientes de Contabilidad). */
 const CAMPANYA = "2027", DESDE_TXT = "1 de enero de 2027";
 // fecha de inicio de cada tienda (SQL 195): la suya o, si no tiene, la general
@@ -441,17 +441,19 @@ async function cargarEnvio(forzar) {
     client.from("tarifas_envios").select("id, tienda_id, tarifa_id, enviado_at, canal, destino, notas").eq("campanya", CAMPANYA).order("enviado_at", { ascending: false }),
     client.from("series").select("*").eq("codigo", 1).maybeSingle()]);
   ENV.tiendas = ti; ENV.envios = en.error ? [] : (en.data || []); ENV.serie = se.data || null; ENV.cargado = true;
+  await comprobarAutoEnv();
   pintarEnvio(); pintarPdfTarifas();
 }
 async function todoT(fab) { let r = [], d = 0; for (;;) { const { data, error } = await fab().range(d, d + 999); if (error) throw error; r = r.concat(data || []); if (!data || data.length < 1000) return r; d += 1000; } }
+// Las tiendas activas sin tarifa (y sin tarifa por defecto) salen también, con aviso y sin poder enviarles (Arturo, 28-12-2026)
 function filasEnvio() {
   const asig = asignadas(), conDef = $("env_defecto").checked, def = CFG?.tarifa_defecto;
-  return ENV.tiendas.filter(t => asig.has(t.id) || (conDef && def && T_ACT && T_ACT.has(t.id))).map(t => {
-    const tarifas = asig.get(t.id) || [def], tarifa = tarifas[0], ult = ENV.envios.find(e => e.tienda_id === t.id);
+  return ENV.tiendas.filter(t => asig.has(t.id) || ((conDef || !def) && T_ACT && T_ACT.has(t.id))).map(t => {
+    const tarifas = asig.get(t.id) || [def].filter(Boolean), tarifa = tarifas[0], ult = ENV.envios.find(e => e.tienda_id === t.id);
     const enviadas = ult ? (/^tarifas:/.test(ult.notas || "") ? ult.notas.slice(8).split(",") : [ult.tarifa_id]) : [];   // qué tarifas iban en el último envío
     const faltan = ult ? tarifas.filter(x => !enviadas.includes(x)) : [];
     const propios = emailsDe(t.email), ems = propios.length ? propios : emailsDe(t.email_administracion);   // el de la tienda; si no tiene, el de administración
-    return { t, tarifa, tarifas, faltan, porDefecto: !asig.has(t.id), ult, ems, malEmail: !!(t.email || "").trim() && !emailsDe(t.email).length };
+    return { t, tarifa, tarifas, faltan, porDefecto: !!tarifa && !asig.has(t.id), ult, ems, malEmail: !!(t.email || "").trim() && !emailsDe(t.email).length };
   }).sort((a, b) => nombreTarifa(a.tarifa).localeCompare(nombreTarifa(b.tarifa)) || nomTienda(a.t).localeCompare(nomTienda(b.t)));
 }
 const fCorta = ts => new Date(ts).toLocaleString("es-ES", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
@@ -459,28 +461,30 @@ const nombresTarifas = r => r.tarifas.map(nombreTarifa).filter(Boolean).join(" +
 function pintarEnvio() {
   const q = normBusq($("env_buscar").value.trim()), f = $("env_filtro").value;
   const todas = filasEnvio(), lista = todas.filter(r => (!q || normBusqDato(nomTienda(r.t) + " " + (r.t.localidad || "") + " " + nombresTarifas(r)).includes(q))
-    && (!f || (f === "pend" ? !r.ult || r.faltan.length : f === "env" ? !!r.ult : !r.ems.length)));
-  const nPend = todas.filter(r => !r.ult).length, nSin = todas.filter(r => !r.ems.length).length;
-  $("env_est").innerHTML = `${todas.length} tiendas · <b>${todas.length - nPend}</b> enviadas · ${nPend} sin enviar` + (nSin ? ` · <span style="color:#b91c1c">${nSin} sin email</span>` : "") + (envMarcadas.size ? ` · <b>${envMarcadas.size}</b> marcadas` : "");
+    && (!f || (f === "sintarifa" ? !r.tarifa : f === "pend" ? r.tarifa && (!r.ult || r.faltan.length) : f === "env" ? !!r.ult : !r.ems.length)));
+  $("env_defecto_l").style.display = CFG?.tarifa_defecto ? "flex" : "none";
+  const conT = todas.filter(r => r.tarifa), nPend = conT.filter(r => !r.ult).length, nSinT = todas.length - conT.length, nSin = todas.filter(r => !r.ems.length).length;
+  $("env_est").innerHTML = `${conT.length} tiendas con tarifa · <b>${conT.length - nPend}</b> enviadas · ${nPend} sin enviar` + (nSinT ? ` · <span style="color:#b91c1c"><b>${nSinT}</b> sin tarifa puesta</span>` : "") + (nSin ? ` · <span style="color:#b91c1c">${nSin} sin email</span>` : "") + (envMarcadas.size ? ` · <b>${envMarcadas.size}</b> marcadas` : "");
   $("env_b_cola").disabled = !envMarcadas.size;
   $("tabla_envio").innerHTML = '<table><tr><th style="width:28px"></th><th>Tienda</th><th>Tarifa</th><th>Email</th><th>Estado</th><th></th></tr>' + lista.map(r => {
     const id = r.t.id, propios = emailsDe(r.t.email), otro = emailsDe(r.t.email_administracion).filter(x => !propios.includes(x)).join(", ");
     const est = r.ult ? `<span style="color:#166534">✔ ${r.ult.canal === "email" ? "Enviada" : "Apuntada como enviada"} el ${fCorta(r.ult.enviado_at)}</span>${r.ult.destino ? '<div class="peq">' + esc(r.ult.destino) + "</div>" : ""}${r.faltan.length ? '<div class="peq" style="color:#b45309">⚠ Ese envío no llevaba: ' + esc(r.faltan.map(nombreTarifa).join(" + ")) + ". Vuelve a enviarla.</div>" : ""}`
-      : r.ems.length ? '<span style="color:#92400e">Pendiente</span>' : '<span style="color:#b91c1c">Sin email</span>';
-    return `<tr><td><input type="checkbox" ${envMarcadas.has(id) ? "checked" : ""} ${r.ems.length ? "" : "disabled"} onchange="this.checked ? envMarcadas.add('${id}') : envMarcadas.delete('${id}'); pintarEnvio()"></td>
+      : !r.tarifa ? `<b style="color:#b91c1c">⚠ Sin tarifa puesta</b><div class="peq">${PUEDE ? `No se le puede enviar. <a href="#" onclick="irATarifa('${id}');return false">Ponerle la tarifa</a>` : "No se le puede enviar: la tarifa la ponen Arturo y José."}</div>` : r.ems.length ? '<span style="color:#92400e">Pendiente</span>' : '<span style="color:#b91c1c">Sin email</span>';
+    return `<tr><td><input type="checkbox" ${envMarcadas.has(id) ? "checked" : ""} ${r.ems.length && r.tarifa ? "" : "disabled"} onchange="this.checked ? envMarcadas.add('${id}') : envMarcadas.delete('${id}'); pintarEnvio()"></td>
       <td><b>${esc(r.t.nombre_comercial || r.t.nombre)}</b>${r.t.nombre_comercial && r.t.nombre_comercial !== r.t.nombre ? '<div class="peq">' + esc(r.t.nombre) + "</div>" : ""}<div class="peq">${esc(r.t.localidad || "")}</div></td>
       <td>${r.tarifas.map(x => esc(nombreTarifa(x) || "—")).join("<br>")}${r.porDefecto ? ' <span class="peq">(por defecto)</span>' : ""}</td>
       <td><input id="em_${id}" value="${esc(propios.join(", "))}" placeholder="escribe el email" style="width:250px" onchange="guardarEmailTienda('${id}', this)">
         ${otro ? `<div class="peq">Administración: ${esc(otro)}${propios.length ? ` · <a href="#" onclick="const i=$('em_${id}'); i.value=(i.value ? i.value + ', ' : '') + '${esc(otro)}'; guardarEmailTienda('${id}', i); return false">enviar también aquí</a>` : " (se le envía aquí)"}</div>` : ""}
         ${r.malEmail ? `<div class="peq" style="color:#b91c1c">En la ficha pone «${esc(r.t.email)}», que no es un email.</div>` : ""}</td>
       <td>${est}</td>
-      <td style="white-space:nowrap"><button class="mini secondary" title="Ver el PDF" onclick="verPdfTienda('${id}')">📄</button> <button class="mini secondary" title="Descargar el PDF (para adjuntarlo)" onclick="bajarPdfTienda('${id}')">⬇</button>
-        <button class="mini" onclick="enviarTienda('${id}')" ${r.ems.length ? "" : "disabled"}>✉️ Enviar</button>
+      <td style="white-space:nowrap">${!r.tarifa ? "" : `<button class="mini secondary" title="Ver el PDF" onclick="verPdfTienda('${id}')">📄</button> <button class="mini secondary" title="Descargar el PDF (para adjuntarlo)" onclick="bajarPdfTienda('${id}')">⬇</button>
+        <button class="mini" onclick="enviarTienda('${id}')" ${r.ems.length ? "" : "disabled"}>${AUTO_ENV.listo ? "⚡" : "✉️"} Enviar</button>
         ${r.ult ? `<button class="mini secondary" title="No se llegó a enviar: quitar la marca y dejarla pendiente" onclick="anularEnvio('${id}')">✖ Anular envío</button>`
-          : `<button class="mini secondary" title="Ya se le ha enviado por otro medio" onclick="apuntarEnviada('${id}')">✔ Apuntar</button>`}</td></tr>`;
+          : `<button class="mini secondary" title="Ya se le ha enviado por otro medio" onclick="apuntarEnviada('${id}')">✔ Apuntar</button>`}`}</td></tr>`;
   }).join("") + "</table>" + (lista.length ? "" : '<p class="aviso">No hay tiendas con ese filtro.</p>');
 }
-function marcarEnvioTodas() { filasEnvio().filter(r => (!r.ult || r.faltan.length) && r.ems.length).forEach(r => envMarcadas.add(r.t.id)); pintarEnvio(); }
+function irATarifa(id) { const t = ENV.tiendas.find(x => x.id === id); $("buscar_tienda").value = t ? t.nombre : ""; pestana("tiendas"); }
+function marcarEnvioTodas() { filasEnvio().filter(r => r.tarifa && (!r.ult || r.faltan.length) && r.ems.length).forEach(r => envMarcadas.add(r.t.id)); pintarEnvio(); }
 async function guardarEmailTienda(id, inp) {
   const v = inp.value.trim(), ems = emailsDe(v);
   if (v && !ems.length) { alert("Eso no parece un email (tiene que ser como nombre@dominio.com). Varios, separados por comas."); return; }
@@ -598,12 +602,15 @@ function asuntoEmail(tid) { return "Nuevas tarifas ALMMA desde el " + fGuion(des
 function cuerpoEmail(url, varias, tid) {
   const d = desdeIso(tid);
   return "Buenos días:\n\nLes informamos de que a partir del " + fLarga(d) + " se aplicarán las nuevas tarifas de ALMMA almacén y montaje.\n\n" +
-    "Pueden ver y descargar " + (varias ? "las tarifas que corresponden" : "la tarifa que corresponde") + " a su tienda en este enlace (válido durante 30 días):\n" + url + "\n\n" +
+    (url ? "Pueden ver y descargar " + (varias ? "las tarifas que corresponden" : "la tarifa que corresponde") + " a su tienda en este enlace (válido durante 30 días):\n" + url
+      : "Les adjuntamos en PDF " + (varias ? "las tarifas que corresponden" : "la tarifa que corresponde") + " a su tienda.") + "\n\n" +
     "Los montajes realizados hasta el " + fLarga(vispera(d)) + " se facturarán con la tarifa actual.\n\n" +
     "Para cualquier duda, pueden llamarnos al 613 037 899.\n\nMuchas gracias por su confianza.\nUn saludo,\nALMMA almacén y montaje";
 }
+// lo escrito en la casilla (o el de la ficha si la fila no se ve)
+function emailsEnvio(id) { const inp = $("em_" + id), deCasilla = inp ? emailsDe(inp.value) : []; return deCasilla.length ? deCasilla : (filaDe(id) || { ems: [] }).ems; }
 async function prepararEnvio(id) {
-  const inp = $("em_" + id), deCasilla = inp ? emailsDe(inp.value) : [], ems = deCasilla.length ? deCasilla : (filaDe(id) || { ems: [] }).ems;   // lo escrito en la casilla (o el de la ficha si la fila no se ve)
+  const ems = emailsEnvio(id);
   if (!ems.length) throw new Error("Esta tienda no tiene un email válido.");
   const { pdf, nombre, r } = await pdfTienda(id);
   const ruta = "0/0/tarifas" + CAMPANYA + "/" + crypto.randomUUID() + "/" + nombre;
@@ -613,9 +620,11 @@ async function prepararEnvio(id) {
   if (sg.error) throw sg.error;
   return { ems, ruta, url: sg.data.signedUrl, r };
 }
-async function apuntarEnvio(id, canal, destino, ruta, tarifas) {
+// callado = devuelve el error en vez de avisar (envío automático)
+async function apuntarEnvio(id, canal, destino, ruta, tarifas, callado) {
   const fila = { tienda_id: id, tarifa_id: tarifas[0] || null, notas: "tarifas:" + tarifas.join(","), campanya: CAMPANYA, canal, destino: destino || null, archivo: ruta || null };
   const { data, error } = await client.from("tarifas_envios").insert(fila).select("id, enviado_at").single();
+  if (error && callado) return error.message;
   if (error) { alert("Se ha abierto el correo, pero no se ha podido apuntar el envío: " + error.message + (HAY164 ? "" : "\n(Falta el SQL 164.)")); return; }
   ENV.envios.unshift({ ...fila, ...data }); envMarcadas.delete(id);
 }
@@ -629,7 +638,87 @@ async function anularEnvio(id) {
   if (error) { alert("No se pudo anular el envío: " + error.message); return; }
   ENV.envios = ENV.envios.filter(e => e !== r.ult); pintarEnvio();
 }
+/* --- envío automático (Resend, función «enviar-correo», la misma de Correos): el PDF va ADJUNTO y sale sin abrir el programa de correo ---
+   La función solo adjunta archivos de la carpeta de un correo de «correos_lotes»: todos los envíos de tarifas cuelgan de uno (LOTE_ASUNTO). */
+let AUTO_ENV = { listo: false, remitente: "" }, loteEnv = null, enviandoAuto = false, pararAuto = false;
+const LOTE_ASUNTO = "Nuevas tarifas ALMMA " + CAMPANYA, LOTE_TEXTO = "Tarifas " + CAMPANYA + " enviadas desde la pantalla Tarifas: a cada tienda, su PDF.";
+async function comprobarAutoEnv() {
+  try {
+    const { data, error } = await client.functions.invoke("enviar-correo", { body: { comprobar: true } });
+    AUTO_ENV = !error && data && data.listo ? { listo: true, remitente: data.remitente || "" } : { listo: false, remitente: "" };
+  } catch (e) { AUTO_ENV = { listo: false, remitente: "" }; }
+  $("env_modo").innerHTML = AUTO_ENV.listo
+    ? `<div class="ok">⚡ Envío automático listo: los correos salen desde <b>${esc(AUTO_ENV.remitente)}</b> con el PDF adjunto, sin abrir tu programa de correo.</div>`
+    : '<div class="candado">El envío automático no responde ahora mismo: «Enviar» abre tu programa de correo, con un enlace al PDF. Para volver a probar, recarga la página.</div>';
+  $("env_b_cola").textContent = AUTO_ENV.listo ? "⚡ Enviar las marcadas" : "✉️ Enviar las marcadas, una tras otra";
+}
+async function asegurarLoteEnv() {
+  if (loteEnv) return loteEnv;
+  const ya = await client.from("correos_lotes").select("id").eq("asunto", LOTE_ASUNTO).eq("texto", LOTE_TEXTO).order("creado_at").limit(1);
+  if (ya.error) throw new Error(ya.error.message);
+  if (ya.data && ya.data.length) return loteEnv = ya.data[0].id;
+  const { data, error } = await client.from("correos_lotes").insert({ asunto: LOTE_ASUNTO, texto: LOTE_TEXTO, adjuntos: [], con_carta: false }).select("id").single();
+  if (error) throw new Error(error.message);
+  return loteEnv = data.id;
+}
+async function cargarEnviosTarifas() {   // por si otra persona de la oficina ha enviado mientras tanto
+  const { data, error } = await client.from("tarifas_envios").select("id, tienda_id, tarifa_id, enviado_at, canal, destino, notas").eq("campanya", CAMPANYA).order("enviado_at", { ascending: false });
+  if (error) throw new Error("no se han podido comprobar los envíos ya hechos: " + error.message);
+  ENV.envios = data || [];
+}
+// Envía a UNA tienda. Devuelve cuando el servicio lo ha aceptado; si no, lanza el motivo.
+async function mandarAuto(id) {
+  const ems = emailsEnvio(id);
+  if (!ems.length) throw new Error("no tiene un email válido");
+  const { pdf, nombre, r } = await pdfTienda(id);
+  if (r.tarifas.some(sinPreciosWeb)) throw new Error("su tarifa no tiene precios en la web y el PDF saldría vacío");
+  const lote = await asegurarLoteEnv(), ruta = "0/0/correos/" + lote + "/cartas/" + crypto.randomUUID() + "_" + nombre;
+  const up = await client.storage.from("ordenes-adjuntos").upload(ruta, pdf.output("blob"), { contentType: "application/pdf" });
+  if (up.error) throw new Error("no se pudo subir el PDF: " + up.error.message);
+  const { data, error } = await client.functions.invoke("enviar-correo", { body: { lote_id: lote, tienda_id: id, para: ems, asunto: asuntoEmail(id), texto: cuerpoEmail(null, r.tarifas.length > 1, id), carta_ruta: ruta, carta_nombre: nombre } });
+  if (error || !data || !data.ok) {
+    let motivo = data && data.error;
+    if (!motivo && error && error.context && typeof error.context.json === "function") { try { motivo = (await error.context.json()).error; } catch (e) {} }
+    if (!motivo) {
+      // se cortó la conexión sin respuesta: la función apunta cada envío con la ruta de su PDF, así que se mira si llegó a salir
+      const v = await client.from("correos_envios").select("id").eq("carta_ruta", ruta).eq("estado", "enviado").limit(1);
+      if (v.error || !v.data || !v.data.length) throw new Error("se cortó la conexión y no consta como enviado; míralo antes de repetirlo");
+    } else throw new Error(motivo);
+  }
+  const mal = await apuntarEnvio(id, "email", ems.join(", "), ruta, r.tarifas, true);
+  envMarcadas.delete(id);   // ha salido: que no se repita aunque no se haya podido apuntar
+  return mal || "";
+}
+async function enviarAuto(ids) {
+  if (enviandoAuto) return;
+  enviandoAuto = true; pararAuto = false;
+  const nom = id => { const t = ENV.tiendas.find(x => x.id === id) || {}; return t.nombre_comercial || t.nombre || ""; };
+  const v = document.createElement("div"), fallos = [], sinApuntar = []; let ok = 0, seguidos = 0, i = 0;
+  try {
+    await cargarEnviosTarifas();
+    const ya = ids.filter(id => { const r = filaDe(id); return r && r.ult && !r.faltan.length; });
+    if (ya.length && !confirm((ya.length === 1 ? nom(ya[0]) + " ya tiene la tarifa enviada" : ya.length + " de estas tiendas ya tienen la tarifa enviada") + ".\n\n¿Mandársela otra vez?" + (ya.length < ids.length ? "\n(Cancelar = solo a las que no la tienen)" : ""))) ids = ids.filter(id => !ya.includes(id));
+    if (!ids.length) return;
+    if (!confirm((ids.length === 1 ? "Se va a enviar la tarifa a " + nom(ids[0]) + ":\n" + emailsEnvio(ids[0]).join(", ") : "Se van a enviar " + ids.length + " correos, uno a cada tienda, con su PDF adjunto:\n\n" + ids.slice(0, 15).map(id => "· " + nom(id)).join("\n") + (ids.length > 15 ? "\n… y " + (ids.length - 15) + " más" : "")) + "\n\nSale desde " + AUTO_ENV.remitente + ". ¿Enviar ahora?")) return;
+    v.id = "ventana_auto"; v.style.cssText = "position:fixed;inset:0;background:rgba(15,23,42,.45);display:flex;align-items:center;justify-content:center;z-index:50"; document.body.appendChild(v);
+    for (; i < ids.length && !pararAuto; i++) {
+      v.innerHTML = `<div style="background:#fff;border-radius:12px;padding:18px 20px;max-width:460px;width:92%"><b>⚡ Enviando ${i + 1} de ${ids.length}</b><p style="margin:8px 0">${esc(nom(ids[i]))}</p><p class="peq">No cierres esta pestaña.</p>
+        ${ids.length > 1 ? `<button class="secondary" onclick="pararAuto=true;this.disabled=true;this.textContent='Parando…'">Parar después de esta</button>` : ""}</div>`;
+      try { const mal = await mandarAuto(ids[i]); ok++; seguidos = 0; if (mal) sinApuntar.push(nom(ids[i]) + ": " + mal); }
+      catch (e) { fallos.push(nom(ids[i]) + ": " + (e.message || e)); if (++seguidos === 3) { i++; break; } }   // 3 fallos seguidos: el problema es general, no se insiste
+      if (i < ids.length - 1) await new Promise(s => setTimeout(s, 600));   // Resend limita los envíos por segundo
+    }
+    const quedan = ids.length - i;
+    alert("Enviados: " + ok + " de " + ids.length + "."
+      + (fallos.length ? "\n\nNo han salido:\n" + fallos.map(x => "· " + x).join("\n") : "")
+      + (sinApuntar.length ? "\n\nHan salido, pero no se han podido apuntar como enviados (no los repitas; usa «✔ Apuntar»):\n" + sinApuntar.map(x => "· " + x).join("\n") : "")
+      + (quedan ? "\n\n" + (pararAuto ? "Parado" : "Se ha parado tras 3 fallos seguidos") + ": quedan " + quedan + " sin intentar." : ""));
+  } catch (e) { alert("No se pudo enviar: " + (e.message || e)); }
+  finally { enviandoAuto = false; v.remove(); pintarEnvio(); }
+}
+window.addEventListener("beforeunload", e => { if (enviandoAuto) { e.preventDefault(); e.returnValue = ""; } });
 async function enviarTienda(id, enCola) {
+  if (AUTO_ENV.listo && !enCola) return enviarAuto([id]);
   try {
     $("env_est").textContent = "Preparando el PDF…";
     const { ems, ruta, url, r } = await prepararEnvio(id);
@@ -650,6 +739,7 @@ let colaEnv = null;
 function enviarMarcadas() {
   const ids = filasEnvio().filter(r => envMarcadas.has(r.t.id) && r.ems.length).map(r => r.t.id);
   if (!ids.length) return;
+  if (AUTO_ENV.listo) { enviarAuto(ids); return; }
   colaEnv = { ids, i: 0, hechas: 0 }; pintarCola();
 }
 function pintarCola() {

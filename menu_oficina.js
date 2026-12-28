@@ -1,13 +1,13 @@
 /* ALMMA · menú único de la oficina (25-12-2026, petición de Arturo: «ordenar todo, páginas y botones, como la Agenda sencilla»).
-   Se carga en el <head> de todas las pantallas que usa la oficina, DESPUÉS de volver.js:  <script src="menu_oficina.js?v=1" defer></script>
-   - Pone arriba el mismo menú en todas: 6 apartados, las pantallas del apartado en el que se está y un título claro.
+   Se carga en el <head> de todas las pantallas que usa la oficina, DESPUÉS de volver.js:  <script src="menu_oficina.js?v=2" defer></script>
+   - Pone arriba el mismo menú en todas: 7 apartados, las pantallas del apartado en el que se está y un título claro.
    - Quita de la vista los menús que tenía cada pantalla (la barra oscura y los botones que solo llevaban a otra pantalla).
      No los borra: si este fichero no carga, la pantalla se queda como estaba antes.
    - Solo para la oficina. Tiendas, montadores (solo_montajes) y DeCA (solo_deca) siguen viendo lo suyo.
    - ALMMA_MENU es la ÚNICA lista de pantallas: Inicio pinta sus botones con ella. Pantalla nueva → añadirla aquí.
    Quien protege los datos es la base de datos (RLS); aquí solo se decide qué se enseña. */
 (function () {
-  // p: pantalla · t: nombre · d: para qué · q: título de la pantalla · s: frase de debajo · si: permiso · mas: se usa menos
+  // p: pantalla · t: nombre · corto: nombre en la barra · d: para qué · q: título de la pantalla · s: frase de debajo · si: permiso · mas: se usa menos
   const MENU = [
     { id: "pedidos", ico: "📋", t: "Pedidos", c: "#1546b8", d: "Buscar, crear y seguir cada orden", ps: [
       { p: "pedidos.html", ico: "📋", t: "Órdenes", d: "Buscar, crear y cambiar pedidos", q: "¿Qué orden buscas?", s: "Escribe el cliente o el número y pulsa Buscar. Pincha una fila para abrirla." },
@@ -44,6 +44,9 @@
       { p: "equipos_produccion.html", ico: "👷", t: "Producción por equipo", d: "Lo que hace y genera cada equipo", q: "¿Qué ha hecho cada equipo?", s: "Montajes, importe y servicios entre dos fechas.", si: "finanzas", mas: 1 },
       { p: "negocio.html", ico: "📈", t: "Análisis de negocio", d: "Demanda y rentabilidad", q: "¿Qué nos da dinero?", s: "Demanda, rentabilidad por tienda y almacenaje.", si: "finanzas", mas: 1 },
       { p: "presupuesto_cocina.html", ico: "🍳", t: "Presupuesto de cocina", d: "Calcular el montaje de una cocina", q: "¿Cuánto cuesta montar esta cocina?", s: "Pon las medidas y sale el precio.", mas: 1 },
+    ] },
+    { id: "especiales", ico: "🧰", t: "Peticiones especiales", corto: "Especiales", c: "#7a4a00", d: "Arreglos raros que se hacen muy de vez en cuando", ps: [
+      { p: "especiales.html", ico: "🔀", t: "Pasar líneas a otra orden", d: "De una orden a otra, aunque tenga otra referencia", q: "¿Qué línea hay que cambiar de orden?", s: "Elige la orden donde está, marca las líneas y di a qué orden van." },
     ] },
     { id: "ajustes", ico: "⚙️", t: "Ajustes y ayuda", c: "#0b6370", d: "Personal, catálogos, cuentas y guías", ps: [
       { p: "ayuda.html", ico: "❓", t: "Ayuda", d: "Guías paso a paso" },
@@ -101,7 +104,8 @@ body.mn-si .pestanas button,body.mn-si .cat-tab,body.mn-si .tab-origen,body.mn-s
 body.mn-si .pestanas button.activa,body.mn-si .cat-tab.activa,body.mn-si .tab-origen.activa,body.mn-si .tabs:not(#panel_detalle .tabs):not(header *) button.on,body.mn-si .tabs:not(#panel_detalle .tabs):not(header *) button.activa{background:#1d1a12;border-color:#1d1a12;color:#ffd23f;box-shadow:none}
 body.mn-si #toolbar{background:transparent;border-bottom:0;box-shadow:none}
 body.mn-si #toolbar button{color:#1d1a12;background:#fff;border:1px solid #8b8061}
-@media(max-width:1180px){#mn .b button,#mn .b a{font-size:15px;padding:6px 9px} #mn .b .gr em{display:none}}
+@media(max-width:1700px){#mn .b{gap:3px} #mn .b button,#mn .b a{padding:6px 10px} #mn .b .gr em{display:none}}
+@media(max-width:1300px){#mn .b{padding:7px 10px;gap:1px} #mn .b button,#mn .b a{font-size:15px;padding:6px 7px}}
 #mn .b .gr em{font-style:normal}
 @media(max-width:920px){
   #mn .b{flex-wrap:nowrap;padding:6px 10px} #mn .b .gr,#mn .b .bus{display:none} #mn .b .ham{display:inline-flex;background:#ffd23f!important;color:#1d1a12!important} #mn .marca,#mn .salir{display:none!important}
@@ -156,7 +160,7 @@ body.mn-si #toolbar button{color:#1d1a12;background:#fff;border:1px solid #8b806
     const s = document.createElement("style"); s.textContent = CSS; document.head.appendChild(s);
     const n = document.createElement("nav"); n.id = "mn"; n.setAttribute("aria-label", "Menú de ALMMA");
     n.innerHTML = '<div class="b"><button type="button" class="ham" data-g="*" aria-expanded="false">☰ Menú</button><a class="marca" href="inicio.html" title="Ir a Inicio">ALMMA</a>' +
-      menu.map(x => `<button type="button" class="gr${x === g ? " aqui" : ""}" data-g="${x.id}" aria-expanded="false"><em>${x.ico}</em>${esc(x.t)}</button>`).join("") +
+      menu.map(x => `<button type="button" class="gr${x === g ? " aqui" : ""}" data-g="${x.id}" aria-expanded="false"><em>${x.ico}</em>${esc(x.corto || x.t)}</button>`).join("") +
       '<i></i>' + (pagina === "inicio.html" ? "" : '<a class="bus" href="inicio.html?buscar=1">🔍 Buscar</a>') + '<button type="button" class="salir">Salir</button></div><div class="caja" hidden></div>' +
       (cual && cual.q ? `<div class="t"><h1>${esc(cual.q)}</h1><p>${esc(cual.s)}</p></div>` : "") +
       (g ? '<div class="h">' + g.ps.map(x => `<a href="${x.p}"${x === cual ? ' class="aqui" aria-current="page"' : ""}>${esc(x.t)}</a>`).join("") + '</div>' : "");
