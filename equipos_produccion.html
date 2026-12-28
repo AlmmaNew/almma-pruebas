@@ -90,6 +90,7 @@ const CONCEPTOS = ["Agujeros", "Elementos", "Cierres", "Cortes", "Tacos", "Recog
 // Servicios extra que la OFICINA escribe a mano en la orden (sin apunte del montador en Mi día): se reconocen por el texto
 // de la línea de importes (18-12-2026, Arturo: «INST.ELEC» de la 2026/3442). Cuidado: «cortesía» no es «corte» y «colchón eléctrico» no es «elementos».
 const SERV_TEXTO = [
+  ["Elementos", /instalaci[oó]n de (luces|puertos)/i], ["Cortes", /ajuste de carpinter/i],   // nombres de las tarifas de 2027
   ["Recogida", /retir|recog|ecopar/i],
   ["Agujeros", /agujer|pasacable|vaciado/i],
   ["Elementos", /\belemento|inst\.?\s*elec|\belec\.?(\s|$)|elect\.(\s|$)/i],
@@ -126,17 +127,23 @@ async function cargar() {
   $("estado").textContent = "Cargando…"; $("panel").innerHTML = "";
   try {
     const fin = isoLocal(new Date(new Date(hasta + "T12:00").getTime() + 86400000));
-    const ords = await todas(() => client.from("ordenes").select("anyo, orden, nombre_cli, localidad_cli, fecha_montaje, facturada, importe_total, tiendas(nombre)")
+    const ords = await todas(() => client.from("ordenes").select("anyo, orden, nombre_cli, localidad_cli, fecha_montaje, facturada, importe_total, tienda_id, tiendas(nombre)")
       .gte("fecha_montaje", desde).lt("fecha_montaje", fin).is("cierre_motivo", null).order("fecha_montaje").order("anyo").order("orden"));
     const pares = ords.map(o => [o.anyo, o.orden]);
-    const [om, lin, serv, mon, eqs] = await Promise.all([
+    const [om, lin, serv, mon, eqs, asig, precios] = await Promise.all([
       porOrdenes("ordenes_montadores", "anyo, orden, montador_id", pares),
-      porOrdenes("linorden", "anyo, orden, linea, descripcion, cantidad, importe, porcentaje, importe_cobrar, facturada", pares, q => q.eq("tipolinea", 4)),
+      porOrdenes("linorden", "anyo, orden, linea, articulo, descripcion, cantidad, importe, porcentaje, importe_cobrar, facturada", pares, q => q.eq("tipolinea", 4)),
       porOrdenes("servicios_orden", "anyo, orden, concepto, cantidad, descripcion, linea", pares),
       todas(() => client.from("montadores").select("id, nombre, activo, especial")),
-      todas(() => client.from("equipos_montaje").select("id, nombre, montadores"))]);
+      todas(() => client.from("equipos_montaje").select("id, nombre, montadores")),
+      todas(() => client.from("tarifas_asignadas").select("tienda_id, tarifa_id, familia").order("tienda_id").order("familia")),
+      todas(() => client.from("tarifa_precios").select("tarifa_id, codigo, importe").order("tarifa_id").order("codigo"))]);
+    // precios de la tarifa nueva de cada tienda: { tienda: { código: importe } } (muebles manda sobre descanso y cocinas, como en precio_tarifa_tienda)
+    const pTar = {}, tar = {}; precios.forEach(p => (pTar[p.tarifa_id] ||= {})[p.codigo] = Number(p.importe) || 0);
+    ["cocina", "descanso", "mueble"].forEach(f => asig.filter(a => a.familia === f).forEach(a => Object.assign(tar[a.tienda_id] ||= {}, pTar[a.tarifa_id] || {})));
     const nomM = {}; mon.forEach(m => nomM[m.id] = m.nombre);
     const k = (a, n) => a + "/" + n;
+    const deTar = a => /^[MDKX]\d\d$/.test(a || "");   // la línea ya está hecha con un artículo de las tarifas nuevas
     const esFac = f => f === true || f === "S";   // linorden.facturada es sí/no
     const mOrd = {}; om.forEach(r => (mOrd[k(r.anyo, r.orden)] ||= []).push(r.montador_id));
     const lOrd = {}; lin.forEach(l => (lOrd[k(l.anyo, l.orden)] ||= {})[l.linea] = l);
@@ -156,10 +163,10 @@ async function cargar() {
         const l = s.linea != null && (lOrd[x] || {})[s.linea];
         const eur = l && !usadas.has(s.linea) ? Number(l.importe_cobrar || 0) : (l ? 0 : null);
         if (l) usadas.add(s.linea);
-        return { ...s, c: CONCEPTOS.includes(s.concepto) ? s.concepto : "Otros", eur, fac: l ? esFac(l.facturada) : false };
+        return { ...s, c: CONCEPTOS.includes(s.concepto) ? s.concepto : "Otros", eur, fac: l ? esFac(l.facturada) : false, txt: l ? l.descripcion : "", uds: l ? l.cantidad : s.cantidad, deTarifa: !!l && deTar(l.articulo) };
       });
       const imp = ls.reduce((a, l) => a + Number(l.importe_cobrar || 0), 0), fac = ls.filter(l => esFac(l.facturada)).reduce((a, l) => a + Number(l.importe_cobrar || 0), 0);
-      ls.filter(l => !usadas.has(l.linea)).forEach(l => { const c = servDeTexto(l.descripcion); if (c) sv.push({ c, concepto: c, cantidad: l.cantidad || 1, descripcion: l.descripcion, eur: Number(l.importe_cobrar || 0), fac: esFac(l.facturada), oficina: true }); });
+      ls.filter(l => !usadas.has(l.linea)).forEach(l => { const c = servDeTexto(l.descripcion); if (c) sv.push({ c, concepto: c, cantidad: l.cantidad || 1, descripcion: l.descripcion, eur: Number(l.importe_cobrar || 0), fac: esFac(l.facturada), oficina: true, txt: l.descripcion, uds: l.cantidad, deTarifa: deTar(l.articulo) }); });
       const impServ = sv.reduce((a, s) => a + (s.eur || 0), 0);
       // Importe del pedido (PVP): el precio de venta de las líneas que cobran un % (las de montaje; si solo hay de almacén, la mayor).
       // Sin líneas con %, el importe total que tenga la orden. Las líneas fijas (colchones, km…) no llevan precio de venta.
@@ -167,7 +174,7 @@ async function cargar() {
       let pvp = lm.length ? lm.reduce((a, l) => a + Number(l.importe) * Number(l.cantidad || 1), 0) : lp.reduce((a, l) => Math.max(a, Number(l.importe) * Number(l.cantidad || 1)), 0);
       if (!pvp) pvp = Number(o.importe_total || 0);
       return { ...o, clave: x, ids, eq: nomEquipo(ids), imp, fac, impServ, impMont: imp - impServ, pvp, serv: sv };
-    }), nomM, mon: Object.fromEntries(mon.map(m => [m.id, m])) };
+    }), nomM, tar, mon: Object.fromEntries(mon.map(m => [m.id, m])) };
     $("estado").textContent = ords.length + " montajes entre el " + fDia(desde) + " y el " + fDia(hasta) + ".";
     pintar();
   } catch (e) { $("estado").textContent = "No se pudo cargar: " + (e.message || e); }
@@ -232,12 +239,54 @@ function pintar() {
 }
 function abrir(c) { abiertos.has(c) ? abiertos.delete(c) : abiertos.add(c); pintar(); }
 
+/* ----- Precio de un servicio con la tarifa de 2027 de su tienda (28-12-2026, Arturo) -----
+   Lee el texto de la línea («retirada 2 colchones + canapé») y le pone los artículos de la tarifa. Devuelve null (se deja lo que se cobró)
+   si no hay artículo para eso o no está claro: tacos, muebles completos, cómodas, traslados, recogidas para fábrica o tienda… */
+const PIEZAS_27 = [   // [qué es, texto, a la calle, al ecoparque]; en las tarifas de descanso solo hay un precio («para destruir»)
+  ["colchón", /colch/, ["M34", "D24"], ["M35", "D24"]], ["canapé", /canap/, ["M36", "D25"], ["M37", "D25"]],
+  ["somier", /somier|\bbase\b/, ["M30", "D26"], ["M31", "D26"]], ["sofá o sillón", /\bsofa|\bsillon/, ["M38"], ["M39"]],
+  ["mesa", /\bmesa/, ["M32"], ["M33"]], ["silla", /\bsillas?\b/, ["M28"], ["M29"]]];
+function precio2027(txt, cant, tienda, calle) {
+  const P = D.tar[tienda]; if (!P) return null;
+  const pr = (...cs) => { const c = cs.find(x => P[x] > 0); return c ? P[c] : null; };
+  const t = String(txt || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/\([^)]*\)/g, " ").replace(/^servicio adicional:\s*/, ""), q = Number(cant) || 1;
+  const n0 = Number((t.match(/^\s*(\d{1,2})\s/) || [])[1]) || 0, uds = Math.max(q, n0), por = (p, k = uds) => p == null ? null : p * k;
+  switch (servDeTexto(txt)) {
+    case "Elementos": return por(pr("M08"));
+    case "Agujeros": return /vaciado/.test(t) ? por(pr("M12")) : por(pr("M11"));
+    case "Cortes": return por(pr("M12"), /cortar\s+(\d+)/.test(t) ? Math.max(q, Number(t.match(/cortar\s+(\d+)/)[1])) : uds);
+    case "Cierres": {
+      const a = pr("M13"), b = pr("M14"), cm = Math.max(0, ...(t.match(/\d{3,4}(?=\s*cm)/g) || []).map(Number).filter(x => x <= 600));
+      return a == null ? null : (cm > 200 && /tramo/.test(t) ? 1 : q) * (a + (cm > 200 && b ? Math.ceil((cm - 200) / 50) * b : 0));
+    }
+    case "Recogida": {
+      if (/fabrica|tienda|almacen|expo|cortesia|traslad|cambiar|trastero|altillo|embalar|montar en|\btapa\b|mesa (de )?(centro|despacho|estudio)/.test(t)) return null;
+      const trozos = t.replace(/^(recogida de\s+)?(recog\w*|retir\w*|desmontar y retirar)?(\s+(de|al|ecopar\w*|enseres|un|una))*\s*/, "").split(/\+|,|\by\b/).map(x => x.trim()).filter(Boolean);
+      if (!trozos.length) return null;
+      let tot = 0;
+      for (const z of trozos) {
+        const h = PIEZAS_27.filter(p => p[1].test(z)); if (h.length !== 1) return null;
+        const p = pr(...h[0][calle ? 2 : 3]); if (p == null) return null;
+        const n = Number((z.match(/^(\d{1,2})\s/) || [])[1]) || 0;
+        tot += p * (trozos.length === 1 ? Math.max(n, q) : (n || 1));
+      }
+      return tot;
+    }
+  }
+  return null;
+}
+// lo que vale el servicio en el cálculo del extra: lo cobrado o, con la casilla, lo que se cobraría con la tarifa nueva
+function valeExtra(o, s) {
+  if (!EXT.t27 || !s.eur || s.deTarifa) return { eur: s.eur, igual: true };
+  const p = precio2027(s.txt, s.uds, o.tienda_id, EXT.calle);
+  return p == null ? { eur: s.eur, igual: true, sin: true } : { eur: p, igual: false };
+}
 /* ---------- 🎁 Extra a los empleados (28-12-2026, Arturo: motivar a cada uno por lo suyo) ----------
    Montadores: un % (15) de lo que se cobra por los servicios extra que hace cada uno, a partes iguales entre los que van en la orden.
    Oficina: un % (5) de TODOS los servicios extra, a partes iguales entre las personas de la oficina.
    Solo cálculo en pantalla: no guarda nada en la base de datos ni en las nóminas (los ajustes se recuerdan en este navegador).
    Los dueños (Arturo y Jose), los «montadores» especiales (Recoge…, Sin montador) y los dados de baja salen sin marcar: no cobran, pero se pueden marcar. */
-const EXT_DEF = { pctMont: 15, pctOfi: 5, nOfi: 2, pctSS: 33, soloFac: false, quien: {} };
+const EXT_DEF = { pctMont: 15, pctOfi: 5, nOfi: 2, pctSS: 33, soloFac: false, t27: false, calle: false, quien: {} };
 let EXT = (() => { try { return { ...EXT_DEF, ...JSON.parse(localStorage.getItem("almma_extra_emp") || "{}") }; } catch (e) { return { ...EXT_DEF }; } })();
 let extAbierto = localStorage.getItem("almma_extra_abierto") !== "0";
 const extDet = new Set();
@@ -245,43 +294,45 @@ const guardaExt = () => { try { localStorage.setItem("almma_extra_emp", JSON.str
 const esDuenyo = n => /^(arturo|jos[eé])$/i.test(String(n || "").trim());
 const cobraExtra = id => EXT.quien[id] ?? (() => { const m = D.mon[id] || {}; return !m.especial && m.activo !== false && !esDuenyo(m.nombre); })();
 function extraDatos() {
-  const P = {}; let todos = 0, sinImp = 0;
+  const P = {}; let todos = 0, sinImp = 0, hoy = 0, sin27 = 0, eur27 = 0;
   D.ords.forEach(o => o.serv.forEach(s => {
     if (s.eur == null) { sinImp++; return; }
     if (!s.eur || (EXT.soloFac && !s.fac)) return;
-    todos += s.eur;
-    o.ids.forEach(i => { const p = P[i] ||= { id: i, nombre: D.nomM[i] || "?", eur: 0, serv: [] }; p.eur += s.eur / o.ids.length; p.serv.push({ o, s, parte: s.eur / o.ids.length }); });
+    const v = valeExtra(o, s); todos += v.eur; hoy += s.eur; if (v.sin) { sin27++; eur27 += s.eur; }
+    o.ids.forEach(i => { const p = P[i] ||= { id: i, nombre: D.nomM[i] || "?", eur: 0, serv: [] }; p.eur += v.eur / o.ids.length; p.serv.push({ o, s, v, parte: v.eur / o.ids.length }); });
   }));
   // quien ha montado en el periodo pero no ha hecho ningún servicio extra sale también, con 0 €
   D.ords.forEach(o => o.ids.forEach(i => { if (!(D.mon[i] || {}).especial) P[i] ||= { id: i, nombre: D.nomM[i] || "?", eur: 0, serv: [] }; }));
   const gente = Object.values(P).map(p => ({ ...p, si: !!cobraExtra(p.id) })).sort((a, b) => b.si - a.si || b.eur - a.eur);
-  return { gente, todos, sinImp };
+  return { gente, todos, sinImp, hoy, sin27, eur27 };
 }
 function extraHTML() {
-  const { gente, todos, sinImp } = extraDatos(), pm = nume(EXT.pctMont) / 100, po = nume(EXT.pctOfi) / 100, n = Math.max(0, Math.round(nume(EXT.nOfi)));
+  const { gente, todos, sinImp, hoy, sin27, eur27 } = extraDatos(), pm = nume(EXT.pctMont) / 100, po = nume(EXT.pctOfi) / 100, n = Math.max(0, Math.round(nume(EXT.nOfi)));
   const totM = gente.filter(p => p.si).reduce((a, p) => a + p.eur * pm, 0), totO = n ? todos * po : 0, tot = totM + totO, conSS = tot * (1 + nume(EXT.pctSS) / 100);
   const campo = (k, w) => '<input inputmode="decimal" style="width:' + w + 'px" value="' + esc(EXT[k]) + '" onchange="EXT.' + k + '=nume(this.value);guardaExt();pintar()">';
   let h = '<details class="tarjeta" id="extra" style="margin-top:16px" ' + (extAbierto ? "open" : "") + ' ontoggle="extAbierto=this.open;localStorage.setItem(\'almma_extra_abierto\', this.open?\'1\':\'0\')">' +
     '<summary style="cursor:pointer;font-weight:800;font-size:15px">🎁 Extra a los empleados por los servicios extra <span class="muted" style="font-weight:400">(cálculo de prueba: no se guarda ni pasa a las nóminas)</span></summary>';
   h += '<div style="display:flex;flex-wrap:wrap;gap:10px 22px;margin:12px 0;align-items:center"><label>🧑‍🔧 Montadores: ' + campo("pctMont", 55) + ' % de los servicios que hacen</label>' +
     '<label>🖥 Oficina: ' + campo("pctOfi", 55) + ' % de todos, entre ' + campo("nOfi", 45) + ' personas</label><label>Seguridad Social: ' + campo("pctSS", 55) + ' %</label>' +
-    '<label><input type="checkbox" ' + (EXT.soloFac ? "checked" : "") + ' onchange="EXT.soloFac=this.checked;guardaExt();pintar()"> Contar solo lo ya facturado a la tienda</label></div>';
-  h += '<div class="tiles"><div class="tile"><div class="k">Servicios extra cobrados</div><div class="v">' + eur(todos) + '</div><div class="muted">sin IVA, en las fechas de arriba</div></div>' +
+    '<label><input type="checkbox" ' + (EXT.soloFac ? "checked" : "") + ' onchange="EXT.soloFac=this.checked;guardaExt();pintar()"> Contar solo lo ya facturado a la tienda</label>' +
+    '<label><input type="checkbox" id="ext_t27" ' + (EXT.t27 ? "checked" : "") + ' onchange="EXT.t27=this.checked;guardaExt();pintar()"> <b>Calcular con las tarifas de 2027</b></label>' +
+    (EXT.t27 ? '<label>Retiradas: <select onchange="EXT.calle=this.value===\'1\';guardaExt();pintar()"><option value="0">al ecoparque</option><option value="1"' + (EXT.calle ? " selected" : "") + '>bajar a la calle</option></select></label>' : "") + '</div>';
+  h += '<div class="tiles"><div class="tile"><div class="k">' + (EXT.t27 ? "Servicios extra a precios de 2027" : "Servicios extra cobrados") + '</div><div class="v">' + eur(todos) + '</div><div class="muted">' + (EXT.t27 ? "cobrado de verdad: " + eur(hoy) : "sin IVA, en las fechas de arriba") + '</div></div>' +
     '<div class="tile"><div class="k">Extra a repartir</div><div class="v">' + eur(tot) + '</div><div class="muted">montadores ' + eur(totM) + ' + oficina ' + eur(totO) + '</div></div>' +
     '<div class="tile"><div class="k">Coste con Seg. Social</div><div class="v">' + eur(conSS) + '</div><div class="muted">aproximado</div></div>' +
     '<div class="tile"><div class="k">Queda para ALMMA</div><div class="v">' + eur(todos - conSS) + '</div><div class="muted">de los servicios extra</div></div></div>';
-  h += '<div class="tw"><table><tr><th>Cobra</th><th>Quién</th><th class="n">Servicios</th><th class="n">Su parte de lo cobrado</th><th class="n">%</th><th class="n">Su extra</th></tr>';
+  h += '<div class="tw"><table><tr><th>Cobra</th><th>Quién</th><th class="n">Servicios</th><th class="n">' + (EXT.t27 ? "Su parte (precios 2027)" : "Su parte de lo cobrado") + '</th><th class="n">%</th><th class="n">Su extra</th></tr>';
   gente.forEach(p => {
     const ab = extDet.has(p.id);
     h += '<tr class="grupo" onclick="verExtra(\'' + p.id + '\')"' + (p.si ? "" : ' style="opacity:.55"') + '><td><input type="checkbox" aria-label="' + esc(p.nombre) + ' cobra extra" ' + (p.si ? "checked" : "") + ' onclick="event.stopPropagation()" onchange="EXT.quien[\'' + p.id + '\']=this.checked;guardaExt();pintar()"></td><td>' + (ab ? "▾ " : "▸ ") + '<b>' + esc(p.nombre) + '</b></td>' +
       '<td class="n">' + p.serv.length + '</td><td class="n">' + eur(p.eur) + '</td><td class="n">' + (p.si ? ud(nume(EXT.pctMont)) + " %" : "—") + '</td><td class="n"><b>' + (p.si ? eur(p.eur * pm) : "no cobra") + '</b></td></tr>';
-    if (ab) h += p.serv.length ? p.serv.map(({ o, s, parte }) => '<tr class="det"><td></td><td><a href="pedidos.html?anyo=' + o.anyo + '&orden=' + o.orden + '" target="_blank">' + o.clave + '</a> · ' + fDia(o.fecha_montaje) + ' · ' + esc(o.nombre_cli || "") + ' <span class="chip">' + esc(txtServ(s)) + '</span></td>' +
-      '<td></td><td class="n">' + eur(s.eur) + (o.ids.length > 1 ? ' ÷ ' + o.ids.length + ' = ' + eur(parte) : "") + '</td><td></td><td class="n">' + (p.si ? eur(parte * pm) : "") + '</td></tr>').join("") : '<tr class="det"><td></td><td colspan="5">Ningún servicio extra cobrado en estas fechas.</td></tr>';
+    if (ab) h += p.serv.length ? p.serv.map(({ o, s, v, parte }) => '<tr class="det"><td></td><td><a href="pedidos.html?anyo=' + o.anyo + '&orden=' + o.orden + '" target="_blank">' + o.clave + '</a> · ' + fDia(o.fecha_montaje) + ' · ' + esc(o.nombre_cli || "") + ' <span class="chip">' + esc(txtServ(s)) + '</span></td>' +
+      '<td></td><td class="n">' + (v.eur === s.eur ? "" : '<span class="muted">antes ' + eur(s.eur) + ' → </span>') + eur(v.eur) + (o.ids.length > 1 ? ' ÷ ' + o.ids.length + ' = ' + eur(parte) : "") + '</td><td></td><td class="n">' + (p.si ? eur(parte * pm) : "") + '</td></tr>').join("") : '<tr class="det"><td></td><td colspan="5">Ningún servicio extra cobrado en estas fechas.</td></tr>';
   });
   if (n) h += '<tr><td></td><td><b>Oficina</b> <span class="muted">(' + n + (n === 1 ? " persona" : " personas, a partes iguales") + ')</span></td><td></td><td class="n">' + eur(todos) + '</td><td class="n">' + ud(nume(EXT.pctOfi)) + ' %</td><td class="n"><b>' + eur(totO) + '</b>' + (n > 1 ? '<div class="muted">' + eur(totO / n) + ' cada una</div>' : "") + '</td></tr>';
   h += '<tr class="total"><td></td><td>Total</td><td></td><td></td><td></td><td class="n">' + eur(tot) + '</td></tr></table></div>';
   h += '<div class="muted" style="margin-top:8px">Pincha en un nombre para ver de qué servicios sale su extra. Cada servicio se reparte a partes iguales entre los que fueron a ese montaje; la parte de quien no está marcado no se le paga a nadie. ' +
-    (sinImp ? '<b>' + sinImp + (sinImp === 1 ? " servicio apuntado no tiene" : " servicios apuntados no tienen") + ' importe en la orden y no cuenta' + (sinImp === 1 ? "" : "n") + '.</b> ' : "") + 'Para saber lo de un mes, elige arriba ese mes.</div></details>';
+    (sinImp ? '<b>' + sinImp + (sinImp === 1 ? " servicio apuntado no tiene" : " servicios apuntados no tienen") + ' importe en la orden y no cuenta' + (sinImp === 1 ? "" : "n") + '.</b> ' : "") + (EXT.t27 ? 'Cada servicio va al precio de la tarifa nueva de su tienda. ' + (sin27 ? '<b>' + sin27 + ' (' + eur(eur27) + ') se quedan como se cobraron</b>, porque la tarifa no tiene un precio que les corresponda o el texto no lo deja claro. ' : '') : '') + 'Para saber lo de un mes, elige arriba ese mes.</div></details>';
   return h;
 }
 function verExtra(id) { extDet.has(id) ? extDet.delete(id) : extDet.add(id); pintar(); }
