@@ -307,11 +307,12 @@ function valeExtra(o, s) {
 /* ---------- 🎁 Extra a los empleados (28-12-2026, Arturo: motivar a cada uno por lo suyo) ----------
    Montadores: un % (10; 28-12-2026, Arturo) de lo que se cobra por los servicios extra que hace cada uno, a partes iguales entre los que van en la orden.
    Oficina: un % (4) de TODOS los servicios extra, a partes iguales entre las personas de la oficina.
-   Recepción: un % (3) más para quien baja al almacén a atender al transportista, solo por los días laborables sin ningún montador en el almacén
-   (con 7 días de montador en un mes de 21, 14/21 partes). Se reparte según los días que haya bajado cada persona; sin poner nada, a partes iguales.
+   Recepción: quien baja de la oficina al almacén a atender al transportista cobra por ese día LO MISMO que un montador que se queda en el almacén
+   (la media de los montadores por día de ruta), solo los días laborables sin ningún montador en el almacén. Se pagan los días que se pongan a cada
+   persona (como mucho, los que hay); sin poner nada, todos, a partes iguales.
    Solo cálculo en pantalla: no guarda nada en la base de datos ni en las nóminas (los ajustes se recuerdan en este navegador).
    Los dueños (Arturo y Jose), los «montadores» especiales (Recoge…, Sin montador) y los dados de baja salen sin marcar: no cobran, pero se pueden marcar. */
-const EXT_DEF = { pctMont: 10, pctOfi: 4, pctRec: 3, baja: {}, pctSS: 33, soloFac: false, t27: false, calle: false, quien: {} };
+const EXT_DEF = { pctMont: 10, pctOfi: 4, baja: {}, pctSS: 33, soloFac: false, t27: false, calle: false, quien: {} };
 let EXT = (() => { try { return { ...EXT_DEF, ...JSON.parse(localStorage.getItem("almma_extra_emp2") || "{}") }; } catch (e) { return { ...EXT_DEF }; } })();
 let extAbierto = localStorage.getItem("almma_extra_abierto") !== "0";
 const extDet = new Set();
@@ -356,15 +357,15 @@ const perExt = () => D.desde + "|" + D.hasta;
 function ponBaja(id, v) { const b = EXT.baja[perExt()] ||= {}; if (String(v).trim() === "") delete b[id]; else b[id] = Math.max(0, nume(v)); if (!Object.keys(b).length) delete EXT.baja[perExt()]; guardaExt(); pintar(); }
 function extraHTML() {
   const { gente, dRuta, media, todos, sinImp, hoy, sin27, eur27 } = extraDatos(), pm = nume(EXT.pctMont) / 100, po = nume(EXT.pctOfi) / 100;
-  const rec = diasRecepcion(gente), pr = rec.lab ? nume(EXT.pctRec) / 100 * rec.ofi / rec.lab : 0, bajan = EXT.baja[perExt()] || {};
-  const ofi = D.ofi.map(p => ({ ...p, si: EXT.quien[p.id] ?? true })), n = ofi.filter(p => p.si).length, sumB = ofi.reduce((a, p) => a + (p.si ? bajan[p.id] || 0 : 0), 0);
-  ofi.forEach(p => { p.o = p.si ? todos * po / n : 0; p.r = p.si ? todos * pr * (sumB ? (bajan[p.id] || 0) / sumB : 1 / n) : 0; });
+  const rec = diasRecepcion(gente), bajan = EXT.baja[perExt()] || {};
+  const ofi = D.ofi.map(p => ({ ...p, si: EXT.quien[p.id] ?? true })), n = ofi.filter(p => p.si).length, hayB = ofi.some(p => p.si && bajan[p.id] != null), sumB = ofi.reduce((a, p) => a + (p.si ? bajan[p.id] || 0 : 0), 0);
+  ofi.forEach(p => { p.o = p.si ? todos * po / n : 0; p.d = !p.si ? 0 : hayB ? (bajan[p.id] || 0) * Math.min(1, sumB ? rec.ofi / sumB : 0) : rec.ofi / n; p.r = p.d * media * pm; });
   const totA = gente.reduce((a, p) => a + p.eurA * pm, 0), totM = gente.filter(p => p.si).reduce((a, p) => a + p.eur * pm, 0) + totA, totO = ofi.reduce((a, p) => a + p.o, 0), totR = ofi.reduce((a, p) => a + p.r, 0), tot = totM + totO + totR, conSS = tot * (1 + nume(EXT.pctSS) / 100);
   const campo = (k, w) => '<input inputmode="decimal" style="width:' + w + 'px" value="' + esc(EXT[k]) + '" onchange="EXT.' + k + '=nume(this.value);guardaExt();pintar()">';
   let h = '<details class="tarjeta" id="extra" style="margin-top:16px" ' + (extAbierto ? "open" : "") + ' ontoggle="extAbierto=this.open;localStorage.setItem(\'almma_extra_abierto\', this.open?\'1\':\'0\')">' +
     '<summary style="cursor:pointer;font-weight:800;font-size:15px">🎁 Extra a los empleados por los servicios extra <span class="muted" style="font-weight:400">(cálculo de prueba: no se guarda ni pasa a las nóminas)</span></summary>';
   h += '<div style="display:flex;flex-wrap:wrap;gap:10px 22px;margin:12px 0;align-items:center"><label>🧑‍🔧 Montadores: ' + campo("pctMont", 55) + ' % de los servicios que hacen</label>' +
-    '<label>🖥 Oficina: ' + campo("pctOfi", 55) + ' % de todos, a partes iguales</label><label>📦 Atender la recepción: ' + campo("pctRec", 55) + ' % más, para quien baje al almacén</label><label>Seguridad Social: ' + campo("pctSS", 55) + ' %</label>' +
+    '<label>🖥 Oficina: ' + campo("pctOfi", 55) + ' % de todos, a partes iguales</label><label>Seguridad Social: ' + campo("pctSS", 55) + ' %</label>' +
     '<label><input type="checkbox" ' + (EXT.soloFac ? "checked" : "") + ' onchange="EXT.soloFac=this.checked;guardaExt();pintar()"> Contar solo lo ya facturado a la tienda</label>' +
     '<label><input type="checkbox" id="ext_t27" ' + (EXT.t27 ? "checked" : "") + ' onchange="EXT.t27=this.checked;guardaExt();pintar()"> <b>Calcular con las tarifas de 2027</b></label>' +
     (EXT.t27 ? '<label>Retiradas: <select onchange="EXT.calle=this.value===\'1\';guardaExt();pintar()"><option value="0">al ecoparque</option><option value="1"' + (EXT.calle ? " selected" : "") + '>bajar a la calle</option></select></label>' : "") + '</div>';
@@ -384,13 +385,13 @@ function extraHTML() {
   ofi.forEach(p => {
     h += '<tr' + (p.si ? "" : ' style="opacity:.55"') + '><td><input type="checkbox" aria-label="' + esc(p.nombre) + ' cobra extra" ' + (p.si ? "checked" : "") + ' onchange="EXT.quien[\'' + p.id + '\']=this.checked;guardaExt();pintar()"></td><td><b>' + esc(p.nombre) + '</b> <span class="muted">(oficina)</span></td><td></td><td class="n">' + eur(todos) + '</td>' +
       '<td class="n">' + (p.si ? ud(nume(EXT.pctOfi)) + ' %' + (n > 1 ? ' ÷ ' + n : "") + '<div class="muted">' + eur(p.o) + '</div>' : "—") + '</td>' +
-      '<td class="n">' + (p.si ? '📦 bajó <input inputmode="decimal" style="width:44px;text-align:right" aria-label="Días que bajó ' + esc(p.nombre) + '" placeholder="–" value="' + (bajan[p.id] ?? "") + '" onchange="ponBaja(\'' + p.id + '\', this.value)"> días<div class="muted">' + eur(p.r) + '</div>' : "") + '</td>' +
+      '<td class="n">' + (p.si ? '📦 bajó <input inputmode="decimal" style="width:44px;text-align:right" aria-label="Días que bajó ' + esc(p.nombre) + '" placeholder="' + ud(p.d) + '" value="' + (bajan[p.id] ?? "") + '" onchange="ponBaja(\'' + p.id + '\', this.value)"> días<div class="muted">' + eur(p.r) + '</div>' : "") + '</td>' +
       '<td class="n"><b>' + (p.si ? eur(p.o + p.r) : "no cobra") + '</b></td></tr>';
   });
   if (!D.ofi.length) h += '<tr><td></td><td colspan="6" class="muted">No hay personas de oficina dadas de alta.</td></tr>';
   h += '<tr class="total"><td></td><td>Total</td><td></td><td></td><td></td><td></td><td class="n">' + eur(tot) + '</td></tr></table></div>';
   h += '<div class="muted" style="margin-top:8px">Pincha en un nombre para ver de qué servicios sale su extra. Cada servicio se reparte a partes iguales entre los que fueron a ese montaje; la parte de quien no está marcado no se le paga a nadie. ' +
-    (gente.some(p => p.dA) ? '<b>🏭 Días de almacén:</b> cada día vale ' + eur(media * pm) + ', la media de los montadores que cobran (' + eur(media * dRuta) + ' de servicios ÷ ' + ud(dRuta) + ' días de ruta × ' + ud(nume(EXT.pctMont)) + ' %). ' : "") + '<b>📦 Recepción:</b> de ' + ud(rec.lab) + ' días laborables, ' + ud(rec.ofi) + ' sin montador en el almacén' + (rec.conMont ? ' (los otros ' + ud(rec.conMont) + ' los cubrió un montador): el ' + ud(nume(EXT.pctRec)) + ' % se queda en ' + (Math.round(pr * 10000) / 100).toString().replace(".", ",") + ' %' : "") + '. Se reparte según los días que pongas que bajó cada una; si no pones nada, a partes iguales. ' + 'Los días de almacén se apuntan en <a href="ausencias.html">🏖 Ausencias y vacaciones</a>. ' +
+    (gente.some(p => p.dA) ? '<b>🏭 Días de almacén:</b> cada día vale ' + eur(media * pm) + ', la media de los montadores que cobran (' + eur(media * dRuta) + ' de servicios ÷ ' + ud(dRuta) + ' días de ruta × ' + ud(nume(EXT.pctMont)) + ' %). ' : "") + '<b>📦 Bajar de la oficina a atender el almacén:</b> cada día vale lo mismo que el de un montador (' + eur(media * pm) + '). De ' + ud(rec.lab) + ' días laborables, ' + ud(rec.ofi) + ' sin montador en el almacén' + (rec.conMont ? ' (los otros ' + ud(rec.conMont) + ' los cubrió él)' : "") + '. ' + (sumB > rec.ofi ? '<b style="color:#b91c1c">Has puesto ' + ud(sumB) + ' días y solo hubo ' + ud(rec.ofi) + ': se pagan ' + ud(rec.ofi) + '.</b> ' : "") + 'Pon cuántos días bajó cada una (si bajan las dos, medio día cada una); si no pones nada, se cuentan todos, a partes iguales. ' + 'Los días de almacén se apuntan en <a href="ausencias.html">🏖 Ausencias y vacaciones</a>. ' +
     (sinImp ? '<b>' + sinImp + (sinImp === 1 ? " servicio apuntado no tiene" : " servicios apuntados no tienen") + ' importe en la orden y no cuenta' + (sinImp === 1 ? "" : "n") + '.</b> ' : "") + (EXT.t27 ? 'Cada servicio va al precio de la tarifa nueva de su tienda. ' + (sin27 ? '<b>' + sin27 + ' (' + eur(eur27) + ') se quedan como se cobraron</b>, porque la tarifa no tiene un precio que les corresponda o el texto no lo deja claro. ' : '') : '') + 'Para saber lo de un mes, elige arriba ese mes.</div></details>';
   return h;
 }
