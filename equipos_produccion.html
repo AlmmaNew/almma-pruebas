@@ -144,14 +144,17 @@ async function cargar() {
     const ords = await todas(() => client.from("ordenes").select("anyo, orden, nombre_cli, localidad_cli, fecha_montaje, facturada, importe_total, tienda_id, tiendas(nombre)")
       .gte("fecha_montaje", desde).lt("fecha_montaje", fin).is("cierre_motivo", null).order("fecha_montaje").order("anyo").order("orden"));
     const pares = ords.map(o => [o.anyo, o.orden]);
-    const [om, lin, serv, mon, eqs, asig, precios] = await Promise.all([
+    const [om, lin, serv, mon, eqs, asig, precios, almd, aus] = await Promise.all([
       porOrdenes("ordenes_montadores", "anyo, orden, montador_id", pares),
       porOrdenes("linorden", "anyo, orden, linea, articulo, descripcion, cantidad, importe, porcentaje, importe_cobrar, facturada", pares, q => q.eq("tipolinea", 4)),
       porOrdenes("servicios_orden", "anyo, orden, concepto, cantidad, descripcion, linea", pares),
       todas(() => client.from("montadores").select("id, nombre, activo, especial")),
       todas(() => client.from("equipos_montaje").select("id, nombre, montadores")),
       todas(() => client.from("tarifas_asignadas").select("tienda_id, tarifa_id, familia").order("tienda_id").order("familia")),
-      todas(() => client.from("tarifa_precios").select("tarifa_id, codigo, importe").order("tarifa_id").order("codigo"))]);
+      todas(() => client.from("tarifa_precios").select("tarifa_id, codigo, importe").order("tarifa_id").order("codigo")),
+      // días de almacén (SQL 250; sin él, ninguno) y ausencias, para no contar un día que al final no vino
+      todas(() => client.from("almacen_dias").select("montador_id, fecha, medio, nota").gte("fecha", desde).lte("fecha", hasta).lte("fecha", isoLocal(new Date())).order("fecha").order("montador_id")).catch(() => []),
+      todas(() => client.from("ausencias").select("montador_id, desde, hasta").not("montador_id", "is", null).lte("desde", hasta).gte("hasta", desde).order("desde").order("id")).catch(() => [])]);
     // precios de la tarifa nueva de cada tienda: { tienda: { código: importe } } (muebles manda sobre descanso y cocinas, como en precio_tarifa_tienda)
     const pTar = {}, tar = {}; precios.forEach(p => (pTar[p.tarifa_id] ||= {})[p.codigo] = Number(p.importe) || 0);
     ["cocina", "descanso", "mueble"].forEach(f => asig.filter(a => a.familia === f).forEach(a => Object.assign(tar[a.tienda_id] ||= {}, pTar[a.tarifa_id] || {})));
@@ -189,7 +192,7 @@ async function cargar() {
       let pvp = lm.length ? lm.reduce((a, l) => a + Number(l.importe) * Number(l.cantidad || 1), 0) : lp.reduce((a, l) => Math.max(a, Number(l.importe) * Number(l.cantidad || 1)), 0);
       if (!pvp) pvp = Number(o.importe_total || 0);
       return { ...o, clave: x, ids, eq: nomEquipo(ids), imp, fac, impServ, impMont: imp - impServ, pvp, serv: sv };
-    }), nomM, tar, mon: Object.fromEntries(mon.map(m => [m.id, m])) };
+    }), nomM, tar, alm: almd.filter(a => !aus.some(x => x.montador_id === a.montador_id && x.desde <= a.fecha && x.hasta >= a.fecha)), mon: Object.fromEntries(mon.map(m => [m.id, m])) };
     $("estado").textContent = ords.length + " montajes entre el " + fDia(desde) + " y el " + fDia(hasta) + ".";
     pintar();
   } catch (e) { if (n === cargaNum) $("estado").textContent = "No se pudo cargar: " + (e.message || e); }
@@ -318,12 +321,23 @@ function extraDatos() {
   }));
   // quien ha montado en el periodo pero no ha hecho ningún servicio extra sale también, con 0 €
   D.ords.forEach(o => o.ids.forEach(i => { if (!(D.mon[i] || {}).especial) P[i] ||= { id: i, nombre: D.nomM[i] || "?", eur: 0, serv: [] }; }));
-  const gente = Object.values(P).map(p => ({ ...p, si: !!cobraExtra(p.id) })).sort((a, b) => b.si - a.si || b.eur - a.eur);
-  return { gente, todos, sinImp, hoy, sin27, eur27 };
+  // 🏭 Días de almacén (28-12-2026, Arturo): cada uno vale la media de lo que ganan los montadores que cobran por día de ruta.
+  // Día entero con montajes hechos ese mismo día = cuenta como medio. El medio día de ruta cuenta como medio también en la media.
+  const ruta = {}; D.ords.forEach(o => o.ids.forEach(i => (ruta[i] ||= new Set()).add(String(o.fecha_montaje).slice(0, 10))));
+  (D.alm || []).forEach(a => {
+    const p = P[a.montador_id] ||= { id: a.montador_id, nombre: D.nomM[a.montador_id] || "?", eur: 0, serv: [] }, conRuta = !!(ruta[p.id] && ruta[p.id].has(a.fecha));
+    (p.alm ||= []).push({ ...a, dias: a.medio || conRuta ? .5 : 1, conRuta });
+  });
+  const gente = Object.values(P).map(p => { const alm = p.alm || [], dA = alm.reduce((x, a) => x + a.dias, 0);
+    return { ...p, alm, dA, dR: (ruta[p.id] ? ruta[p.id].size : 0) - alm.filter(a => a.conRuta).length * .5, si: !!cobraExtra(p.id) }; });
+  const cob = gente.filter(p => p.si), dRuta = cob.reduce((a, p) => a + p.dR, 0), media = dRuta ? cob.reduce((a, p) => a + p.eur, 0) / dRuta : 0;
+  gente.forEach(p => { p.eurA = p.si ? p.dA * media : 0; });
+  gente.sort((a, b) => b.si - a.si || b.eur + b.eurA - a.eur - a.eurA);
+  return { gente, dRuta, media, todos, sinImp, hoy, sin27, eur27 };
 }
 function extraHTML() {
-  const { gente, todos, sinImp, hoy, sin27, eur27 } = extraDatos(), pm = nume(EXT.pctMont) / 100, po = nume(EXT.pctOfi) / 100, n = Math.max(0, Math.round(nume(EXT.nOfi)));
-  const totM = gente.filter(p => p.si).reduce((a, p) => a + p.eur * pm, 0), totO = n ? todos * po : 0, tot = totM + totO, conSS = tot * (1 + nume(EXT.pctSS) / 100);
+  const { gente, dRuta, media, todos, sinImp, hoy, sin27, eur27 } = extraDatos(), pm = nume(EXT.pctMont) / 100, po = nume(EXT.pctOfi) / 100, n = Math.max(0, Math.round(nume(EXT.nOfi)));
+  const totA = gente.reduce((a, p) => a + p.eurA * pm, 0), totM = gente.filter(p => p.si).reduce((a, p) => a + p.eur * pm, 0) + totA, totO = n ? todos * po : 0, tot = totM + totO, conSS = tot * (1 + nume(EXT.pctSS) / 100);
   const campo = (k, w) => '<input inputmode="decimal" style="width:' + w + 'px" value="' + esc(EXT[k]) + '" onchange="EXT.' + k + '=nume(this.value);guardaExt();pintar()">';
   let h = '<details class="tarjeta" id="extra" style="margin-top:16px" ' + (extAbierto ? "open" : "") + ' ontoggle="extAbierto=this.open;localStorage.setItem(\'almma_extra_abierto\', this.open?\'1\':\'0\')">' +
     '<summary style="cursor:pointer;font-weight:800;font-size:15px">🎁 Extra a los empleados por los servicios extra <span class="muted" style="font-weight:400">(cálculo de prueba: no se guarda ni pasa a las nóminas)</span></summary>';
@@ -333,20 +347,22 @@ function extraHTML() {
     '<label><input type="checkbox" id="ext_t27" ' + (EXT.t27 ? "checked" : "") + ' onchange="EXT.t27=this.checked;guardaExt();pintar()"> <b>Calcular con las tarifas de 2027</b></label>' +
     (EXT.t27 ? '<label>Retiradas: <select onchange="EXT.calle=this.value===\'1\';guardaExt();pintar()"><option value="0">al ecoparque</option><option value="1"' + (EXT.calle ? " selected" : "") + '>bajar a la calle</option></select></label>' : "") + '</div>';
   h += '<div class="tiles"><div class="tile"><div class="k">' + (EXT.t27 ? "Servicios extra a precios de 2027" : "Servicios extra cobrados") + '</div><div class="v">' + eur(todos) + '</div><div class="muted">' + (EXT.t27 ? "cobrado de verdad: " + eur(hoy) : "sin IVA, en las fechas de arriba") + '</div></div>' +
-    '<div class="tile"><div class="k">Extra a repartir</div><div class="v">' + eur(tot) + '</div><div class="muted">montadores ' + eur(totM) + ' + oficina ' + eur(totO) + '</div></div>' +
+    '<div class="tile"><div class="k">Extra a repartir</div><div class="v">' + eur(tot) + '</div><div class="muted">montadores ' + eur(totM) + (totA ? ' (almacén ' + eur(totA) + ')' : "") + ' + oficina ' + eur(totO) + '</div></div>' +
     '<div class="tile"><div class="k">Coste con Seg. Social</div><div class="v">' + eur(conSS) + '</div><div class="muted">aproximado</div></div>' +
     '<div class="tile"><div class="k">Queda para ALMMA</div><div class="v">' + eur(todos - conSS) + '</div><div class="muted">de los servicios extra</div></div></div>';
-  h += '<div class="tw"><table><tr><th>Cobra</th><th>Quién</th><th class="n">Servicios</th><th class="n">' + (EXT.t27 ? "Su parte (precios 2027)" : "Su parte de lo cobrado") + '</th><th class="n">%</th><th class="n">Su extra</th></tr>';
+  h += '<div class="tw"><table><tr><th>Cobra</th><th>Quién</th><th class="n">Servicios</th><th class="n">' + (EXT.t27 ? "Su parte (precios 2027)" : "Su parte de lo cobrado") + '</th><th class="n">%</th><th class="n">Días de almacén</th><th class="n">Su extra</th></tr>';
   gente.forEach(p => {
     const ab = extDet.has(p.id);
     h += '<tr class="grupo" onclick="verExtra(\'' + p.id + '\')"' + (p.si ? "" : ' style="opacity:.55"') + '><td><input type="checkbox" aria-label="' + esc(p.nombre) + ' cobra extra" ' + (p.si ? "checked" : "") + ' onclick="event.stopPropagation()" onchange="EXT.quien[\'' + p.id + '\']=this.checked;guardaExt();pintar()"></td><td>' + (ab ? "▾ " : "▸ ") + '<b>' + esc(p.nombre) + '</b></td>' +
-      '<td class="n">' + p.serv.length + '</td><td class="n">' + eur(p.eur) + '</td><td class="n">' + (p.si ? ud(nume(EXT.pctMont)) + " %" : "—") + '</td><td class="n"><b>' + (p.si ? eur(p.eur * pm) : "no cobra") + '</b></td></tr>';
+      '<td class="n">' + p.serv.length + '</td><td class="n">' + eur(p.eur) + '</td><td class="n">' + (p.si ? ud(nume(EXT.pctMont)) + " %" : "—") + '</td><td class="n">' + (p.dA ? "🏭 " + ud(p.dA) + (p.si ? " → " + eur(p.eurA * pm) : "") : "") + '</td><td class="n"><b>' + (p.si ? eur((p.eur + p.eurA) * pm) : "no cobra") + '</b></td></tr>';
+    if (ab) h += p.alm.map(a => '<tr class="det"><td></td><td>🏭 ' + fDia(a.fecha) + ' · en el almacén, ' + (a.dias < 1 ? "medio día" : "día entero") + (a.conRuta && !a.medio ? " (apuntado entero, pero ese día también hizo montajes)" : "") + (a.nota ? " · " + esc(a.nota) : "") + '</td><td></td><td class="n">' + (p.si ? "media " + eur(media) + (a.dias < 1 ? " ÷ 2" : "") : "") + '</td><td></td><td></td><td class="n">' + (p.si ? eur(a.dias * media * pm) : "") + '</td></tr>').join("");
     if (ab) h += p.serv.length ? p.serv.map(({ o, s, v, parte }) => '<tr class="det"><td></td><td><a href="pedidos.html?anyo=' + o.anyo + '&orden=' + o.orden + '" target="_blank">' + o.clave + '</a> · ' + fDia(o.fecha_montaje) + ' · ' + esc(o.nombre_cli || "") + ' <span class="chip">' + esc(txtServ(s)) + '</span></td>' +
-      '<td></td><td class="n">' + (v.eur === s.eur ? "" : '<span class="muted">antes ' + eur(s.eur) + ' → </span>') + eur(v.eur) + (o.ids.length > 1 ? ' ÷ ' + o.ids.length + ' = ' + eur(parte) : "") + '</td><td></td><td class="n">' + (p.si ? eur(parte * pm) : "") + '</td></tr>').join("") : '<tr class="det"><td></td><td colspan="5">Ningún servicio extra cobrado en estas fechas.</td></tr>';
+      '<td></td><td class="n">' + (v.eur === s.eur ? "" : '<span class="muted">antes ' + eur(s.eur) + ' → </span>') + eur(v.eur) + (o.ids.length > 1 ? ' ÷ ' + o.ids.length + ' = ' + eur(parte) : "") + '</td><td></td><td></td><td class="n">' + (p.si ? eur(parte * pm) : "") + '</td></tr>').join("") : '<tr class="det"><td></td><td colspan="6">Ningún servicio extra cobrado en estas fechas.</td></tr>';
   });
-  if (n) h += '<tr><td></td><td><b>Oficina</b> <span class="muted">(' + n + (n === 1 ? " persona" : " personas, a partes iguales") + ')</span></td><td></td><td class="n">' + eur(todos) + '</td><td class="n">' + ud(nume(EXT.pctOfi)) + ' %</td><td class="n"><b>' + eur(totO) + '</b>' + (n > 1 ? '<div class="muted">' + eur(totO / n) + ' cada una</div>' : "") + '</td></tr>';
-  h += '<tr class="total"><td></td><td>Total</td><td></td><td></td><td></td><td class="n">' + eur(tot) + '</td></tr></table></div>';
+  if (n) h += '<tr><td></td><td><b>Oficina</b> <span class="muted">(' + n + (n === 1 ? " persona" : " personas, a partes iguales") + ')</span></td><td></td><td class="n">' + eur(todos) + '</td><td class="n">' + ud(nume(EXT.pctOfi)) + ' %</td><td></td><td class="n"><b>' + eur(totO) + '</b>' + (n > 1 ? '<div class="muted">' + eur(totO / n) + ' cada una</div>' : "") + '</td></tr>';
+  h += '<tr class="total"><td></td><td>Total</td><td></td><td></td><td></td><td></td><td class="n">' + eur(tot) + '</td></tr></table></div>';
   h += '<div class="muted" style="margin-top:8px">Pincha en un nombre para ver de qué servicios sale su extra. Cada servicio se reparte a partes iguales entre los que fueron a ese montaje; la parte de quien no está marcado no se le paga a nadie. ' +
+    (gente.some(p => p.dA) ? '<b>🏭 Días de almacén:</b> cada día vale ' + eur(media * pm) + ', la media de los montadores que cobran (' + eur(media * dRuta) + ' de servicios ÷ ' + ud(dRuta) + ' días de ruta × ' + ud(nume(EXT.pctMont)) + ' %). ' : "") + 'Los días de almacén se apuntan en <a href="ausencias.html">🏖 Ausencias y vacaciones</a>. ' +
     (sinImp ? '<b>' + sinImp + (sinImp === 1 ? " servicio apuntado no tiene" : " servicios apuntados no tienen") + ' importe en la orden y no cuenta' + (sinImp === 1 ? "" : "n") + '.</b> ' : "") + (EXT.t27 ? 'Cada servicio va al precio de la tarifa nueva de su tienda. ' + (sin27 ? '<b>' + sin27 + ' (' + eur(eur27) + ') se quedan como se cobraron</b>, porque la tarifa no tiene un precio que les corresponda o el texto no lo deja claro. ' : '') : '') + 'Para saber lo de un mes, elige arriba ese mes.</div></details>';
   return h;
 }

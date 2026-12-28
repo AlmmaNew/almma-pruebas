@@ -48,6 +48,7 @@ h1{font-size:20px;margin:0 0 14px;}
 .rejilla .hoy{outline:2px solid var(--primary);outline-offset:-2px;}
 .rejilla td.a{cursor:pointer;color:#fff;font-weight:700;}
 .rejilla td.vacaciones{background:#0284c7;} .rejilla td.ausencia{background:#d97706;} .rejilla td.baja{background:#7c3aed;}
+.rejilla td.almacen{background:#0f766e;}
 .rejilla td.libre{cursor:copy;} .rejilla td.libre:hover{background:#eff6ff;}
 .ley{display:flex;flex-wrap:wrap;gap:14px;font-size:12px;color:var(--muted);margin-top:10px;}
 .ley span::before{content:"";display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:5px;vertical-align:-2px;background:var(--c);}
@@ -87,14 +88,16 @@ table.lista td.acc{white-space:nowrap;text-align:right;} table.lista td.acc butt
 </section>
 
 <section class="tarjeta">
-  <h2 id="f_titulo">➕ Apuntar ausencia o vacaciones</h2>
+  <h2 id="f_titulo">➕ Apuntar ausencia, vacaciones o día de almacén</h2>
   <div class="form">
     <label>Persona<select id="f_persona"></select></label>
-    <label>Tipo<select id="f_tipo"><option value="vacaciones">🏖 Vacaciones</option><option value="ausencia">🚫 Ausencia</option><option value="baja">🩺 Baja médica</option></select></label>
+    <label>Tipo<select id="f_tipo"><option value="vacaciones">🏖 Vacaciones</option><option value="ausencia">🚫 Ausencia</option><option value="baja">🩺 Baja médica</option><option value="almacen">🏭 Se queda en el almacén</option></select></label>
+    <label id="f_medio_l" style="display:none">Cuánto<select id="f_medio"><option value="">Día entero</option><option value="1">Medio día</option></select></label>
     <label>Desde<input type="date" id="f_desde" oninput="infoDias()" onchange="if(!f_hasta.value||f_hasta.value<this.value)f_hasta.value=this.value;infoDias()"></label>
     <label>Hasta (incluido)<input type="date" id="f_hasta" onchange="infoDias()"></label>
     <label>Motivo<input type="text" id="f_motivo" placeholder="Médico, asuntos propios, boda…" maxlength="200"></label>
     <button class="primario" id="f_guardar" onclick="guardar()">Guardar</button>
+    <button id="f_borrar" class="rojo" style="display:none" onclick="borrarAlm()">🗑 Borrar</button>
     <button id="f_cancelar" style="display:none" onclick="limpiar()">Cancelar</button>
   </div>
   <div id="f_info"></div>
@@ -104,7 +107,8 @@ table.lista td.acc{white-space:nowrap;text-align:right;} table.lista td.acc butt
   <div class="nav"><button onclick="mover(-1)">‹</button><b id="mes"></b><button onclick="mover(1)">›</button><button onclick="mover(0)">Este mes</button>
     <span class="muted">Pinche un día vacío para apuntar desde ese día, o uno coloreado para cambiarlo.</span></div>
   <div class="rejilla" id="rejilla"></div>
-  <div class="ley"><span style="--c:#0284c7">Vacaciones</span><span style="--c:#d97706">Ausencia</span><span style="--c:#7c3aed">Baja médica</span><span style="--c:#fee2e2">Festivo</span><span style="--c:#f8fafc">Sábado y domingo</span></div>
+  <div id="alm_mes" style="font-size:14px;margin-top:10px"></div>
+  <div class="ley"><span style="--c:#0284c7">Vacaciones</span><span style="--c:#d97706">Ausencia</span><span style="--c:#7c3aed">Baja médica</span><span style="--c:#0f766e">En el almacén (½ = medio día)</span><span style="--c:#fee2e2">Festivo</span><span style="--c:#f8fafc">Sábado y domingo</span></div>
 </section>
 
 <section class="tarjeta">
@@ -127,13 +131,13 @@ const client = supabase.createClient(
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const MESES = ["Enero", "Febrero", "Marzo", "Abril", "Mayo", "Junio", "Julio", "Agosto", "Septiembre", "Octubre", "Noviembre", "Diciembre"];
-const TIPOS = { vacaciones: { t: "Vacaciones", i: "🏖", c: "#0284c7" }, ausencia: { t: "Ausencia", i: "🚫", c: "#d97706" }, baja: { t: "Baja médica", i: "🩺", c: "#7c3aed" } };
+const TIPOS = { vacaciones: { t: "Vacaciones", i: "🏖", c: "#0284c7" }, ausencia: { t: "Ausencia", i: "🚫", c: "#d97706" }, baja: { t: "Baja médica", i: "🩺", c: "#7c3aed" }, almacen: { t: "En el almacén", i: "🏭", c: "#0f766e" } };
 const iso = d => d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
 const deIso = s => { const [y, m, d] = s.split("-").map(Number); return new Date(y, m - 1, d); };
 const fecha = s => s ? s.slice(8, 10) + "/" + s.slice(5, 7) + "/" + s.slice(0, 4) : "";
 const HOY = iso(new Date());
 
-let yo = null, esAdmin = false, personas = [], ausencias = [], festivos = {}, editando = null, vista = new Date();
+let yo = null, esAdmin = false, personas = [], ausencias = [], almacen = [], festivos = {}, editando = null, vista = new Date();
 vista.setDate(1);
 
 /* persona: clave «m:<id montador>» o «s:<user_id staff>» */
@@ -162,13 +166,67 @@ async function init() {
   montarFestivos($("festivos_editor"));
 }
 
+/* ---------- 🏭 días que un montador se queda en el almacén (SQL 250, 28-12-2026) ----------
+   Una fila por montador y día. No es una ausencia: los suma «🎁 Extra a los empleados» de Producción por equipo. */
+let HAY_ALM = true;
+const esAlm = () => $("f_tipo").value === "almacen";
+function verMedio() { $("f_medio_l").style.display = esAlm() ? "" : "none"; }
+$("f_tipo").addEventListener("change", () => { verMedio(); infoDias(); });
+// los días que se apuntan: si es uno solo, ese; si son varios, solo los laborables
+function diasAlm(d, h) {
+  if (d === h) return [d];
+  const o = []; for (let x = deIso(d); iso(x) <= h; x.setDate(x.getDate() + 1)) if (x.getDay() && x.getDay() !== 6 && !festivos[iso(x)]) o.push(iso(x));
+  return o;
+}
+async function guardarAlm(p, d, h) {
+  if (!p.startsWith("m:")) return alert("Los días de almacén son solo para los montadores.");
+  const id = p.slice(2), dias = diasAlm(d, h);
+  if (!dias.length) return alert("En esas fechas no hay ningún día laborable.");
+  if (dias.length > 62) return alert("Son demasiados días de una vez (como mucho, dos meses).");
+  const falta = dias.filter(x => ausencias.some(a => claveDe(a) === p && a.desde <= x && a.hasta >= x));
+  if (falta.length) return alert("Ese día no viene: tiene apuntadas vacaciones, ausencia o baja (" + falta.map(fecha).join(", ") + ").");
+  const comun = { medio: !!$("f_medio").value, nota: $("f_motivo").value.trim() || null };
+  $("f_guardar").disabled = true;
+  let r;
+  if (editando && editando.alm) {
+    r = dias.length > 1 ? { error: { message: "Al cambiar un día de almacén, ponga la misma fecha en «Desde» y «Hasta»." } } : await client.from("almacen_dias").update({ montador_id: id, fecha: dias[0], ...comun }).eq("id", editando.id);
+  } else r = await client.from("almacen_dias").upsert(dias.map(x => ({ montador_id: id, fecha: x, ...comun })), { onConflict: "montador_id,fecha" });
+  $("f_guardar").disabled = false;
+  if (r.error) return alert("No se pudo guardar: " + (r.error.code === "23505" ? "ese día ya estaba apuntado." : r.error.message));
+  limpiar(); await cargar(); if (esAdmin) cargarAvisos();
+}
+function editarAlm(id) {
+  const a = almacen.find(x => x.id === id); if (!a) return;
+  limpiar(); editando = { ...a, alm: true };
+  const k = "m:" + a.montador_id;
+  if (![...$("f_persona").options].some(o => o.value === k)) { const o = document.createElement("option"); o.value = k; o.textContent = nombreDe(a) + " (ya no activa)"; $("f_persona").appendChild(o); }
+  $("f_persona").value = k; $("f_tipo").value = "almacen"; $("f_medio").value = a.medio ? "1" : ""; $("f_desde").value = $("f_hasta").value = a.fecha; $("f_motivo").value = a.nota || "";
+  $("f_titulo").textContent = "✎ Cambiar el día de almacén de " + nombreDe(a); $("f_guardar").textContent = "Guardar cambios"; $("f_cancelar").style.display = $("f_borrar").style.display = "";
+  verMedio(); infoDias(); window.scrollTo({ top: 0, behavior: "smooth" });
+}
+async function borrarAlm() {
+  if (!editando || !editando.alm) return;
+  if (!confirm("¿Borrar el día de almacén de " + nombreDe(editando) + " (" + fecha(editando.fecha) + ")?")) return;
+  const r = await client.from("almacen_dias").delete().eq("id", editando.id);
+  if (r.error) return alert("No se pudo borrar: " + r.error.message);
+  limpiar(); await cargar(); if (esAdmin) cargarAvisos();
+}
+function pintarAlmMes(ini, fin) {
+  const P = {}; almacen.filter(a => a.fecha >= ini && a.fecha <= fin).forEach(a => { const p = P[a.montador_id] ||= { n: nombreDe(a), d: 0 }; p.d += a.medio ? .5 : 1; });
+  const l = Object.values(P).sort((a, b) => a.n.localeCompare(b.n, "es"));
+  $("alm_mes").innerHTML = l.length ? "🏭 <b>Días en el almacén este mes:</b> " + l.map(p => esc(p.n) + " <b>" + String(p.d).replace(".", ",") + "</b>").join(" · ") : "";
+}
+
 async function cargar() {
   const desde = new Date(); desde.setFullYear(desde.getFullYear() - 3);
-  const [a, f] = await Promise.all([
+  const [a, f, al] = await Promise.all([
     client.from("ausencias").select("*, montadores(nombre), staff(nombre)").gte("hasta", iso(desde)).order("desde").limit(5000),
-    client.from("festivos").select("*")]);
+    client.from("festivos").select("*"),
+    client.from("almacen_dias").select("*, montadores(nombre)").gte("fecha", iso(desde)).order("fecha", { ascending: false }).limit(5000)]);
   if (a.error) { $("lista").innerHTML = '<div class="vacio">No se pudieron cargar las ausencias: ' + esc(a.error.message) + (/does not exist|schema cache/.test(a.error.message) ? " (falta ejecutar el SQL 149 en Supabase)" : "") + '</div>'; return; }
   ausencias = a.data || []; festivos = {}; (f.data || []).forEach(x => festivos[x.fecha] = Calendario.nombreFestivo(x));
+  almacen = al.data || []; HAY_ALM = !al.error;   // sin el SQL 250 todo sigue como antes, sin los días de almacén
+  $("f_tipo").querySelector('[value="almacen"]').hidden = !HAY_ALM;
   pintarRejilla(); pintarLista();
 }
 
@@ -181,6 +239,7 @@ function infoDias() {
   const d = $("f_desde").value, h = $("f_hasta").value;
   if (!d || !h || h < d) { $("f_info").textContent = h && d && h < d ? "⚠ «Hasta» no puede ser antes que «Desde»." : ""; return; }
   const nat = Math.round((deIso(h) - deIso(d)) / 864e5) + 1, lab = laborables(d, h);
+  if (esAlm()) { const k = diasAlm(d, h).length; $("f_info").innerHTML = "Se apunta" + (k === 1 ? " <b>1 día</b>" : "n <b>" + k + " días</b>") + " de almacén" + (d !== h ? " (sin sábados, domingos ni festivos)" : "") + ". Solo si lo manda la empresa: cuenta para el extra de los montadores."; return; }
   const p = $("f_persona").value, otras = p ? ausencias.filter(a => claveDe(a) === p && (!editando || a.id !== editando.id) && a.desde <= h && a.hasta >= d) : [];
   $("f_info").innerHTML = nat + (nat === 1 ? " día" : " días") + " · <b>" + lab + (lab === 1 ? " laborable" : " laborables") + "</b> (sin sábados, domingos ni festivos)" +
     (otras.length ? ' · <span style="color:#b91c1c">⚠ Ya tiene apuntado algo en esas fechas (' + otras.map(a => TIPOS[a.tipo].t.toLowerCase() + " " + fecha(a.desde) + "–" + fecha(a.hasta)).join(", ") + ')</span>' : "");
@@ -192,6 +251,8 @@ async function guardar() {
   if (!p) return alert("Elija la persona.");
   if (!d) return alert("Ponga la fecha «Desde».");
   if (h < d) return alert("«Hasta» no puede ser antes que «Desde».");
+  if (esAlm()) { if (editando && !editando.alm) return alert("Para pasar una ausencia a día de almacén, borre la ausencia y apunte el día de almacén."); return guardarAlm(p, d, h); }
+  if (editando && editando.alm) return alert("Para pasar un día de almacén a ausencia, bórrelo y apunte la ausencia.");
   const fila = { montador_id: p.startsWith("m:") ? p.slice(2) : null, staff_user_id: p.startsWith("s:") ? p.slice(2) : null,
                  tipo: $("f_tipo").value, desde: d, hasta: h, motivo: $("f_motivo").value.trim() || null };
   $("f_guardar").disabled = true;
@@ -203,17 +264,17 @@ async function guardar() {
 }
 function editar(id) {
   const a = ausencias.find(x => x.id === id); if (!a) return;
-  editando = a;
+  limpiar(); editando = a;
   if (![...$("f_persona").options].some(o => o.value === claveDe(a))) { // persona ya dada de baja: que siga saliendo en su ausencia
     const o = document.createElement("option"); o.value = claveDe(a); o.textContent = nombreDe(a) + " (ya no activa)"; $("f_persona").appendChild(o);
   }
-  $("f_persona").value = claveDe(a); $("f_tipo").value = a.tipo; $("f_desde").value = a.desde; $("f_hasta").value = a.hasta; $("f_motivo").value = a.motivo || "";
+  $("f_persona").value = claveDe(a); $("f_tipo").value = a.tipo; $("f_desde").value = a.desde; $("f_hasta").value = a.hasta; $("f_motivo").value = a.motivo || ""; verMedio();
   $("f_titulo").textContent = "✎ Cambiar la ausencia de " + nombreDe(a); $("f_guardar").textContent = "Guardar cambios"; $("f_cancelar").style.display = "";
   infoDias(); window.scrollTo({ top: 0, behavior: "smooth" });
 }
 function limpiar() {
   editando = null; $("f_persona").value = ""; $("f_tipo").value = "vacaciones"; $("f_desde").value = ""; $("f_hasta").value = ""; $("f_motivo").value = "";
-  $("f_titulo").textContent = "➕ Apuntar ausencia o vacaciones"; $("f_guardar").textContent = "Guardar"; $("f_cancelar").style.display = "none"; $("f_info").textContent = "";
+  $("f_titulo").textContent = "➕ Apuntar ausencia, vacaciones o día de almacén"; $("f_medio").value = ""; $("f_borrar").style.display = "none"; verMedio(); $("f_guardar").textContent = "Guardar"; $("f_cancelar").style.display = "none"; $("f_info").textContent = "";
 }
 async function borrar(id) {
   const a = ausencias.find(x => x.id === id); if (!a) return;
@@ -237,6 +298,7 @@ function pintarRejilla() {
   // personas activas + las que tengan algo este mes aunque ya no estén activas
   const lista = [...personas];
   ausencias.filter(a => a.desde <= fin && a.hasta >= ini && !lista.some(p => p.k === claveDe(a))).forEach(a => lista.push({ k: claveDe(a), nombre: nombreDe(a), grupo: a.montador_id ? "Montadores" : "Oficina y almacén" }));
+  almacen.filter(a => a.fecha <= fin && a.fecha >= ini).forEach(a => { if (!lista.some(p => p.k === claveDe(a))) lista.push({ k: claveDe(a), nombre: nombreDe(a), grupo: "Montadores" }); });
   ["Montadores", "Oficina y almacén"].forEach(g => {
     const ps = lista.filter(p => p.grupo === g); if (!ps.length) return;
     h += '<tr class="grupo"><td colspan="' + (n + 1) + '">' + g + '</td></tr>';
@@ -245,11 +307,13 @@ function pintarRejilla() {
       h += '<tr><td class="persona">' + esc(p.nombre) + '</td>' + dias.map(d => {
         const a = suyas.find(x => x.desde <= d.v && x.hasta >= d.v);
         if (a) return '<td class="a ' + a.tipo + '" onclick="editar(\'' + a.id + '\')" title="' + esc(TIPOS[a.tipo].t + (a.motivo ? ": " + a.motivo : "") + " · " + fecha(a.desde) + " – " + fecha(a.hasta)) + '">' + (d.v === a.desde || d.n === 1 ? TIPOS[a.tipo].i : "") + '</td>';
+        const l = p.k.startsWith("m:") && almacen.find(x => "m:" + x.montador_id === p.k && x.fecha === d.v);
+        if (l) return '<td class="a almacen" onclick="editarAlm(\'' + l.id + '\')" title="' + esc("En el almacén, " + (l.medio ? "medio día" : "día entero") + (l.nota ? ": " + l.nota : "")) + '">' + (l.medio ? "½" : "🏭") + '</td>';
         return '<td class="libre ' + cls(d) + '" onclick="nuevaDesde(\'' + p.k + '\',\'' + d.v + '\')"></td>';
       }).join("") + '</tr>';
     });
   });
-  $("rejilla").innerHTML = h + '</table>';
+  $("rejilla").innerHTML = h + '</table>'; pintarAlmMes(ini, fin);
 }
 function nuevaDesde(k, d) {
   limpiar(); $("f_persona").value = k; $("f_desde").value = d; $("f_hasta").value = d; infoDias();
