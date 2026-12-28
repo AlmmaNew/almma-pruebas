@@ -90,15 +90,16 @@ const isoLocal = d => d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(
 const CONCEPTOS = ["Agujeros", "Elementos", "Cierres", "Cortes", "Tacos", "Recogida", "Otros"];
 // Servicios extra que la OFICINA escribe a mano en la orden (sin apunte del montador en Mi día): se reconocen por el texto
 // de la línea de importes (18-12-2026, Arturo: «INST.ELEC» de la 2026/3442). Cuidado: «cortesía» no es «corte» y «colchón eléctrico» no es «elementos».
+// No cuentan (Arturo, 28-12-2026): la entrega de un sofá de cortesía y los trabajos cobrados por horas.
 const SERV_TEXTO = [
-  ["Elementos", /instalaci[oó]n de (luces|puertos)/i], ["Cortes", /ajuste de carpinter/i],   // nombres de las tarifas de 2027
+  ["Elementos", /instalaci[oó]n de (luces|puertos)|\bleds?\b/i], ["Cortes", /ajuste de carpinter|cajead/i],   // nombres de las tarifas de 2027
   ["Recogida", /retir|recog|ecopar/i],
   ["Agujeros", /agujer|pasacable|vaciado/i],
   ["Elementos", /\belemento|inst\.?\s*elec|\belec\.?(\s|$)|elect\.(\s|$)/i],
   ["Cierres", /cierre|cerramiento/i],
   ["Cortes", /\bcort(es?|ar)\b/i],
   ["Tacos", /\btacos?\b/i],
-  ["Otros", /desmont|\bstor\b|colgar|cortina/i]];
+  ["Otros", /desmont|traslad|cambi(ar|o)\b.*(motor|habitaci)|\bstor\b|colgar|cortina/i]];
 const servDeTexto = d => { const t = String(d || ""); if (/el[eé]ctric/i.test(t) && !/inst/i.test(t)) return null; const m = SERV_TEXTO.find(([, re]) => re.test(t)); return m ? m[0] : null; };
 let D = null, vista = "equipo", abiertos = new Set();
 
@@ -275,7 +276,7 @@ function precio2027(txt, cant, tienda, calle) {
   const t = String(txt || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/\([^)]*\)/g, " ").replace(/^servicio adicional:\s*/, ""), q = Number(cant) || 1;
   const n0 = Number((t.match(/^\s*(\d{1,2})\s/) || [])[1]) || 0, uds = Math.max(q, n0), por = (p, k = uds) => p == null ? null : p * k;
   switch (servDeTexto(txt)) {
-    case "Elementos": return por(pr("M08"));
+    case "Elementos": return por(pr(/\bleds?\b/.test(t) ? "M09" : /usb/.test(t) ? "M10" : "M08"));
     case "Agujeros": return /vaciado/.test(t) ? por(pr("M12")) : por(pr("M11"));
     case "Cortes": return por(pr("M12"), /cortar\s+(\d+)/.test(t) ? Math.max(q, Number(t.match(/cortar\s+(\d+)/)[1])) : uds);
     case "Cierres": {
@@ -305,15 +306,16 @@ function valeExtra(o, s) {
   return p == null ? { eur: s.eur, igual: true, sin: true } : { eur: p, igual: false };
 }
 /* ---------- 🎁 Extra a los empleados (28-12-2026, Arturo: motivar a cada uno por lo suyo) ----------
-   Montadores: un % (10; 28-12-2026, Arturo) de lo que se cobra por los servicios extra que hace cada uno, a partes iguales entre los que van en la orden.
+   Montadores: un % (12; 28-12-2026, Arturo; empieza el 01-01-2027, a prueba) de lo que se cobra por los servicios extra que hace cada uno, a partes iguales entre los que van en la orden.
    Oficina: un % (4) de TODOS los servicios extra, a partes iguales entre las personas de la oficina.
    Recepción: quien baja de la oficina al almacén a atender al transportista cobra por ese día LO MISMO que un montador que se queda en el almacén
    (la media de los montadores por día de ruta), solo los días laborables sin ningún montador en el almacén. Se pagan los días que se pongan a cada
    persona (como mucho, los que hay); sin poner nada, todos, a partes iguales.
    Solo cálculo en pantalla: no guarda nada en la base de datos ni en las nóminas (los ajustes se recuerdan en este navegador).
    Los dueños (Arturo y Jose), los «montadores» especiales (Recoge…, Sin montador) y los dados de baja salen sin marcar: no cobran, pero se pueden marcar. */
-const EXT_DEF = { pctMont: 10, pctOfi: 4, baja: {}, pctSS: 33, soloFac: false, t27: false, calle: false, quien: {} };
+const EXT_DEF = { pctMont: 12, pctOfi: 4, baja: {}, pctSS: 33, soloFac: false, t27: false, calle: false, quien: {} };
 let EXT = (() => { try { return { ...EXT_DEF, ...JSON.parse(localStorage.getItem("almma_extra_emp2") || "{}") }; } catch (e) { return { ...EXT_DEF }; } })();
+if (!EXT.v12) { if (Number(EXT.pctMont) === 10) EXT.pctMont = 12; EXT.v12 = true; }   // quien tuviera guardado el 10 de antes pasa al 12
 let extAbierto = localStorage.getItem("almma_extra_abierto") !== "0";
 const extDet = new Set();
 const guardaExt = () => { try { localStorage.setItem("almma_extra_emp2", JSON.stringify(EXT)); } catch (e) {} };
