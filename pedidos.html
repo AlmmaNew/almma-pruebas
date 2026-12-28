@@ -68,7 +68,7 @@ input.bloq-tarifa{background:#e5e7eb;color:#374151;cursor:not-allowed;}
 @media (max-width:1100px){#visor_tarifa{right:0;}}
 /* --- ficha de la orden: cabecera con resumen --- */
 #panel_detalle{background:#f8fafc;}
-#panel_detalle{overflow-y:auto;}
+#panel_detalle{overflow-y:auto;overscroll-behavior:contain;}
 #panel_detalle > *{flex-shrink:0;}
 #panel_detalle .panel-head{position:sticky;top:0;z-index:4;padding:12px 24px 10px;background:#fff;border-top:7px solid var(--est,#94a3b8);}
 #d_datos{background:#fff;padding:0 24px 14px;border-bottom:1px solid var(--border);}
@@ -719,7 +719,7 @@ body #panel_detalle .ph-top .estado-pill.claro{color:#422006;}
       <span style="border-left:5px solid #dc2626;padding-left:5px;margin-right:12px;">Devolución</span>
       <span style="background:#fffbeb;padding:0 5px;">Pendiente de recibir</span>
     </div>
-    <table class="lineas-table" id="tabla_lineas"></table>
+    <table class="lineas-table" id="tabla_lineas"></table><div id="lineas_fueron"></div>
     <div class="meta" id="lin_total_l4" style="margin-top:8px;font-size:13px;"></div>
 
     <div style="margin-top:14px;">
@@ -2123,6 +2123,7 @@ async function abrirPanel(orden) {
   // ya se puede enseñar: cabecera y pestañas con los datos de la orden
   pintarResumenOrden(o);
   pintarAvisosTienda(o);
+  if (document.getElementById("panel_detalle").style.display !== "flex") paginaEn = scrollY;
   document.getElementById("panel_detalle").style.display = "flex";
   if (!seguirPestana) document.getElementById("panel_detalle").scrollTop = 0;
   document.getElementById("overlay").style.display = "block";
@@ -2214,8 +2215,10 @@ async function accionNoMontado(fn, pregunta, hecho) {
 const devolverNoMontado = () => accionNoMontado("devolver_no_montado", "La orden pierde el día, la hora y los montadores, y vuelve a la lista para darle otro día.\n\nAl cliente no se le avisa solo. ¿Seguir?", "Hecho. Si tiene toda la mercancía, ya sale en Planificar para darle otro día.");
 const quitarNoMontado = () => accionNoMontado("quitar_no_montado", "¿Quitar la marca «No montado»? La orden sigue con su día y se podrá firmar.", "Marca quitada: ya se puede firmar.");
 
+let paginaEn = 0;   // al cerrar la ficha, la página de detrás vuelve a donde estaba (se movía al bajar en la ficha y el menú quedaba escondido)
 function cerrarPanel() {
   cerrarTarifa();
+  if (document.getElementById("panel_detalle").style.display === "flex") scrollTo(0, paginaEn);
   document.getElementById("panel_detalle").style.display = "none";
   document.getElementById("overlay").style.display = "none";
   pedidoActivo = null;
@@ -3498,6 +3501,13 @@ async function cargarLineas() {
   // el recuadro de la entrega urgente depende del importe de las líneas (SQL 175): repintarlo si no hay un formulario abierto
   if (typeof e2448Orden !== "undefined" && e2448Orden && pedidoActivo && e2448Orden.anyo === pedidoActivo.anyo && e2448Orden.orden === pedidoActivo.orden
       && document.getElementById("e2448_cuerpo") && !document.getElementById("e2448_plazo")) pintarE2448();
+  // 🔀 líneas que han cambiado de orden (SQL 238): de dónde vino cada una y las que se fueron
+  const [{ data: movidas }, { data: fueron }] = await Promise.all([
+    client.from("lineas_movidas").select("*").eq("anyo", pedidoActivo.anyo).eq("orden", pedidoActivo.orden).order("movida_at"),
+    client.from("lineas_movidas").select("*, linorden(cantidad, descripcion, articulo)").eq("de_anyo", pedidoActivo.anyo).eq("de_orden", pedidoActivo.orden).order("movida_at")]);
+  const cuandoMov = f => new Date(f).toLocaleString("es-ES", { day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit" });
+  const lineaMovida = l => (movidas || []).filter(x => x.linea === l.linea).map(x => `<br><span style="display:inline-block;margin-top:3px;background:#ede9fe;color:#5b21b6;border-radius:10px;padding:1px 8px;font-size:12px;font-weight:600;" title="${escMont(x.motivo || "")}">🔀 Vino de la orden ${x.de_anyo}/${x.de_orden}${x.de_ref ? " (ref. " + escMont(x.de_ref) + ")" : ""} el ${cuandoMov(x.movida_at)}${x.movida_quien ? " · " + escMont(x.movida_quien) : ""}</span>`).join("");
+  document.getElementById("lineas_fueron").innerHTML = (fueron || []).length ? `<div style="margin-top:8px;background:#f5f3ff;border:1px solid #ddd6fe;border-radius:8px;padding:8px 12px;color:#5b21b6;font-size:13px;"><b>🔀 Líneas que estaban aquí y se han pasado a otra orden</b>${fueron.map(x => `<div>${escMont((x.linorden || {}).cantidad ?? 1)} × ${escMont((x.linorden || {}).descripcion || (x.linorden || {}).articulo || "")} → <a href="pedidos.html?anyo=${x.anyo}&orden=${x.orden}">orden ${x.anyo}/${x.orden}</a>, el ${cuandoMov(x.movida_at)}${x.movida_quien ? " · " + escMont(x.movida_quien) : ""}${x.motivo ? " · " + escMont(x.motivo) : ""}</div>`).join("")}</div>` : "";
   const tbody = document.getElementById("tabla_lineas");
   tbody.innerHTML = "<tr><th></th><th>Tipo</th><th>Artículo</th><th>Cant.</th><th>Importe</th><th>%</th><th>A cobrar</th><th>Ubicación</th><th>Bultos</th><th>Peso kg</th><th>Albarán prov.</th><th>Recibido</th><th></th></tr>" +
     (lineas || []).map(l => {
@@ -3512,7 +3522,7 @@ async function cargarLineas() {
       return `<tr class="${claseTipo} ${pendiente ? "lin-pendiente" : ""}">
         <td><button class="secondary btn-mini" style="color:#dc2626;" data-d="${escMont(l.descripcion || l.articulo || "")}" onclick="borrarLinea(${l.linea}, this.dataset.d)">Borrar</button></td>
         <td>${{ 1: "Mercancía", 2: "Devolución", 3: "Texto", 4: "Servicio" }[l.tipolinea] || ""}</td>
-        <td>${escMont(l.descripcion || l.articulo || "")}${l.control_stock === 'S' ? ' <span class="meta" style="color:var(--muted);font-size:11px;">(stock)</span>' : ''}${lineaDeTienda(l)}${l.pendiente_aceptar ? '<br><span style="display:inline-block;margin-top:3px;background:#fef3c7;color:#92400e;border-radius:10px;padding:1px 8px;font-size:12px;font-weight:600;">⏳ Se borra sola si respondes que no</span>' : ''}</td>
+        <td>${escMont(l.descripcion || l.articulo || "")}${l.control_stock === 'S' ? ' <span class="meta" style="color:var(--muted);font-size:11px;">(stock)</span>' : ''}${lineaMovida(l)}${lineaDeTienda(l)}${l.pendiente_aceptar ? '<br><span style="display:inline-block;margin-top:3px;background:#fef3c7;color:#92400e;border-radius:10px;padding:1px 8px;font-size:12px;font-weight:600;">⏳ Se borra sola si respondes que no</span>' : ''}</td>
         <td>${l.cantidad ?? ""}</td>
         <td>${l.importe ?? ""}</td>
         <td>${l.porcentaje !== null && l.porcentaje !== undefined ? Math.round(l.porcentaje * 100) / 100 : ""}</td>
