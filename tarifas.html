@@ -778,21 +778,37 @@ async function descargarZip() {
 // Las tarifas antiguas solo tienen en la web las urgencias y reservas (X..): su PDF saldría casi vacío y pisaría el bueno (Arturo, 17-12-2026)
 const sinPreciosWeb = tid => !lineasPdf(tid).some(l => !/^X/.test(l.c.codigo));
 const AVISO_SIN_PRECIOS = "Esta tarifa no tiene precios de montaje en la web";
+// ¿El PDF subido sigue siendo el que saldría hoy? Se hace otra vez y se compara con el guardado, sin contar la fecha de creación y el identificador
+// que jsPDF pone en cada archivo (Arturo, 29-12-2026: sin aviso si sale igual). Solo se mira si hay precios guardados después de subirlo.
+const PDF_IGUAL = new Map();   // archivo + contenido → true/false
+const clavePdf = t => t.archivo + "|" + desdeIso(null) + "|" + JSON.stringify(lineasPdf(t.id).map(l => [l.seccion, l.desc, l.precio]));
+const sinSellos = b => new TextDecoder("latin1").decode(b).replace(/\/CreationDate \([^)]*\)/, "").replace(/\/ID \[[^\]]*\]/, "");
+const AVISO_PDF = '<div class="peq" style="color:#b45309">⚠ Hay precios cambiados después: puede no coincidir con la web.</div>';
+async function compararPdf(t) {
+  const k = clavePdf(t); let igual = false;
+  try {
+    const { data, error } = await client.storage.from("tarifas").download(t.archivo); if (error) throw error;
+    igual = sinSellos(await data.arrayBuffer()) === sinSellos((await hacerPdf(t.id, null)).output("arraybuffer"));
+    PDF_IGUAL.set(k, igual);
+  } catch (_) { /* si no se puede comparar, se queda el aviso */ }
+  const d = $("pdfav_" + t.id); if (d && d.dataset.k === k) d.innerHTML = igual ? "" : AVISO_PDF;
+}
 function pintarPdfTarifas() {
   $("env_pdfs").style.display = PUEDE ? "" : "none"; if (!PUEDE) return;
   const usadas = new Map(); filasEnvio().forEach(r => r.tarifas.forEach(x => usadas.set(x, (usadas.get(x) || 0) + 1)));
-  const lista = TARIFAS.slice().sort((a, b) => (usadas.get(b.id) || 0) - (usadas.get(a.id) || 0) || a.nombre.localeCompare(b.nombre));
+  const porMirar = [], lista = TARIFAS.slice().sort((a, b) => (usadas.get(b.id) || 0) - (usadas.get(a.id) || 0) || a.nombre.localeCompare(b.nombre));
   $("tabla_pdf_tarifas").innerHTML = '<table><tr><th>Tarifa</th><th class="num">Tiendas</th><th>PDF actual</th><th>Artículos en el PDF</th><th></th></tr>' + lista.map(t => {
     const ps = PRECIOS.filter(p => p.tarifa_id === t.id && p.en_pdf !== false), ult = ps.map(p => p.modificado_at).filter(Boolean).sort().pop();
     const subido = t.archivo && /^\d{12,}_/.test(t.archivo) ? new Date(+t.archivo.split("_")[0]) : null;
-    const viejo = subido && ult && new Date(ult) > subido;
+    const viejo = subido && ult && new Date(ult) > subido, comparar = viejo && !sinPreciosWeb(t.id) && !PDF_IGUAL.has(clavePdf(t)); if (comparar) porMirar.push(t);
     return `<tr><td><b>${esc(t.nombre)}</b></td><td class="num">${usadas.get(t.id) || ""}</td>
-      <td>${t.archivo ? `<a href="#" onclick="verPdf('${t.id}');return false">📄 Ver</a>${subido ? ' <span class="peq">subido el ' + subido.toLocaleDateString("es-ES") + "</span>" : ""}${viejo ? '<div class="peq" style="color:#b45309">⚠ Hay precios cambiados después: puede no coincidir con la web.</div>' : ""}` : '<span class="peq">Sin PDF</span>'}</td>
+      <td>${t.archivo ? `<a href="#" onclick="verPdf('${t.id}');return false">📄 Ver</a>${subido ? ' <span class="peq">subido el ' + subido.toLocaleDateString("es-ES") + "</span>" : ""}<div id="pdfav_${t.id}" data-k="${esc(clavePdf(t))}">${comparar ? '<span class="peq">Comprobando si ha cambiado…</span>' : viejo && !PDF_IGUAL.get(clavePdf(t)) ? AVISO_PDF : ""}</div>` : '<span class="peq">Sin PDF</span>'}</td>
       <td>${lineasPdf(t.id).length} de ${ps.length}</td>
       <td style="white-space:nowrap"><button class="mini secondary" onclick="verPdfTarifa('${t.id}')">📄 Ver con los precios de la web</button>
         <button class="mini secondary" onclick="quesale('${t.id}')" ${HAY164 ? "" : "disabled"}>✎ Qué sale</button>
         <button class="mini" onclick="usarPdfTarifa('${t.id}')" ${sinPreciosWeb(t.id) ? 'disabled title="' + AVISO_SIN_PRECIOS + '"' : ""}>⬆ Usar como PDF de la tarifa</button>${sinPreciosWeb(t.id) ? '<div class="peq" style="color:#b45309;white-space:normal">' + AVISO_SIN_PRECIOS + ": se queda con el PDF que tiene.</div>" : ""}</td></tr>`;
   }).join("") + "</table>";
+  porMirar.forEach(compararPdf);
 }
 async function verPdfTarifa(tid) { const v = window.open("", "_blank"); try { const pdf = await hacerPdf(tid, null); v.location.href = URL.createObjectURL(pdf.output("blob")); } catch (e) { v.close(); alert("No se pudo hacer el PDF: " + e.message); } }
 async function usarPdfTarifa(tid) {

@@ -8,7 +8,7 @@
 <script src="sesion.js"></script><script src="busqueda.js?v=2"></script><script src="tiendas_activas.js"></script>
 <style>
 /* ALMMA · Peticiones especiales (28-12-2026, petición de Arturo): arreglos raros y esporádicos, cada uno con su pantalla en el grupo «🧰» del menú.
-   Esta: pasar líneas de una orden a otra que ya existe, con mover_lineas() (migracion/237). Quien protege los datos es la base de datos. */
+   Esta: pasar líneas de una orden a otra que ya existe, con mover_lineas() (migracion/237 y 251: también solo una parte de las unidades). Quien protege los datos es la base de datos. */
 *{box-sizing:border-box;} body{margin:0;font:16px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Arial,sans-serif;color:#1d1a12;background:#fdfbf5;}
 main{max-width:1200px;margin:0 auto;padding:18px 20px 70px;} h2{font-size:19px;margin:0 0 10px;}
 button,input{font:inherit;} button{cursor:pointer;}
@@ -22,6 +22,7 @@ button,input{font:inherit;} button{cursor:pointer;}
 .mal{color:#a11616;font-weight:700;margin-top:10px;} .ojo{background:#fff3c4;border:2px solid #d9a400;border-radius:10px;padding:10px 12px;margin:10px 0;} .bien{background:#dcfce7;border:2px solid #15803d;border-radius:10px;padding:12px;margin-bottom:16px;}
 .caja select{width:100%;min-height:46px;margin-top:8px;padding:6px 10px;border:2px solid #8b8061;border-radius:10px;background:#fff;font:inherit;color:inherit;} .caja button.op{display:block;width:100%;text-align:left;font-weight:400;margin-top:8px;border-color:#d8cfb2;overflow-wrap:anywhere;} .caja button.op:hover{background:#fff9e3;border-color:#1d1a12;} .caja button.lk{border:0;background:none;padding:4px 0;min-height:32px;color:#1546b8;text-decoration:underline;font-weight:600;}
 .mov{display:block;color:#5b21b6;font-size:14px;font-weight:600;} .fue{border-top:1px solid #e6dfc8;margin-top:12px;padding-top:8px;font-size:14px;color:#5b21b6;}
+.cant{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:6px 0 0 32px;} .caja .cant button{min-height:42px;min-width:46px;padding:4px 10px;} .cant input{width:80px;min-height:42px;text-align:center;font-weight:700;border:2px solid #8b8061;border-radius:10px;background:#fff;}
 .chk{display:flex;gap:10px;align-items:center;margin:12px 0;} .chk input{width:22px;height:22px;flex:none;} .ult{border-top:1px solid #e6dfc8;padding:10px 0;overflow-wrap:anywhere;} .ult:first-of-type{border-top:0;} a{color:#1546b8;}
 </style>
 
@@ -55,8 +56,11 @@ const client = supabase.createClient(
 const $ = id => document.getElementById(id), esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const EST = { en_proceso: "En proceso", recepcionado_parcial: "Recepción parcial", recepcionado_total: "Recepcionada", agendado: "Agendada", completado: "Montada", terminado_incidencia: "Montada con incidencia", incidencia: "Incidencia" };
 const eur = n => Number(n || 0).toLocaleString("es-ES", { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + " €";
-const O = { de: null, a: null }, marcadas = new Set(), turno = { de: 0, a: 0 };
+const O = { de: null, a: null }, marcadas = new Map(), turno = { de: 0, a: 0 };
 const num = o => o.anyo + "/" + o.orden, montada = o => !!o.fecha_montaje || ["completado", "terminado_incidencia"].includes(o.estado);
+// marcadas: línea → unidades que pasan (todas, si no se cambia)
+const unid = l => l.cantidad ?? 1, pasan = l => marcadas.get(l.linea) ?? unid(l), parte = l => pasan(l) < unid(l);
+const cobra = l => parte(l) ? Math.round(l.importe_cobrar * pasan(l) / unid(l) * 100) / 100 : l.importe_cobrar;   // lo mismo que hace la base de datos
 const recibida = l => !!l.recibido_at || l.recibido === "S", esImporte = l => l.tipolinea === 4;
 
 // por qué no se puede mover una línea (la base de datos lo comprueba igual)
@@ -99,7 +103,7 @@ async function abrir(lado, anyo, orden, otras) {
   caja.innerHTML = "<p>Buscando…</p>";
   const [r, l, mv, fu] = await Promise.all([
     client.from("ordenes").select(SEL).eq("anyo", anyo).eq("orden", orden).maybeSingle(),
-    client.from("linorden").select("linea, tipolinea, descripcion, articulo, cantidad, importe, importe_cobrar, recibido, recibido_at, facturada, borrador_id, recargo_24_48, cargo_24_48, pendiente_aceptar").eq("anyo", anyo).eq("orden", orden).order("linea"),
+    client.from("linorden").select("linea, tipolinea, descripcion, articulo, cantidad, bultos, importe, importe_cobrar, recibido, recibido_at, facturada, borrador_id, recargo_24_48, cargo_24_48, pendiente_aceptar").eq("anyo", anyo).eq("orden", orden).order("linea"),
     client.from("lineas_movidas").select("*").eq("anyo", anyo).eq("orden", orden).order("movida_at"),
     client.from("lineas_movidas").select("*, linorden(cantidad, descripcion, articulo)").eq("de_anyo", anyo).eq("de_orden", orden).order("movida_at")]);
   if (t !== turno[lado]) return;   // ya se ha buscado otra
@@ -119,40 +123,42 @@ function ficha(o, lado) {
   if (o.cierre_motivo) return cab + '<p class="mal">Está anulada o cerrada. Recupérala antes desde su ficha.</p>';
   return cab + (o.lineas.length ? "" : "<p>No tiene ninguna línea.</p>") + o.lineas.map(l => {
     const det = esImporte(l) ? "Importe · se cobran " + eur(l.importe_cobrar) : l.tipolinea === 3 ? "Texto" : recibida(l) ? "Artículo · recibido" : "Artículo · sin recibir", p = lado === "de" ? pega(l) : "";
-    const txt = `<span>${esc(l.cantidad ?? 1)} × ${esc(l.descripcion || l.articulo || "(sin descripción)")}<small>${det}${p ? " · <b>" + p + "</b>" : ""}</small>${o.movidas.filter(x => x.linea === l.linea).map(x => `<span class="mov" title="${esc(x.motivo || "")}">🔀 Vino de la orden ${x.de_anyo}/${x.de_orden}${x.de_ref ? " (ref. " + esc(x.de_ref) + ")" : ""} el ${cuando(x.movida_at)}${x.movida_quien ? " · " + esc(x.movida_quien) : ""}</span>`).join("")}</span>`;
+    const txt = `<span>${esc(l.cantidad ?? 1)} × ${esc(l.descripcion || l.articulo || "(sin descripción)")}<small>${det}${p ? " · <b>" + p + "</b>" : ""}</small>${o.movidas.filter(x => x.linea === l.linea).map(x => `<span class="mov" title="${esc(x.motivo || "")}">🔀 Vino de la orden ${x.de_anyo}/${x.de_orden}${x.de_ref ? " (ref. " + esc(x.de_ref) + ")" : ""} el ${cuando(x.movida_at)}${x.movida_quien ? " · " + esc(x.movida_quien) : ""}${x.cantidad < x.de_cantidad ? ` · ${x.cantidad} de las ${x.de_cantidad} que había` : ""}</span>`).join("")}${o.fueron.filter(x => x.de_linea === l.linea).map(x => `<span class="mov" title="${esc(x.motivo || "")}">🔀 ${x.cantidad} de ${x.de_cantidad} ${x.cantidad === 1 ? "pasó" : "pasaron"} a la orden ${x.anyo}/${x.orden} el ${cuando(x.movida_at)}${x.movida_quien ? " · " + esc(x.movida_quien) : ""}</span>`).join("")}</span>`;
     if (lado !== "de") return `<div class="lin">${txt}</div>`;
-    return `<label class="lin${p ? " no" : marcadas.has(l.linea) ? " va" : ""}"><input type="checkbox" data-n="${l.linea}" ${p ? "disabled" : ""} ${marcadas.has(l.linea) ? "checked" : ""}>${txt}</label>`;
-  }).join("") + (o.fueron.length ? '<div class="fue"><b>🔀 Se han ido de esta orden:</b>' + o.fueron.map(x => `<br>${esc((x.linorden || {}).cantidad ?? 1)} × ${esc((x.linorden || {}).descripcion || (x.linorden || {}).articulo || "")} → orden ${x.anyo}/${x.orden}, el ${cuando(x.movida_at)}`).join("") + "</div>" : "");
+    return `<label class="lin${p ? " no" : marcadas.has(l.linea) ? " va" : ""}"><input type="checkbox" data-n="${l.linea}" ${p ? "disabled" : ""} ${marcadas.has(l.linea) ? "checked" : ""}>${txt}</label>` + (marcadas.has(l.linea) && unid(l) > 1 ? `<div class="cant"><b>¿Cuántos pasan?</b><button type="button" data-mas="-1" data-l="${l.linea}" aria-label="Uno menos">−</button><input type="number" inputmode="numeric" min="1" max="${unid(l)}" step="1" data-c="${l.linea}" value="${pasan(l)}" aria-label="Cuántos pasan de ${esc(l.descripcion || l.articulo || "")}"><button type="button" data-mas="1" data-l="${l.linea}" aria-label="Uno más">+</button><span>de ${unid(l)}${parte(l) ? ` · aquí ${unid(l) - pasan(l) === 1 ? "se queda 1" : "se quedan " + (unid(l) - pasan(l))}` : " · todos"}</span></div>` : "");
+  }).join("") + (o.fueron.length ? '<div class="fue"><b>🔀 Se han ido de esta orden:</b>' + o.fueron.map(x => `<br>${esc(x.cantidad ?? (x.linorden || {}).cantidad ?? 1)}${x.cantidad < x.de_cantidad ? " de " + x.de_cantidad : ""} × ${esc((x.linorden || {}).descripcion || (x.linorden || {}).articulo || "")} → orden ${x.anyo}/${x.orden}, el ${cuando(x.movida_at)}`).join("") + "</div>" : "");
 }
 function pintar() {
   if (O.de) O.de.lineas.forEach(l => { if (pega(l)) marcadas.delete(l.linea); });
   ["de", "a"].forEach(k => { if (O[k]) $("v_" + k).innerHTML = ficha(O[k], k); });   // si no hay orden, se queda el aviso que haya puesto buscar()
-  const { de, a } = O, listo = de && a && marcadas.size && !de.cierre_motivo && !a.cierre_motivo && num(de) !== num(a);
+  const { de, a } = O, listo = de && a && marcadas.size && !de.cierre_motivo && !a.cierre_motivo && num(de) !== num(a) && de.tienda_id === a.tienda_id;
   $("paso3").hidden = !listo;
   if (de && a && num(de) === num(a)) $("v_a").innerHTML = '<p class="mal">Es la misma orden. Escribe otra.</p>';
+  else if (de && a && de.tienda_id !== a.tienda_id) $("v_a").insertAdjacentHTML("afterbegin", `<p class="mal">No se pueden pasar líneas de una tienda a otra: la orden ${num(de)} es de ${esc(nomTienda(de))} y la ${num(a)}, de ${esc(nomTienda(a))}.</p>`);
   if (!listo) return;
   const van = de.lineas.filter(l => marcadas.has(l.linea)), arts = van.filter(l => !esImporte(l)), imps = van.filter(esImporte), ojos = [];
-  if (de.tienda_id !== a.tienda_id) ojos.push(`Son de <b>tiendas distintas</b>: ${esc(nomTienda(de))} y ${esc(nomTienda(a))}.` + (imps.length ? " Los importes se facturarán a la segunda y no se recalculan con su tarifa." : ""));
-  if (arts.length && !de.lineas.some(l => !esImporte(l) && !marcadas.has(l.linea))) ojos.push(`La orden ${num(de)} se queda <b>sin artículos</b>. Si ya no hace falta, anúlala después desde su ficha.`);
+  if (arts.length && !de.lineas.some(l => !esImporte(l) && (!marcadas.has(l.linea) || parte(l)))) ojos.push(`La orden ${num(de)} se queda <b>sin artículos</b>. Si ya no hace falta, anúlala después desde su ficha.`);
   if (arts.length && !imps.length) ojos.push("Los <b>importes no se mueven solos</b>: si también cambia lo que se cobra por el montaje, marca su línea o corrígela en la ficha.");
   if (arts.length && !montada(a) && a.estado === "agendado" && arts.some(l => !recibida(l))) ojos.push(`La orden ${num(a)} ya tiene día de montaje y le va a llegar un artículo <b>sin recibir</b>.`);
   if (imps.length && montada(a) && !montada(de)) ojos.push(`La orden ${num(a)} ya está montada: el importe saldrá en Pendientes de facturar.`);
-  $("resumen").innerHTML = `<p>${van.length === 1 ? "Pasa" : "Pasan"} de la orden <b>${num(de)}</b> (ref. ${esc(de.num_pedido || "-")}) a la <b>${num(a)}</b> (ref. ${esc(a.num_pedido || "-")}):</p>` + van.map(l => `<div class="lin va"><span>${esc(l.cantidad ?? 1)} × ${esc(l.descripcion || l.articulo)}${esImporte(l) ? " · " + eur(l.importe_cobrar) : ""}</span></div>`).join("") + ojos.map(x => `<div class="ojo">⚠ ${x}</div>`).join("");
-  const sePuedeAvisar = arts.length > 0 && de.tienda_id && de.tienda_id === a.tienda_id;
+  if (arts.some(l => parte(l) && Number(l.bultos) > 0)) ojos.push("Los <b>bultos</b> se reparten a ojo entre las dos órdenes: compruébalos después en sus fichas.");
+  $("resumen").innerHTML = `<p>${van.length === 1 ? "Pasa" : "Pasan"} de la orden <b>${num(de)}</b> (ref. ${esc(de.num_pedido || "-")}) a la <b>${num(a)}</b> (ref. ${esc(a.num_pedido || "-")}):</p>` + van.map(l => `<div class="lin va"><span><b>${pasan(l)}${parte(l) ? " de " + unid(l) : ""}</b> × ${esc(l.descripcion || l.articulo)}${esImporte(l) ? " · " + eur(cobra(l)) : ""}${parte(l) ? `<small>En la orden ${num(de)} ${unid(l) - pasan(l) === 1 ? "se queda 1" : "se quedan " + (unid(l) - pasan(l))}${esImporte(l) ? " · " + eur(l.importe_cobrar - cobra(l)) : ""}</small>` : ""}</span></div>`).join("") + ojos.map(x => `<div class="ojo">⚠ ${x}</div>`).join("");
+  const sePuedeAvisar = arts.length > 0 && !!de.tienda_id;
   $("l_avisar").style.display = sePuedeAvisar ? "" : "none"; if (!sePuedeAvisar) $("avisar").checked = false;
 }
 async function guardar() {
-  const { de, a } = O, motivo = $("motivo").value.trim(), otra = de.tienda_id !== a.tienda_id, n = marcadas.size;
+  const { de, a } = O, motivo = $("motivo").value.trim(), n = marcadas.size, van = de.lineas.filter(l => marcadas.has(l.linea)), cant = {};
+  van.filter(parte).forEach(l => { cant[l.linea] = pasan(l); });
   if (!motivo) { alert("Escribe por qué se cambia."); $("motivo").focus(); return; }
-  if (!confirm(`¿Pasar ${n === 1 ? "1 línea" : n + " líneas"} de la orden ${num(de)} a la ${num(a)}?` + (otra ? "\n\nOJO: son de tiendas distintas." : ""))) return;
+  if (!confirm(`¿Pasar de la orden ${num(de)} a la ${num(a)}?\n\n` + van.map(l => `· ${pasan(l)}${parte(l) ? " de " + unid(l) : ""} × ${l.descripcion || l.articulo || ""}`).join("\n"))) return;
   $("guardar").disabled = true;
   try {
-    const { data, error } = await client.rpc("mover_lineas", { p_anyo: de.anyo, p_orden: de.orden, p_lineas: [...marcadas], p_anyo_a: a.anyo, p_orden_a: a.orden, p_motivo: motivo, p_otra_tienda: otra, p_avisar: $("avisar").checked });
+    const { data, error } = await client.rpc("mover_lineas", { p_anyo: de.anyo, p_orden: de.orden, p_lineas: [...marcadas.keys()], p_anyo_a: a.anyo, p_orden_a: a.orden, p_motivo: motivo, p_avisar: $("avisar").checked, p_cantidades: cant });
     if (error) { alert("No se ha cambiado nada: " + error.message); return; }
     $("motivo").value = ""; $("avisar").checked = false;
     await Promise.all([abrir("de", de.anyo, de.orden), abrir("a", a.anyo, a.orden)]); ultimos();
     const ir = o => `<a href="pedidos.html?anyo=${o.anyo}&orden=${o.orden}" target="_blank">${num(o)}</a>`;
-    $("hecho").innerHTML = `<div class="bien">✔ Hecho: ${data.movidas === 1 ? "la línea ha pasado" : data.movidas + " líneas han pasado"} de la orden ${ir(de)} a la ${ir(a)}. Está apuntado en Llamadas de las dos.${data.sin_mercancia ? " La " + num(de) + " se ha quedado sin artículos." : ""}</div>`;
+    $("hecho").innerHTML = `<div class="bien">✔ Hecho: ${data.partes ? (n === 1 ? "han pasado las unidades elegidas" : `han pasado ${n} líneas (${data.partes} solo en parte)`) : n === 1 ? "la línea ha pasado" : n + " líneas han pasado"} de la orden ${ir(de)} a la ${ir(a)}. Está apuntado en Llamadas de las dos.${data.sin_mercancia ? " La " + num(de) + " se ha quedado sin artículos." : ""}</div>`;
     window.scrollTo({ top: 0, behavior: "smooth" });
   } finally { $("guardar").disabled = false; }
 }
@@ -163,7 +169,14 @@ async function ultimos() {
   $("ultimos").innerHTML = (data || []).map(x => `<div class="ult"><b>${new Date(x.fecha).toLocaleString("es-ES", { dateStyle: "short", timeStyle: "short" })}</b> · ${esc((st.find(s => s.user_id === x.creado_por) || {}).nombre || "")} · <a href="pedidos.html?anyo=${x.anyo}&orden=${x.orden}" target="_blank">${x.anyo}/${x.orden}</a><br>${esc(x.notas)}</div>`).join("") || "Todavía no se ha hecho ninguno.";
 }
 document.querySelectorAll(".busca").forEach(f => f.addEventListener("submit", e => { e.preventDefault(); buscar(f.dataset.l); }));
-$("v_de").addEventListener("change", e => { const n = Number(e.target.dataset.n); if (!n) return; e.target.checked ? marcadas.add(n) : marcadas.delete(n); pintar(); const c = document.querySelector(`#v_de [data-n="${n}"]`); if (c) c.focus(); });
+// cuántas unidades pasan: entre 1 y las que hay
+function ponCant(n, v, foco) {
+  const l = O.de && O.de.lineas.find(x => x.linea === n); if (!l || !marcadas.has(n)) return;
+  marcadas.set(n, Math.min(Math.max(Math.round(v) || 1, 1), unid(l))); pintar();
+  if (foco) { const b = document.querySelector(`#v_de [data-l="${n}"][data-mas="${foco}"]`); if (b) b.focus(); }
+}
+$("v_de").addEventListener("click", e => { const b = e.target.closest("[data-mas]"); if (b) ponCant(Number(b.dataset.l), marcadas.get(Number(b.dataset.l)) + Number(b.dataset.mas), b.dataset.mas); });
+$("v_de").addEventListener("change", e => { if (e.target.dataset.c) { ponCant(Number(e.target.dataset.c), Number(e.target.value)); return; } const n = Number(e.target.dataset.n), l = n && O.de.lineas.find(x => x.linea === n); if (!l) return; e.target.checked ? marcadas.set(n, unid(l)) : marcadas.delete(n); pintar(); const c = document.querySelector(`#v_de [data-n="${n}"]`); if (c) c.focus(); });
 ["de", "a"].forEach(k => {
   $("t_" + k).addEventListener("change", () => buscar(k));
   $("v_" + k).addEventListener("click", e => { const b = e.target.closest("[data-abre]"); if (b) { const [y, n] = b.dataset.abre.split("/"); abrir(k, Number(y), Number(n)); } else if (e.target.closest("[data-ref]")) buscar(k, true); });
