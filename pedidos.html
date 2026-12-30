@@ -255,7 +255,7 @@ body #panel_detalle .ph-top .estado-pill.claro{color:#422006;}
 </style>
 <link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="apple-touch-icon.png"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="ALMMA"><script src="pwa.js" defer></script>
 <link rel="stylesheet" href="estilo_oficina.css">
-<script src="volver.js" defer></script><script src="menu_oficina.js?v=4" defer></script>
+<script src="filtros.js?v=1"></script><script src="volver.js" defer></script><script src="menu_oficina.js?v=5" defer></script>
 <script src="fondo_tienda.js?v=6" defer></script>
 <script src="avisos_oficina.js?v=15" defer></script>
 </head>
@@ -1011,7 +1011,8 @@ async function comprobarSesion() {
   if (anyoParam && ordenParam) {
     const { data } = await client.from("ordenes").select("*").eq("anyo", anyoParam).eq("orden", ordenParam).maybeSingle();
     if (data) { tabAlAbrir = params.get("tab") || ""; abrirPanel(data); }
-  }
+  } else if (await Filtros.recordar({ donde: ".barra", alCambiar: cargarPedidos, campos: { filtro_cliente: "Cliente", filtro_pedido: "Orden", filtro_tienda: "Tienda", filtro_estado: "Estado", anyo_desde: "Año desde", anyo_hasta: "Año hasta",
+    prev_desde: "Montaje desde", prev_hasta: "Montaje hasta", incluir_anteriores: "Incluir años anteriores", filtro_telefono: "Teléfono", filtro_direccion: "Dirección", filtro_poblacion: "Población", filtro_num_pedido: "Referencia", filtro_importe: "Importe" } })) await cargarPedidos();
 }
 
 async function cargarMontadores() {

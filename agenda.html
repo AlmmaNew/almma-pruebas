@@ -102,6 +102,7 @@ body.arrastra,body.arrastra *{cursor:grabbing !important;} body.arrastra .libre{
 }
 @media print{html,body{background:#fff;padding:0;display:block;height:auto;overflow:visible;} #toolbar,header,#pila,.fila,#toast,.nopr,.vaciox{display:none !important;} #dias{display:block !important;} main{display:block;padding:0;} #equipos{display:block;overflow:visible;} #equipos .job{opacity:1 !important;box-shadow:none !important;} #lado{display:none;} body.con-lado{width:auto;} .eq{border:1px solid #000;break-inside:avoid;margin-bottom:10px;}}
 </style>
+<script src="filtros.js?v=1"></script>
 </head>
 <body data-v="pila">
 <div id="toolbar"><a href="inicio.html">Inicio</a><a href="planificar.html">Ir a Planificar montajes</a></div>
@@ -849,12 +850,15 @@ $("busca").addEventListener("input", () => { masLista = 30; pinta(); });
   yo = user.id;
   const { data: st } = await client.from("staff").select("solo_deca, solo_montajes").eq("user_id", user.id).maybeSingle();
   if (!st || st.solo_deca || st.solo_montajes) { location.href = "inicio.html"; return; }   // solo la oficina
-  try { await catalogos(); await cargar(); } catch (e) { $("lista").innerHTML = '<div class="vacio">No se ha podido cargar: ' + esc(e.message) + "</div>"; }
+  try { await catalogos(); await cargar();
+    const refiltra = () => { tienda = $("tienda").value; eqF = $("equipo").value; masLista = 30; pinta(); };
+    if (await Filtros.recordar({ donde: "#busca", antes: true, alCambiar: refiltra, campos: { busca: "Buscar", tienda: "Tienda", equipo: "Equipo" } })) refiltra();
+  } catch (e) { $("lista").innerHTML = '<div class="vacio">No se ha podido cargar: ' + esc(e.message) + "</div>"; }
   const mira = () => { if (!document.hidden && !ocupado && !arr && !document.querySelector("dialog[open]")) cargar().catch(e => console.warn(e.message)); };
   setInterval(mira, 60000); document.addEventListener("visibilitychange", mira);
 })();
 </script>
-<script src="volver.js"></script><script src="menu_oficina.js?v=4" defer></script>
+<script src="volver.js"></script><script src="menu_oficina.js?v=5" defer></script>
 <script src="fondo_tienda.js?v=6"></script>
 <script src="avisos_oficina.js?v=15"></script>
 <div style="position:fixed;left:0;right:0;bottom:0;z-index:2147483647;background:#ea580c;color:#fff;font:700 12px/1.6 sans-serif;text-align:center;pointer-events:none;opacity:.92">BASE DE PRUEBAS · datos inventados · aquí se puede probar sin miedo</div></body>

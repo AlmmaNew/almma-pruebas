@@ -62,7 +62,7 @@ tr.tot td{background:#dbeafe;font-weight:700;border-top:2px solid #2563eb;}
 </style>
 <link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="apple-touch-icon.png"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="ALMMA"><script src="pwa.js" defer></script>
 <link rel="stylesheet" href="estilo_oficina.css">
-<script src="volver.js" defer></script><script src="menu_oficina.js?v=4" defer></script>
+<script src="filtros.js?v=1"></script><script src="volver.js" defer></script><script src="menu_oficina.js?v=5" defer></script>
 <script src="fondo_tienda.js?v=6" defer></script>
 <script src="avisos_oficina.js?v=15" defer></script>
 </head>
@@ -124,7 +124,9 @@ async function iniciar(){
   try { const c = await client.from("camiones").select("id, matricula, nombre").eq("activo", true).order("matricula"); camiones = c.data || []; } catch(_){}
   miMontador = (montadores.find(m => m.staff_user_id === user.id) || {}).id || null;
   if (miMontador) document.getElementById("l_mios").style.display = "";
-  cargarMontajes();
+  await cargarMontajes();
+  if (!location.search && await Filtros.recordar({ donde: "#p_montajes .barra", alCambiar: pintarMontajes, campos: { f_eq: "Equipo", solo_mios: "Solo mis montajes", solo_sin: "Solo sin montador" },
+    extra: { semana: { leer: () => iso(semanaIni), poner: v => { semanaIni = new Date(v + "T00:00"); return cargarMontajes(); }, texto: () => "Semana del " + document.getElementById("rango_semana").textContent } } })) pintarMontajes();
 }
 
 /* ---------- Montajes de la semana ---------- */

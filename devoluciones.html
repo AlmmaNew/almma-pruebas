@@ -59,7 +59,7 @@ a.ord{color:#1d4ed8;font-weight:700;}
 </style>
 <link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="apple-touch-icon.png"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="ALMMA"><script src="pwa.js" defer></script>
 <link rel="stylesheet" href="estilo_oficina.css">
-<script src="volver.js" defer></script><script src="menu_oficina.js?v=4" defer></script>
+<script src="filtros.js?v=1"></script><script src="volver.js" defer></script><script src="menu_oficina.js?v=5" defer></script>
 <script src="fondo_tienda.js?v=6" defer></script>
 <script src="avisos_oficina.js?v=15" defer></script>
 </head>
@@ -148,6 +148,7 @@ async function iniciar() {
   const p = new URLSearchParams(location.search);
   if (p.get("ver")) { soloVer = p.get("ver"); const d = D.find(x => x.id === soloVer); if (d) vista = ["salida", "tirada"].includes(d.estado) ? "fuera" : d.estado; }
   tab(vista);
+  if (!location.search && await Filtros.recordar({ donde: ".barra", alCambiar: pintar, campos: { f_txt: "Buscar", f_tienda: "Tienda", f_fab: "Fábrica", f_mot: "Motivo", f_desde: "Desde", f_hasta: "Hasta" } })) pintar();
   if (p.get("orden")) { const [a, n] = p.get("orden").split("/").map(Number); if (a && n) { nueva(); elegirOrden(a, n); } }
 }
 async function cargar(primera) {

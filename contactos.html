@@ -47,7 +47,7 @@ main{max-width:1100px;margin:0 auto;padding:16px;}
 #mas{display:none;margin:10px auto;}
 </style>
 <link rel="stylesheet" href="estilo_oficina.css">
-<script src="volver.js" defer></script><script src="menu_oficina.js?v=4" defer></script>
+<script src="filtros.js?v=1"></script><script src="volver.js" defer></script><script src="menu_oficina.js?v=5" defer></script>
 <script src="fondo_tienda.js?v=6" defer></script>
 <script src="avisos_oficina.js?v=15" defer></script>
 </head>
@@ -234,6 +234,7 @@ async function visto(id) {
   document.getElementById("q").addEventListener("input", () => { limite = 60; pintar(); });
   document.getElementById("dias").addEventListener("change", cargar);
   document.getElementById("canal").addEventListener("change", cargar);
+  await Filtros.recordar({ donde: ".barra", alCambiar: cargar, campos: { q: "Buscar", dias: "Últimos", canal: "Por" }, extra: { sit: { leer: () => filtro, poner: v => { filtro = v; }, texto: () => SIT.find(x => x[0] === filtro)[1] } } });
   cargar();
 })();
 </script>

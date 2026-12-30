@@ -147,7 +147,9 @@ body.mn-si #toolbar button{color:#1d1a12;background:#fff;border:1px solid #8b806
     const pinta = () => { const n = usados(); [...resto, corte].forEach(c => c.classList.toggle("mn-fuera", !abierto)); b.textContent = (abierto ? "Menos filtros" : "Más filtros") + (n ? " (" + n + " en uso)" : ""); b.setAttribute("aria-expanded", abierto); };
     b.onclick = () => { abierto = !abierto; pinta(); };
     // lo que la pantalla trae puesto de salida (el año) no cuenta como «en uso»
-    setTimeout(() => { base = resto.map(valor); pinta(); }, 800);
+    const deSalida = c => { const e = c.querySelector("input, select"), b = window.Filtros && Filtros.base[e.id]; return b === undefined ? valor(c) : e.type === "checkbox" ? String(b === "1") : b; };   // filtros.js: los recordados sí cuentan
+    const mirar = () => { base = resto.map((c, i) => window.Filtros && Filtros.base[c.querySelector("input, select").id] !== undefined ? deSalida(c) : base ? base[i] : valor(c)); pinta(); };
+    setTimeout(mirar, 800); document.addEventListener("almma-filtros", mirar);
     barra.addEventListener("change", () => setTimeout(pinta, 0)); barra.addEventListener("click", () => setTimeout(pinta, 0));
     pinta();
   }

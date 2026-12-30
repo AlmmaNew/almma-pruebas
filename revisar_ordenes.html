@@ -48,7 +48,7 @@ a{color:#1d4ed8;font-weight:600;}
 </style>
 <link rel="stylesheet" href="estilo_oficina.css">
 <link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="apple-touch-icon.png"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="ALMMA"><script src="pwa.js" defer></script>
-<script src="volver.js" defer></script><script src="menu_oficina.js?v=4" defer></script>
+<script src="filtros.js?v=1"></script><script src="volver.js" defer></script><script src="menu_oficina.js?v=5" defer></script>
 <script src="fondo_tienda.js?v=6" defer></script>
 <script src="avisos_oficina.js?v=15" defer></script>
 </head>
@@ -191,7 +191,9 @@ function excel() {
   let t = [];
   for (let d = 0; ; d += 1000) { const { data } = await client.from("tiendas").select("id, nombre, nombre_comercial").order("id").range(d, d + 999); t = t.concat(data || []); if (!data || data.length < 1000) break; }
   tiendas = new Map(t.map(x => [x.id, x.nombre_comercial || x.nombre]));
-  cargar();
+  await cargar();
+  if (await Filtros.recordar({ donde: "#cats", antes: true, alCambiar: pintar, campos: { f_q: "Buscar", f_edad: "Antigüedad", f_tienda: "Tienda", f_ocultar: "Ocultar las ya revisadas" },
+    extra: { cat: { leer: () => cat, poner: v => { cat = v; }, texto: () => CATS.find(c => c.k === cat).t } } })) pintar();
 })();
 </script>
 <div style="position:fixed;left:0;right:0;bottom:0;z-index:2147483647;background:#ea580c;color:#fff;font:700 12px/1.6 sans-serif;text-align:center;pointer-events:none;opacity:.92">BASE DE PRUEBAS · datos inventados · aquí se puede probar sin miedo</div></body>

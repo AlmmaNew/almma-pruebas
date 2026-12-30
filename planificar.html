@@ -410,7 +410,7 @@ body .aviso-2col textarea{font-size:14.5px !important;} body .burbuja{font-size:
 <link rel="manifest"
  href="manifest.webmanifest"><link rel="apple-touch-icon" href="apple-touch-icon.png"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="ALMMA"><script src="pwa.js" defer></script>
 <link rel="stylesheet" href="estilo_oficina.css">
-<script src="volver.js" defer></script><script src="menu_oficina.js?v=4" defer></script>
+<script src="filtros.js?v=1"></script><script src="volver.js" defer></script><script src="menu_oficina.js?v=5" defer></script>
 <script src="fondo_tienda.js?v=6" defer></script>
 <script src="avisos_oficina.js?v=15" defer></script>
 </head>
@@ -579,6 +579,10 @@ const pseudo = {};   // equipos que no están dados de alta (órdenes agendadas 
     return;
   }
   await cargarTodo(descarga);
+  if (!location.search) {   // filtros.js: los de antes, si es el mismo día
+    const refiltra = () => { filtro = normBusq(document.getElementById("buscar").value); rellenarFiltros(); pintar(); };
+    if (await Filtros.recordar({ donde: ".barra", alCambiar: () => { refiltra(); situarEnMapa(); }, campos: { f_meses: "Recibidas", buscar: "Buscar", f_tienda: "Tienda", f_orden: "Orden", solo_sin: "Solo sin tiempo", ver_sacadas: "Ver las sacadas", f_eq: "Equipo" } })) refiltra();
+  }
   if (!equipos.filter(e => e.activo).length) toast("Aún no hay equipos: créalos con el botón «👥 Equipos» (arriba a la derecha).");
   situarEnMapa();
   recalculoAutomatico();

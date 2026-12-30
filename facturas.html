@@ -116,7 +116,7 @@ input,select{padding:8px 10px;border:1px solid var(--border);border-radius:6px;f
 </style>
 <link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="apple-touch-icon.png"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="ALMMA"><script src="pwa.js" defer></script>
 <link rel="stylesheet" href="estilo_oficina.css">
-<script src="volver.js" defer></script><script src="menu_oficina.js?v=4" defer></script>
+<script src="filtros.js?v=1"></script><script src="volver.js" defer></script><script src="menu_oficina.js?v=5" defer></script>
 <script src="fondo_tienda.js?v=6" defer></script>
 <script src="avisos_oficina.js?v=15" defer></script>
 </head>
@@ -398,6 +398,8 @@ async function iniciar() {
   g("fp_serie").innerHTML = '<option value="">-- elige la serie --</option>' + activas.map(s =>
     `<option value="${s.codigo}">${s.codigo} · ${s.es_proforma ? "PROFORMA (sin IVA)" : esc(s.emisor_nombre || s.descripcion)}${s.codigo === 2 ? " (almacenaje)" : ""}</option>`).join("");
   g("fp_fecha").value = hoyISO();
+  await Filtros.recordar({ donde: "#vista_pendiente", antes: true, alCambiar: () => pestana === "pendiente" ? pintarPendientes() : pestana !== "borrador" && cargar(), campos: { fp_tienda: "Tienda", fp_desde: "Montaje desde", fp_hasta: "Montaje hasta", fp_cero: "Solo con importe 0 €",
+    ff_serie: "Serie", ff_tipo: "Tipo", ff_tienda: "Tienda", ff_desde: "Fecha desde", ff_hasta: "Fecha hasta", ff_imin: "Importe desde", ff_imax: "Importe hasta" } });
   const pedida = new URLSearchParams(location.search).get("tab");
   cambiarTab(["web", "programa_antiguo", "borrador"].includes(pedida) ? pedida : "pendiente");
 }

@@ -135,7 +135,7 @@ main{max-width:1300px;margin:0 auto;padding:12px 20px 40px;}
 }
 </style>
 <link rel="stylesheet" href="estilo_oficina.css">
-<script src="volver.js" defer></script><script src="menu_oficina.js?v=4" defer></script>
+<script src="filtros.js?v=1"></script><script src="volver.js" defer></script><script src="menu_oficina.js?v=5" defer></script>
 <script src="fondo_tienda.js?v=6" defer></script>
 <script src="avisos_oficina.js?v=15" defer></script>
 <link rel="stylesheet" href="estilo_tienda.css?v=1">
@@ -281,6 +281,8 @@ async function init() {
     document.querySelectorAll("#chips .chip").forEach(x => x.classList.toggle("on", x === b));
     filtrar();
   });
+  if (esOficina && !location.search) await Filtros.recordar({ donde: "#filtros", alCambiar: () => { marcarRapida(null); filtrar(); }, campos: { q: "Buscar", anyo: "Año", desde: "Fotos desde", hasta: "Fotos hasta", solo_mias: "Solo mis montajes" },
+    extra: { cat: { leer: () => cat, poner: v => { cat = v; document.querySelectorAll("#chips .chip").forEach(x => x.classList.toggle("on", x.dataset.cat === v)); }, texto: () => document.querySelector("#chips .chip.on").textContent } } });
   filtrar();
 }
 
