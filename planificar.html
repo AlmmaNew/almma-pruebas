@@ -43,7 +43,7 @@ h1{font-size:20px;margin:18px 24px 4px;color:#1e3a8a;display:flex;align-items:ce
 body #b_mas.activo{border-color:#93c5fd;color:#1d4ed8;background:#eff6ff;}
 #progreso{margin:0 24px 10px;font-size:12.5px;color:#1e40af;display:none;}
 .cuerpo{display:grid;grid-template-columns:minmax(0,1fr) 600px;gap:16px;margin:0 24px 30px;align-items:start;}
-.lado{position:sticky;top:10px;display:flex;flex-direction:column;gap:10px;max-height:calc(100vh - 20px);}
+.lado{position:sticky;top:calc(var(--mn-alto,0px) + 10px);display:flex;flex-direction:column;gap:10px;max-height:calc(100vh - 20px - var(--mn-alto,0px));}
 #mini{position:relative;flex:none;height:190px;border:1px solid #e2e8f0;border-radius:12px;overflow:hidden;background:#eef2f7;box-shadow:0 1px 2px rgba(15,23,42,.04);transition:box-shadow .15s,border-color .15s;}
 #mini:hover{border-color:#93c5fd;box-shadow:0 6px 18px -8px rgba(37,99,235,.45);}
 #mini_mapa{position:absolute;inset:0;}
@@ -411,7 +411,7 @@ body.con-lado .pasos{grid-template-columns:repeat(3,minmax(0,1fr));}
 <link rel="manifest"
  href="manifest.webmanifest"><link rel="apple-touch-icon" href="apple-touch-icon.png"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="ALMMA"><script src="pwa.js" defer></script>
 <link rel="stylesheet" href="estilo_oficina.css">
-<script src="filtros.js?v=1"></script><script src="volver.js" defer></script><script src="menu_oficina.js?v=9" defer></script>
+<script src="filtros.js?v=1"></script><script src="volver.js" defer></script><script src="menu_oficina.js?v=10" defer></script>
 <script src="fondo_tienda.js?v=6" defer></script>
 <script src="avisos_oficina.js?v=15" defer></script>
 </head>

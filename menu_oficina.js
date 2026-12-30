@@ -71,8 +71,10 @@
   const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 
   const CSS = `
-#mn{font:16px/1.35 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Arial,sans-serif;color:#1d1a12;flex:none;position:relative;z-index:1;text-align:left}
-#mn.ab{z-index:3000}
+#mn{font:16px/1.35 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Arial,sans-serif;color:#1d1a12;text-align:left;display:contents}
+/* la fila oscura se queda fija al bajar (30-12-2026, petición de Arturo); el título y las pestañas sí se van. Por encima de la pantalla y por debajo de sus ventanas (30 o más) */
+#mn>.b{position:sticky;top:0;z-index:25} #mn>div{flex:none} #mn.ab>.b{z-index:3000}
+html{scroll-padding-top:calc(var(--mn-alto,0px) + 8px)} body.mn-si .leaflet-container{isolation:isolate}
 #mn *{box-sizing:border-box}
 #mn .b{display:flex;align-items:center;gap:6px;background:#1d1a12;padding:7px 16px;flex-wrap:wrap}
 #mn .b button,#mn .b a{display:inline-flex;align-items:center;gap:6px;min-height:42px;padding:6px 13px;margin:0;border:0;border-radius:10px;background:transparent;color:#fff;font:600 16px/1.2 inherit;font-family:inherit;text-decoration:none;cursor:pointer;box-shadow:none;width:auto;white-space:nowrap}
@@ -83,7 +85,7 @@
 #mn .b i{flex:1} #mn #btn_volver_comun,#mn #av_campana,#mn .salir{border:1px solid #ffffff80!important;background:transparent!important;color:#fff!important}
 #mn .b .ham{display:none}
 #mn :focus-visible{outline:3px solid #60a5fa;outline-offset:2px}
-#mn .caja{position:absolute;left:16px;top:58px;width:min(720px,calc(100vw - 32px));background:#fff;border:3px solid #1d1a12;border-radius:16px;padding:12px;box-shadow:0 18px 40px #0005;max-height:calc(100vh - 90px);overflow-y:auto}
+#mn .caja{position:fixed;z-index:3001;left:16px;top:calc(var(--mn-alto,56px) + 2px);width:min(720px,calc(100vw - 32px));background:#fff;border:3px solid #1d1a12;border-radius:16px;padding:12px;box-shadow:0 18px 40px #0005;max-height:calc(100vh - 90px);overflow-y:auto}
 #mn .caja h3{margin:4px 8px 8px;font-size:15px;color:#5b5442;font-weight:600;letter-spacing:0}
 #mn .caja .l{display:grid;grid-template-columns:repeat(auto-fill,minmax(270px,1fr));gap:4px}
 #mn .caja a{display:flex;gap:12px;align-items:center;padding:10px;border-radius:12px;color:#1d1a12;text-decoration:none} #mn .caja a:hover{background:#fff3c4}
@@ -109,7 +111,7 @@ body.mn-si #toolbar button{color:#1d1a12;background:#fff;border:1px solid #8b806
 #mn .b .gr em{font-style:normal}
 @media(max-width:920px){
   #mn .b{flex-wrap:nowrap;padding:6px 10px} #mn .b .gr{display:none} #mn .b .ham{display:inline-flex;background:#ffd23f!important;color:#1d1a12!important} #mn .marca,#mn .salir{display:none!important}
-  #mn .caja{left:8px;right:8px;top:54px;width:auto} #mn .t{padding:10px 12px 0} #mn .t h1{font-size:22px} #mn .h{padding:8px 12px 0}
+  #mn .caja{position:fixed;left:8px;right:8px;width:auto} #mn .t{padding:10px 12px 0} #mn .t h1{font-size:22px} #mn .h{padding:8px 12px 0}
   body.mn-si .barra>button{flex:1 1 auto}
 }
 @media print{#mn{display:none!important}}`;
@@ -178,6 +180,7 @@ body.mn-si #toolbar button{color:#1d1a12;background:#fff;border:1px solid #8b806
       v.onclick = () => window.almmaVolverAtras ? window.almmaVolverAtras() : history.back(); hueco.after(v);
     }
     traer();
+    new ResizeObserver(() => document.documentElement.style.setProperty("--mn-alto", barra.offsetHeight + "px")).observe(barra);
     const franja = document.getElementById("franja_volver"); if (franja) franja.classList.add("mn-fuera");
     const ojo = new MutationObserver(() => { if (document.getElementById("av_campana")) { traer(); ojo.disconnect(); } });
     ojo.observe(document.body, { childList: true, subtree: true }); setTimeout(() => ojo.disconnect(), 20000);
@@ -203,7 +206,7 @@ body.mn-si #toolbar button{color:#1d1a12;background:#fff;border:1px solid #8b806
         menu.filter(x => id === "*" || x.id === id).map(x => `<h3>${id === "*" ? x.ico + " " + esc(x.t) + " · " : ""}${esc(x.d)}</h3><div class="l">${x.ps.map(y => enlace(y, cual)).join("")}</div>`).join("") +
         (id === "*" ? '<div class="l"><a href="#" class="salir"><em>🚪</em><span><b>Salir</b><span>Cerrar la sesión</span></span></a></div>' : "");
       caja.hidden = false; n.classList.add("ab"); caja.scrollTop = 0;
-      caja.style.left = id === "*" ? "" : Math.max(8, Math.min(b.offsetLeft, n.offsetWidth - caja.offsetWidth - 16)) + "px";
+      caja.style.left = id === "*" ? "" : Math.max(8, Math.min(b.offsetLeft, barra.offsetWidth - caja.offsetWidth - 16)) + "px";
     });
     n.addEventListener("click", async e => {
       if (!e.target.closest(".salir")) return; e.preventDefault();
