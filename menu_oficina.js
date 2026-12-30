@@ -214,7 +214,7 @@ body.mn-si #toolbar button{color:#1d1a12;background:#fff;border:1px solid #8b806
     document.addEventListener("keydown", e => { if (e.key === "Escape" && abierto) { cerrar(); } });
     recogerFiltros();
     // la orden al lado, en media pantalla (lado.js)
-    if (pagina !== "pedidos.html") { const l = document.createElement("script"); l.src = "lado.js?v=2"; document.head.appendChild(l); }
+    { const l = document.createElement("script"); l.src = "lado.js?v=3"; document.head.appendChild(l); }
   }
 
   async function iniciar() {

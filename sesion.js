@@ -145,9 +145,42 @@
           }
         }
       } catch (e) { /* nunca estorbar a la petición */ }
-      return fetchOriginal.apply(this, arguments);
+      const r = fetchOriginal.apply(this, arguments);
+      try { espera(typeof entrada === "string" ? entrada : (entrada && entrada.url) || String(entrada || ""), r); } catch (e) {}
+      return r;
     };
   }
+
+  // 1 bis) ⏳ Icono de espera mientras llegan los resultados (30-12-2026, petición de Arturo). Vale para todas las pantallas de oficina.
+  //    Solo cuentan las peticiones que nacen de abrir la pantalla, de un clic, de Intro o de cambiar un desplegable (y las que vienen encadenadas):
+  //    lo que la web mira sola cada rato no lo enciende. No sale si se tarda menos de un cuarto de segundo, y no tapa ni bloquea nada.
+  const SIN_ESPERA = /^(mi-dia|montador|login|factura_imprimir)\.html$/.test(pagina);   // Mi día tiene su propia cola sin cobertura
+  const DE_FONDO = /\/rest\/v1\/(rpc\/(reservas_fecha_oficina|devoluciones_con_plazo|ordenes_con_chat_sin_leer)|avisos|avisos_cambios_tienda|mensajes_orden|tiendas_logo|staff|ausencias\w*)\b|\/auth\/v1\//;
+  let enCurso = 0, accion = Date.now(), ultimoFin = 0, reloj = null, tope = null, caja = null;
+  function espera(url, promesa) {
+    const ahora = Date.now();
+    if (SIN_ESPERA || url.indexOf(SERVIDOR) < 0 || DE_FONDO.test(url) || !(enCurso || ahora - accion < 1200 || ahora - ultimoFin < 150)) return;
+    enCurso++; clearTimeout(tope); tope = setTimeout(() => { enCurso = 0; quitarEspera(); }, 60000);   // por si una no contesta nunca
+    if (!reloj) reloj = setTimeout(ponerEspera, 250);
+    const fin = () => { enCurso = Math.max(0, enCurso - 1); ultimoFin = Date.now(); if (!enCurso) setTimeout(() => { if (!enCurso) quitarEspera(); }, 120); };
+    promesa.then(fin, fin);
+  }
+  function ponerEspera() {
+    if (!enCurso || !document.body || document.body.classList.contains("pt")) return;   // pt = pantallas de tienda
+    if (!caja) {
+      const s = document.createElement("style"); s.id = "lado_espera";
+      s.textContent = "#espera{position:fixed;left:50%;top:42%;transform:translate(-50%,-50%);z-index:2147483000;display:flex;align-items:center;gap:14px;padding:16px 24px;background:#fff;color:#1d1a12;border:3px solid #1d1a12;border-radius:16px;box-shadow:0 12px 34px #0004;font:700 18px/1.2 -apple-system,'Segoe UI',Roboto,Arial,sans-serif;pointer-events:none}" +
+        "#espera[hidden]{display:none}#espera i{width:30px;height:30px;box-sizing:border-box;border:5px solid #eadfb8;border-top-color:#1d1a12;border-radius:50%;animation:espera .8s linear infinite}@keyframes espera{to{transform:rotate(1turn)}}" +
+        "body.con-lado>#espera{left:25vw}@media(max-width:799px){body.con-lado>#espera{left:50%}}@media print{#espera{display:none!important}}";
+      document.head.appendChild(s);
+      caja = document.createElement("div"); caja.id = "espera"; caja.setAttribute("role", "status"); caja.innerHTML = "<i></i><span>Un momento…</span>";
+    }
+    if (!caja.isConnected) document.body.appendChild(caja);
+    caja.hidden = false;
+  }
+  function quitarEspera() { clearTimeout(reloj); reloj = null; clearTimeout(tope); if (caja) caja.hidden = true; }
+  ["click", "change"].forEach(t => document.addEventListener(t, () => accion = Date.now(), true));
+  document.addEventListener("keydown", e => { if (e.key === "Enter") accion = Date.now(); }, true);
 
   // 2) Se cierra la sesión en otra pestaña o ventana de ALMMA.
   //    (En modo vista la sesión es solo de esta pestaña: lo que pase en las demás no le afecta.)

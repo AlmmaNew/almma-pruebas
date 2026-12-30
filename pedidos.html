@@ -255,7 +255,13 @@ body #panel_detalle .ph-top .estado-pill.claro{color:#422006;}
 </style>
 <link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="apple-touch-icon.png"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="ALMMA"><script src="pwa.js" defer></script>
 <link rel="stylesheet" href="estilo_oficina.css">
-<script src="filtros.js?v=1"></script><script src="volver.js" defer></script><script src="menu_oficina.js?v=8" defer></script>
+<style>.solo-ficha .barra,.solo-ficha .aviso-carga,.solo-ficha .leyenda-listado,.solo-ficha .tabla-scroll,.solo-ficha #menubar,.solo-ficha #toolbar,.solo-ficha #avisos_oficina{display:none!important}
+/* con la orden al lado, el sitio es para la lista: título, avisos y leyenda vuelven al cerrarla */
+body.con-lado #avisos_oficina,body.con-lado .leyenda-listado,body.con-lado #mn .t{display:none!important}body.con-lado .barra{margin:10px;padding:10px 12px;gap:8px}body.con-lado .tabla-scroll{margin:0 10px 10px}
+#tabla_pedidos.buscando{opacity:.35;transition:opacity .15s .2s}
+#tabla_pedidos .tabulator-row.abierta{outline:3px solid #1d1a12;outline-offset:-3px} #tabla_pedidos .tabulator-row.abierta .tabulator-cell:nth-child(-n+2){background:#ffd23f;font-weight:700}</style>
+<script>/* dentro de la media pantalla (lado.js): solo la ficha, sin buscador ni lista */ window.soloFicha = window.top !== window && new URLSearchParams(location.search).has("lado"); if (soloFicha) document.documentElement.classList.add("solo-ficha");</script>
+<script src="filtros.js?v=1"></script><script src="volver.js" defer></script><script src="menu_oficina.js?v=9" defer></script>
 <script src="fondo_tienda.js?v=6" defer></script>
 <script src="avisos_oficina.js?v=15" defer></script>
 </head>
@@ -993,25 +999,25 @@ function pasoMercanciaPendiente() {
 }
 
 async function comprobarSesion() {
-  const { data: { user } } = await client.auth.getUser();
+  const params = new URLSearchParams(window.location.search), anyoParam = parseInt(params.get("anyo"), 10), ordenParam = parseInt(params.get("orden"), 10);
+  // todo lo que se puede, a la vez (30-12-2026): antes iba en fila y la pantalla tardaba en quedar lista
+  const { data: { session } } = await client.auth.getSession(), user = session && session.user;
   if (!user) { window.location.href = "login.html"; return; }
+  const pOrden = anyoParam && ordenParam ? client.from("ordenes").select("*").eq("anyo", anyoParam).eq("orden", ordenParam).maybeSingle().then(r => r) : null;
+  const pListas = soloFicha ? Promise.all([cargarTodasTiendas(), cargarSituaciones(), idsTiendasActivas(client)]) : Promise.all([llenarSelectEstado("filtro_estado", ""), llenarFiltroTiendas()]);
   const { data: staffRow } = await client.from("staff").select("user_id, es_montador, solo_deca, solo_montajes").eq("user_id", user.id).maybeSingle();
   if (!staffRow) { await client.auth.signOut(); window.location.href = "login.html"; return; }
   if (staffRow.solo_deca) { window.location.href = "deca.html"; return; }
   if (staffRow.solo_montajes) { window.location.href = "montador.html"; return; }
   staffUserId = staffRow.user_id;
-  await llenarSelectEstado("filtro_estado", "");
-  await llenarFiltroTiendas();
-  await cargarPedidos();   // sin filtros no carga nada: avisa de que hay que buscar
+  if (!pOrden) { cargarPedidos(); await pListas; }   // sin filtros no carga nada: avisa de que hay que buscar
   document.getElementById("anyo_desde").value = new Date().getFullYear();   // "Año desde" ya puesto; solo hay que pulsar Buscar
 
-  const params = new URLSearchParams(window.location.search);
-  const anyoParam = parseInt(params.get("anyo"), 10);
-  const ordenParam = parseInt(params.get("orden"), 10);
-  if (anyoParam && ordenParam) {
-    const { data } = await client.from("ordenes").select("*").eq("anyo", anyoParam).eq("orden", ordenParam).maybeSingle();
-    if (data) { tabAlAbrir = params.get("tab") || ""; abrirPanel(data); }
-  } else if (await Filtros.recordar({ donde: ".barra", alCambiar: cargarPedidos, campos: { filtro_cliente: "Cliente", filtro_pedido: "Orden", filtro_tienda: "Tienda", filtro_estado: "Estado", anyo_desde: "Año desde", anyo_hasta: "Año hasta",
+  if (pOrden) {
+    const { data } = await pOrden;
+    if (data) { tabAlAbrir = params.get("tab") || ""; abrirPanel(data, true); } else alert("No se ha encontrado la orden " + anyoParam + "/" + ordenParam + ".");
+  } else if (soloFicha) return;
+  else if (await Filtros.recordar({ donde: ".barra", alCambiar: cargarPedidos, campos: { filtro_cliente: "Cliente", filtro_pedido: "Orden", filtro_tienda: "Tienda", filtro_estado: "Estado", anyo_desde: "Año desde", anyo_hasta: "Año hasta",
     prev_desde: "Montaje desde", prev_hasta: "Montaje hasta", incluir_anteriores: "Incluir años anteriores", filtro_telefono: "Teléfono", filtro_direccion: "Dirección", filtro_poblacion: "Población", filtro_num_pedido: "Referencia", filtro_importe: "Importe" } })) await cargarPedidos();
 }
 
@@ -1058,8 +1064,11 @@ function regexPalabras(texto) {
 async function llenarFiltroTiendas() {
   const sel = document.getElementById("filtro_tienda");
   try {
-    const [todas, act, conOrd] = await Promise.all([cargarTodasTiendas(), idsTiendasActivas(client),
-      client.rpc("tiendas_activas", { p_anyo_desde: 1900 }).then(r => r.error ? null : new Set((r.data || []).map(x => x.id)))]);
+    // las que han tenido alguna orden casi no cambian: se preguntan una vez al día (la consulta mira 20 años y a ratos tardaba segundos)
+    const K = "almma_tiendas_con_orden", dia = new Date().toLocaleDateString("sv-SE"); let g = null; try { g = JSON.parse(localStorage.getItem(K) || "null"); } catch (e) {}
+    const pCon = g && g.dia === dia && g.ids.length ? new Set(g.ids) : client.rpc("tiendas_activas", { p_anyo_desde: 1900 }).then(r => { if (r.error) return null; const ids = (r.data || []).map(x => x.id);
+      try { localStorage.setItem(K, JSON.stringify({ dia, ids })); } catch (e) {} return new Set(ids); });
+    const [todas, act, conOrd] = await Promise.all([cargarTodasTiendas(), idsTiendasActivas(client), pCon]);
     const opt = t => `<option value="${t.id}">${escMont(t.nombre)}</option>`;
     if (!act) { sel.innerHTML = '<option value="">Todas las tiendas</option>' + todas.filter(t => !conOrd || conOrd.has(t.id)).map(opt).join(""); return; }
     const activas = todas.filter(t => act.has(t.id)), antiguas = todas.filter(t => !act.has(t.id) && (!conOrd || conOrd.has(t.id)));
@@ -1781,7 +1790,11 @@ async function logout() {
   window.location.href = "login.html";
 }
 
-async function cargarPedidos() {
+let busquedaPed = 0;
+const COL_LADO = ["anyo", "domicilio_cli", "localidad_cli", "num_pedido", "estado", "importe_total"];   // con la orden al lado no caben todas (el estado se ve en el color de la fila)
+const recargarLista = window.recargarLista = () => cargarPedidos(true);   // al cerrar la orden de al lado: la lista se queda donde estaba
+async function cargarPedidos(mantener) {
+  if (soloFicha) return;   // dentro de la media pantalla no hay lista
   const estado = document.getElementById("filtro_estado").value;
   const tiendaFiltro = document.getElementById("filtro_tienda").value;
   const anyoDesde = parseInt(document.getElementById("anyo_desde").value, 10);
@@ -1799,7 +1812,7 @@ async function cargarPedidos() {
   // De inicio no se carga nada: hay que buscar (por número de orden, cliente, fechas, etc.)
   if (!estado && !tiendaFiltro && isNaN(anyoDesde) && isNaN(anyoHasta) && isNaN(pedido) && !cliente && !telefono && !direccion && !poblacion && !numPedido && isNaN(importe) && !prevDesde && !prevHasta) {
     document.getElementById("aviso_carga").textContent = "Rellena algún filtro y pulsa \"Buscar\" para ver órdenes.";
-    if (tabla) tabla.setData([]);
+    busquedaPed++; document.getElementById("tabla_pedidos").classList.remove("buscando"); if (tabla) tabla.setData([]);
     return;
   }
 
@@ -1839,8 +1852,12 @@ async function cargarPedidos() {
   if (prevHasta) query = query.lte("fecha_prev_montaje", prevHasta + "T23:59:59");
   if (!isNaN(importe)) query = query.eq("importe_total", importe);
 
+  const mia = ++busquedaPed, aviso = document.getElementById("aviso_carga"), caja = document.getElementById("tabla_pedidos");
+  aviso.textContent = "⏳ Buscando…"; caja.classList.add("buscando");
   const [{ data, error }] = await Promise.all([query, cargarConMensaje()]);
-  if (error) { console.error(error); return; }
+  if (mia !== busquedaPed) return;   // ya se ha pedido otra búsqueda: vale la última
+  caja.classList.remove("buscando");
+  if (error) { console.error(error); aviso.textContent = "⚠ No se ha podido buscar: " + error.message + ". Vuelve a pulsar «Buscar»."; return; }
 
   const avisoAnios = incluirAnteriores ? "" : ` (últimos 4 años, desde ${anyoMinimo})`;
   document.getElementById("aviso_carga").textContent = data.length >= 500
@@ -1852,10 +1869,10 @@ async function cargarPedidos() {
   const columnas = [
     { title: "Año", field: "anyo", width: 70 },
     { title: "Orden", field: "orden", width: 130, formatter: (c) => { const d = c.getData(); return d.orden + iconoIncid(d) + globo(d.anyo, d.orden) + (d.fecha_limite ? "<div>" + etqLimite(d) + "</div>" : ""); } },
-    { title: "Cliente", field: "nombre_cli", minWidth: 220 },
+    { title: "Cliente", field: "nombre_cli", minWidth: 180 },
     { title: "Dirección", field: "domicilio_cli", minWidth: 200 },
     { title: "Población", field: "localidad_cli", minWidth: 130 },
-    { title: "Tienda", field: "tiendas.nombre", minWidth: 200 },
+    { title: "Tienda", field: "tiendas.nombre", minWidth: 170 },
     { title: "Referencia de pedido", field: "num_pedido", minWidth: 170 },
     { title: "F. prev. montaje", field: "fecha_prev_montaje", width: 130, formatter: (cell) => {
         const v = cell.getValue();
@@ -1872,8 +1889,13 @@ async function cargarPedidos() {
 
   if (!tabla) {
     tabla = new Tabulator("#tabla_pedidos", {
-      data, columns: columnas, layout: "fitColumns", height: "calc(100vh - 240px)", rowFormatter: (row) => { const d = row.getData(), el = row.getElement(); el.className = el.className.replace(/\best-\S+/g, "").trim(); el.classList.add("est-" + (d.cierre_motivo ? "anulada" : (d.estado === "terminado_incidencia" || (d.estado === "completado" && d.con_incidencia)) ? "conincid" : (d.estado || "en_proceso"))); }, 
+      data, columns: columnas, layout: "fitColumns", height: "calc(100vh - 240px)", rowFormatter: (row) => { const d = row.getData(), el = row.getElement(); el.className = el.className.replace(/\best-\S+/g, "").trim(); el.classList.add("est-" + (d.cierre_motivo ? "anulada" : (d.estado === "terminado_incidencia" || (d.estado === "completado" && d.con_incidencia)) ? "conincid" : (d.estado || "en_proceso"))); el.classList.toggle("abierta", !!window.almmaLado && almmaLado.abierta() === d.anyo + "/" + d.orden); }, 
     });
+    // la orden al lado (lado.js): la lista se queda con lo principal y la fila abierta, marcada
+    const alLado = si => { const h = document.querySelector("#tabla_pedidos .tabulator-tableholder"), y = h.scrollTop; COL_LADO.forEach(c => si ? tabla.hideColumn(c) : tabla.showColumn(c)); tabla.redraw(true); h.scrollTop = y; };   // sin que la lista salte arriba
+    addEventListener("almma-lado", e => alLado(e.detail)); addEventListener("almma-orden", () => tabla.getRows().forEach(r => r.reformat()));
+    tabla.on("tableBuilt", () => { if (document.body.classList.contains("con-lado")) alLado(true); });
+    setTimeout(() => { if (window.almmaLado) almmaLado.preparar(); }, 700);   // la ficha, cargada ya por detrás
     // no usamos la opcion rowClick de Tabulator: bloquea el callback si detecta
     // cualquier seleccion de texto activa en la pagina (falso positivo frecuente
     // en Safari/trackpad de Mac), dejando el click sin efecto. Escuchamos el click
@@ -1882,11 +1904,14 @@ async function cargarPedidos() {
       const rowEl = e.target.closest(".tabulator-row");
       if (!rowEl) return;
       const row = tabla.getRows().find(r => r.getElement() === rowEl);
-      if (row) abrirPanel(row.getData());
+      if (!row) return;
+      const d = row.getData();
+      if (window.almmaLado && almmaLado.cabe()) irAOrden(d.anyo, d.orden); else abrirPanel(d);
     });
   } else {
-    tabla.setColumns(columnas);
-    tabla.setData(data);
+    const h = document.querySelector("#tabla_pedidos .tabulator-tableholder"), y = h ? h.scrollTop : 0;
+    await tabla.setData(data);
+    if (h) h.scrollTop = mantener === true ? y : 0;
   }
 }
 
@@ -2036,9 +2061,10 @@ async function guardarTiempoTotal() {
   await cargarTiempoTotal({ anyo: t.anyo, orden: t.orden }, aperturaPanel);
   if (!error) est.textContent = (v === "" ? "✔ Quitado: se usa la suma de los artículos." : "✔ Guardado.") + (est.textContent ? " " + est.textContent : "");
 }
-async function abrirPanel(orden) {
-  // recargamos la fila completa por si el listado no trae todos los campos
-  const { data: full, error: errFull } = await client.from("ordenes").select("*").eq("anyo", orden.anyo).eq("orden", orden.orden).maybeSingle();
+async function abrirPanel(orden, leida) {
+  if (window.almmaLado && almmaLado.abierta() && !almmaLado.cerrar()) return;   // hay otra al lado con algo sin grabar
+  // recargamos la fila completa por si el listado no trae todos los campos (salvo que se acabe de leer entera)
+  const { data: full, error: errFull } = leida ? { data: orden } : await client.from("ordenes").select("*").eq("anyo", orden.anyo).eq("orden", orden.orden).maybeSingle();
   if (errFull) console.error("error recargando orden completa:", errFull);
   const o = full || orden;
   pedidoActivo = { anyo: o.anyo, orden: o.orden };
@@ -4245,7 +4271,7 @@ async function pintarServicios(anyo, orden) {
 
 async function irAOrden(anyo, orden, tab) {
   const { data } = await client.from("ordenes").select("*").eq("anyo", anyo).eq("orden", orden).maybeSingle();
-  if (data) { tabAlAbrir = tab || ""; abrirPanel(data); }
+  if (data) { tabAlAbrir = tab || ""; abrirPanel(data, true); } else alert("No se ha podido abrir la orden " + anyo + "/" + orden + ".");
 }
 
 

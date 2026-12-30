@@ -1,6 +1,6 @@
 /* ALMMA · la orden al lado (30-12-2026, petición de Arturo: «media pantalla en todos los vínculos, para moverse menos por la web»).
    Al pinchar una orden en cualquier pantalla de la oficina, su ficha (pedidos.html) se abre en la mitad derecha y la pantalla sigue viva a la izquierda.
-   - Lo carga menu_oficina.js, así que solo lo tiene la oficina. En Órdenes no actúa (la ficha ya se abre ahí) y la Agenda sencilla usa el suyo (verFicha).
+   - Lo carga menu_oficina.js, así que solo lo tiene la oficina. También en Órdenes, al pinchar una fila (con menos de 800 px, ahí la ficha sale como siempre). La Agenda sencilla usa el suyo (verFicha).
    - Vale para cualquier enlace o window.open a pedidos.html?anyo=..&orden=..; desde código: irAOrden(anyo, orden, pestaña).
    - Con Ctrl, Mayús o el botón central, pestaña aparte. Con menos de 800 px de ancho (móvil) la ficha ocupa toda la pantalla, pero encima: NUNCA se sale de
      la pantalla en la que se está (Arturo, 30-12-2026). Ahí, la flecha de atrás del móvil la cierra.
@@ -8,9 +8,10 @@
    - Al cerrar, si se ha tocado algo en la orden, se vuelve a leer la lista de la izquierda (RECARGA). Pantalla nueva con lista de órdenes → añadirla ahí. */
 (function () {
   const pagina = (location.pathname.split("/").pop() || "").replace(/\.html$/, "");
-  if (window.top !== window || pagina === "pedidos" || window.almmaLado) return;
-  const RECARGA = { devoluciones: "cargar", incidencias: "cargar", revisar_ordenes: "cargar", contactos: "cargar", punteo: "cargarPunteo", rutas: "cargarMontajes", planificar: "cargarTodo" };
+  if (window.top !== window || window.almmaLado) return;
+  const RECARGA = { pedidos: "recargarLista", devoluciones: "cargar", incidencias: "cargar", revisar_ordenes: "cargar", contactos: "cargar", punteo: "cargarPunteo", rutas: "cargarMontajes", planificar: "cargarTodo" };
   const url = (a, n, t) => "pedidos.html?anyo=" + a + "&orden=" + n + (t ? "&tab=" + t : "");
+  const urlLado = (a, n, t) => (a ? url(a, n, t) + "&" : "pedidos.html?") + "lado=1";   // lado=1: pedidos.html carga solo la ficha, sin la lista
   const cabe = () => innerWidth >= 800;   // caben las dos mitades
   function leer(h) {   // enlace → [año, orden, pestaña], o null si no es una orden
     try { const u = new URL(h, location.href), p = u.searchParams, a = +p.get("anyo"), n = +p.get("orden"); return u.origin === location.origin && /\/pedidos(\.html)?$/.test(u.pathname) && a && n ? [a, n, p.get("tab") || ""] : null; } catch (e) { return null; }
@@ -74,9 +75,14 @@ body.con-lado{width:50vw!important;max-width:50vw!important}
     k = nueva; caja.querySelector("b").textContent = "Orden " + k; caja.hidden = false; encoger(cabe());
     if (!cabe() && !(history.state || {}).almmaLado) history.pushState({ ...(history.state || {}), almmaLado: true }, "");
     const h = "anyo=" + a + "&orden=" + n; document.getElementById("lado_marca").textContent = `a[href$="${h}"],a[href*="${h}&"]{background:#ffd23f!important;color:#1d1a12!important;border-radius:6px;box-shadow:0 0 0 3px #ffd23f}`;
+    dispatchEvent(new CustomEvent("almma-orden", { detail: k }));   // Órdenes marca la fila
     if (listo) return void ficha().irAOrden(a, n, tab);
-    pend = [a, n, tab]; if (marco) return;   // aún se está cargando: al acabar abre la última que se ha pedido
-    marco = document.createElement("iframe"); marco.title = "Ficha de la orden"; marco.src = url(a, n, tab);
+    pend = [a, n, tab]; if (!marco) crear(a, n, tab);   // si aún se está cargando, al acabar abre la última que se ha pedido
+  }
+  // Órdenes la llama tras la primera búsqueda: la ficha se carga vacía por detrás y ya la primera orden sale casi al momento
+  function preparar() { if (marco || !cabe()) return; if (!caja) montar(); crear(); }
+  function crear(a, n, tab) {
+    marco = document.createElement("iframe"); marco.title = "Ficha de la orden"; marco.src = urlLado(a, n, tab);
     marco.onload = () => { try {
       const w = ficha(), d = w.document, s = d.createElement("style"); if (typeof w.irAOrden !== "function") { listo = false; return; }
       s.textContent = "#menubar,#toolbar{display:none!important}"; d.head.appendChild(s);   // sin su menú: aquí sacaría de la pantalla
@@ -84,7 +90,7 @@ body.con-lado{width:50vw!important;max-width:50vw!important}
       d.getElementById("panel_detalle").addEventListener("change", () => tocada = true);
       d.getElementById("panel_detalle").addEventListener("click", e => { if (e.target.closest("button") && !e.target.closest(".tab-btn")) tocada = true; });
       listo = true; if (window.almmaLadoListo) window.almmaLadoListo(w);
-      if (pend[0] !== a || pend[1] !== n) w.irAOrden(...pend);
+      if (pend && k && (pend[0] !== a || pend[1] !== n)) w.irAOrden(...pend);
     } catch (e) { console.warn("orden al lado:", e.message); } };
     caja.querySelector(".m").replaceChildren(marco);
   }
@@ -93,6 +99,7 @@ body.con-lado{width:50vw!important;max-width:50vw!important}
     if (!k) return true;
     if (sinGrabar()) { if (atras) history.pushState({ ...(history.state || {}), almmaLado: true }, ""); return false; }
     k = ""; caja.hidden = true; todo(false); encoger(false); document.getElementById("lado_marca").textContent = "";
+    dispatchEvent(new CustomEvent("almma-orden", { detail: "" }));
     if (listo) try { ficha().cerrarPanel(); } catch (e) {} else { marco.remove(); marco = null; }
     if (tocada) {
       tocada = false; if (window.refrescarAvisos) window.refrescarAvisos();
@@ -105,9 +112,10 @@ body.con-lado{width:50vw!important;max-width:50vw!important}
   addEventListener("resize", e => { if (k && e.isTrusted) encoger(cabe()); });   // se agranda o se encoge la ventana con la orden abierta
 
   const abrirDeVerdad = window.open;
-  const ir = pagina === "agenda" ? (a, n, t) => verFicha({ n: a + "/" + n, cli: "", anyo: a, orden: n }, t) : abrir;
+  const propia = window.irAOrden, fichaAqui = () => { const p = document.getElementById("panel_detalle"); return p && p.style.display === "flex"; };   // solo en Órdenes
+  const ir = pagina === "pedidos" ? (a, n, t) => !cabe() || fichaAqui() ? propia(a, n, t) : abrir(a, n, t) : pagina === "agenda" ? (a, n, t) => verFicha({ n: a + "/" + n, cli: "", anyo: a, orden: n }, t) : abrir;
   window.irAOrden = ir;   // lo usan también la bandeja de avisos y el Punteo
-  window.almmaLado = { cerrar, todo, abierta: () => k };
+  window.almmaLado = { cerrar, todo, preparar, cabe, abierta: () => k };
   if (pagina === "agenda") return;
   window.open = function (u) { const o = u && leer(u); if (!o) return abrirDeVerdad.apply(window, arguments); ir(...o); return null; };
   document.addEventListener("click", e => {
