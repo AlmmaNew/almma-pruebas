@@ -433,7 +433,7 @@ async function verDoc(n, i) {
 const pasaDoc = d => { const n = (docs[vis.n] || []).length; verDoc(vis.n, (vis.i + d + n) % n); };
 /* las órdenes al lado de la agenda (28-12-2026, petición de Arturo): la pantalla Órdenes para buscar (sin o) o la ficha de una */
 function verFicha(o, tab) {
-  $("ft").textContent = o ? "Orden " + o.n + " · " + o.cli : "Órdenes"; $("l-lista").hidden = !o;
+  $("ft").textContent = o ? "Orden " + o.n + (o.cli ? " · " + o.cli : "") : "Órdenes"; $("l-lista").hidden = !o;
   const f = document.createElement("iframe"); f.title = $("ft").textContent; 
   f.onload = () => { try { const s = f.contentDocument.createElement("style"); s.textContent = "#menubar,#toolbar{display:none !important}"; f.contentDocument.head.appendChild(s); } catch (e) {} };   // sin su menú ni su «Volver»/«Salir»: aquí sacarían de la agenda
   f.src = "pedidos.html" + (o ? "?anyo=" + o.anyo + "&orden=" + o.orden + (tab ? "&tab=" + tab : "") : "");
@@ -858,7 +858,7 @@ $("busca").addEventListener("input", () => { masLista = 30; pinta(); });
   setInterval(mira, 60000); document.addEventListener("visibilitychange", mira);
 })();
 </script>
-<script src="volver.js"></script><script src="menu_oficina.js?v=6" defer></script>
+<script src="volver.js"></script><script src="menu_oficina.js?v=7" defer></script>
 <script src="fondo_tienda.js?v=6"></script>
 <script src="avisos_oficina.js?v=15"></script>
 <div style="position:fixed;left:0;right:0;bottom:0;z-index:2147483647;background:#ea580c;color:#fff;font:700 12px/1.6 sans-serif;text-align:center;pointer-events:none;opacity:.92">BASE DE PRUEBAS · datos inventados · aquí se puede probar sin miedo</div></body>

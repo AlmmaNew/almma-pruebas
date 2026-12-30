@@ -55,22 +55,11 @@ a.ord{color:#1d4ed8;font-weight:700;}
 #visor{display:none;position:fixed;inset:0;z-index:80;background:rgba(0,0,0,.9);align-items:center;justify-content:center;gap:10px;} #visor img{max-width:88vw;max-height:88vh;} #visor button{background:#ffffff22;font-size:22px;}
 @media(max-width:1100px){.dv{grid-template-columns:30px 74px 1fr 1fr;} .dv>div:nth-child(5){grid-column:3;} .dv>div:nth-child(6){grid-column:4;} .dv .bs{grid-column:3/-1;justify-content:flex-start;} .dv.dalb{grid-template-columns:1fr 1fr !important;} .dv.dalb>div{grid-column:auto !important;}}
 @media(max-width:700px){.tabs,.barra,#lista,.aviso{padding-left:12px;padding-right:12px;} .ojo{margin:10px 12px 0;} .dv{grid-template-columns:30px 74px 1fr;gap:8px 10px;} .dv>div:nth-child(n+4){grid-column:1/-1 !important;} .dv.dalb{grid-template-columns:1fr !important;} .pza{grid-template-columns:1fr 1fr;} .pza>div:first-child{grid-column:1/-1;} .barra .campo-mini{flex:1 1 45%;min-width:0!important;} .barra .campo-mini:nth-of-type(1){flex-basis:100%;} input,select,textarea{font-size:16px!important;}}
-/* la orden al lado (30-12-2026): la mitad derecha de la pantalla, como en la Agenda sencilla; en pantallas pequeñas, entera */
-#lado{position:fixed;inset:0;z-index:45;display:flex;flex-direction:column;background:#fff;} #lado[hidden]{display:none;} #lado iframe{border:0;flex:1;width:100%;}
-#lado .vb{display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding:8px 12px;background:#1d1a12;color:#fff;} #lado .vb b{flex:1;min-width:140px;font-size:16px;overflow-wrap:anywhere;} #lado .vb button{background:#fff;color:#1d1a12;min-height:40px;}
-#l_todo{display:none;} a.ord.abierta{background:#ffd23f;color:#1d1a12;border-radius:6px;padding:2px 6px;}
-@media(min-width:1000px){
-  #lado{left:50vw;border-left:4px solid #1d1a12;} #l_todo{display:block;} body.lado-todo #lado{left:0;border:0;}
-  body.con-lado{width:50vw;} body.con-lado #pie,body.con-lado #modal{right:50vw;} body.con-lado #toast{left:25vw;max-width:46vw;}
-  body.con-lado #mn .t p,body.con-lado #mn .h,body.con-lado #mn .b .gr{display:none;} body.con-lado #mn .b .ham{display:inline-flex;background:#ffd23f;color:#1d1a12;} body.con-lado #mn .caja{width:calc(50vw - 32px);}
-  body.con-lado .dv{grid-template-columns:30px 74px 1fr 1fr;} body.con-lado .dv>div:nth-child(5){grid-column:3;} body.con-lado .dv>div:nth-child(6){grid-column:4;} body.con-lado .dv .bs{grid-column:3/-1;justify-content:flex-start;}
-  body.con-lado .dv.dalb{grid-template-columns:1fr 1fr !important;} body.con-lado .dv.dalb>div{grid-column:auto !important;}
-}
-@media print{#lado{display:none !important;} body.con-lado{width:auto !important;} #toolbar,.barra,.tabs,.bs,#pie,.m,.ojo{display:none !important;} body{background:#fff;}}
+@media print{#toolbar,.barra,.tabs,.bs,#pie,.m,.ojo{display:none !important;} body{background:#fff;}}
 </style>
 <link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="apple-touch-icon.png"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="ALMMA"><script src="pwa.js" defer></script>
 <link rel="stylesheet" href="estilo_oficina.css">
-<script src="filtros.js?v=1"></script><script src="volver.js" defer></script><script src="menu_oficina.js?v=6" defer></script>
+<script src="filtros.js?v=1"></script><script src="volver.js" defer></script><script src="menu_oficina.js?v=7" defer></script>
 <script src="fondo_tienda.js?v=6" defer></script>
 <script src="avisos_oficina.js?v=15" defer></script>
 </head>
@@ -106,7 +95,6 @@ a.ord{color:#1d4ed8;font-weight:700;}
 <div id="pie"><b id="pie_n"></b><button style="background:#15803d" onclick="abrirSalida()">🚚 Sale del almacén</button><button class="secondary" onclick="avisada()">📣 Tienda avisada</button><button style="background:#b91c1c" onclick="tirar()">🗑 Tirar</button><button class="secondary" onclick="marcadas.clear();pintar()">Quitar marcas</button></div>
 <div id="modal" role="dialog" aria-modal="true"></div>
 <div id="visor"><button onclick="verFoto(-1)" aria-label="Anterior">‹</button><img alt="Foto de la mercancía"><button onclick="verFoto(1)" aria-label="Siguiente">›</button><button onclick="$('visor').style.display='none'" aria-label="Cerrar">✕</button></div>
-<aside id="lado" aria-label="Orden" hidden><div class="vb"><b id="l_tit"></b><button id="l_todo" onclick="ladoTodo(!document.body.classList.contains('lado-todo'))">Toda la pantalla</button><button onclick="cierraLado()">✕ Cerrar</button></div><div id="l_caja" style="flex:1;display:flex"></div></aside>
 <div id="toast" role="status"></div>
 
 <script>
@@ -202,7 +190,7 @@ function pintar() {
     $("aviso").innerHTML = soloVer ? 'Solo la que has abierto. <a href="#" onclick="limpiar();return false">Ver todas</a>' : vista === "almacen" ? (l.length === 1 ? "1 devolución" : l.length + " devoluciones") + (n2 ? ' · <b style="color:#b91c1c">' + n2 + (n2 === 1 ? " ya se puede" : " ya se pueden") + " tirar</b>" : "") + (n1 ? ' · <b style="color:#b45309">' + n1 + (n1 === 1 ? " lleva" : " llevan") + " más de " + CFG.dias_aviso + " días: hay que avisar a la tienda</b>" : "") + (l.length ? ". Marca las que se llevan o las que se tiran." : "") : vista === "por_traer" ? "Lo que todavía está en casa del cliente o en la tienda." : l.length + " en la lista";
     $("lista").innerHTML = sug + (l.map(fila).join("") || (sug ? "" : '<div class="nota" style="padding:20px 0">' + (D.some(deVista) ? "Nada con esos filtros." : vista === "almacen" ? "No hay nada que devolver en el almacén." : "Nada por aquí.") + "</div>"));
   }
-  marcaAbierta(); $("pie").classList.toggle("ver", marcadas.size > 0 && vista === "almacen"); $("pie_n").textContent = marcadas.size === 1 ? "1 marcada" : marcadas.size + " marcadas";
+  $("pie").classList.toggle("ver", marcadas.size > 0 && vista === "almacen"); $("pie_n").textContent = marcadas.size === 1 ? "1 marcada" : marcadas.size + " marcadas";
 }
 const mini = d => { const f = d.devoluciones_fotos; return f.length ? '<button class="mini" onclick="abrirFotos(\'' + d.id + '\')" aria-label="Ver fotos">' + (URLS[f[0].storage_path] ? '<img src="' + esc(URLS[f[0].storage_path]) + '" alt="">' : "…") + (f.length > 1 ? "<i>" + f.length + "</i>" : "") + "</button>" : '<div class="mini" style="cursor:default">sin foto</div>'; };
 const ordTxt = d => d.orden ? '<a class="ord" href="pedidos.html?anyo=' + d.anyo + "&orden=" + d.orden + '" target="_blank">' + d.anyo + "/" + d.orden + "</a>" : '<span class="g">Sin orden</span>';
@@ -225,29 +213,11 @@ function fila(d) {
 function marca(id, on) { on ? marcadas.add(id) : marcadas.delete(id); pintar(); }
 const de = id => D.find(d => d.id === id);
 
-/* la orden al lado (30-12-2026, petición de Arturo): al pinchar su número se abre la ficha en la mitad derecha y esta lista sigue a la izquierda.
-   Con Ctrl, en otra pestaña como siempre. */
-let ladoDe = null;
-const sinGrabar = () => { try { const w = $("l_caja").firstChild.contentWindow; return !!(w.almmaSinGrabar && w.almmaSinGrabar()) && !confirm("En la orden abierta hay algo escrito sin grabar.\n\n¿Salir sin grabarlo?"); } catch (e) { return false; } };
-const marcaAbierta = () => document.querySelectorAll("a.ord").forEach(a => a.classList.toggle("abierta", !!ladoDe && a.textContent === ladoDe));
-function abreLado(k) {
-  if (k === ladoDe || (ladoDe && sinGrabar())) return;
-  const [a, n] = k.split("/"), f = document.createElement("iframe"); ladoDe = k; f.title = $("l_tit").textContent = "Orden " + k;
-  f.onload = () => { try {
-    const w = f.contentWindow, s = w.document.createElement("style"); s.textContent = "#menubar,#toolbar{display:none !important}"; w.document.head.appendChild(s);   // sin su menú: aquí sacaría de la lista
-    // «↩️ Devolver a fábrica» de la ficha: se apunta aquí mismo, con la orden a la vista
-    const abrir = w.open; w.open = function (u) { const m = /^devoluciones\.html\?orden=(\d+)\/(\d+)$/.exec(u || ""); if (!m) return abrir.apply(w, arguments); if (F) toast("Termina o cancela primero lo que tienes abierto a la izquierda"); else { ladoTodo(false); if (innerWidth < 1000) cierraLado(); nueva(); elegirOrden(+m[1], +m[2]); } return null; };
-  } catch (e) {} };
-  f.src = "pedidos.html?anyo=" + a + "&orden=" + n; $("l_caja").replaceChildren(f); $("lado").hidden = false; document.body.classList.add("con-lado"); marcaAbierta();
-}
-function ladoTodo(si) { document.body.classList.toggle("lado-todo", si); $("l_todo").textContent = si ? "Media pantalla" : "Toda la pantalla"; }
-function cierraLado() {
-  if (sinGrabar()) return;
-  ladoDe = null; $("lado").hidden = true; $("l_caja").innerHTML = ""; document.body.classList.remove("con-lado"); ladoTodo(false); marcaAbierta();
-  cargar().catch(e => toast("No se ha podido actualizar: " + legible(e)));   // por si se ha cambiado algo en la orden
-}
-document.addEventListener("click", e => { const a = e.target.closest("a.ord"); if (!a || e.button || e.ctrlKey || e.metaKey || e.shiftKey) return; e.preventDefault(); abreLado(a.textContent); });
-document.addEventListener("keydown", e => { if (e.key === "Escape" && ladoDe && !F && !document.getElementById("bq")) cierraLado(); });
+/* la orden al lado la abre lado.js. Aquí, además: «↩️ Devolver a fábrica» de esa ficha se apunta en esta misma pantalla, con la orden a la vista */
+window.almmaLadoListo = w => { const abrir = w.open; w.open = function (u) {
+  const m = /^devoluciones\.html\?orden=(\d+)\/(\d+)$/.exec(u || ""); if (!m) return abrir.apply(w, arguments);
+  if (F) toast("Termina o cancela primero lo que tienes abierto a la izquierda"); else { almmaLado.todo(false); nueva(); elegirOrden(+m[1], +m[2]); }
+  return null; }; };
 
 /* recogidas que hay escritas en las órdenes y nadie ha apuntado aquí */
 function sugeridas() {

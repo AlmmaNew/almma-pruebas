@@ -47,7 +47,7 @@ input,select{padding:8px 10px;border:1px solid var(--border);border-radius:6px;f
 .fotos{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px;}
 .fotos figure{margin:0;width:170px;} .fotos img{width:170px;height:130px;object-fit:cover;border-radius:6px;border:1px solid var(--border);}
 .fotos figcaption{font-size:11px;color:var(--muted);margin-top:2px;} .fotos .de-inc img{border:2px solid #dc2626;}
-.acc{margin-top:10px;display:flex;gap:8px;} .acc button{padding:5px 12px;font-size:13px;}
+.acc{margin-top:10px;display:flex;gap:8px;} .acc button,.acc a{padding:5px 12px;font-size:13px;} .acc a{background:#fff;color:var(--text);border:1px solid var(--border);border-radius:6px;text-decoration:none;display:inline-flex;align-items:center;}
 #titulo_imp{display:none;padding:0 24px;}
 @media print{
   #menubar,#toolbar,.barra,.aviso,.acc{display:none !important;}
@@ -57,7 +57,7 @@ input,select{padding:8px 10px;border:1px solid var(--border);border-radius:6px;f
 </style>
 <link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="apple-touch-icon.png"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="ALMMA"><script src="pwa.js" defer></script>
 <link rel="stylesheet" href="estilo_oficina.css">
-<script src="filtros.js?v=1"></script><script src="volver.js" defer></script><script src="menu_oficina.js?v=6" defer></script>
+<script src="filtros.js?v=1"></script><script src="volver.js" defer></script><script src="menu_oficina.js?v=7" defer></script>
 <script src="fondo_tienda.js?v=6" defer></script>
 <script src="avisos_oficina.js?v=15" defer></script>
 </head>
@@ -213,7 +213,7 @@ async function cargar() {
       '<br>Montaje previsto: ' + fmt(o.fecha_prev_montaje) + ' · Aviso: ' + fmt(i.created_at) + (i.resuelto_at ? ' · Resuelta: ' + fmt(i.resuelto_at) : "") + '</div>' +
       '<div><b>' + esc(i.tipo || "Incidencia") + '</b></div>' + (i.descripcion ? '<div class="desc">' + esc(i.descripcion) + '</div>' : "") +
       (fs ? '<div class="fotos">' + fs + '</div>' : '<div class="meta">Sin fotos.</div>') +
-      '<div class="acc"><button class="secondary" onclick="location.href=\'pedidos.html?anyo=' + i.anyo + '&orden=' + i.orden + '\'">Abrir orden</button>' +
+      '<div class="acc"><a href="pedidos.html?anyo=' + i.anyo + '&orden=' + i.orden + '">Abrir orden</a>' +
       (i.estado !== "resuelta" ? '<button onclick="cambiar(\'' + i.id + '\',\'' + (i.estado === "abierta" ? "en_proceso" : "resuelta") + '\')">' + (i.estado === "abierta" ? "Pasar a en proceso" : "Marcar resuelta") + '</button>' : "") + '</div></div>';
   }).join("") || '<div class="aviso">No hay incidencias con esos filtros.</div>';
 }

@@ -255,7 +255,7 @@ body #panel_detalle .ph-top .estado-pill.claro{color:#422006;}
 </style>
 <link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="apple-touch-icon.png"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="ALMMA"><script src="pwa.js" defer></script>
 <link rel="stylesheet" href="estilo_oficina.css">
-<script src="filtros.js?v=1"></script><script src="volver.js" defer></script><script src="menu_oficina.js?v=6" defer></script>
+<script src="filtros.js?v=1"></script><script src="volver.js" defer></script><script src="menu_oficina.js?v=7" defer></script>
 <script src="fondo_tienda.js?v=6" defer></script>
 <script src="avisos_oficina.js?v=15" defer></script>
 </head>
@@ -2195,6 +2195,8 @@ function cerrarFicha() {
 }
 // algo escrito en la ficha sin grabar: volver.js no reutiliza entonces esta ventana para otra orden
 let fichaTocada = false;
+// dentro de la media pantalla (lado.js y la Agenda) no hay bandeja de avisos propia: se refresca la de la pantalla de fuera
+if (window.top !== window) window.refrescarAvisos = () => { try { if (window.parent.refrescarAvisos) window.parent.refrescarAvisos(); } catch (e) {} };
 window.almmaSinGrabar = () => !!pedidoActivo && fichaTocada;
 document.addEventListener("DOMContentLoaded", () => ["input", "change"].forEach(t => document.getElementById("panel_detalle").addEventListener(t, () => fichaTocada = true)));
 

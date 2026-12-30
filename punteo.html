@@ -73,7 +73,7 @@ input,select{padding:8px 10px;border:1px solid var(--border);border-radius:6px;f
 </style>
 <link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="apple-touch-icon.png"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="ALMMA"><script src="pwa.js" defer></script>
 <link rel="stylesheet" href="estilo_oficina.css">
-<script src="filtros.js?v=1"></script><script src="volver.js" defer></script><script src="menu_oficina.js?v=6" defer></script>
+<script src="filtros.js?v=1"></script><script src="volver.js" defer></script><script src="menu_oficina.js?v=7" defer></script>
 <script src="fondo_tienda.js?v=6" defer></script>
 <script src="avisos_oficina.js?v=15" defer></script>
 </head>
@@ -298,8 +298,10 @@ function aplicarFiltroTexto() {
       const rowEl = e.target.closest(".tabulator-row");
       if (!rowEl) return;
       const row = tabla.getRows().find(r => r.getElement() === rowEl);
-      if (row) { const d = row.getData(); window.location.href = `pedidos.html?anyo=${d.anyo}&orden=${d.orden}`; }
+      if (row) { const d = row.getData(); if (window.irAOrden) irAOrden(d.anyo, d.orden); else window.location.href = `pedidos.html?anyo=${d.anyo}&orden=${d.orden}`; }
     });
+    // con la orden al lado (lado.js) no caben las doce columnas: se quedan las que hacen falta para puntear
+    addEventListener("almma-lado", e => { ["anyo", "fecha", "dependiente", "f_prevista", "f_montaje", "obs"].forEach(c => e.detail ? tabla.hideColumn(c) : tabla.showColumn(c)); tabla.redraw(true); });
   } else {
     tabla.setData(filtrados);
   }
