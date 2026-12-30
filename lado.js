@@ -19,7 +19,7 @@
 
   let caja, marco, k = "", listo = false, tocada = false, pend = null;
   const ficha = () => marco && marco.contentWindow;
-  const sinGrabar = () => { try { const w = ficha(); return !!(k && w.almmaSinGrabar && w.almmaSinGrabar()) && !confirm("En la orden " + k + " hay algo escrito sin grabar.\n\n¿Seguir sin grabarlo?"); } catch (e) { return false; } };
+  const sinGrabar = () => { if (doc) return false; try { const w = ficha(); return !!(k && w.almmaSinGrabar && w.almmaSinGrabar()) && !confirm("En la orden " + k + " hay algo escrito sin grabar.\n\n¿Seguir sin grabarlo?"); } catch (e) { return false; } };
 
   function montar() {
     const s = document.createElement("style"); s.id = "lado_css"; s.textContent = `
@@ -27,7 +27,7 @@
 #lado[hidden]{display:none} body.lado-todo #lado{left:0;border:0}
 #lado .vb{display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding:8px 12px;background:#1d1a12;color:#fff} #lado .vb b{flex:1;min-width:120px}
 #lado .vb button{font-family:inherit;font-size:15px;font-weight:600;min-height:40px;padding:6px 14px;margin:0;border:0;border-radius:10px;background:#fff;color:#1d1a12;cursor:pointer} #lado .vb button:hover{background:#ffd23f}
-#lado .m{flex:1;display:flex;position:relative} #lado iframe{border:0;flex:1;width:100%;position:relative} #lado .m::before{content:"Abriendo la orden…";position:absolute;inset:0;display:grid;place-items:center;color:#5b5442}
+#lado .m{flex:1;display:flex;position:relative} #lado iframe{border:0;flex:1;width:100%;position:relative} #lado .m::before{content:"Abriendo…";position:absolute;inset:0;display:grid;place-items:center;color:#5b5442}
 body.con-lado{width:50vw!important;max-width:50vw!important}
 @media(max-width:799px){#lado{left:0;border:0} #lado .td{display:none} body.con-lado{width:auto!important;max-width:none!important}}
 @media print{#lado{display:none!important} body.con-lado{width:auto!important;max-width:none!important}}`;
@@ -37,7 +37,7 @@ body.con-lado{width:50vw!important;max-width:50vw!important}
     caja.innerHTML = '<div class="vb"><b></b><button type="button" class="ap" title="Abrirla en su propia ventana">↗ Aparte</button><button type="button" class="td">Toda la pantalla</button><button type="button" class="ce">✕ Cerrar</button></div><div class="m"></div>';
     document.body.appendChild(caja);
     caja.querySelector(".ce").onclick = () => cerrar(); caja.querySelector(".td").onclick = () => todo(!document.body.classList.contains("lado-todo"));
-    caja.querySelector(".ap").onclick = () => { const [a, n] = k.split("/"); if (cerrar()) abrirDeVerdad(url(a, n), "_blank"); };
+    caja.querySelector(".ap").onclick = () => { if (doc) { const u = doc.src.replace("&ver=1", ""); cerrar(); return void abrirDeVerdad(u, "_blank"); } const [a, n] = k.split("/"); if (cerrar()) abrirDeVerdad(url(a, n), "_blank"); };
   }
 
   /* Media pantalla de verdad: las normas de la página para pantallas estrechas miran el ancho de la ventana entera. Mientras la orden está al lado,
@@ -67,7 +67,20 @@ body.con-lado{width:50vw!important;max-width:50vw!important}
     dispatchEvent(new Event("resize"));   // mapas y tablas se ajustan al sitio nuevo
   }
 
+  /* un documento al lado (facturas): la misma mitad derecha con otra página. almmaLado.documento(dirección, título) */
+  let doc = null;
+  function quitarDoc() { if (!doc) return; doc.remove(); doc = null; if (marco) marco.style.display = ""; }
+  function documento(u, titulo) {
+    if (!cabe()) return void abrirDeVerdad(u, "_blank");
+    if (sinGrabar()) return;
+    if (!caja) montar();
+    if (k && !doc && listo) try { ficha().cerrarPanel(); } catch (e) {}
+    quitarDoc(); if (marco) marco.style.display = "none";
+    doc = document.createElement("iframe"); doc.title = titulo; doc.src = u; caja.querySelector(".m").append(doc);
+    k = titulo; caja.querySelector("b").textContent = titulo; caja.hidden = false; encoger(true);
+  }
   function abrir(a, n, tab) {
+    if (doc) { quitarDoc(); k = ""; }
     const nueva = a + "/" + n;
     if (k === nueva && !tab) return;
     if (k !== nueva && sinGrabar()) return;
@@ -92,15 +105,15 @@ body.con-lado{width:50vw!important;max-width:50vw!important}
       listo = true; if (window.almmaLadoListo) window.almmaLadoListo(w);
       if (pend && k && (pend[0] !== a || pend[1] !== n)) w.irAOrden(...pend);
     } catch (e) { console.warn("orden al lado:", e.message); } };
-    caja.querySelector(".m").replaceChildren(marco);
+    if (doc) marco.style.display = "none"; caja.querySelector(".m").prepend(marco);
   }
   function todo(si) { document.body.classList.toggle("lado-todo", si); caja.querySelector(".td").textContent = si ? "Media pantalla" : "Toda la pantalla"; }
   function cerrar(atras) {
     if (!k) return true;
     if (sinGrabar()) { if (atras) history.pushState({ ...(history.state || {}), almmaLado: true }, ""); return false; }
-    k = ""; caja.hidden = true; todo(false); encoger(false); document.getElementById("lado_marca").textContent = "";
+    quitarDoc(); k = ""; caja.hidden = true; todo(false); encoger(false); document.getElementById("lado_marca").textContent = "";
     dispatchEvent(new CustomEvent("almma-orden", { detail: "" }));
-    if (listo) try { ficha().cerrarPanel(); } catch (e) {} else { marco.remove(); marco = null; }
+    if (listo) try { ficha().cerrarPanel(); } catch (e) {} else if (marco) { marco.remove(); marco = null; }
     if (tocada) {
       tocada = false; if (window.refrescarAvisos) window.refrescarAvisos();
       const f = window[RECARGA[pagina]], y = scrollY; if (typeof f === "function") Promise.resolve(f()).then(() => scrollTo(0, y)).catch(e => console.warn("recargar:", e.message));
@@ -115,7 +128,7 @@ body.con-lado{width:50vw!important;max-width:50vw!important}
   const propia = window.irAOrden, fichaAqui = () => { const p = document.getElementById("panel_detalle"); return p && p.style.display === "flex"; };   // solo en Órdenes
   const ir = pagina === "pedidos" ? (a, n, t) => !cabe() || fichaAqui() ? propia(a, n, t) : abrir(a, n, t) : pagina === "agenda" ? (a, n, t) => verFicha({ n: a + "/" + n, cli: "", anyo: a, orden: n }, t) : abrir;
   window.irAOrden = ir;   // lo usan también la bandeja de avisos y el Punteo
-  window.almmaLado = { cerrar, todo, preparar, cabe, abierta: () => k };
+  window.almmaLado = { cerrar, todo, preparar, cabe, documento, abierta: () => k };
   if (pagina === "agenda") return;
   window.open = function (u) { const o = u && leer(u); if (!o) return abrirDeVerdad.apply(window, arguments); ir(...o); return null; };
   document.addEventListener("click", e => {

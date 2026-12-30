@@ -11,9 +11,9 @@
      Los textos de WhatsApp son copia de los de planificar.html (mensajeAviso, mensajeConfirmacion, mensajeRecordatorio, mensajeAnulacion): si se cambia uno, cambiar el otro.
      Lo que dura una orden es el tiempo total de Planificar (tiempos_orden) o, si no lo tiene, la suma de sus artículos (tiempos_montaje). -->
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.1/dist/umd/supabase.js" integrity="sha384-FwcSWLQVADltHPNUvAcFYVAWQOxfo21+ooyn1d4/w2k41CctUzs4Fn9o3nO11RE7" crossorigin="anonymous"></script>
-<script src="sesion.js"></script>
-<script src="equipos_fechas.js"></script>
-<script src="recordatorios.js"></script>
+<script src="sesion.js?v=20"></script>
+<script src="equipos_fechas.js?v=20"></script>
+<script src="recordatorios.js?v=20"></script>
 <style>
 :root{--bg:#ffd23f;--ink:#1d1a12;--paper:#fff;--line:#e3dcc6;--soft:#5b5442;--blue:#1546b8;--red:#c2231d;--ok:#0f6b39;--esp:#8a4b00;}
 *{box-sizing:border-box;min-width:0;}
@@ -858,8 +858,8 @@ $("busca").addEventListener("input", () => { masLista = 30; pinta(); });
   setInterval(mira, 60000); document.addEventListener("visibilitychange", mira);
 })();
 </script>
-<script src="volver.js"></script><script src="menu_oficina.js?v=10" defer></script>
+<script src="volver.js?v=20"></script><script src="menu_oficina.js?v=11" defer></script>
 <script src="fondo_tienda.js?v=6"></script>
-<script src="avisos_oficina.js?v=15"></script>
+<script src="avisos_oficina.js?v=16"></script>
 <div style="position:fixed;left:0;right:0;bottom:0;z-index:2147483647;background:#ea580c;color:#fff;font:700 12px/1.6 sans-serif;text-align:center;pointer-events:none;opacity:.92">BASE DE PRUEBAS · datos inventados · aquí se puede probar sin miedo</div></body>
 </html>

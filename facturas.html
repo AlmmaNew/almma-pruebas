@@ -5,9 +5,9 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>ALMMA - Facturas emitidas</title>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.1/dist/umd/supabase.js" integrity="sha384-FwcSWLQVADltHPNUvAcFYVAWQOxfo21+ooyn1d4/w2k41CctUzs4Fn9o3nO11RE7" crossorigin="anonymous"></script>
-<script src="sesion.js"></script>
-<script src="calendario.js"></script>
-<script src="tiendas_activas.js"></script>
+<script src="sesion.js?v=20"></script>
+<script src="calendario.js?v=20"></script>
+<script src="tiendas_activas.js?v=20"></script>
 <link href="https://cdn.jsdelivr.net/npm/tabulator-tables@5.6.1/dist/css/tabulator.min.css" rel="stylesheet">
 <script src="https://cdn.jsdelivr.net/npm/tabulator-tables@5.6.1/dist/js/tabulator.min.js"></script>
 <style>
@@ -113,12 +113,13 @@ input,select{padding:8px 10px;border:1px solid var(--border);border-radius:6px;f
 .tabulator-cell.col-acciones{white-space:normal !important;line-height:2.5;}   /* los botones caben en dos renglones */
 .modal-f{display:none;position:fixed;inset:0;background:rgba(0,0,0,.35);align-items:flex-start;justify-content:center;padding:30px 16px;overflow-y:auto;z-index:60;}
 .modal-f .caja{background:var(--card);border:1px solid var(--border);border-radius:10px;width:100%;max-width:900px;padding:20px;}
+body.con-lado .col-acciones .otras{display:none;} #tabla_facturas .tabulator-row.abierta,#tabla_facturas .tabulator-row.abierta .tabulator-cell{background:#fff3c4!important;}
 </style>
 <link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="apple-touch-icon.png"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="ALMMA"><script src="pwa.js" defer></script>
-<link rel="stylesheet" href="estilo_oficina.css">
-<script src="filtros.js?v=1"></script><script src="volver.js" defer></script><script src="menu_oficina.js?v=10" defer></script>
+<link rel="stylesheet" href="estilo_oficina.css?v=20">
+<script src="filtros.js?v=1"></script><script src="volver.js?v=20" defer></script><script src="menu_oficina.js?v=11" defer></script>
 <script src="fondo_tienda.js?v=6" defer></script>
-<script src="avisos_oficina.js?v=15" defer></script>
+<script src="avisos_oficina.js?v=16" defer></script>
 </head>
 <body>
 
@@ -226,7 +227,7 @@ input,select{padding:8px 10px;border:1px solid var(--border);border-radius:6px;f
   <button class="secondary" onclick="limpiar()">Quitar filtros</button>
 </div>
 <div style="display:flex;gap:12px;align-items:center;flex-wrap:wrap;padding:6px 24px;">
-  <button id="btn_imprimir_sel" onclick="imprimirSeleccion()" disabled>Imprimir seleccionadas</button>
+  <button id="btn_imprimir_sel" onclick="imprimirSeleccion()" disabled>👁 Ver e imprimir las marcadas</button>
   <span id="aviso_sel" class="meta"></span>
   <span id="aviso" class="meta" style="margin-left:auto;"></span>
 </div>
@@ -583,7 +584,7 @@ function vistaPreviaPendientes() {
   const { cabs, lins } = payloadPrevia(s);
   try { localStorage.setItem("almma_factura_previa", JSON.stringify({ cabs, lins, series: [s] })); }
   catch (e) { alert("El navegador no permite preparar la vista previa: " + e.message); return; }
-  window.open("factura_imprimir.html?previa=1", "_blank");
+  verPapel("previa=1", "Vista previa");
 }
 // Series normales: se guarda un BORRADOR por tienda (sin número). Proformas: se emiten directamente.
 async function emitirPendientes() {
@@ -607,7 +608,7 @@ async function crearBorradores(s, gr) {
   const caja = g("fp_resultado"); caja.style.display = "block";
   caja.innerHTML = (hechos.length ? `<strong>${hechos.length} borradores creados</strong> (sin número, nada es definitivo todavía):<ul style="margin:6px 0;">` +
       hechos.map(h => `<li>${esc(h.t.nombre)} · ${h.n} líneas · ${euros(h.base)}</li>`).join("") + "</ul>" +
-      `<button onclick="window.open('factura_imprimir.html?borrador=${hechos.map(h => h.id).join(",")}&auto=1','_blank')">Imprimir borradores</button> <button class="secondary" onclick="cambiarTab('borrador')">Ir a Borradores</button>` : "") +
+      `<button onclick="verPapel('borrador=${hechos.map(h => h.id).join(",")}','Borradores','&auto=1')">👁 Ver borradores</button> <button class="secondary" onclick="cambiarTab('borrador')">Ir a Borradores</button>` : "") +
     (fallos.length ? `<p class="error" style="color:#dc2626;"><strong>No se pudieron crear:</strong><br>${fallos.map(esc).join("<br>")}</p>` : "");
   caja.style.borderColor = fallos.length ? "#dc2626" : "#16a34a";
   await cargarPendientes();
@@ -666,7 +667,7 @@ function vistaPreviaLibre() {
   const d = datosLibre(); if (!d) return;
   try { localStorage.setItem("almma_factura_previa", JSON.stringify({ cabs: [d.cab], lins: d.lins, series: [d.s] })); }
   catch (e) { alert("El navegador no permite preparar la vista previa: " + e.message); return; }
-  window.open("factura_imprimir.html?previa=1", "_blank");
+  verPapel("previa=1", "Vista previa");
 }
 async function crearBorradorLibre() {
   const d = datosLibre(); if (!d) return;
@@ -679,7 +680,7 @@ async function crearBorradorLibre() {
   cerrarLibre();
   cambiarTab("borrador");
   const caja = g("fb_resultado"); caja.style.display = "block";
-  caja.innerHTML = `<strong>Borrador creado</strong> para ${esc(d.t.nombre)} (${euros(d.cab.impneto)}). Sin número hasta que lo contabilices. <button onclick="imprimirBorrador('${data}')">Imprimir borrador</button>`;
+  caja.innerHTML = `<strong>Borrador creado</strong> para ${esc(d.t.nombre)} (${euros(d.cab.impneto)}). Sin número hasta que lo contabilices. <button onclick="imprimirBorrador('${data}')">👁 Ver borrador</button>`;
 }
 
 // Proforma con conceptos propios: se emite directamente (sin borrador), como el resto de proformas
@@ -706,12 +707,12 @@ async function cargarBorradores() {
     ? `<table class="lineas-table"><tr><th>Creado</th><th>Serie</th><th>Tienda</th><th style="text-align:right;">Base</th><th style="text-align:right;">Total</th><th></th></tr>` +
       borradores.map(b => `<tr><td>${fechaES(b.creada_at)}</td><td>${b.serie}</td><td>${esc(b.cab.receptor?.nombre)}</td>
         <td style="text-align:right;">${euros(b.cab.impbruto)}</td><td style="text-align:right;"><strong>${euros(b.cab.impneto)}</strong></td>
-        <td><button class="btn-mini" onclick="imprimirBorrador('${b.id}')">Imprimir</button>
+        <td><button class="btn-mini" onclick="imprimirBorrador('${b.id}')">👁 Ver</button>
         <button class="btn-mini" onclick="contabilizarBorrador('${b.id}')">Contabilizar</button>
         <button class="secondary btn-mini" onclick="cancelarBorrador('${b.id}')">Cancelar</button></td></tr>`).join("") + "</table>"
     : '<p class="meta">No hay borradores.</p>';
 }
-function imprimirBorrador(id) { window.open(`factura_imprimir.html?borrador=${id}&auto=1`, "_blank"); }
+function imprimirBorrador(id) { verPapel("borrador=" + id, "Borrador", "&auto=1"); }
 async function contabilizarBorrador(id) {
   const b = borradores.find(x => x.id === id); if (!b) return;
   if (!confirm(`Contabilizar el borrador de ${b.cab.receptor?.nombre} (${euros(b.cab.impneto)}).\n\nSe emite de verdad: recibe número y la fecha de HOY, y ya no se podrá modificar ni borrar (solo rectificar).\n\n¿Seguro?`)) return;
@@ -719,7 +720,7 @@ async function contabilizarBorrador(id) {
   if (error) { alert("No se pudo contabilizar: " + error.message); return; }
   const r = data[0], n = numeroFactura({ anyo: r.anyo, serie: r.serie, factura: r.factura, tipo_factura: "ordinaria" }, seriePorCodigo);
   const caja = g("fb_resultado"); caja.style.display = "block";
-  caja.innerHTML = `<strong>Factura ${esc(n)} emitida.</strong> <button onclick="imprimirUna('${r.anyo}-${r.serie}-${r.factura}')">Imprimir factura definitiva</button>`;
+  caja.innerHTML = `<strong>Factura ${esc(n)} emitida.</strong> <button onclick="imprimirUna('${r.anyo}-${r.serie}-${r.factura}')">👁 Ver la factura definitiva</button>`;
   await cargarBorradores();
 }
 async function cancelarBorrador(id) {
@@ -745,7 +746,7 @@ async function emitirDirecto(s, gr) {
   const ids = hechas.map(h => `${h.r.anyo}-${h.r.serie}-${h.r.factura}`);
   caja.innerHTML = (hechas.length ? `<strong>${hechas.length} ${s.es_proforma ? "proformas" : "facturas"} emitidas:</strong><ul style="margin:6px 0;">` +
       hechas.map(h => `<li>${numeroFactura({ anyo: h.r.anyo, serie: h.r.serie, factura: h.r.factura }, {})} · ${esc(h.t.nombre)} · ${h.n} líneas · ${euros(h.base)}</li>`).join("") + "</ul>" +
-      `<button onclick="window.open('factura_imprimir.html?ids=${ids.join(",")}&auto=1','_blank')">Imprimir todas</button> <button class="secondary" onclick="cambiarTab('web')">Ver emitidas</button>` : "") +
+      `<button onclick="verPapel('ids=${ids.join(",")}','Facturas','&auto=1')">👁 Ver todas</button> <button class="secondary" onclick="cambiarTab('web')">Ver emitidas</button>` : "") +
     (fallos.length ? `<p class="error" style="color:#dc2626;"><strong>No se pudieron emitir:</strong><br>${fallos.map(esc).join("<br>")}</p>` : "");
   caja.style.borderColor = fallos.length ? "#dc2626" : "#16a34a";
   await cargarPendientes();
@@ -790,10 +791,10 @@ function pintar() {
     { title: "Nº factura", field: "numero", minWidth: 120, sorter: (a, b) => String(a).localeCompare(String(b), "es", { numeric: true }), formatter: (c) => `<strong>${esc(c.getValue())}</strong>` },
     { title: "Acciones", field: "id", width: 500, headerSort: false, variableHeight: true, cssClass: "col-acciones", formatter: (c) => {
         const d = c.getRow().getData(), id = d.id;
-        return `<button class="btn-mini" onclick="imprimirUna('${id}')">Imprimir</button> <button class="secondary btn-mini" onclick="window.open('factura_imprimir.html?ids=${id}&descargar=1','_blank')">PDF</button> <button class="secondary btn-mini" onclick="window.open('factura_imprimir.html?ids=${id}&albaranes=1&descargar=1','_blank')">PDF + albaranes</button> ` +
+        return `<button class="btn-mini" onclick="verFactura('${id}')">👁 Ver PDF</button> <button class="secondary btn-mini" onclick="verFactura('${id}',1)">👁 Con albaranes</button> <span class="otras">` +
           (d.tipo_factura === "proforma" ? "" : `<button class="secondary btn-mini" onclick="abrirCorreccion('${id}')">Corregir importes</button> `) +
           (d.tipo_factura === "rectificativa" ? "" : `<button class="secondary btn-mini" onclick="abrirAnyadir('${id}')">➕ Añadir líneas</button> `) +   // también proformas (SQL 158)
-          (d.tipo_factura === "proforma" ? "" : `<button class="secondary btn-mini" onclick="abrirModal('${id}','rectificativa')">Rectificativa</button> <button class="secondary btn-mini" onclick="abrirModal('${id}','adicional')">Adicional</button>`);
+          (d.tipo_factura === "proforma" ? "" : `<button class="secondary btn-mini" onclick="abrirModal('${id}','rectificativa')">Rectificativa</button> <button class="secondary btn-mini" onclick="abrirModal('${id}','adicional')">Adicional</button>`) + "</span>";
       } },
     { title: "Fecha", field: "ffactura", width: 100, formatter: (c) => fechaES(c.getValue()), sorter: "string" },
     { title: "Tienda", field: "tienda_txt", minWidth: 180 },
@@ -805,9 +806,13 @@ function pintar() {
     { title: "Origen", field: "origen_txt", width: 130 },
   ];
   const opciones = { data: datos, columns: columnas, layout: "fitColumns", height: "calc(100vh - 300px)", placeholder: origenActual === "web" ? "No hay facturas emitidas con esos filtros" : "No hay facturas del programa antiguo con esos filtros",
-    rowFormatter: (row) => { row.getElement().classList.add("f-" + row.getData().tipo_factura); } };
+    rowFormatter: (row) => { row.getElement().classList.add("f-" + row.getData().tipo_factura); row.getElement().classList.toggle("abierta", row.getData().id === viendo); } };
   if (!tabla) {
     tabla = new Tabulator("#tabla_facturas", opciones);
+    // con la factura al lado: lo principal de la lista y los botones de ver
+    addEventListener("almma-lado", e => { const si = e.detail, h = document.querySelector("#tabla_facturas .tabulator-tableholder"), y = h.scrollTop; if (!si) viendo = "";
+      ["tipo_txt", "impbruto", "impiva", "rect_txt", "origen_txt"].forEach(c => si ? tabla.hideColumn(c) : tabla.showColumn(c)); tabla.getColumns()[2].setWidth(si ? 130 : 500);
+      tabla.redraw(true); tabla.getRows().forEach(r => r.reformat()); h.scrollTop = y; });
     g("tabla_facturas").addEventListener("change", (e) => {
       const chk = e.target.closest('input[type="checkbox"]'); if (!chk) return;
       if (chk.id === "chk_todas") { seleccion = chk.checked ? new Set(datos.map(d => d.id)) : new Set(); tabla.redraw(true); }
@@ -821,11 +826,24 @@ function resumenSeleccion() {
   g("btn_imprimir_sel").disabled = !seleccion.size;
   g("aviso_sel").textContent = seleccion.size ? `${seleccion.size} seleccionadas` : "Marca las facturas que quieras imprimir juntas";
 }
-function imprimirUna(id) { window.open(`factura_imprimir.html?ids=${id}&auto=1`, "_blank"); }
+/* Facturas, borradores y vistas previas se ven primero al lado (30-12-2026, petición de Arturo) y desde ahí se imprimen o se descargan.
+   En el móvil, o si no cargó lado.js, como antes: en otra ventana, con «movil» añadido a la dirección */
+let viendo = "";   // la factura que está abierta al lado
+function verPapel(q, titulo, movil) {
+  if (window.almmaLado && almmaLado.cabe()) return almmaLado.documento("factura_imprimir.html?" + q + "&ver=1", titulo);
+  window.open("factura_imprimir.html?" + q + (movil || ""), "_blank");
+}
+const imprimirUna = id => verFactura(id);   // la que se acaba de emitir
+function verFactura(id, conAlb) {
+  const d = datos.find(x => x.id === id), alLado = window.almmaLado && almmaLado.cabe();
+  if (alLado) viendo = id;
+  verPapel("ids=" + id + (conAlb ? "&albaranes=1" : ""), "Factura " + (d ? d.numero : id) + (conAlb ? " con albaranes" : ""), "&descargar=1");
+  if (alLado && tabla) tabla.getRows().forEach(r => r.reformat());
+}
 function imprimirSeleccion() {
   if (!seleccion.size) return;
   const ids = datos.filter(d => seleccion.has(d.id)).sort((a, b) => (a.ffactura + a.serie + String(a.factura).padStart(8, "0")).localeCompare(b.ffactura + b.serie + String(b.factura).padStart(8, "0"))).map(d => d.id);
-  window.open(`factura_imprimir.html?ids=${ids.join(",")}&auto=1`, "_blank");
+  verPapel("ids=" + ids.join(","), ids.length === 1 ? "Factura" : ids.length + " facturas", "&auto=1");
 }
 
 // ---------------------------------------------------------------- corregir importes (facturas del programa antiguo)
@@ -1066,7 +1084,7 @@ async function emitirRect() {
   const r = data[0], nueva = `${r.anyo}-${r.serie}-${r.factura}`;
   cerrarModal();
   await cargar();
-  if (confirm(`Factura ${rect ? "rectificativa" : "adicional"} ${numeroFactura({ anyo: r.anyo, serie: r.serie, factura: r.factura, tipo_factura: mr?.modo || "ordinaria" }, seriePorCodigo)} emitida.\n\n¿Imprimirla ahora?`)) imprimirUna(nueva);
+  if (confirm(`Factura ${rect ? "rectificativa" : "adicional"} ${numeroFactura({ anyo: r.anyo, serie: r.serie, factura: r.factura, tipo_factura: mr?.modo || "ordinaria" }, seriePorCodigo)} emitida.\n\n¿Verla ahora?`)) imprimirUna(nueva);
 }
 
 iniciar();

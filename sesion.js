@@ -145,10 +145,36 @@
           }
         }
       } catch (e) { /* nunca estorbar a la petición */ }
-      const r = fetchOriginal.apply(this, arguments);
+      let r = null; try { r = loMio.apply(this, arguments); } catch (e) { r = null; }   // quién soy y qué permisos tengo: sin esperar al servidor
+      if (r) return r;
+      r = fetchOriginal.apply(this, arguments);
       try { espera(typeof entrada === "string" ? entrada : (entrada && entrada.url) || String(entrada || ""), r); } catch (e) {}
       return r;
     };
+  }
+
+  // 1 ter) Abrir más rápido (30-12-2026, aviso de Arturo: dos segundos en abrir cada pantalla). Todas preguntaban al servidor, en fila y varias veces,
+  //    quién es el usuario (/auth/v1/user) y su propia fila de «staff» antes de enseñar nada. Lo primero ya está en la sesión guardada; lo segundo se
+  //    recuerda en este navegador y se vuelve a mirar por detrás cada 5 minutos (un cambio de permisos se nota en la pantalla siguiente).
+  //    Esto solo decide qué se enseña: quien protege los datos es la base de datos, que comprueba el usuario en cada consulta.
+  const MIO = "almma_yo", SIN_COPIA = /^(login|perfil|mi-dia|index)?(\.html)?$/.test(pagina);   // Mi perfil lo cambia; Mi día lleva lo suyo
+  function loMio(entrada, opciones) {
+    const url = typeof entrada === "string" ? entrada : (entrada && entrada.url) || String(entrada || "");
+    if (SIN_COPIA || url.indexOf(SERVIDOR) < 0 || !/\/auth\/v1\/user$|\/rest\/v1\/staff\?/.test(url)) return null;
+    if (String((opciones && opciones.method) || (entrada && entrada.method) || "GET").toUpperCase() !== "GET") return null;
+    const s = JSON.parse(almacen.getItem(CLAVE) || "null"), h = new Headers((opciones && opciones.headers) || (entrada && entrada.headers) || undefined);
+    if (!s || !s.user || !s.user.id || h.get("Authorization") !== "Bearer " + s.access_token || !(s.expires_at * 1000 > Date.now() + 5000)) return null;
+    const responde = t => Promise.resolve(new Response(t, { status: 200, headers: { "Content-Type": "application/json" } }));
+    if (/\/user$/.test(url)) return responde(JSON.stringify(s.user));
+    const p = new URL(url).searchParams;
+    if (p.get("user_id") !== "eq." + s.user.id || [...p.keys()].some(x => x !== "user_id" && x !== "select") || /object/.test(h.get("Accept") || "")) return null;
+    const lee = () => { try { const g = JSON.parse(almacen.getItem(MIO) || "null"); return g && g.uid === s.user.id ? g : null; } catch (e) { return null; } };
+    const q = p.get("select") || "", yo = this, args = arguments, g = lee(), c = g && g.q[q];
+    const pide = () => fetchOriginal.apply(yo, args).then(r => { if (r.ok) r.clone().text().then(t => { const n = lee() || { uid: s.user.id, q: {} };
+      if (/^\[\{/.test(t)) n.q[q] = { t: Date.now(), b: t }; else delete n.q[q]; try { almacen.setItem(MIO, JSON.stringify(n)); } catch (e) {} }).catch(() => {}); return r; });
+    if (!c || Date.now() - c.t > 86400000) return pide();
+    if (Date.now() - c.t > 300000) pide().catch(() => {});
+    return responde(c.b);
   }
 
   // 1 bis) ⏳ Icono de espera mientras llegan los resultados (30-12-2026, petición de Arturo). Vale para todas las pantallas de oficina.

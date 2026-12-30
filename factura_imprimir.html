@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>ALMMA - Imprimir facturas</title>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.1/dist/umd/supabase.js" integrity="sha384-FwcSWLQVADltHPNUvAcFYVAWQOxfo21+ooyn1d4/w2k41CctUzs4Fn9o3nO11RE7" crossorigin="anonymous"></script>
-<script src="sesion.js"></script>
+<script src="sesion.js?v=20"></script>
 <script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
@@ -76,11 +76,13 @@ body.previa .hoja{position:relative;}
 body.previa{--x:0;}
 body.previa .hoja::after{content:attr(data-marca);position:absolute;top:45%;left:12%;font-size:90px;font-weight:800;color:rgba(220,38,38,.13);transform:rotate(-25deg);pointer-events:none;}
 </style>
-<script src="volver.js" defer></script>
+<style>.al-lado #b_cerrar,.al-lado #btn_volver_comun,.al-lado #franja_volver{display:none!important} .al-lado #b_imp{order:-1;font-weight:700}</style>
+<script>if (window.top !== window && new URLSearchParams(location.search).get("ver")) document.documentElement.classList.add("al-lado");   // al lado, en Facturación</script>
+<script src="volver.js?v=20" defer></script>
 </head>
 <body>
 <div id="aviso_login" class="aviso-login" style="display:none"><span>¿Quieres ver más cosas, como todas tus facturas y pedidos? Inicia sesión con tu usuario de ALMMA.</span><a href="login.html">Iniciar sesión</a></div>
-<div id="barra"><button id="b_pdf" onclick="descargarPdf()">Descargar PDF</button><button id="b_alb" class="sec" style="display:none" onclick="conAlbaranes()">Descargar PDF con albaranes firmados</button><button class="sec" onclick="/Android|iPhone|iPad|iPod/i.test(navigator.userAgent) ? descargarPdf() : window.print()">Imprimir</button><button class="sec" onclick="if(history.length>1&&!window.opener){history.back()}else{window.close()}">Cerrar</button><span id="estado"></span></div>
+<div id="barra"><button id="b_pdf" onclick="descargarPdf()">Descargar PDF</button><button id="b_alb" class="sec" style="display:none" onclick="conAlbaranes()">Descargar PDF con albaranes firmados</button><button class="sec" id="b_imp" onclick="/Android|iPhone|iPad|iPod/i.test(navigator.userAgent) ? descargarPdf() : window.print()">Imprimir</button><button class="sec" id="b_cerrar" onclick="if(history.length>1&&!window.opener){history.back()}else{window.close()}">Cerrar</button><span id="estado"></span></div>
 <div id="hojas"></div>
 <script>
 const client = supabase.createClient("https://gdwrbhcklpemxseudchu.supabase.co", "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Imdkd3JiaGNrbHBlbXhzZXVkY2h1Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTYyMzAzNjYsImV4cCI6MjExMTgwNjM2Nn0.p-TuVZbvDFs4WcYtzMXnzBIxidwH5fNpW_K76vjhBJ0");
@@ -179,14 +181,14 @@ async function iniciar() {
   document.title = orden.length === 1 ? "Factura " + numeroFactura(orden[0], ss) : `Facturas (${orden.length})`;
   await rellenarQr();
   if (params.get("albaranes") === "1") await anyadirAlbaranes(orden, lins || [], ordenPorClave);
-  else if (claves.length) document.getElementById("b_alb").style.display = "";
+  else if (claves.length) { const b = document.getElementById("b_alb"); b.style.display = ""; if (params.get("ver")) b.textContent = "Añadir albaranes firmados"; }
   paginarFacturas();   // después de los albaranes: las páginas de más se ponen justo detrás de su factura
   if (params.get("descargar") === "1") { await descargarPdf(); return; }
   if (params.get("auto") === "1" && !/Android|iPhone|iPad|iPod/i.test(navigator.userAgent)) setTimeout(() => window.print(), 600);
 }
 
 function conAlbaranes() {
-  const p = new URLSearchParams(location.search); p.set("albaranes", "1"); p.set("descargar", "1"); p.delete("auto");
+  const p = new URLSearchParams(location.search); p.set("albaranes", "1"); if (!p.get("ver")) p.set("descargar", "1"); p.delete("auto");
   location.href = location.pathname.split("/").pop() + "?" + p.toString();
 }
 

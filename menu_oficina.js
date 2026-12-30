@@ -216,8 +216,12 @@ body.mn-si #toolbar button{color:#1d1a12;background:#fff;border:1px solid #8b806
     document.addEventListener("click", e => { if (abierto && !n.contains(e.target)) cerrar(); });
     document.addEventListener("keydown", e => { if (e.key === "Escape" && abierto) { cerrar(); } });
     recogerFiltros();
+    // al poner el ratón encima de una pantalla, se va bajando: al pulsar ya está aquí
+    const vistas = new Set([pagina]);
+    document.addEventListener("pointerover", e => { const a = e.target.closest && e.target.closest("a[href]"); if (!a || a.origin !== location.origin || !/\.html$/.test(a.pathname)) return;
+      const p = a.pathname.split("/").pop(); if (vistas.has(p)) return; vistas.add(p); fetch(p, { priority: "low" }).then(r => r.text()).catch(() => vistas.delete(p)); }, { passive: true });
     // la orden al lado, en media pantalla (lado.js)
-    { const l = document.createElement("script"); l.src = "lado.js?v=3"; document.head.appendChild(l); }
+    { const l = document.createElement("script"); l.src = "lado.js?v=4"; document.head.appendChild(l); }
   }
 
   async function iniciar() {

@@ -135,7 +135,7 @@
     { id: "val", ico: "🙁", t: "Clientes descontentos", c: "#b45309", d: "Clientes que dicen que el montaje ha ido mal. ALMMA también lo sabe." },
   ];
   let TIPOS = TIPOS_OFICINA, tienda = false, soyAdmin = false, miDep = null;
-  const CADA = 90000;
+  const CADA = 90000, COPIA = "almma_avisos_copia";   // al pasar de una pantalla a otra se enseña lo de hace un momento: son doce consultas
   let cli, yo = null, listas = {}, fallos = {}, fichas = {}, abierto = null, filtro = "", cargado = false, turno = 0;
 
   const limpio = arregla;
@@ -216,6 +216,7 @@
     await cargarFichas(L);
     if (mio !== turno) return;   // ha empezado otra carga más nueva
     listas = L; fallos = F; cargado = true; pintar();
+    if (!Object.keys(F).length) try { sessionStorage.setItem(COPIA, JSON.stringify({ yo, t: Date.now(), L, fichas })); } catch (e) {}
   }
 
   async function cargarOficina(de) {
@@ -461,8 +462,9 @@
     }
     yo = u.id; montar(); pintar();
     window.refrescarAvisos = () => cargar().catch(e => console.warn("avisos:", e.message));
-    window.refrescarAvisos();
-    let ultima = Date.now();
+    let ultima = Date.now(), c = null; try { c = JSON.parse(sessionStorage.getItem(COPIA) || "null"); } catch (e) {}
+    if (c && c.yo === yo && Date.now() - c.t < 600000) { listas = c.L; fichas = c.fichas; cargado = true; ultima = c.t; pintar(); } else c = null;
+    if (!c || Date.now() - c.t > 45000) { ultima = Date.now(); setTimeout(() => window.refrescarAvisos(), document.getElementById("avisos_oficina") ? 0 : 1200); }   // primero, lo de la pantalla
     const toca = () => { if (!document.hidden && Date.now() - ultima >= CADA - 1000) { ultima = Date.now(); window.refrescarAvisos(); } };
     setInterval(toca, CADA); document.addEventListener("visibilitychange", toca);
   }

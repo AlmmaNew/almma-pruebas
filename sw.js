@@ -9,7 +9,23 @@
 // y, si la señal se cortaba a medias, no acababa nunca. Las demás pantallas tienen 12 s para empezar a llegar; si no, SIN_RED.
 // 20-12-2026: el icono de ALMMA abre login.html, que no está guardada → sin cobertura se responde con SIN_RED, que lleva a Mi día
 // si en este móvil se usa. La librería se guarda al instalar (antes nunca: al venir de otra web llega «opaca» y no se guardaba).
-const V = "almma-mi-dia-v17";
+const V = "almma-mi-dia-v18";
+// 30-12-2026: los .js y .css que llevan ?v= se sirven de lo guardado, sin preguntar (al cambiar el fichero se sube el número en las pantallas); por si a alguien
+// se le olvida subirlo, se repasan por detrás cada 10 minutos. Y las pantallas se piden mientras este programa arranca (navigationPreload).
+const VERSIONES = "almma-versiones";
+async function conVersion(e, req) {
+  const c = await caches.open(VERSIONES), g = await c.match(req.url);
+  const bajar = async opc => {
+    const r = await fetch(req.url, opc); if (!r.ok) return r;
+    const b = await r.blob(), h = { "Content-Type": r.headers.get("Content-Type") || "", "x-almma-t": String(Date.now()) }, ruta = new URL(req.url).pathname;
+    for (const k of await c.keys()) if (new URL(k.url).pathname === ruta && k.url !== req.url) await c.delete(k);
+    await c.put(req.url, new Response(b, { headers: h }));
+    return new Response(b, { headers: h });
+  };
+  if (!g) return bajar();
+  if (Date.now() - Number(g.headers.get("x-almma-t")) > 600000) e.waitUntil(bajar({ cache: "no-cache" }).catch(() => {}));
+  return g;
+}
 const PROPIOS = ["mi-dia.html", "subir_archivos.js", "reducir_video.js", "mediabunny.min.js", "instrucciones_orden.js", "calendario.js", "sesion.js", "volver.js", "fondo_tienda.js?v=6", "juego.js?v=3", "manifest.webmanifest", "icon-192.png", "icon-512.png", "apple-touch-icon.png"];
 const RUTAS = PROPIOS.map(p => "/" + p.split("?")[0]);
 // la MISMA dirección que en mi-dia.html: si se cambia allí, cambiarla aquí
@@ -25,7 +41,7 @@ self.addEventListener("install", e => {
   e.waitUntil(caches.open(V).then(c => c.addAll(PROPIOS.map(p => new Request(p, { cache: "reload" })).concat(new Request(LIBRERIA, { mode: "cors" })))).then(() => self.skipWaiting()));
 });
 self.addEventListener("activate", e => {
-  e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== V).map(k => caches.delete(k)))).then(() => self.clients.claim()));
+  e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== V && k !== VERSIONES).map(k => caches.delete(k)))).then(() => self.registration.navigationPreload && self.registration.navigationPreload.enable()).then(() => self.clients.claim()));
 });
 const limite = (p, ms) => new Promise((ok, ko) => {
   const t = setTimeout(() => ko(new Error("lento")), ms);
@@ -54,7 +70,9 @@ self.addEventListener("fetch", e => {
   const deMiDia = req.mode === "navigate" ? url.pathname.endsWith("/mi-dia.html") : /\/mi-dia\.html/.test(req.referrer);
   if (deMiDia && RUTAS.some(p => url.pathname.endsWith(p))) {
     e.respondWith(guardado(req).then(r => r || limite(entero(req), 12000)).catch(() => req.mode === "navigate" ? sinRed() : Response.error()));
-    if (req.mode === "navigate") e.waitUntil(refrescar().catch(() => {}));
+    if (req.mode === "navigate") e.waitUntil(Promise.all([refrescar().catch(() => {}), Promise.resolve(e.preloadResponse).catch(() => {})]));
+  } else if (url.searchParams.has("v") && /\.(js|css)$/.test(url.pathname) && !/\/mi-dia\.html/.test(req.referrer)) {
+    e.respondWith(conVersion(e, req).catch(() => fetch(req)));
   } else if (RUTAS.some(p => url.pathname.endsWith(p))) {
     e.respondWith(
       limite(entero(req), 4000).then(r => {
@@ -63,6 +81,6 @@ self.addEventListener("fetch", e => {
       }).catch(() => guardado(req).then(r => r || fetch(req)))
     );
   } else if (req.mode === "navigate") {       // cualquier otra pantalla: de la red y, si no hay, el aviso
-    e.respondWith(limite(fetch(req), 12000).catch(sinRed));
+    e.respondWith(limite(Promise.resolve(e.preloadResponse).catch(() => null).then(r => r || fetch(req)), 12000).catch(sinRed));
   }
 });
