@@ -2,7 +2,8 @@
    Al pinchar una orden en cualquier pantalla de la oficina, su ficha (pedidos.html) se abre en la mitad derecha y la pantalla sigue viva a la izquierda.
    - Lo carga menu_oficina.js, así que solo lo tiene la oficina. En Órdenes no actúa (la ficha ya se abre ahí) y la Agenda sencilla usa el suyo (verFicha).
    - Vale para cualquier enlace o window.open a pedidos.html?anyo=..&orden=..; desde código: irAOrden(anyo, orden, pestaña).
-   - Con Ctrl, Mayús o el botón central, pestaña aparte. Con menos de 1000 px de ancho (móvil), todo como antes.
+   - Con Ctrl, Mayús o el botón central, pestaña aparte. Con menos de 800 px de ancho (móvil) la ficha ocupa toda la pantalla, pero encima: NUNCA se sale de
+     la pantalla en la que se está (Arturo, 30-12-2026). Ahí, la flecha de atrás del móvil la cierra.
    - La ficha se queda cargada al cerrar: la segunda orden sale casi al momento.
    - Al cerrar, si se ha tocado algo en la orden, se vuelve a leer la lista de la izquierda (RECARGA). Pantalla nueva con lista de órdenes → añadirla ahí. */
 (function () {
@@ -10,7 +11,7 @@
   if (window.top !== window || pagina === "pedidos" || window.almmaLado) return;
   const RECARGA = { devoluciones: "cargar", incidencias: "cargar", revisar_ordenes: "cargar", contactos: "cargar", punteo: "cargarPunteo", rutas: "cargarMontajes", planificar: "cargarTodo" };
   const url = (a, n, t) => "pedidos.html?anyo=" + a + "&orden=" + n + (t ? "&tab=" + t : "");
-  const cabe = () => innerWidth >= 1000;
+  const cabe = () => innerWidth >= 800;   // caben las dos mitades
   function leer(h) {   // enlace → [año, orden, pestaña], o null si no es una orden
     try { const u = new URL(h, location.href), p = u.searchParams, a = +p.get("anyo"), n = +p.get("orden"); return u.origin === location.origin && /\/pedidos(\.html)?$/.test(u.pathname) && a && n ? [a, n, p.get("tab") || ""] : null; } catch (e) { return null; }
   }
@@ -27,7 +28,7 @@
 #lado .vb button{font-family:inherit;font-size:15px;font-weight:600;min-height:40px;padding:6px 14px;margin:0;border:0;border-radius:10px;background:#fff;color:#1d1a12;cursor:pointer} #lado .vb button:hover{background:#ffd23f}
 #lado .m{flex:1;display:flex;position:relative} #lado iframe{border:0;flex:1;width:100%;position:relative} #lado .m::before{content:"Abriendo la orden…";position:absolute;inset:0;display:grid;place-items:center;color:#5b5442}
 body.con-lado{width:50vw!important;max-width:50vw!important}
-@media(max-width:999px){#lado{left:0;border:0} #lado .td{display:none}}
+@media(max-width:799px){#lado{left:0;border:0} #lado .td{display:none} body.con-lado{width:auto!important;max-width:none!important}}
 @media print{#lado{display:none!important} body.con-lado{width:auto!important;max-width:none!important}}`;
     document.head.appendChild(s);
     const r = document.createElement("style"); r.id = "lado_marca"; document.head.appendChild(r);
@@ -70,7 +71,8 @@ body.con-lado{width:50vw!important;max-width:50vw!important}
     if (k === nueva && !tab) return;
     if (k !== nueva && sinGrabar()) return;
     if (!caja) montar();
-    k = nueva; caja.querySelector("b").textContent = "Orden " + k; caja.hidden = false; encoger(true);
+    k = nueva; caja.querySelector("b").textContent = "Orden " + k; caja.hidden = false; encoger(cabe());
+    if (!cabe() && !(history.state || {}).almmaLado) history.pushState({ ...(history.state || {}), almmaLado: true }, "");
     const h = "anyo=" + a + "&orden=" + n; document.getElementById("lado_marca").textContent = `a[href$="${h}"],a[href*="${h}&"]{background:#ffd23f!important;color:#1d1a12!important;border-radius:6px;box-shadow:0 0 0 3px #ffd23f}`;
     if (listo) return void ficha().irAOrden(a, n, tab);
     pend = [a, n, tab]; if (marco) return;   // aún se está cargando: al acabar abre la última que se ha pedido
@@ -87,32 +89,36 @@ body.con-lado{width:50vw!important;max-width:50vw!important}
     caja.querySelector(".m").replaceChildren(marco);
   }
   function todo(si) { document.body.classList.toggle("lado-todo", si); caja.querySelector(".td").textContent = si ? "Media pantalla" : "Toda la pantalla"; }
-  function cerrar() {
-    if (!k || sinGrabar()) return !k;
+  function cerrar(atras) {
+    if (!k) return true;
+    if (sinGrabar()) { if (atras) history.pushState({ ...(history.state || {}), almmaLado: true }, ""); return false; }
     k = ""; caja.hidden = true; todo(false); encoger(false); document.getElementById("lado_marca").textContent = "";
     if (listo) try { ficha().cerrarPanel(); } catch (e) {} else { marco.remove(); marco = null; }
     if (tocada) {
       tocada = false; if (window.refrescarAvisos) window.refrescarAvisos();
       const f = window[RECARGA[pagina]], y = scrollY; if (typeof f === "function") Promise.resolve(f()).then(() => scrollTo(0, y)).catch(e => console.warn("recargar:", e.message));
     }
+    if (!atras && (history.state || {}).almmaLado) history.back();
     return true;
   }
+  addEventListener("popstate", () => { if (k && !(history.state || {}).almmaLado) cerrar(true); });
+  addEventListener("resize", e => { if (k && e.isTrusted) encoger(cabe()); });   // se agranda o se encoge la ventana con la orden abierta
 
   const abrirDeVerdad = window.open;
-  const ir = pagina === "agenda" ? (a, n, t) => verFicha({ n: a + "/" + n, cli: "", anyo: a, orden: n }, t) : (a, n, t) => cabe() ? abrir(a, n, t) : void (location.href = url(a, n, t));
+  const ir = pagina === "agenda" ? (a, n, t) => verFicha({ n: a + "/" + n, cli: "", anyo: a, orden: n }, t) : abrir;
   window.irAOrden = ir;   // lo usan también la bandeja de avisos y el Punteo
   window.almmaLado = { cerrar, todo, abierta: () => k };
   if (pagina === "agenda") return;
-  window.open = function (u) { const o = cabe() && u && leer(u); if (!o) return abrirDeVerdad.apply(window, arguments); ir(...o); return null; };
+  window.open = function (u) { const o = u && leer(u); if (!o) return abrirDeVerdad.apply(window, arguments); ir(...o); return null; };
   document.addEventListener("click", e => {
-    if (e.defaultPrevented || e.button || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey || !cabe() || !e.target.closest) return;
+    if (e.defaultPrevented || e.button || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey || !e.target.closest) return;
     const a = e.target.closest("a[href]"), o = a && !a.dataset.abrir && leer(a.getAttribute("href")); if (!o) return;
     e.preventDefault(); ir(...o);
   }, true);   // antes que volver.js, que lo abriría en otra ventana
   // Esc cierra la orden, si no hay otra ventana abierta encima de la mitad izquierda (esa va primero)
   document.addEventListener("keydown", e => {
     if (e.key !== "Escape" || !k) return;
-    for (let x = document.elementFromPoint(innerWidth / 4, innerHeight / 2); x && x !== document.body; x = x.parentElement) if (x.tagName === "DIALOG" || getComputedStyle(x).position === "fixed") return;
+    for (let x = document.elementFromPoint(innerWidth / 4, innerHeight / 2); x && x !== document.body && x !== caja; x = x.parentElement) if (x.tagName === "DIALOG" || getComputedStyle(x).position === "fixed") return;
     cerrar();
   }, true);
 })();
