@@ -1,0 +1,104 @@
+<!doctype html><html lang="es"><head><meta charset="utf-8"><title>ALMMA - Devoluciones a fábrica</title><meta name="viewport" content="width=device-width,initial-scale=1">
+<!-- Diagrama de las devoluciones a fábrica (30-12-2026, petición de Arturo). Página fija, sin base de datos. -->
+<link rel="stylesheet" href="flujos.css"><script src="volver.js" defer></script>
+</head><body><main>
+<p class="barra noprint"><a href="inicio.html">&larr; Volver al inicio</a> · <a href="flujos.html">🗺 Mapa de diagramas</a> · <a href="ayuda_staff.html?buscar=devoluciones">❓ Ayuda</a> · <a href="#" onclick="window.print();return false">🖨 Imprimir / guardar PDF</a></p>
+<h1>↩️ Devoluciones a fábrica</h1>
+<p class="intro">Qué se hace con la mercancía <b>rota</b>, con <b>defecto</b> o que se <b>cambia</b>, desde que se recoge en casa del cliente o en la tienda hasta que se la lleva la fábrica o se tira. Cada artículo va por su cuenta y casi siempre <b>enlazado a su orden</b>.</p>
+
+<div class="cinta">
+  <h3>Estados de cada devolución</h3>
+  <div class="linea">
+    <span class="mer m1">🚐 Por traer</span><span class="f">→</span>
+    <span class="mer m3">📦 En el almacén</span><span class="f">→</span>
+    <span class="mer m5">🚚 Salió con su albarán</span>
+  </div>
+  <div class="lados">Si nadie la recoge: <span class="mer m2">📣 Tienda avisada</span> <span class="mer m6">🗑 Tirada</span></div>
+</div>
+
+<!-- 1 -->
+<div class="paso" style="--m:#475569">
+  <div class="num">1</div>
+  <div class="caja">
+    <span class="quien q-oficina">🏢 Oficina</span><span class="quien q-almacen">📦 Almacén</span>
+    <h2>Se apunta la devolución</h2>
+    <p>Con <b>➕ Apuntar devolución</b> se busca la orden, se marca qué se devuelve y el motivo, y se añaden <b>fotos</b> (también valen las que ya tiene la orden). Puede empezar en tres sitios:</p>
+    <ul>
+      <li><b>↩️ En Devoluciones</b>, con el botón verde.</li>
+      <li><b>📋 En la ficha de la orden</b>: Líneas → <b>↩️ Devolver a fábrica</b>.</li>
+      <li><b>🔎 Recogidas sin apuntar</b> (pestaña 🚐 Por traer): la web encuentra las órdenes que dicen que hay que recoger algo para la fábrica. <b>➕ Apuntar</b> o <b>No hay nada que devolver</b>. Pinchando el número, la orden se abre al lado.</li>
+    </ul>
+    <p>Si la orden viene de una <b>incidencia</b>, queda dicho solo: <span class="mer m6">⚠ De una incidencia</span></p>
+    <div class="pantallas"><a href="devoluciones.html">↩️ Devoluciones</a><a href="pedidos.html">📋 Órdenes</a><a href="flujo_incidencias.html">⚠️ Diagrama de incidencias</a></div>
+  </div>
+  <div class="resul"><small>¿Dónde está?</small><span class="mer m1">🚐 Por traer</span><small>si sigue en casa del cliente o en la tienda</small><span class="mer m3">📦 En el almacén</span><small>si ya está aquí → paso 3</small></div>
+</div>
+<div class="flecha"><div>▼</div></div>
+
+<!-- 2 -->
+<div class="paso" style="--m:#0f766e">
+  <div class="num">2</div>
+  <div class="caja">
+    <span class="quien q-montador">🔧 Montador</span><span class="quien q-almacen">📦 Almacén</span>
+    <h2>Se trae al almacén</h2>
+    <p>Los montadores la recogen. Cuando llega, el almacén pulsa <b>✔ Ya está aquí</b>. Con <b>✎ Cambiar</b> se pone la <b>ubicación</b> y los bultos.</p>
+    <div class="pantallas"><a href="devoluciones.html">↩️ Devoluciones → 🚐 Por traer</a></div>
+  </div>
+  <div class="resul"><small>La devolución</small><span class="mer m3">📦 En el almacén</span><small>empieza a contar el tiempo</small></div>
+</div>
+<div class="flecha"><div>▼</div></div>
+
+<!-- 3 -->
+<div class="paso" style="--m:#c2410c">
+  <div class="num">3</div>
+  <div class="caja">
+    <span class="quien q-almacen">📦 Almacén</span><span class="quien q-oficina">🏢 Oficina</span>
+    <h2>Espera a que la recojan</h2>
+    <p>La lista dice <b>cuántos días lleva</b>, con lo más urgente arriba:</p>
+    <div class="cadena"><span class="p">En naranja</span><span class="f">→ hay que avisar a la tienda: <b>📣 Tienda avisada</b> (cómo y cuándo)</span></div>
+    <div class="cadena"><span class="p">En rojo</span><span class="f">→ ya se puede tirar</span></div>
+    <ul>
+      <li>Los días de cada aviso los pone un administrador en <b>⚙ Plazos y tiendas</b>.</li>
+      <li>Si la tienda pide que esperemos: <b>⏳ Guardar más</b>, hasta el día que se diga.</li>
+      <li>Lo que se pasa de plazo sale también en <b>🔔 Avisos → ↩️ Devoluciones</b>.</li>
+    </ul>
+    <div class="pantallas"><a href="devoluciones.html">↩️ Devoluciones → 📦 En el almacén</a></div>
+  </div>
+  <div class="resul"><small>La devolución</small><span class="mer m3">📦 En el almacén</span><span class="mer m2">📣 Tienda avisada</span></div>
+</div>
+<div class="flecha"><div>▼</div></div>
+
+<h2 class="sec">Dos finales</h2>
+<div class="rama">
+  <div class="caja" style="--m:#15803d">
+    <span class="quien q-fabricante">🏭 Fábrica o transportista</span><span class="quien q-almacen">📦 Almacén</span>
+    <h2>4A · 🚚 Se la llevan</h2>
+    <p>Se marca lo que sale y se pulsa <b>🚚 Sale del almacén</b>. Pregunta <b>quién la recoge</b>: empresa y nombre (obligatorios), DNI y matrícula. Firma en la pantalla o en el papel.</p>
+    <ul>
+      <li>Sale <b>un albarán por cada tienda y fábrica</b> (DV-2026/1…), con todo lo suyo junto.</li>
+      <li>Si se llevan <b>solo una parte</b>, el resto se queda en el almacén.</li>
+      <li>Si ha sido un error, <b>Anular la salida</b> (pestaña 📄 Albaranes): <span class="vuelta">↺ vuelve al paso 3</span></li>
+    </ul>
+    <p><span class="mer m5">🚚 Salió con su albarán</span></p>
+  </div>
+  <div class="caja" style="--m:#b91c1c">
+    <span class="quien q-almacen">📦 Almacén</span>
+    <h2>4B · 🗑 Se tira</h2>
+    <p>Si pasa el plazo y nadie la quiere, <b>🗑 Tirar</b>. Queda apuntado <b>quién y cuándo</b>. Si aún no se había avisado a la tienda, lo dice antes de seguir.</p>
+    <ul><li>Si se tiró por error en la web, se puede deshacer: <span class="vuelta">↺ vuelve al paso 3</span></li></ul>
+    <p><span class="mer m6">🗑 Tirada</span></p>
+  </div>
+</div>
+
+<h2 class="sec">A tener en cuenta</h2>
+<div class="rama">
+  <div class="desvio" style="--d:#6d28d9;--db:#faf5ff;margin:0"><b class="t">La orden no cambia de estado</b> por apuntar, sacar o tirar una devolución. En su ficha se ve dónde está la mercancía y el número del albarán.</div>
+  <div class="desvio" style="--d:#6b7280;--db:#f8fafc;margin:0"><b class="t">Las tiendas todavía no lo ven</b> ni reciben avisos: está oculto hasta que un administrador lo active. Mientras tanto se las avisa por teléfono o WhatsApp.</div>
+  <div class="desvio" style="--d:#b45309;--db:#fffbeb;margin:0"><b class="t">Lo que se repone es otra cosa:</b> la pieza nueva que manda la fábrica llega por su albarán y va por la <a href="flujo_incidencias.html">orden de incidencia</a>.</div>
+</div>
+
+<nav class="otros noprint">
+  <a href="flujos.html">🗺 Mapa de diagramas</a><a href="flujo.html">🔀 La orden</a><a href="flujo_mercancia.html">📦 Mercancía</a>
+  <a href="flujo_planificacion.html">📍 Planificación</a><a href="flujo_incidencias.html">⚠️ Incidencias</a><a class="aqui" href="flujo_devoluciones.html">↩️ Devoluciones</a><a href="flujo_facturacion.html">🧾 Facturación y cobro</a>
+</nav>
+</main><div style="position:fixed;left:0;right:0;bottom:0;z-index:2147483647;background:#ea580c;color:#fff;font:700 12px/1.6 sans-serif;text-align:center;pointer-events:none;opacity:.92">BASE DE PRUEBAS · datos inventados · aquí se puede probar sin miedo</div></body></html>

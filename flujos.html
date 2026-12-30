@@ -38,6 +38,7 @@
     <path d="M100,196 V267"/>                      <!-- pedido → reserva -->
     <path d="M28,196 V408 H33"/>                   <!-- pedido → urgente -->
     <path d="M290,196 V267"/>                      <!-- mercancía → devoluciones -->
+    <path d="M590,324 H373"/>                      <!-- incidencia → devoluciones -->
     <path d="M860,196 V267"/>                      <!-- facturación → cobro -->
     <path d="M788,196 V408 H793"/>                 <!-- facturación → correcciones -->
   </g>
@@ -85,7 +86,7 @@
   <a href="flujo.html"><g class="n"><rect x="35" y="376" width="145" height="64" rx="10" fill="#fff" stroke="#1d4ed8" stroke-width="2" stroke-dasharray="6 4"/>
     <text x="107" y="403" text-anchor="middle" font-size="13.5" font-weight="700" fill="#1d4ed8">🚚 Urgente 24/48 h</text>
     <text x="107" y="423" text-anchor="middle" font-size="11.5" fill="#4b5563">con recargo</text></g></a>
-  <a href="flujo_mercancia.html"><g class="n"><rect x="210" y="270" width="160" height="64" rx="10" fill="#fff" stroke="#6d28d9" stroke-width="2" stroke-dasharray="6 4"/>
+  <a href="flujo_devoluciones.html"><g class="n"><rect x="210" y="270" width="160" height="64" rx="10" fill="#fff" stroke="#6d28d9" stroke-width="2" stroke-dasharray="6 4"/>
     <text x="290" y="297" text-anchor="middle" font-size="13.5" font-weight="700" fill="#6d28d9">↩️ Devoluciones</text>
     <text x="290" y="317" text-anchor="middle" font-size="11.5" fill="#4b5563">vuelven a la fábrica</text></g></a>
   <a href="flujo_planificacion.html"><g class="n"><rect x="400" y="370" width="160" height="64" rx="10" fill="#fff" stroke="#1d4ed8" stroke-width="2" stroke-dasharray="6 4"/>
@@ -115,9 +116,10 @@
 <h2 class="sec">Todos los diagramas</h2>
 <div class="tarjetas">
   <a href="flujo.html" style="--c:#1e3a8a"><b>🔀 La orden de principio a fin</b><span>Los 6 pasos de un pedido: quién hace cada uno, en qué pantalla y cómo queda la orden. Filtro por persona.</span></a>
-  <a href="flujo_mercancia.html" style="--c:#c2410c"><b>📦 Camino de la mercancía</b><span>Pedida, albarán por confirmar, recibida, en ruta, en casa del cliente; reposiciones y devoluciones.</span></a>
+  <a href="flujo_mercancia.html" style="--c:#c2410c"><b>📦 Camino de la mercancía</b><span>Pedida, albarán por confirmar, recibida, en ruta, en casa del cliente; y lo que hay que reponer.</span></a>
   <a href="flujo_planificacion.html" style="--c:#1d4ed8"><b>📍 Planificación de montajes</b><span>Sin agendar, propuesta, WhatsApp, respuesta del cliente, confirmada, recordatorio y montaje. Cambios, anulaciones y urgentes.</span></a>
   <a href="flujo_incidencias.html" style="--c:#b91c1c"><b>⚠️ Incidencias</b><span>Quién avisa, la orden de incidencia, esperar mercancía o ir a arreglarlo, y cómo quedan las dos órdenes.</span></a>
+  <a href="flujo_devoluciones.html" style="--c:#6d28d9"><b>↩️ Devoluciones a fábrica</b><span>Por traer, en el almacén, avisar a la tienda, salida con albarán o tirarla. Plazos y quién la recoge.</span></a>
   <a href="flujo_facturacion.html" style="--c:#334155"><b>🧾 Facturación y cobro</b><span>Pendientes, borrador, contabilizada, pendiente de cobro y cobrada. Proformas y correcciones.</span></a>
 </div>
 </main><div style="position:fixed;left:0;right:0;bottom:0;z-index:2147483647;background:#ea580c;color:#fff;font:700 12px/1.6 sans-serif;text-align:center;pointer-events:none;opacity:.92">BASE DE PRUEBAS · datos inventados · aquí se puede probar sin miedo</div></body></html>

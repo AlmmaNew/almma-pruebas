@@ -186,7 +186,7 @@ body.mn-si #toolbar button{color:#1d1a12;background:#fff;border:1px solid #8b806
     let pidiendo = null;
     const buscar = async () => {
       if (!window.ALMMA_BUSCAR) try {
-        await (pidiendo ||= new Promise((ok, ko) => { const s = document.createElement("script"); s.src = "buscador.js?v=1"; s.onload = ok; s.onerror = ko; document.head.appendChild(s); }));
+        await (pidiendo ||= new Promise((ok, ko) => { const s = document.createElement("script"); s.src = "buscador.js?v=2"; s.onload = ok; s.onerror = ko; document.head.appendChild(s); }));
       } catch (e) { pidiendo = null; location.href = "inicio.html?buscar=1"; return; }
       cerrar(); window.ALMMA_BUSCAR(client, st);
     };

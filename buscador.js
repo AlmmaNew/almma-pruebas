@@ -56,6 +56,7 @@
       A("📦", "Camino de la mercancía", "Diagramas de flujo", "flujo_mercancia.html", "flujo mercancia diagrama"),
       A("📍", "Diagrama de la planificación", "Diagramas de flujo", "flujo_planificacion.html", "flujo planificacion cita diagrama"),
       A("⚠️", "Diagrama de las incidencias", "Diagramas de flujo", "flujo_incidencias.html", "flujo incidencia diagrama"),
+      A("↩️", "Diagrama de las devoluciones", "Diagramas de flujo", "flujo_devoluciones.html", "flujo devolucion fabrica diagrama"),
       A("🧾", "Diagrama de la facturación", "Diagramas de flujo", "flujo_facturacion.html", "flujo factura cobro diagrama"),
       A("❓", "Ayuda de la oficina", "Ayuda", "ayuda_staff.html", "ayuda manual guia como se hace"),
       A("🔑", "Cambiar mi contraseña", "Mi perfil", "perfil.html", "contrasena password clave email"),
