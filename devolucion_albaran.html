@@ -1,0 +1,122 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ALMMA - Albarán de devolución</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.1/dist/umd/supabase.js" integrity="sha384-FwcSWLQVADltHPNUvAcFYVAWQOxfo21+ooyn1d4/w2k41CctUzs4Fn9o3nO11RE7" crossorigin="anonymous"></script>
+<script src="sesion.js"></script>
+<script src="imprimir_movil.js"></script>
+<style>
+:root{--text:#1f2430;--muted:#6b7280;--line:#cfd6e4;}
+*{box-sizing:border-box;}
+body{margin:0;background:#e8ebf2;color:var(--text);font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Arial,sans-serif;font-size:13px;}
+#barra{position:sticky;top:0;z-index:5;background:#1f2430;color:#fff;padding:10px 20px;display:flex;gap:12px;align-items:center;}
+#barra button{background:#2563eb;color:#fff;border:none;padding:8px 16px;border-radius:6px;font-size:14px;cursor:pointer;}
+#barra button.sec{background:#fff;color:#1f2430;}
+.hoja{width:210mm;min-height:297mm;margin:16px auto;background:#fff;padding:16mm 16mm 14mm;box-shadow:0 2px 14px rgba(0,0,0,.18);display:flex;flex-direction:column;}
+.cab{display:flex;justify-content:space-between;gap:20px;align-items:flex-start;}
+.tienda{line-height:1.5;}
+.tienda strong{font-size:16px;}
+.logo{display:block;max-height:20mm;max-width:65mm;object-fit:contain;margin-bottom:6px;}
+.titulo{text-align:right;}
+.titulo .tipo{font-size:22px;font-weight:800;letter-spacing:.5px;}
+.titulo .num{font-size:14px;font-weight:700;margin-top:2px;}
+.caja{margin-top:14px;border:1px solid var(--line);border-radius:6px;padding:10px 14px;line-height:1.5;}
+.caja .et{font-size:10px;text-transform:uppercase;color:var(--muted);letter-spacing:.6px;}
+.datos{display:flex;gap:30px;margin-top:12px;color:var(--muted);flex-wrap:wrap;}
+.datos b{color:var(--text);}
+table{width:100%;border-collapse:collapse;margin-top:16px;}
+thead{display:table-header-group;}
+tr{break-inside:avoid;page-break-inside:avoid;}
+th{background:#f1f4fa;text-align:left;padding:7px 8px;border-bottom:2px solid var(--line);font-size:12px;}
+td{padding:7px 8px;border-bottom:1px solid #e6eaf2;vertical-align:top;}
+td.num,th.num{text-align:right;white-space:nowrap;}
+.obs{margin-top:14px;padding:8px 12px;border:1px solid var(--line);border-radius:6px;}
+.firmas{margin-top:auto;padding-top:30px;display:flex;gap:20px;break-inside:avoid;}
+.firma{width:50%;border:1px solid var(--text);border-radius:4px;height:38mm;padding:6px 10px;font-size:12px;}
+.firma .sub{color:var(--muted);font-size:11px;margin-top:2px;}
+.hoja{position:relative;}
+.hoja:last-child{break-after:auto;}
+.anulado{position:absolute;left:0;right:0;top:110mm;text-align:center;font-size:80px;font-weight:800;color:rgba(220,38,38,.22);transform:rotate(-25deg);pointer-events:none;}
+.nota{margin-top:10px;font-size:11px;color:var(--muted);}
+@page{size:A4;margin:0;}
+@media print{
+  body{background:#fff;}
+  #barra{display:none;}
+  .hoja{margin:0;box-shadow:none;width:auto;min-height:277mm;break-after:page;}
+}
+@media screen and (max-width:850px){.hoja{zoom:.45;margin:8px auto;} #barra{padding:10px 12px;flex-wrap:wrap;}}
+</style>
+<script src="volver.js" defer></script>
+</head>
+<body>
+<div id="barra"><button onclick="imprimir()">Imprimir / Guardar PDF</button><button class="sec" onclick="window.close()">Cerrar</button><span id="estado">Cargando…</span></div>
+<div id="hojas"></div>
+<script>
+/* ALMMA · albarán de salida de una devolución a fábrica (SQL 253). ?ids=<id>[,<id>…]: uno por tienda y fábrica.
+   La oficina lee la tabla; la tienda, solo lo suyo y sin DNI ni matrícula (mi_albaran_devolucion). */
+const client = supabase.createClient("https://gdwrbhcklpemxseudchu.supabase.co", "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Imdkd3JiaGNrbHBlbXhzZXVkY2h1Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTYyMzAzNjYsImV4cCI6MjExMTgwNjM2Nn0.p-TuVZbvDFs4WcYtzMXnzBIxidwH5fNpW_K76vjhBJ0");
+const esc = s => String(s ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+const fechaES = v => v ? String(v).slice(0, 10).split("-").reverse().join("/") : "";
+const num = v => v == null ? "" : String(Math.round(Number(v) * 100) / 100).replace(".", ",");
+const estado = t => { document.getElementById("estado").textContent = t; };
+const MOTIVOS = { roto: "Rota o golpeada", defecto: "Con defecto", cambio: "Cambio por otra", equivocado: "Vino equivocada", cortesia: "De cortesía o prestada", otro: "" };
+
+function hoja(a) {
+  const e = a.emisor || {}, t = a.tienda || {}, l = a.lineas || [], sum = k => l.reduce((s, x) => s + (Number(x[k]) || 0), 0), bultos = sum("bultos"), peso = sum("peso_kg");
+  const filas = l.map(x => `<tr><td>${esc(x.descripcion)}${x.motivo && MOTIVOS[x.motivo] ? `<br><span style="color:#6b7280">${MOTIVOS[x.motivo]}</span>` : ""}${x.incidencia ? `<br><b>Procede de una incidencia</b>` : ""}</td><td>${esc(x.referencia)}</td><td>${x.orden ? esc(x.orden) + "<br>" : ""}${esc(x.cliente)}</td><td class="num">${num(x.cantidad)}</td><td class="num">${num(x.bultos)}</td></tr>`).join("");
+  return `<div class="hoja">${a.anulado_at ? '<div class="anulado">ANULADO</div>' : ""}
+  <div class="cab"><div class="tienda"><img class="logo" src="logo_almma_claro.png" alt="ALMMA"><strong>${esc(e.nombre)}</strong><br>${e.nif ? "NIF " + esc(e.nif) + "<br>" : ""}${esc(e.direccion)}<br>${esc(e.localidad)}</div>
+  <div class="titulo"><div class="tipo">ALBARÁN DE DEVOLUCIÓN</div><div class="num">Nº DV-${a.anyo}/${a.numero}</div><div>Fecha de salida: <b>${fechaES(a.fecha)}</b></div></div></div>
+  <div style="display:flex;gap:14px"><div class="caja" style="flex:1"><div class="et">Se devuelve a la fábrica</div><b style="font-size:15px">${esc(a.fabricante_nombre)}</b></div>
+  <div class="caja" style="flex:1"><div class="et">Por cuenta de la tienda</div><b style="font-size:15px">${esc(t.nombre)}</b><br>${[t.cif && "CIF " + esc(t.cif), esc(t.direccion), esc([t.cp, t.localidad].filter(Boolean).join(" ")), t.telefono && "Tel. " + esc(t.telefono)].filter(Boolean).join("<br>")}</div></div>
+  <div class="caja"><div class="et">La recoge</div><b>${esc(a.recoge_empresa)}</b> · ${esc(a.recoge_nombre)}${a.recoge_dni ? " · DNI " + esc(a.recoge_dni) : ""}${a.recoge_matricula ? " · Matrícula " + esc(a.recoge_matricula) : ""}</div>
+  <table><thead><tr><th>Mercancía</th><th>Referencia</th><th>Orden y cliente</th><th class="num">Cantidad</th><th class="num">Bultos</th></tr></thead><tbody>${filas}</tbody></table>
+  <div class="datos" style="justify-content:flex-end"><span>Artículos: <b>${num(sum("cantidad"))}</b></span>${bultos ? `<span>Bultos: <b>${num(bultos)}</b></span>` : ""}${peso ? `<span>Peso: <b>${num(peso)} kg</b></span>` : ""}</div>
+  ${a.observaciones ? `<div class="obs"><b>Observaciones:</b> ${esc(a.observaciones)}</div>` : ""}
+  ${a.anulado_at ? `<div class="obs" style="color:#b91c1c"><b>Salida anulada el ${fechaES(a.anulado_at)}:</b> ${esc(a.anulado_motivo)}</div>` : ""}
+  <div class="firmas"><div class="firma"><b>Entregado por ALMMA</b></div><div class="firma"><b>Recogido por</b><div class="sub">${esc(a.recoge_nombre)} · ${esc(a.recoge_empresa)}</div>${/^data:image\/(png|jpeg);base64,/.test(a.firma || "") ? `<img src="${esc(a.firma)}" alt="Firma" style="display:block;max-width:100%;max-height:24mm;margin:0 auto">` : ""}</div></div></div>`;
+}
+async function iniciar() {
+  const { data: { user } } = await client.auth.getUser();
+  if (!user) { location.href = "login.html?volver=" + encodeURIComponent(location.pathname.split("/").pop() + location.search); return; }
+  const ids = (new URLSearchParams(location.search).get("ids") || "").split(",").filter(x => /^[0-9a-f-]{36}$/i.test(x));
+  if (!ids.length) return estado("Falta decir qué albarán.");
+  const { data: st } = await client.from("staff").select("user_id").eq("user_id", user.id).maybeSingle();
+  let l = [];
+  if (st) { const { data, error } = await client.from("devoluciones_albaranes").select("*").in("id", ids); if (error) return estado("Error: " + error.message); l = data; }
+  else for (const id of ids) { const { data, error } = await client.rpc("mi_albaran_devolucion", { p_id: id }); if (error) return estado("Error: " + error.message); if (data) l.push(data); }
+  if (!l.length) return estado("No se encuentra ese albarán.");
+  l.sort((a, b) => a.numero - b.numero);
+  document.getElementById("hojas").innerHTML = l.map(hoja).join("");
+  document.title = "Albarán de devolución " + l.map(a => "DV-" + a.anyo + "-" + a.numero).join(" ");
+  estado(l.length === 1 ? "Albarán de devolución DV-" + l[0].anyo + "/" + l[0].numero : l.length + " albaranes de devolución");
+}
+async function imprimir() {
+  if (!esMovil()) return window.print();
+  const w = ventanaPrevia();
+  try {
+    await cargarPdfLibs();
+    const hs = [...document.querySelectorAll(".hoja")]; if (!hs.length) throw new Error("Todavía no hay albarán");
+    const pdf = new window.jspdf.jsPDF({ unit: "mm", format: "a4", compress: true });
+    let primera = true;
+    for (const h of hs) {
+      const c = await html2canvas(h, { scale: 2, backgroundColor: "#ffffff", useCORS: true }), alto = Math.floor(c.width * 297 / 210);
+      // una lista larga sigue en otra página en vez de encogerse
+      for (let y = 0; y < c.height - 12; y += alto) {
+        const t = document.createElement("canvas"); t.width = c.width; t.height = Math.min(alto, c.height - y); t.getContext("2d").drawImage(c, 0, y, c.width, t.height, 0, 0, c.width, t.height);
+        if (!primera) pdf.addPage(); primera = false; pdf.addImage(t.toDataURL("image/jpeg", 0.92), "JPEG", 0, 0, 210, t.height * 210 / c.width);
+      }
+    }
+    await abrirPdf(pdf.output("blob"), "albaran_devolucion.pdf", w);
+  } catch (e) { if (w) w.close(); alert("No se pudo crear el PDF: " + (e.message || e)); }
+}
+function cargarPdfLibs() {
+  const cargar = (src) => new Promise((ok, ko) => { const s = document.createElement("script"); s.src = src; s.onload = ok; s.onerror = () => ko(new Error("No se pudo cargar el generador de PDF (¿sin conexión?)")); document.head.appendChild(s); });
+  return Promise.all([window.html2canvas || cargar("https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"), window.jspdf || cargar("https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js")]);
+}
+iniciar();
+</script>
+<div style="position:fixed;left:0;right:0;bottom:0;z-index:2147483647;background:#ea580c;color:#fff;font:700 12px/1.6 sans-serif;text-align:center;pointer-events:none;opacity:.92">BASE DE PRUEBAS · datos inventados · aquí se puede probar sin miedo</div></body>
+</html>

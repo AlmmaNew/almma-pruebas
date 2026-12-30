@@ -74,6 +74,7 @@
     if (tipo === "listo_agendar") return r("📅 Ya se puede agendar", "azul", "<p>" + marca(t) + "</p>");
     if (tipo === "orden_completa") return r("📦 Mercancía completa", "verde", "<p>" + marca(t.replace(/: orden completa\./, ".")) + "</p>");
     if (tipo === "valoracion_baja") return r("⭐ Valoración baja", "rojo", cuerpoAviso(t));
+    if (tipo === "devolucion") return r(/^Lleva /.test(t) ? "⏳ Mercancía sin recoger" : "↩️ Devolución a fábrica", /^Lleva /.test(t) ? "naranja" : "morado", cuerpoAviso(t));
     if (tipo === "entrega_24_48") return r("🚚 Entrega urgente", "morado", cuerpoAviso(t));
     if (tipo === "reserva_fecha") return /ANULA la reserva/.test(t) ? r("🚫 La tienda ha anulado la reserva", "rojo", cuerpoAviso(t)) : r("📅 Reserva de fecha", "morado", cuerpoAviso(t));
     return r("🔔 Aviso", "gris", cuerpoAviso(t));
@@ -121,6 +122,7 @@
     { id: "cambios", ico: "✏️", t: "Pedidos nuevos y cambios", c: "#c2410c", d: "Los pedidos que crean las tiendas, para revisarlos. Lo que las tiendas cambian o añaden en las órdenes, cambios de tienda y archivos que suben." },
     { id: "listas", ico: "📦", t: "Completas: avisar a la tienda", c: "#15803d", d: "Ha llegado toda la mercancía y falta decírselo a la tienda. Pulsa «📣 Avisar a la tienda»: «✔ Visto» solo quita el aviso, no le manda nada. Se quitan solas cuando la orden tiene día de montaje. No es el número de órdenes sin agendar: ese está en Planificar." },
     { id: "cli", ico: "🙋", t: "Clientes", c: "#0f766e", d: "Respuestas a la cita del montaje y valoraciones bajas." },
+    { id: "dev", ico: "↩️", t: "Devoluciones", c: "#6d28d9", d: "Mercancía para devolver a fábrica que lleva demasiado tiempo en el almacén: hay que avisar a la tienda o ya se puede tirar. Se quitan solos al hacerlo." },
     { id: "serv", ico: "🔧", t: "Servicios del montador", c: "#a16207", d: "Lo que el montador ha hecho de más. Se quitan con «✔ Visto»." },
   ];
   // lo que ve una TIENDA (administrador y vendedores; qué órdenes, lo decide la base de datos)
@@ -129,6 +131,7 @@
     { id: "chat", ico: "💬", t: "Mensajes", c: "#2563eb", d: "Mensajes de ALMMA sin leer. Se quitan solos al abrir el pedido." },
     { id: "urg", ico: "🚚", t: "Urgentes y reservas", c: "#7c3aed", d: "Respuestas de ALMMA a tus entregas en 24–48 h y a tus reservas de fecha." },
     { id: "listas", ico: "📦", t: "Pedidos completos", c: "#15803d", d: "Toda la mercancía está en el almacén y aún no se ha montado." },
+    { id: "dev", ico: "↩️", t: "Devoluciones", c: "#6d28d9", d: "Mercancía de tus pedidos que se devuelve a la fábrica." },
     { id: "val", ico: "🙁", t: "Clientes descontentos", c: "#b45309", d: "Clientes que dicen que el montaje ha ido mal. ALMMA también lo sabe." },
   ];
   let TIPOS = TIPOS_OFICINA, tienda = false, soyAdmin = false, miDep = null;
@@ -190,7 +193,8 @@
     const montada = o => !!o && (!!o.fecha_montaje || ["completado", "terminado_incidencia"].includes(o.estado));
     await Promise.all([
       de("listas", async g => (await pAvisos).filter(a => a.tipo === "orden_completa" && !montada(a.ordenes)).forEach(a => pon(g, a))),
-      de("urg", async g => (await pAvisos).filter(a => !["orden_completa", "valoracion_baja"].includes(a.tipo)).forEach(a => pon(g, a))),
+      de("urg", async g => (await pAvisos).filter(a => !["orden_completa", "valoracion_baja", "devolucion"].includes(a.tipo)).forEach(a => pon(g, a))),
+      de("dev", async g => (await pAvisos).filter(a => a.tipo === "devolucion").forEach(a => pon(g, a))),
       de("val", async g => (await pAvisos).filter(a => a.tipo === "valoracion_baja").forEach(a => pon(g, a))),
       de("chat", async g => (await ok(cli.from("mensajes_orden").select("anyo, orden, autor_nombre, texto, creado_en").is("leido_en", null).eq("autor_tipo", "almma").order("creado_en").limit(500)))
         .forEach(m => g.pon(m, "«" + limpio(m.texto) + "»", m.creado_en, { tit: "💬 ALMMA" + (m.autor_nombre ? " · " + m.autor_nombre : ""), tono: "azul" }))),
@@ -271,6 +275,11 @@
         });
         a.filter(x => x.tipo === "valoracion_baja").forEach(x => g.pon(x, x.texto, x.creado_en, { id: ["avisos", x.id], rojo: true, tipo: x.tipo }));
       }),
+      // devoluciones a fábrica (SQL 253): no hay aviso guardado, se miran los días que llevan. Las que no vienen de una orden van con año 0
+      de("dev", async g => (await ok(cli.rpc("devoluciones_con_plazo"))).forEach((x, i) => {
+        const t = x.tirar_desde <= new Date().toLocaleDateString("sv"), o = x.orden ? x : { anyo: 0, orden: i + 1 }; if (!x.orden) fichas[clave(o)] = { cli: x.cliente || "Sin orden", loc: "", tienda: x.tienda || "" };
+        g.pon(o, String(Number(x.cantidad)) + " × " + x.descripcion + ".\n" + (x.avisada_at ? "Tienda avisada." : "👉 Falta avisar a la tienda.") + (t ? "\n👉 Ya se puede tirar." : ""), null, { tit: "↩️ Lleva " + x.dias + " días en el almacén", tono: t ? "rojo" : "naranja", rojo: t }).ver ||= x.id;
+      })),
       de("serv", async g => {
         const s = await ok(cli.from("servicios_orden").select("id, anyo, orden, concepto, cantidad, descripcion, creado_en").eq("revisado", false).order("creado_en").limit(500));
         const eq = await equipos(s).catch(() => ({}));
@@ -357,12 +366,12 @@
   }
   function tarjeta(f) {
     const o = fichas[clave(f)] || {}, k = clave(f);
-    return '<div class="av-f' + (f.enMarcha ? " marcha" : "") + '"><div class="q">' + esc(o.cli || "Sin nombre") + '</div><div class="s"><span class="n">' + (tienda ? "Pedido " : "Orden ") + k + "</span>" + (o.tienda ? "<span>🏬 " + esc(o.tienda) + "</span>" : "") + (o.loc ? "<span>📍 " + esc(o.loc) + "</span>" : "") + (f.equipo ? "<span>👷 " + esc(f.equipo) + "</span>" : "") + "</div>" +
+    return '<div class="av-f' + (f.enMarcha ? " marcha" : "") + '"><div class="q">' + esc(o.cli || "Sin nombre") + '</div><div class="s"><span class="n">' + (!f.anyo ? "Sin orden" : (tienda ? "Pedido " : "Orden ") + k) + "</span>" + (o.tienda ? "<span>🏬 " + esc(o.tienda) + "</span>" : "") + (o.loc ? "<span>📍 " + esc(o.loc) + "</span>" : "") + (f.equipo ? "<span>👷 " + esc(f.equipo) + "</span>" : "") + "</div>" +
       bloques(f.textos) +
-      '<div class="bs"><a class="bt p" data-abrir="' + k + '" data-tab="' + pestana(f) + '" href="' + enlace(f) + '">' + (abierto === "chat" ? "💬 Leer y contestar" : tienda && abierto === "incid" ? "Aceptar o modificar" : tienda ? "Abrir el pedido" : f.textos.some(x => /^Pedido NUEVO/.test(x.t)) ? "💶 Abrir y poner el importe" : "Abrir la orden") + '</a>' + (f.enlace ? '<a class="bt" href="' + f.enlace + '">💬 Respuestas de clientes</a>' : "") +
+      '<div class="bs">' + (f.ver ? '<a class="bt p" href="devoluciones.html?ver=' + f.ver + '">Abrir en Devoluciones</a></div></div>' : '<a class="bt p" data-abrir="' + k + '" data-tab="' + pestana(f) + '" href="' + enlace(f) + '">' + (abierto === "chat" ? "💬 Leer y contestar" : tienda && abierto === "incid" ? "Aceptar o modificar" : tienda ? "Abrir el pedido" : f.textos.some(x => /^Pedido NUEVO/.test(x.t)) ? "💶 Abrir y poner el importe" : "Abrir la orden") + '</a>' + (f.enlace ? '<a class="bt" href="' + f.enlace + '">💬 Respuestas de clientes</a>' : "") +
       (!tienda && ["chat", "cli", "urg", "incid"].includes(abierto) ? '<a class="bt" data-abrir="' + k + '" data-tab="tab_montadores" href="pedidos.html?anyo=' + f.anyo + "&orden=" + f.orden + '&tab=tab_montadores" data-globo="👷 Para montadores\nElige si este aviso sale en el albarán o en la hoja de carga.">👷 Para montadores</a>' : "") +
       (f.sinAvisar ? '<button type="button" class="bt av" data-avisar="' + k + '">📣 Avisar a la tienda</button>' : "") +
-      (sePuedeQuitar(f) ? '<button type="button" class="bt" data-visto="' + k + '">✔ Visto</button>' : f.candado ? '<span style="align-self:center;color:#475569;font-size:13px" data-globo="🔒 No lo puedes quitar\nSolo el vendedor de este pedido o el administrador de la tienda.">🔒 Lo quita su vendedor o el administrador</span>' : "") + "</div></div>";
+      (sePuedeQuitar(f) ? '<button type="button" class="bt" data-visto="' + k + '">✔ Visto</button>' : f.candado ? '<span style="align-self:center;color:#475569;font-size:13px" data-globo="🔒 No lo puedes quitar\nSolo el vendedor de este pedido o el administrador de la tienda.">🔒 Lo quita su vendedor o el administrador</span>' : "") + "</div></div>");
   }
   function abrir(id) { abierto = id; filtro = ""; document.getElementById("av_velo").classList.add("ver"); pintar(); document.getElementById("av_lista").scrollTop = 0; }
   function cerrar() { abierto = null; document.getElementById("av_velo").classList.remove("ver"); pintar(); }

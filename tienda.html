@@ -46,7 +46,7 @@ tr.fila{cursor:pointer;} tr.fila:hover td{background:#eff6ff;}
 <link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="apple-touch-icon.png"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="ALMMA"><script src="pwa.js" defer></script>
 <script src="volver.js" defer></script>
 <script src="fondo_tienda.js?v=6" defer></script>
-<script src="avisos_oficina.js?v=14" defer></script>
+<script src="avisos_oficina.js?v=15" defer></script>
 <link rel="stylesheet" href="estilo_oficina.css">
 <link rel="stylesheet" href="estilo_tienda.css?v=1">
 </head>
@@ -67,6 +67,7 @@ tr.fila{cursor:pointer;} tr.fila:hover td{background:#eff6ff;}
   <button class="tab" data-t="facturas">Facturas</button>
   <button class="tab" data-t="montajes">Montajes</button>
   <button class="tab" data-t="recibidos">Recibidos</button>
+  <button class="tab" data-t="devoluciones" id="tab_devol" style="display:none">Devoluciones</button>
   <button class="tab" data-t="equipo">Mi equipo</button>
 </div>
 
@@ -104,6 +105,10 @@ tr.fila{cursor:pointer;} tr.fila:hover td{background:#eff6ff;}
     <select id="r_fab" onchange="repintarRecibidos()"><option value="">Todos los fabricantes</option></select>
   </div>
   <div id="r_tabla"><span class="muted">Cargando...</span></div>
+</div>
+<div class="panel" id="p_devoluciones">
+  <div class="barra"><input id="dv_buscar" placeholder="Buscar cliente, referencia, nº, artículo..." oninput="pintarDevoluciones()" style="width:320px"><select id="dv_estado" onchange="pintarDevoluciones()" title="Filtrar por estado"><option value="">Todas</option><option value="almacen">En el almacén de ALMMA</option><option value="por_traer">Pendientes de traer</option><option value="salida">Devueltas a la fábrica</option><option value="tirada">Tiradas</option></select></div>
+  <div id="dv_tabla"></div>
 </div>
 <div id="overlay" onclick="cerrarMontaje()"></div>
 <div id="det"><div class="barra"><b id="det_t" style="font-size:16px"></b><span style="flex:1"></span><button class="secondary" onclick="cerrarMontaje()">Cerrar</button></div><div id="det_c"></div></div>
@@ -163,6 +168,7 @@ tr.fila{cursor:pointer;} tr.fila:hover td{background:#eff6ff;}
 </div>
 
 <script src="condiciones.js"></script>
+<script src="devoluciones_tienda.js"></script>
 <script>
 const client = supabase.createClient("https://gdwrbhcklpemxseudchu.supabase.co","eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Imdkd3JiaGNrbHBlbXhzZXVkY2h1Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTYyMzAzNjYsImV4cCI6MjExMTgwNjM2Nn0.p-TuVZbvDFs4WcYtzMXnzBIxidwH5fNpW_K76vjhBJ0");
 let ordenes = [], misTiendas = [], tiendaSel = "";
@@ -213,11 +219,20 @@ async function iniciar(){
     });
   }
   if (location.hash === "#nuevo") { history.replaceState(null, "", "#ordenes"); abrirNuevoPedido(); }
-  else abrirSeccion((location.hash || "").slice(1));
+  else if (location.hash !== "#devoluciones") abrirSeccion((location.hash || "").slice(1));
   document.getElementById("quien").textContent = d.nombre || user.email;
-  cargarOrdenes(); cargarFacturas(); cargarMontajes(); cargarRecibidos(); cargarEquipo();
+  cargarOrdenes(); cargarFacturas(); cargarMontajes(); cargarRecibidos(); cargarEquipo(); cargarDevoluciones();
 }
-function cambiaTienda(id){ tiendaSel = id; pintarLogoCabecera(); cargarOrdenes(); cargarFacturas(); cargarMontajes(); cargarRecibidos(); cargarEquipo(); }
+/* devoluciones a fábrica (SQL 253): la pestaña solo aparece cuando ALMMA lo active para las tiendas */
+let misDev = null;
+async function cargarDevoluciones(){ misDev = await devolucionesTienda(client); if (!misDev) return; document.getElementById("tab_devol").style.display = ""; pintarDevoluciones(); if (location.hash === "#devoluciones") abrirSeccion("devoluciones"); }
+function pintarDevoluciones(){
+  if (!misDev) return;
+  const q = normBusq(document.getElementById("dv_buscar").value), e = document.getElementById("dv_estado").value;
+  const l = misDev.filter(d => (!tiendaSel || d.tienda_id === tiendaSel) && (!e || d.estado === e) && (!q || normBusqDato([d.cliente, d.referencia, d.anyo + "/" + d.orden, d.descripcion, d.fabricante].join(" ")).includes(q)));
+  document.getElementById("dv_tabla").innerHTML = l.map(d => htmlDevolucionTienda(d, true)).join("") || '<span class="muted">No hay devoluciones' + (q || e ? " con ese filtro" : "") + '.</span>';
+}
+function cambiaTienda(id){ tiendaSel = id; pintarLogoCabecera(); pintarDevoluciones(); cargarOrdenes(); cargarFacturas(); cargarMontajes(); cargarRecibidos(); cargarEquipo(); }
 const multi = () => misTiendas.length > 1;
 
 /* Fechas de los buscadores: p = "o" (órdenes), "f" (facturas), "m" (montajes) */

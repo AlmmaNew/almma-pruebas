@@ -18,7 +18,7 @@
       { p: "entrada_albaranes.html", ico: "📄", t: "Entrada por albarán", d: "Subir el albarán y registrar lo que llega", q: "¿Qué albarán ha llegado?", s: "Sube la foto o el PDF y di a qué orden va." },
       { p: "recepcion.html", ico: "📦", t: "Consulta almacén", d: "Ver lo recibido y dar entrada a mano", q: "¿Qué hay en el almacén?", s: "Busca un pedido, mira las entradas o da de alta mercancía a mano." },
       { p: "punteo.html", ico: "✅", t: "Punteo", d: "Repasar lo que falta por llegar", q: "¿Qué falta por llegar?", s: "Una fila por artículo. Pincha una para abrir su orden." },
-      { p: "devoluciones.html", ico: "↩️", t: "Devoluciones", d: "Almacén de cambios", q: "¿Qué hay para devolver?", s: "Lo que entra y sale del almacén de cambios." },
+      { p: "devoluciones.html", ico: "↩️", t: "Devoluciones", d: "Mercancía que vuelve a la fábrica", q: "¿Qué hay para devolver?", s: "Mercancía que se devuelve a la fábrica: cuánto lleva aquí, quién se la lleva y su albarán." },
       { p: "stock.html", ico: "🏬", t: "Stock de las tiendas", d: "Lo que tiene cada tienda a la venta", q: "¿Qué tiene cada tienda?", s: "Unidades, entradas, salidas y avisos de que queda poco.", mas: 1 },
     ] },
     { id: "montajes", ico: "🚚", t: "Montajes", c: "#0f6b39", d: "Poner día, avisar al cliente y salir a montar", ps: [

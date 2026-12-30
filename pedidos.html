@@ -255,9 +255,9 @@ body #panel_detalle .ph-top .estado-pill.claro{color:#422006;}
 </style>
 <link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="apple-touch-icon.png"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="ALMMA"><script src="pwa.js" defer></script>
 <link rel="stylesheet" href="estilo_oficina.css">
-<script src="volver.js" defer></script><script src="menu_oficina.js?v=2" defer></script>
+<script src="volver.js" defer></script><script src="menu_oficina.js?v=3" defer></script>
 <script src="fondo_tienda.js?v=6" defer></script>
-<script src="avisos_oficina.js?v=14" defer></script>
+<script src="avisos_oficina.js?v=15" defer></script>
 </head>
 <body>
 
@@ -523,6 +523,7 @@ body #panel_detalle .ph-top .estado-pill.claro{color:#422006;}
     <div id="d_anulada" style="display:none;margin-top:10px;background:#f1f5f9;border:2px solid #64748b;border-radius:12px;padding:12px 16px;font-size:14.5px;color:#1e293b;"></div>
     <div id="d_cambios_tienda" style="display:none;"></div>
     <div id="d_no_montado" style="display:none;margin-top:10px;background:#fff7ed;border:3px solid #7c2d12;border-radius:12px;padding:12px 16px;font-size:14.5px;color:#431407;"></div>
+    <div id="d_devol" style="display:none;margin-top:10px;background:#faf5ff;border:2px solid #7c3aed;border-radius:12px;padding:8px 14px;font-size:14.5px;"></div>
     <div id="d_incid_tienda" style="display:none;margin-top:10px;background:#fff7ed;border:2px solid #f97316;border-radius:12px;padding:8px 14px;font-size:14.5px;color:#431407;"></div>
   </div>
 
@@ -727,6 +728,7 @@ body #panel_detalle .ph-top .estado-pill.claro{color:#422006;}
       <button class="secondary" onclick="document.getElementById('cp_archivo').click()" title="Sube el pedido de la tienda: compara los datos con la orden (rellena lo que falta y eliges qué dato se queda si no coinciden) y eliges qué mercancía añadir">📄 Completar con pedido de la tienda</button>
       <input type="file" id="cp_archivo" accept="application/pdf,.pdf,image/*" style="display:none" onchange="completarConPedido(this)">
       <button class="secondary" id="btn_partir" onclick="abrirPartir()" title="Para entregar ya una parte: lo que falta pasa a otra orden del mismo cliente">✂ Partir la orden</button>
+      <button class="secondary" onclick="window.open('devoluciones.html?orden=' + pedidoActivo.anyo + '/' + pedidoActivo.orden, '_blank')" title="Apunta la mercancía de esta orden que hay que devolver a la fábrica: rota, con defecto, un cambio…">↩️ Devolver a fábrica</button>
       <span class="meta" id="cp_estado"></span>
     </div>
     <div id="caja_partir" style="display:none;margin-top:10px;padding:14px 16px;border:2px solid #7c3aed;border-radius:10px;background:#faf5ff;box-sizing:border-box;max-width:calc(100vw - 44px);"></div>
@@ -2044,6 +2046,7 @@ async function abrirPanel(orden) {
   fichaTocada = false;
   pintarNoMontado(o);   // 🚪 no montado por causa del cliente (SQL 225)
   pintarAnulada(o);   // 🚫 quién la anuló, cuándo y por qué (SQL 201)
+  pintarDevolucionesFicha(o);
   pintarIncidenciaFicha(o);   // incidencia: qué ha pasado, aceptada por la tienda y registro de cambios (SQL 160)
   // la caja del albarán de salida de la orden anterior no debe quedarse abierta
   document.getElementById("caja_partir").style.display = "none";
@@ -2570,6 +2573,17 @@ async function pintarCambiosTiendaFicha(anyo, orden){
   if (pedidoNuevo) pintarImporteNuevo(anyo, orden); else importeNuevo = null;
 }
 // --- incidencia (SQL 160): «qué ha pasado» (lo ve la tienda), si la tienda la aceptó y el registro de cambios ---
+// ↩️ mercancía de esta orden que se devuelve a la fábrica (SQL 253); si no hay, no sale
+async function pintarDevolucionesFicha(o){
+  const box = document.getElementById("d_devol"); box.style.display = "none";
+  const { data, error } = await client.from("devoluciones").select("id, estado, descripcion, cantidad, entrada_at, salida_at, tirada_at, albaran_id, devoluciones_albaranes(anyo, numero)").eq("anyo", o.anyo).eq("orden", o.orden).neq("estado", "anulada").order("creado_at");
+  if (error || !data.length || !pedidoActivo || pedidoActivo.anyo !== o.anyo || pedidoActivo.orden !== o.orden) return;
+  const f = d => d ? String(d).split("-").reverse().join("/") : "";
+  box.innerHTML = '<b style="text-transform:uppercase;letter-spacing:.03em;color:#6d28d9">↩️ Devolución a fábrica</b>' + data.map(d => { const a = d.devoluciones_albaranes; return '<div style="margin-top:4px">' + String(Number(d.cantidad)) + ' × ' + escMont(d.descripcion) + ' · <b>' +
+    ({ por_traer: "falta traerla", almacen: "en el almacén desde el " + f(d.entrada_at), salida: "salió el " + f(d.salida_at), tirada: "tirada el " + f(d.tirada_at) })[d.estado] + '</b>' +
+    (a ? ' · <a href="devolucion_albaran.html?ids=' + d.albaran_id + '" target="_blank">📄 DV-' + a.anyo + '/' + a.numero + '</a>' : '') + ' · <a href="devoluciones.html?ver=' + d.id + '" target="_blank">ver</a></div>'; }).join("");
+  box.style.display = "block";
+}
 async function pintarIncidenciaFicha(o){
   const box = document.getElementById("d_incid_tienda");
   box.style.display = "none";
