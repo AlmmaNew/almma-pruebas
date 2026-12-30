@@ -108,7 +108,7 @@ body.mn-si #toolbar button{color:#1d1a12;background:#fff;border:1px solid #8b806
 @media(max-width:1300px){#mn .b{padding:7px 10px;gap:1px} #mn .b button,#mn .b a{font-size:15px;padding:6px 7px}}
 #mn .b .gr em{font-style:normal}
 @media(max-width:920px){
-  #mn .b{flex-wrap:nowrap;padding:6px 10px} #mn .b .gr,#mn .b .bus{display:none} #mn .b .ham{display:inline-flex;background:#ffd23f!important;color:#1d1a12!important} #mn .marca,#mn .salir{display:none!important}
+  #mn .b{flex-wrap:nowrap;padding:6px 10px} #mn .b .gr{display:none} #mn .b .ham{display:inline-flex;background:#ffd23f!important;color:#1d1a12!important} #mn .marca,#mn .salir{display:none!important}
   #mn .caja{left:8px;right:8px;top:54px;width:auto} #mn .t{padding:10px 12px 0} #mn .t h1{font-size:22px} #mn .h{padding:8px 12px 0}
   body.mn-si .barra>button{flex:1 1 auto}
 }
@@ -161,7 +161,7 @@ body.mn-si #toolbar button{color:#1d1a12;background:#fff;border:1px solid #8b806
     const n = document.createElement("nav"); n.id = "mn"; n.setAttribute("aria-label", "Menú de ALMMA");
     n.innerHTML = '<div class="b"><button type="button" class="ham" data-g="*" aria-expanded="false">☰ Menú</button><a class="marca" href="inicio.html" title="Ir a Inicio">ALMMA</a>' +
       menu.map(x => `<button type="button" class="gr${x === g ? " aqui" : ""}" data-g="${x.id}" aria-expanded="false"><em>${x.ico}</em>${esc(x.corto || x.t)}</button>`).join("") +
-      '<i></i>' + (pagina === "inicio.html" ? "" : '<a class="bus" href="inicio.html?buscar=1">🔍 Buscar</a>') + '<button type="button" class="salir">Salir</button></div><div class="caja" hidden></div>' +
+      '<i></i>' + '<button type="button" class="bus" title="Órdenes, clientes, teléfonos, facturas y pantallas (Ctrl+K)">🔍 Buscar</button>' + '<button type="button" class="salir">Salir</button></div><div class="caja" hidden></div>' +
       (cual && cual.q ? `<div class="t"><h1>${esc(cual.q)}</h1><p>${esc(cual.s)}</p></div>` : "") +
       (g ? '<div class="h">' + g.ps.map(x => `<a href="${x.p}"${x === cual ? ' class="aqui" aria-current="page"' : ""}>${esc(x.t)}</a>`).join("") + '</div>' : "");
     quitarLoViejo(cual);
@@ -179,6 +179,17 @@ body.mn-si #toolbar button{color:#1d1a12;background:#fff;border:1px solid #8b806
     const franja = document.getElementById("franja_volver"); if (franja) franja.classList.add("mn-fuera");
     const ojo = new MutationObserver(() => { if (document.getElementById("av_campana")) { traer(); ojo.disconnect(); } });
     ojo.observe(document.body, { childList: true, subtree: true }); setTimeout(() => ojo.disconnect(), 20000);
+
+    // 🔍 buscador único (buscador.js): se descarga la primera vez que se usa. También con Ctrl+K
+    let pidiendo = null;
+    const buscar = async () => {
+      if (!window.ALMMA_BUSCAR) try {
+        await (pidiendo ||= new Promise((ok, ko) => { const s = document.createElement("script"); s.src = "buscador.js?v=1"; s.onload = ok; s.onerror = ko; document.head.appendChild(s); }));
+      } catch (e) { pidiendo = null; location.href = "inicio.html?buscar=1"; return; }
+      cerrar(); window.ALMMA_BUSCAR(client, st);
+    };
+    n.querySelector(".bus").onclick = buscar;
+    document.addEventListener("keydown", e => { if ((e.ctrlKey || e.metaKey) && !e.shiftKey && !e.altKey && e.key.toLowerCase() === "k") { e.preventDefault(); buscar(); } });
 
     const caja = n.querySelector(".caja"); let abierto = null;
     const cerrar = () => { abierto = null; caja.hidden = true; n.classList.remove("ab"); n.querySelectorAll("[data-g]").forEach(b => { b.classList.remove("abre"); b.setAttribute("aria-expanded", "false"); }); };
