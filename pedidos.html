@@ -4191,7 +4191,7 @@ async function confirmarTraspaso() {
 async function cargarIncidencias() {
   const { anyo, orden } = pedidoActivo;
   const [{ data }, { data: om }] = await Promise.all([
-    client.from("incidencias").select("id, tipo, descripcion, estado, created_at, creado_por")
+    client.from("incidencias").select("id, tipo, descripcion, estado, created_at, creado_por, resuelto_at, resuelta_con_anyo, resuelta_con_orden")
       .eq("anyo", anyo).eq("orden", orden).order("created_at", { ascending: false }),
     client.from("ordenes_montadores").select("montador_id, montadores(nombre)").eq("anyo", anyo).eq("orden", orden)]);
   const ids = [...new Set((data || []).map(i => i.creado_por).filter(Boolean))];
@@ -4217,6 +4217,8 @@ function quienIncidencia(i) {
   return van.length > 1 ? `${nombre} · 👷 Equipo ${nombres}` : nombre;
 }
 function pintarIncidencias() {
+  // resuelta sola al montarse la orden que nació de ella (SQL 255)
+  const conCual = i => i.estado === "resuelta" && i.resuelta_con_orden ? `<div class="meta">✔ Resuelta el ${new Date(i.resuelto_at).toLocaleDateString("es-ES")} al terminar la orden <a href="pedidos.html?anyo=${i.resuelta_con_anyo}&orden=${i.resuelta_con_orden}">${i.resuelta_con_anyo}/${i.resuelta_con_orden}</a></div>` : "";
   const firma = i => { const q = quienIncidencia(i); return new Date(i.created_at).toLocaleString("es-ES") + (q ? " · " + escMont(q) : ""); };
   const estados = [["abierta", "Abierta"], ["en_proceso", "En proceso"], ["resuelta", "Resuelta"]];
   document.getElementById("lista_incidencias").innerHTML = incidenciasCargadas.map(i => `
@@ -4226,7 +4228,7 @@ function pintarIncidencias() {
         ${estados.map(([v, t]) => `<option value="${v}" ${i.estado === v ? "selected" : ""}>${t}</option>`).join("")}
       </select>
       <div class="meta">${escMont(i.descripcion)}</div>
-      <div class="meta">${firma(i)}</div>
+      <div class="meta">${firma(i)}</div>${conCual(i)}
       <button class="secondary btn-mini" onclick="editarIncidencia('${i.id}')">Editar</button>
       <button class="secondary btn-mini" style="color:#dc2626;" onclick="borrarIncidencia('${i.id}')">Borrar</button>
     </div>`).join("") || '<div class="meta">Sin incidencias.</div>';
@@ -4235,7 +4237,7 @@ function pintarIncidencias() {
     <div class="item">
       <div class="meta">${firma(i)}</div>
       <strong>${escMont(i.tipo) || "Incidencia"}</strong> (${escMont((estados.find(x => x[0] === i.estado) || [0, i.estado])[1])})
-      <div style="white-space:pre-wrap;">${escMont(i.descripcion)}</div>
+      <div style="white-space:pre-wrap;">${escMont(i.descripcion)}</div>${conCual(i)}
     </div>`).join("") + '<div class="meta">Para cambiarlas o borrarlas: pestaña ⚠️ Incidencias.</div>';
 }
 let incidenciasCargadas = [], incidenciasQuien = { van: [], staff: [], montadores: [] };

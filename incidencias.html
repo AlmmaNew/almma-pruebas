@@ -172,7 +172,7 @@ function limpiar() { ["f_orden","f_anyo","f_desde","f_hasta","f_cliente","f_tien
 let ultimas = [];
 async function cargar() {
   $("aviso").textContent = "Cargando…"; $("lista").innerHTML = "";
-  let q = client.from("incidencias").select("id, anyo, orden, tipo, descripcion, estado, created_at, resuelto_at, ordenes(nombre_cli, domicilio_cli, localidad_cli, telefono_cli, tienda_id, fecha_prev_montaje, num_pedido)").order("created_at", { ascending:false }).limit(300);
+  let q = client.from("incidencias").select("id, anyo, orden, tipo, descripcion, estado, created_at, resuelto_at, resuelta_con_anyo, resuelta_con_orden, ordenes(nombre_cli, domicilio_cli, localidad_cli, telefono_cli, tienda_id, fecha_prev_montaje, num_pedido)").order("created_at", { ascending:false }).limit(300);
   if ($("f_orden").value) q = q.eq("orden", +$("f_orden").value);
   if ($("f_anyo").value) q = q.eq("anyo", +$("f_anyo").value);
   if ($("f_desde").value) q = q.gte("created_at", $("f_desde").value);
@@ -210,7 +210,7 @@ async function cargar() {
       '<figcaption>' + (f.incidencia_id === i.id ? "⚠ Incidencia" : "Orden") + (f.comentario ? " · " + esc(f.comentario) : "") + ' · ' + fmt(f.created_at) + '</figcaption></figure>').join("");
     return '<div class="inc ' + i.estado + '"><h3>Orden ' + i.anyo + '/' + i.orden + ' — ' + esc(o.nombre_cli || "") + '<span class="chip ' + i.estado + '">' + ETQ[i.estado] + '</span></h3>' +
       '<div class="meta">Tienda: <b>' + esc(tiendas[o.tienda_id] || "—") + '</b>' + (o.num_pedido ? ' · Pedido ' + esc(o.num_pedido) : "") + (dir ? ' · ' + esc(dir) : "") + (o.telefono_cli ? ' · ☎ ' + esc(o.telefono_cli) : "") +
-      '<br>Montaje previsto: ' + fmt(o.fecha_prev_montaje) + ' · Aviso: ' + fmt(i.created_at) + (i.resuelto_at ? ' · Resuelta: ' + fmt(i.resuelto_at) : "") + '</div>' +
+      '<br>Montaje previsto: ' + fmt(o.fecha_prev_montaje) + ' · Aviso: ' + fmt(i.created_at) + (i.resuelto_at ? ' · Resuelta: ' + fmt(i.resuelto_at) + (i.resuelta_con_orden ? ' al terminar la orden <a href="pedidos.html?anyo=' + i.resuelta_con_anyo + '&orden=' + i.resuelta_con_orden + '">' + i.resuelta_con_anyo + '/' + i.resuelta_con_orden + '</a>' : "") : "") + '</div>' +
       '<div><b>' + esc(i.tipo || "Incidencia") + '</b></div>' + (i.descripcion ? '<div class="desc">' + esc(i.descripcion) + '</div>' : "") +
       (fs ? '<div class="fotos">' + fs + '</div>' : '<div class="meta">Sin fotos.</div>') +
       '<div class="acc"><a href="pedidos.html?anyo=' + i.anyo + '&orden=' + i.orden + '">Abrir orden</a>' +
@@ -219,7 +219,7 @@ async function cargar() {
 }
 
 async function cambiar(id, estado) {
-  if (estado === "resuelta" && !confirm("Resolver la incidencia NO devuelve la orden a su estado anterior (eso se hace a mano en la orden). ¿Continuar?")) return;
+  if (estado === "resuelta" && !confirm("Si hay una orden nueva para arreglarla, se marca sola como resuelta al firmar ese montaje.\n\nLa orden conserva su marca de incidencia y su estado. ¿Marcarla ya como resuelta?")) return;
   const { error } = await client.from("incidencias").update({ estado, resuelto_at: estado === "resuelta" ? new Date().toISOString() : null }).eq("id", id);
   if (error) { alert("No se ha podido cambiar: " + error.message); return; }
   cargar();
