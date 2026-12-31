@@ -55,7 +55,7 @@ body[data-lista="arreglar"] .solo-ap{display:none !important;}
 .inc h3 a,.bien a,.ojo a,.meta a{color:#1666a3;} .inc.sin{border-left-color:#f97316;} .inc.espera{border-left-color:#eab308;} .inc.dia{border-left-color:#2563eb;}
 .chip.azul{background:#dbeafe;color:#1e40af;} .chip.naranja{background:#ffedd5;color:#9a3412;}
 .art{list-style:none;margin:8px 0;padding:0;font-size:14px;} .art li{padding:2px 0;} .art .no{color:#92400e;font-weight:600;} .art .si{color:#166534;}
-.ojo,.bien{border-radius:8px;padding:8px 12px;margin:8px 0;font-size:14px;} .ojo{background:#fef2f2;border:1px solid #fecaca;color:#7f1d1d;} .bien{background:#f0fdf4;border:1px solid #bbf7d0;color:#14532d;}
+.ojo,.bien{border-radius:8px;padding:8px 12px;margin:8px 0;font-size:14px;} .ojo{background:#fef2f2;border:1px solid #fecaca;color:#7f1d1d;} .bien{background:#f0fdf4;border:1px solid #bbf7d0;color:#14532d;} .quiza{border-radius:8px;padding:8px 12px;margin:8px 0;font-size:14px;background:#fffbeb;border:1px solid #fcd34d;color:#713f12;} .quiza ul{margin:4px 0 0;padding-left:20px;} .quiza a{color:#1666a3;}
 .prob{border-top:1px solid var(--border);padding-top:10px;margin-top:10px;} .prob .acc{margin-top:6px;}
 #titulo_imp{display:none;padding:0 24px;}
 @media print{
@@ -281,6 +281,26 @@ async function htmlArreglar(A) {
 }
 
 /* ---------- 2. Problemas apuntados ---------- */
+const acabada = o => !!(o.fecha_montaje || o.cierre_motivo || ["completado", "terminado_incidencia"].includes(o.estado));
+// otras órdenes pendientes del mismo cliente (nombre o teléfono) y tienda, creadas después del problema y sin enlazar con él. Un teléfono con más de 3 clientes no cuenta: es el de la tienda
+async function otrasDelCliente(G) {
+  const T = [...new Set(G.map(l => l[0].ordenes?.tienda_id).filter(Boolean))]; if (!T.length) return {};
+  const desde = l => l.reduce((m, i) => i.estado !== "resuelta" && i.created_at < m ? i.created_at : m, "9999");
+  const r = await client.from("ordenes").select(ORD + ", telefono2_cli").in("tienda_id", T).is("fecha_montaje", null).is("cierre_motivo", null)
+    .in("estado", ["incidencia", "en_proceso", "recepcionado_parcial", "recepcionado_total", "agendado"]).gte("fecha_creacion", G.map(desde).sort()[0].slice(0, 10)).order("fecha_creacion", { ascending:false }).limit(1000);
+  if (r.error) throw r.error;
+  const nom = o => normBusqDato(o.nombre_cli).trim(), tels = o => [o.telefono_cli, o.telefono2_cli].map(t => String(t || "").replace(/\D/g, "").slice(-9)).filter(t => t.length === 9);
+  const de = {}; r.data.concat(G.map(l => l[0].ordenes)).forEach(o => tels(o).forEach(t => (de[t] ||= new Set()).add(nom(o))));
+  const res = {}, todas = [];
+  G.forEach(l => {
+    const o = l[0].ordenes, n = nom(o), t = tels(o).filter(x => de[x].size <= 3), d = desde(l).slice(0, 19);   // las dos fechas vienen en hora UTC
+    const s = r.data.filter(h => h.tienda_id === o.tienda_id && !(h.anyo === l[0].anyo && h.orden === l[0].orden) && !h.partida && String(h.fecha_creacion).slice(0, 19) >= d && (n && nom(h) === n || tels(h).some(x => t.includes(x)))).map(h => ({ ...h, arts: [] }));
+    if (s.length) { res[clave(l[0].anyo, l[0].orden)] = s; todas.push(...s); }
+  });
+  if (todas.length) (await deOrdenes("linorden", "anyo, orden, linea, descripcion, tipolinea", todas.map(h => clave(h.anyo, h.orden)))).sort((a, b) => a.linea - b.linea)
+    .forEach(x => { if ((x.tipolinea ?? 1) === 1 && x.descripcion) todas.forEach(h => { if (h.anyo === x.anyo && h.orden === x.orden) h.arts.push(x.descripcion); }); });
+  return res;
+}
 async function htmlApuntados(G, mio) {
   const ks = G.map(l => clave(l[0].anyo, l[0].orden));
   const [hijas, fotosL] = await Promise.all([deOrdenes("ordenes", ORD, ks, "anyo_ant", "orden_ant"), deOrdenes("fotos_orden", "anyo, orden, incidencia_id, storage_path, categoria, comentario, created_at", ks, "anyo", "orden", q => q.order("created_at"))]);
@@ -289,26 +309,30 @@ async function htmlApuntados(G, mio) {
   for (let n = 0; n < rutas.length; n += 100) pp.push(client.storage.from("ordenes-adjuntos").createSignedUrls(rutas.slice(n, n + 100), 3600));
   (await Promise.all(pp)).forEach(r => (r.data || []).forEach(d => { if (d.signedUrl) urls[d.path] = d.signedUrl; }));
   if (mio !== turno) return null;
+  const libres = G.filter(l => { const o = l[0].ordenes || {}, ya = (H[clave(l[0].anyo, l[0].orden)] || []).some(h => h.tienda_id === o.tienda_id && !h.cierre_motivo && !h.fecha_montaje); return !ya && acabada(o) && l.some(i => i.estado !== "resuelta"); });
+  const OT = await otrasDelCliente(libres);
+  if (mio !== turno) return null;
   ultimas = G.flat();
-  const g = { sin: [], con: [], hechas: [] };
+  const g = { sin: [], quiza: [], con: [], hechas: [] };
   G.forEach(l => {
     const { anyo, orden } = l[0], o = l[0].ordenes || {}, k = clave(anyo, orden), viva = l.some(i => i.estado !== "resuelta");
-    const hs = (H[k] || []).filter(h => h.tienda_id === o.tienda_id && !h.cierre_motivo), pend = hs.filter(h => !h.fecha_montaje), sinMontar = !o.fecha_montaje && !o.cierre_motivo && !["completado", "terminado_incidencia"].includes(o.estado);
+    const hs = (H[k] || []).filter(h => h.tienda_id === o.tienda_id && !h.cierre_motivo), pend = hs.filter(h => !h.fecha_montaje), sinMontar = !acabada(o), ot = OT[k] || [];
     const est = h => h.fecha_montaje ? "montada el " + fdia(h.fecha_montaje) : h.fecha_prev_montaje ? "con día: " + fdia(h.fecha_prev_montaje) : "aún sin día";
     const nota = !viva ? "" : pend.length ? '<div class="bien">🔧 Para arreglarlo está la orden ' + pend.map(h => enlace(h.anyo, h.orden) + ' (' + est(h) + ')').join(", ") + '. Al firmarla, esto se marca resuelto solo.</div>'
       : sinMontar ? '<div class="bien">🔧 Esta misma orden sigue sin terminar (' + est(o) + '). Cuando esté arreglado, márcalo resuelto.</div>'
+      : ot.length ? '<div class="quiza">🔎 Este cliente tiene otra orden pendiente. Mira si es para arreglar esto:<ul>' + ot.map(h => '<li>' + enlace(h.anyo, h.orden) + ' (' + est(h) + '): ' + (esc(h.arts.slice(0, 4).join(", ")) || "sin artículos") + (h.arts.length > 4 ? "…" : "") + '</li>').join("") + '</ul></div>'
       : hs.length ? '<div class="ojo">La orden ' + hs.map(h => enlace(h.anyo, h.orden) + ' (' + est(h) + ')').join(", ") + ' ya se hizo y esto sigue abierto. Si quedó arreglado, márcalo resuelto; si no, hace falta otra orden.</div>'
       : '<div class="ojo">⚠ Nadie lo está arreglando: no hay ninguna orden para volver. Ábrela con «Traspasar a Incidencias» en la ficha o, si ya está arreglado, márcalo resuelto.</div>';
     const fotos = (F[k] || []).map(f => { const suya = l.some(i => i.id === f.incidencia_id); return '<figure class="' + (suya ? "de-inc" : "") + '">' + (!urls[f.storage_path] ? "" : /\.(mp4|mov|webm|m4v|3gp)$/i.test(f.storage_path) ? '<video src="' + urls[f.storage_path] + '" controls preload="metadata" playsinline style="width:170px;height:130px;border-radius:6px;background:#000"></video>' : '<img src="' + urls[f.storage_path] + '" alt="" loading="lazy">') +
       '<figcaption>' + (suya ? "⚠ Incidencia" : "Orden") + (f.comentario ? " · " + esc(f.comentario) : "") + ' · ' + fmt(f.created_at) + '</figcaption></figure>'; }).join("");
-    const cual = !viva ? "hechas" : pend.length || sinMontar ? "con" : "sin";
+    const cual = !viva ? "hechas" : pend.length || sinMontar ? "con" : ot.length ? "quiza" : "sin";
     g[cual].push('<div class="inc ' + (cual === "hechas" ? "resuelta" : cual === "con" ? "en_proceso" : "") + '"><h3>Orden ' + enlace(anyo, orden) + ' — ' + esc(o.nombre_cli || "") + '</h3><div class="meta">' + meta(o) + (o.fecha_montaje ? '<br>Montada el ' + fdia(o.fecha_montaje) : o.fecha_prev_montaje ? '<br>Montaje previsto: ' + fdia(o.fecha_prev_montaje) : "") + '</div>' + nota +
       l.map(i => '<div class="prob"><div><b>' + esc(i.tipo || "Incidencia") + '</b><span class="chip ' + i.estado + '">' + ETQ[i.estado] + '</span> <span class="meta">apuntado el ' + fmt(i.created_at) + ' (' + hace(i.created_at) + ')' + (i.resuelto_at ? ' · resuelto el ' + fmt(i.resuelto_at) + (i.resuelta_con_orden ? ' con la orden ' + enlace(i.resuelta_con_anyo, i.resuelta_con_orden) : "") : "") + '</span></div>' +
         (i.descripcion ? '<div class="desc">' + esc(i.descripcion) + '</div>' : "") +
         (i.estado !== "resuelta" ? '<div class="acc">' + (i.estado === "abierta" ? '<button class="secondary" onclick="cambiar(\'' + i.id + '\',\'en_proceso\')">Pasar a en proceso</button>' : "") + '<button class="secondary" onclick="cambiar(\'' + i.id + '\',\'resuelta\')">✔ Marcar resuelta</button></div>' : "") + '</div>').join("") +
       (fotos ? '<div class="fotos">' + fotos + '</div>' : '<div class="meta">Sin fotos.</div>') + '<div class="acc"><a href="pedidos.html?anyo=' + anyo + '&orden=' + orden + '">Abrir orden</a></div></div>');
   });
-  return grupo("Sin nadie que lo arregle", "Montajes con un problema abierto y ninguna orden pendiente para volver.", g.sin) + grupo("Ya hay una orden para arreglarlo", "Alguien tiene que ir ya. Al firmar la orden nueva, se marcan resueltos solos.", g.con) + grupo("Resueltos", "Ya están arreglados.", g.hechas) || '<div class="aviso">No hay problemas apuntados con esos filtros.</div>';
+  return grupo("Sin nadie que lo arregle", "Montajes con un problema abierto y ninguna orden pendiente para volver.", g.sin) + grupo("El cliente tiene otra orden pendiente", "No está enlazada con esta, así que puede ser para arreglarlo o ser otro pedido. Hay que mirarlo.", g.quiza) + grupo("Ya hay una orden para arreglarlo", "Alguien tiene que ir ya. Al firmar la orden nueva, se marcan resueltos solos.", g.con) + grupo("Resueltos", "Ya están arreglados.", g.hechas) || '<div class="aviso">No hay problemas apuntados con esos filtros.</div>';
 }
 
 async function cambiar(id, estado) {
