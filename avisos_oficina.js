@@ -322,6 +322,10 @@
     "#av_panel .vacio{text-align:center;color:#64748b;padding:44px 10px;font-size:15px}#av_panel .mal{background:#fef2f2;border:1px solid #fecaca;color:#991b1b;border-radius:8px;padding:9px 12px;margin:8px 0}" +
     "@media(max-width:700px){#avisos_oficina{margin:10px 12px 0}.av-b{padding:6px 10px!important;font-size:13px!important}}@media print{#avisos_oficina,#av_campana,#av_velo{display:none!important}}";
 
+  // con una orden abierta en la mitad derecha (lado.js o la Agenda), la bandeja se queda en la izquierda (31-12-2026, petición de Arturo).
+  // Va en su propio estilo «lado_…» porque lado.js encoge las demás normas. Por debajo de #doc_izq: un documento de la orden la tapa hasta cerrarlo
+  const ANCHO = /agenda/.test(location.pathname) ? 1000 : 800;   // desde qué ancho sale la orden en media pantalla
+  const CSS_LADO = "@media(min-width:" + ANCHO + "px){body.con-lado #av_velo.ver{right:auto;width:50vw;z-index:99988;background:none}body.con-lado #av_velo #av_panel{width:100%;box-shadow:none}body.lado-todo #av_velo.ver{display:none}}";
   const cuantas = n => n ? n + (tienda ? (n === 1 ? " pedido" : " pedidos") : (n === 1 ? " orden" : " órdenes")) + " por mirar" : "Nada pendiente";
   const globoTipo = t => t.ico + " " + t.t + "\n" + t.d + (cargado ? "\n" + (fallos[t.id] ? "⚠ No se ha podido cargar todo" : cuantas(pendientes(t.id).length)) : "");
   // en la tienda solo salen los tipos que tienen algo: una fila de «Incidencias» y «Urgentes» a cero alarma sin motivo (Arturo, 20-12-2026)
@@ -411,6 +415,7 @@
 
   function montar() {
     const st = document.createElement("style"); st.textContent = CSS; document.head.appendChild(st);
+    const sl = document.createElement("style"); sl.id = "lado_avisos"; sl.textContent = CSS_LADO; document.head.appendChild(sl);
     const v = document.createElement("div"); v.id = "av_velo";
     v.innerHTML = '<div id="av_panel" role="dialog" aria-label="Avisos"><div class="cab"><strong>🔔 Avisos</strong><button type="button" class="bt" data-cerrar="1">✕ Cerrar</button></div><div class="tipos"></div><div class="sub"></div><div id="av_lista"></div></div>';
     document.body.appendChild(v);
@@ -428,7 +433,9 @@
       if (e.target === v || e.target.closest("[data-cerrar]")) return cerrar();
       const t = e.target.closest("[data-tipo]"); if (t) { abierto = t.dataset.tipo; filtro = ""; pintar(); document.getElementById("av_lista").scrollTop = 0; return; }
       const a = e.target.closest("[data-abrir]");
-      if (a && typeof window.irAOrden === "function" && !e.ctrlKey && !e.metaKey && !e.shiftKey) { e.preventDefault(); const [y, n] = a.dataset.abrir.split("/").map(Number); const tab = a.dataset.tab; cerrar(); window.irAOrden(y, n, tab); return; }
+      if (a && typeof window.irAOrden === "function" && !e.ctrlKey && !e.metaKey && !e.shiftKey) { e.preventDefault(); const [y, n] = a.dataset.abrir.split("/").map(Number); window.irAOrden(y, n, a.dataset.tab);
+        if (innerWidth < ANCHO || !document.body.classList.contains("con-lado")) cerrar();   // no caben las dos: solo la orden
+        return; }
       const av = e.target.closest("[data-avisar]");
       if (av) { const f = (listas[abierto] || []).find(x => clave(x) === av.dataset.avisar); if (f) await avisarTienda(f, av); return; }
       const vi = e.target.closest("[data-visto]"), todos = e.target.closest("[data-todos]"); if (!vi && !todos) return;
@@ -444,9 +451,10 @@
       const ojo = (!nImp ? "" : vi ? "⚠ Este pedido todavía no tiene importe. Si lo quitas ahora, tendrás que acordarte de ponerlo.\n\n" : "⚠ " + nImp + (nImp === 1 ? " de estos pedidos todavía no tiene importe.\n\n" : " de estos pedidos todavía no tienen importe.\n\n")) + (!sin ? "" : vi ? "⚠ No consta que se haya avisado a la tienda. «Visto» no le manda nada.\n\nSi pulsas Aceptar, se quita sin avisarla.\n\n" : "⚠ En " + sin + " de estas órdenes no consta que se haya avisado a la tienda. «Visto» no les manda nada.\n\n");
       if (!confirm(ojo + (vi ? "¿Marcar como visto? Este aviso dejará de salir para toda la " + (tienda ? "tienda." : "oficina.") : "¿Marcar como vistos los avisos de " + ver.length + (tienda ? " pedidos" : " órdenes") + (filtro ? " de " + filtro : "") + "? Dejarán de salir para toda la " + (tienda ? "tienda." : "oficina.")))) return;
       const b = vi || todos; b.disabled = true; b.textContent = "Guardando…"; await quitar(ver);
-      if (typeof window.alQuitarAvisos === "function") window.alQuitarAvisos(ver);
+      const al = document.querySelector("#lado iframe");   // la orden de al lado también enseña el aviso
+      [window, al && al.contentWindow].forEach(w => { try { if (w && typeof w.alQuitarAvisos === "function") w.alQuitarAvisos(ver); } catch (e) {} });
     });
-    document.addEventListener("keydown", e => { if (e.key === "Escape" && abierto) { e.stopPropagation(); cerrar(); } }, true);
+    document.addEventListener("keydown", e => { if (e.key === "Escape" && abierto && !document.getElementById("doc_izq")) { e.stopImmediatePropagation(); cerrar(); } }, true);
   }
 
   async function iniciar() {

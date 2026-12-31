@@ -7,7 +7,7 @@
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.1/dist/umd/supabase.js" integrity="sha384-FwcSWLQVADltHPNUvAcFYVAWQOxfo21+ooyn1d4/w2k41CctUzs4Fn9o3nO11RE7" crossorigin="anonymous"></script>
 <script src="sesion.js?v=20"></script>
 <script src="calendario.js?v=20"></script>
-<script src="tiendas_activas.js?v=20"></script>
+<script src="tiendas_activas.js?v=21"></script>
 <script src="busqueda.js?v=2"></script>
 <script src="distancia.js?v=2"></script>
 <script src="completar_pedido.js?v=2"></script>
@@ -59,7 +59,7 @@ input,select,textarea{padding:8px 10px;border:1px solid var(--border);border-rad
 
 #overlay{display:none;position:fixed;inset:0;background:rgba(0,0,0,.15);z-index:30;}
 #panel_detalle{display:none;position:fixed;top:0;right:0;bottom:0;width:min(1000px,100vw);background:var(--card);border-left:1px solid var(--border);box-shadow:-10px 0 30px -20px rgba(0,0,0,.3);z-index:31;flex-direction:column;}
-/* Visor de tarifa: ocupa el hueco a la izquierda de la orden (solo si cabe; en pantallas estrechas se ve encima) */
+/* Visor de tarifa del móvil, encima de la orden. Con sitio, la tarifa sale en la mitad izquierda: mostrarIzq() */
 #visor_tarifa{display:none;position:fixed;top:0;left:0;bottom:0;right:min(1000px,100vw);background:var(--card);z-index:32;flex-direction:column;border-right:1px solid var(--border);}
 #visor_tarifa .vt-head{display:flex;align-items:center;gap:10px;padding:10px 16px;border-bottom:1px solid var(--border);}
 #visor_tarifa .spacer{flex:1;}
@@ -263,7 +263,7 @@ body.con-lado #avisos_oficina,body.con-lado .leyenda-listado,body.con-lado #mn .
 <script>/* dentro de la media pantalla (lado.js): solo la ficha, sin buscador ni lista */ window.soloFicha = window.top !== window && new URLSearchParams(location.search).has("lado"); if (soloFicha) document.documentElement.classList.add("solo-ficha");</script>
 <script src="filtros.js?v=1"></script><script src="volver.js?v=20" defer></script><script src="menu_oficina.js?v=11" defer></script>
 <script src="fondo_tienda.js?v=6" defer></script>
-<script src="avisos_oficina.js?v=16" defer></script>
+<script src="avisos_oficina.js?v=17" defer></script>
 </head>
 <body>
 
@@ -2070,7 +2070,8 @@ async function abrirPanel(orden, leida) {
   pedidoActivo = { anyo: o.anyo, orden: o.orden };
   facturasPed = [];
   pintarCambiosTiendaFicha(o.anyo, o.orden);   // recuadro rojo si una tienda la cambió estando agendada (SQL 147)
-  fichaTocada = false;
+  olvidarTocadas(); antesDe = new WeakMap();
+  cambiarBorradores(o.anyo, o.orden);
   pintarNoMontado(o);   // 🚪 no montado por causa del cliente (SQL 225)
   pintarAnulada(o);   // 🚫 quién la anuló, cuándo y por qué (SQL 201)
   pintarDevolucionesFicha(o);
@@ -2186,7 +2187,6 @@ async function abrirPanel(orden, leida) {
 async function verTarifa() {
   if (document.getElementById("ln_tipo").value === "4" && await prepararTarifaLinea()) {
     verTarifaDe(0);
-    document.getElementById("visor_tarifa").style.display = "flex";
     return;
   }
   const tiendaId = document.getElementById("ch_tienda").value;
@@ -2197,18 +2197,22 @@ async function verTarifa() {
   const { data: t } = await client.from("tarifas").select("nombre, archivo").eq("id", asig.tarifa_id).single();
   const { data: f, error: e2 } = await client.storage.from("tarifas").createSignedUrl(t.archivo, 3600);
   if (e2) { alert(e2.message); return; }
+  if (cabeIzq()) return mostrarIzq({ url: f.signedUrl, titulo: "Tarifa: " + t.nombre, tipo: "pagina", clase: "tarifa" });
   document.getElementById("vt_titulo").textContent = "Tarifa: " + t.nombre;
   document.getElementById("vt_frame").src = f.signedUrl;
   document.getElementById("visor_tarifa").style.display = "flex";
 }
 // con varias tarifas (muebles, descanso, cocinas), un botón arriba para cada una
 function verTarifaDe(i) {
-  const ts = tarifaLinea.tarifas;
+  const ts = tarifaLinea.tarifas, url = "tarifas.html?solo=1&ver=" + encodeURIComponent(ts[i].id);
+  if (cabeIzq()) return mostrarIzq({ url, titulo: "Tarifa: " + ts[i].nombre, tipo: "pagina", clase: "tarifa", opciones: ts.length > 1 ? ts.map((t, j) => ({ nombre: t.nombre, activa: j === i, abrir: () => verTarifaDe(j) })) : [] });
   document.getElementById("vt_titulo").innerHTML = ts.length === 1 ? "Tarifa: " + escMont(ts[0].nombre)
     : "Tarifas: " + ts.map((t, j) => `<button class="${j === i ? "" : "secondary "}btn-mini" onclick="verTarifaDe(${j})">${escMont(t.nombre)}</button>`).join(" ");
-  document.getElementById("vt_frame").src = "tarifas.html?solo=1&ver=" + encodeURIComponent(ts[i].id);
+  document.getElementById("vt_frame").src = url;
+  document.getElementById("visor_tarifa").style.display = "flex";
 }
 function cerrarTarifa() {
+  if (izq && izq.clase === "tarifa") cerrarIzq();
   document.getElementById("visor_tarifa").style.display = "none";
   document.getElementById("vt_frame").removeAttribute("src");
 }
@@ -2220,11 +2224,58 @@ function cerrarFicha() {
   if (suya && window.almmaEsVentana && almmaEsVentana()) almmaCerrarVentana();
 }
 // algo escrito en la ficha sin grabar: volver.js no reutiliza entonces esta ventana para otra orden
-let fichaTocada = false;
+/* ¿Hay algo sin grabar? (31-12-2026: avisaba aunque ya estuviera todo guardado; la marca solo la quitaba «Grabar cambios».)
+   De cada casilla tocada se recuerda lo que tenía antes, y cuenta solo si ahora es distinta. No cuentan las que ya no están en la ficha ni las de una caja
+   cerrada (línea guardada o cancelada, corrección…). Lo que se vacía al guardarse (chat, llamadas, fotos…) vuelve a estar como al principio.
+   Al guardar: const listo = alGrabar(filtro) ANTES de enviar y listo() si ha ido bien; así, lo escrito mientras se guardaba sigue contando. */
+const tocadas = new Map();      // casilla → lo que hay guardado
+let antesDe = new WeakMap();    // casilla → lo que tenía al entrar en ella
+const SIN_CONTAR = ["ch_tiempo_total", "fm_categoria", "llamada_canal", "doc_visible_montador"];   // se guarda solo al elegir, o solo acompaña a otra cosa
+const valorDe = e => e.type === "checkbox" || e.type === "radio" ? e.checked : e.value.trim();
+const cajaCerrada = e => { if (e.id.startsWith("ch_")) return false; for (let x = e; x && x.id !== "panel_detalle"; x = x.parentElement) if (x.style.display === "none") return true; return false; };
+const haySinGrabar = () => !!pedidoActivo && [...tocadas].some(([e, v]) => e.isConnected && valorDe(e) !== v && !cajaCerrada(e));
+const olvidarTocadas = caja => { for (const e of tocadas.keys()) if (!caja || caja.contains(e)) tocadas.delete(e); };
+const alGrabar = filtro => { const f = [...tocadas.keys()].filter(filtro).map(e => [e, valorDe(e)]); return () => f.forEach(([e, v]) => { if (tocadas.has(e)) tocadas.set(e, v); }); };
+const deLaBase = (...ids) => ids.forEach(id => { const e = document.getElementById(id); antesDe.delete(e); tocadas.delete(e); });   // recién leído de la base de datos
+const deCabecera = e => (e.id.startsWith("ch_") && e.id !== "ch_observaciones") || !!e.closest("#ch_montadores");   // lo que guarda «Grabar cambios»
+document.addEventListener("DOMContentLoaded", () => {
+  const p = document.getElementById("panel_detalle"), casilla = e => e.target.matches && e.target.matches("input,select,textarea");
+  ["focusin", "beforeinput"].forEach(t => p.addEventListener(t, e => { if (casilla(e) && (t === "focusin" || !antesDe.has(e.target))) antesDe.set(e.target, valorDe(e.target)); }, true));
+  ["input", "change"].forEach(t => p.addEventListener(t, e => {
+    const x = e.target; if (!casilla(e) || SIN_CONTAR.includes(x.id) || tocadas.has(x)) return;
+    // si no se sabe lo que tenía (null), cuenta como cambiada: mejor un aviso de más que perder algo
+    tocadas.set(x, x.type === "checkbox" ? !x.checked : x.type === "file" ? "" : antesDe.has(x) ? antesDe.get(x) : null);
+  }));
+});
 // dentro de la media pantalla (lado.js y la Agenda) no hay bandeja de avisos propia: se refresca la de la pantalla de fuera
 if (window.top !== window) window.refrescarAvisos = () => { try { if (window.parent.refrescarAvisos) window.parent.refrescarAvisos(); } catch (e) {} };
-window.almmaSinGrabar = () => !!pedidoActivo && fichaTocada;
-document.addEventListener("DOMContentLoaded", () => ["input", "change"].forEach(t => document.getElementById("panel_detalle").addEventListener(t, () => fichaTocada = true)));
+window.almmaSinGrabar = haySinGrabar;
+
+/* Lo escrito a medias (chat, llamada, incidencia, comentario de las fotos) es de SU orden (31-12-2026: se quedaba puesto al abrir otra y se podía mandar a la que no era).
+   Al abrir otra orden se aparta y, al volver a la primera, sale otra vez. Solo dura mientras la página esté abierta. */
+const A_MEDIAS = ["chat_texto", "llamada_notas", "inc_tipo", "inc_descripcion", "fm_comentario"];
+const borradores = new Map();   // «año/orden» → { casilla: texto }
+let casillasDe = "";            // de qué orden es lo que hay ahora en esas casillas
+const esLaFicha = (anyo, orden) => !!pedidoActivo && pedidoActivo.anyo === anyo && pedidoActivo.orden === orden;
+function cambiarBorradores(anyo, orden) {
+  const nueva = anyo + "/" + orden, cas = A_MEDIAS.map(id => document.getElementById(id));
+  if (casillasDe !== nueva) {
+    cerrarIzq();   // lo que se veía al lado era de la otra
+    if (casillasDe) borradores.set(casillasDe, Object.fromEntries(cas.map(e => [e.id, e.value])));
+    const b = borradores.get(nueva) || {}; borradores.delete(nueva);
+    cas.forEach(e => { e.value = b[e.id] || ""; });
+    casillasDe = nueva;
+    document.getElementById("doc_archivo").value = ""; document.getElementById("doc_visible_montador").checked = false;   // ficheros elegidos sin subir
+    document.getElementById("chat_lista").innerHTML = '<div class="muted">Cargando…</div>';
+    mostrarNuevaLinea(false); limpiarFormularioLinea();   // la línea a medias tampoco pasa a la otra orden
+  }
+  cas.forEach(e => { if (e.value.trim()) tocadas.set(e, ""); });   // lo que sigue a medias, sigue avisando
+}
+// ya enviado: se vacía su casilla (salvo que se haya escrito otra cosa), aunque mientras tanto se haya abierto otra orden
+function vaciarEnviado(anyo, orden, id, texto) {
+  const k = anyo + "/" + orden, e = document.getElementById(id), b = borradores.get(k);
+  if (casillasDe === k) { if (e.value.trim() === texto) e.value = ""; } else if (b && (b[id] || "").trim() === texto) b[id] = "";
+}
 
 /* 🚪 Montaje no hecho por causa del cliente (SQL 225): no es una incidencia. La firma queda bloqueada hasta quitar la marca o darle otro día */
 function pintarNoMontado(o) {
@@ -2237,7 +2288,7 @@ function pintarNoMontado(o) {
 }
 async function accionNoMontado(fn, pregunta, hecho) {
   const { anyo, orden } = pedidoActivo;
-  if (!confirm((fichaTocada ? "⚠ Hay cambios sin grabar en la ficha: se perderán.\n\n" : "") + pregunta)) return;
+  if (!confirm((haySinGrabar() ? "⚠ Hay cambios sin grabar en la ficha: se perderán.\n\n" : "") + pregunta)) return;
   const { error } = await client.rpc(fn, { p_anyo: anyo, p_orden: orden });
   if (error) { alert("No se ha podido: " + error.message); return; }
   cargarPedidos(); refrescarAvisos();
@@ -2249,7 +2300,7 @@ const quitarNoMontado = () => accionNoMontado("quitar_no_montado", "¿Quitar la 
 
 let paginaEn = 0;   // al cerrar la ficha, la página de detrás vuelve a donde estaba (se movía al bajar en la ficha y el menú quedaba escondido)
 function cerrarPanel() {
-  cerrarTarifa();
+  cerrarTarifa(); cerrarIzq();
   if (document.getElementById("panel_detalle").style.display === "flex") scrollTo(0, paginaEn);
   document.getElementById("panel_detalle").style.display = "none";
   document.getElementById("overlay").style.display = "none";
@@ -2372,6 +2423,7 @@ function bloquearMontaje(o) {
   document.getElementById("ch_fecha_montaje").value = fechaInput(o.fecha_montaje);
   document.getElementById("ch_hora_montaje").value = horaInput(o.fecha_montaje);
   marcarFechaVacia("ch_fecha_montaje");
+  deLaBase("ch_fecha_montaje", "ch_hora_montaje");
   document.getElementById("caja_corregir").style.display = "none";
   pintarBloqueoMontaje(!!o.fecha_montaje);
   cargarCorrecciones(o);
@@ -2446,6 +2498,7 @@ async function guardarCabecera() {
     alert("La fecha del montaje realizado no puede ser futura. Para un montaje que aún no se ha hecho, usa «Fecha prevista de montaje».\n\nNo se ha grabado nada.");
     return;
   }
+  const listo = alGrabar(deCabecera);
   const valores = {
     tienda_id: document.getElementById("ch_tienda").value || null,
     dependiente_id: document.getElementById("ch_dependiente").value || null,
@@ -2489,7 +2542,7 @@ async function guardarCabecera() {
     pintarNoMontado(ordNueva);
     pintarLimite(ordNueva);
   }
-  fichaTocada = false;
+  listo();
   cargarPedidos();
   refrescarAvisos();   // si se ha cambiado la tienda, la base de datos deja un aviso (SQL 194)
   pintarCambiosTiendaFicha(pedidoActivo.anyo, pedidoActivo.orden);
@@ -3256,6 +3309,7 @@ async function trasCambioReserva() {
   marcarFechaVacia("ch_fecha_prev_montaje");
   document.getElementById("ch_horamont").value = data.horamont || "";
   document.getElementById("ch_estado").value = data.estado;
+  deLaBase("ch_fecha_prev_montaje", "ch_horamont", "ch_estado");
   await Promise.all([pintarMontadores(pedidoActivo), cargarEquipoFicha(o, aperturaPanel)]);
   if (pedidoActivo && pedidoActivo.anyo === o.anyo && pedidoActivo.orden === o.orden) pintarResumenOrden(pedidoActivo);
 }
@@ -3302,10 +3356,12 @@ async function guardarMontadores() {
 
 async function guardarObservaciones() {
   if (!pedidoActivo) return;
+  const listo = alGrabar(e => e.id === "ch_observaciones");
   const observaciones = document.getElementById("ch_observaciones").value.trim() || null;
   const { error } = await client.from("ordenes").update({ observaciones })
     .eq("anyo", pedidoActivo.anyo).eq("orden", pedidoActivo.orden);
   if (error) { alert("No se pudo guardar: " + error.message); return; }
+  listo();
   await cargarHistorial(pedidoActivo);
   alert("Observaciones guardadas.");
 }
@@ -3367,7 +3423,7 @@ async function subirFotosMontaje(input) {
   }
   boton.disabled = false; window.removeEventListener("beforeunload", noCerrar);
   av.textContent = (bien ? `✔ Subido a la orden ${anyo}/${orden}: ${bien} ${bien === 1 ? "archivo" : "archivos"}.` : "No se ha subido nada.");
-  if (bien) document.getElementById("fm_comentario").value = "";
+  if (bien) vaciarEnviado(anyo, orden, "fm_comentario", comentario);
   if (pedidoActivo && pedidoActivo.anyo === anyo && pedidoActivo.orden === orden) await cargarDetallesMontaje();
   if (fallos.length) alert("No se ha podido subir:\n\n" + fallos.join("\n"));
 }
@@ -3506,9 +3562,13 @@ async function borrarDocumentoOrden(id, ruta) {
 }
 
 async function verFotoMontaje(path) {
+  if (!pedidoActivo) return;
+  const { anyo, orden } = pedidoActivo;
   const { data, error } = await client.storage.from("ordenes-adjuntos").createSignedUrl(path, 300);
   if (error) { alert("No se pudo abrir la foto: " + error.message); return; }
-  abrirNueva(data.signedUrl);
+  if (!esLaFicha(anyo, orden)) return;
+  const tipo = /\.pdf$/i.test(path) ? "pagina" : esRutaVideo(path) ? "video" : "foto";
+  mostrarIzq({ url: data.signedUrl, tipo, titulo: (path.includes("/documentos/") || tipo === "pagina" ? "Documento" : tipo === "video" ? "Vídeo" : "Foto") + " · Orden " + anyo + "/" + orden });
 }
 
 // --- lineas ---
@@ -3696,7 +3756,7 @@ function abrirAlbaranSalida() {
 function generarAlbaranSalida() {
   const sel = [...document.querySelectorAll(".chk-alb-salida:checked")].map(c => c.value);
   if (!sel.length) { alert("Marca al menos una línea."); return; }
-  abrirNueva(`albaran_salida.html?anyo=${pedidoActivo.anyo}&orden=${pedidoActivo.orden}&lineas=${sel.join(",")}`);
+  mostrarIzq({ url: `albaran_salida.html?anyo=${pedidoActivo.anyo}&orden=${pedidoActivo.orden}&lineas=${sel.join(",")}`, titulo: "Albarán de salida · Orden " + pedidoActivo.anyo + "/" + pedidoActivo.orden, tipo: "pagina" });
 }
 
 function textoQuienAlbaran(v) {
@@ -3707,12 +3767,77 @@ function textoQuienAlbaran(v) {
   return partes.length ? `<div class="meta" style="font-size:11px;margin-top:3px;">${partes.join(" · ")}</div>` : "";
 }
 
+/* Lo que se consulta desde la orden (albarán de fábrica, tarifa, documentos, fotos, facturas, albaranes e instrucciones) sale en la mitad izquierda, con la
+   orden a la vista a la derecha (31-12-2026, petición de Arturo: se abría encima). Se pinta en la pantalla de fuera si la ficha está al lado (lado.js o la Agenda).
+   Con menos de 800 px no caben las dos: se abre como antes. Se cierra con ✕ o Esc, y solo al cerrar la orden o abrir otra.
+   mostrarIzq({ url, titulo, tipo: "foto" | "video" | "pagina", clase, opciones: [{ nombre, activa, abrir }] }) */
+let izq = null;   // { cerrar, clase }
+function fueraDeLaFicha() { try { return window.top.document ? window.top : window; } catch (e) { return window; } }
+const cabeIzq = () => { const w = fueraDeLaFicha(); return w.innerWidth >= (w.ladoTodo ? 1000 : 800); };   // la Agenda (ladoTodo) parte la pantalla desde 1000
+function cerrarIzq() { if (izq) { const c = izq.cerrar; izq = null; c(); } }
+function mostrarIzq({ url, titulo, tipo, clase, opciones }) {
+  const aparte = () => abrirNueva(url.replace("&ver=1", ""));
+  if (!cabeIzq()) return void aparte();
+  const w = fueraDeLaFicha(), d = w.document;
+  cerrarIzq();
+  if (d.body.classList.contains("lado-todo")) { if (w.ladoTodo) w.ladoTodo(false); else if (w.almmaLado) w.almmaLado.todo(false); }   // la orden, a su mitad
+  const c = d.createElement("section"); c.id = "doc_izq"; c.setAttribute("aria-label", titulo);
+  c.innerHTML = `<style>
+#doc_izq{position:fixed;inset:0 auto 0 0;width:50vw;z-index:99989;display:flex;flex-direction:column;background:#2b2f3a;font:16px/1.3 -apple-system,"Segoe UI",Roboto,Arial,sans-serif}
+#doc_izq .vb{display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding:8px 12px;background:#1d1a12;color:#fff} #doc_izq .vb b{flex:1;min-width:120px}
+#doc_izq .vb button{font-family:inherit;font-size:15px;font-weight:600;min-height:40px;padding:6px 14px;margin:0;border:0;border-radius:10px;background:#fff;color:#1d1a12;cursor:pointer} #doc_izq .vb button:hover,#doc_izq .vb button.si{background:#ffd23f}
+#doc_izq .im{flex:1;overflow:auto;min-height:0;padding:10px;color:#fff} #doc_izq canvas{display:block;width:100%;background:#fff;cursor:zoom-in} #doc_izq .gr canvas{width:220%;cursor:zoom-out}
+#doc_izq .im.pg{padding:0;display:flex} #doc_izq iframe{flex:1;border:0;width:100%;background:#fff} #doc_izq video{width:100%;max-height:100%}
+html.con-izq #panel_detalle{width:50vw!important}
+@media print{#doc_izq{display:none!important}}</style>
+<div class="vb"><b></b><button type="button" class="gi" title="Girar">⟳ Girar</button><button type="button" class="zo">🔍 Ampliar</button><button type="button" class="ap">↗ Aparte</button><button type="button" class="ce">✕ Cerrar</button></div><div class="im">Abriendo…</div>`;
+  const caja = c.querySelector(".im"), boton = s => c.querySelector(s), docs = [...new Set([d, document])];
+  // Esc cierra primero esto y deja la orden abierta
+  const esc = e => { if (e.key === "Escape") { e.preventDefault(); e.stopImmediatePropagation(); cerrarIzq(); } };
+  boton("b").textContent = titulo; boton(".ap").onclick = aparte; boton(".ce").onclick = cerrarIzq;
+  (opciones || []).forEach(o => { const b = d.createElement("button"); b.type = "button"; b.textContent = o.nombre; if (o.activa) b.className = "si"; b.onclick = o.abrir; boton(".vb").insertBefore(b, boton(".gi")); });
+  if (tipo === "foto") {
+    const foto = new w.Image(); let giro = 0;
+    const ampliar = () => { boton(".zo").textContent = caja.classList.toggle("gr") ? "🔍 Reducir" : "🔍 Ampliar"; };
+    const pintar = () => {
+      const cv = d.createElement("canvas"), x = cv.getContext("2d"), a = foto.naturalWidth, h = foto.naturalHeight, tumbada = giro % 2;
+      cv.width = tumbada ? h : a; cv.height = tumbada ? a : h;
+      x.translate(cv.width / 2, cv.height / 2); x.rotate(giro * Math.PI / 2); x.drawImage(foto, -a / 2, -h / 2);
+      cv.onclick = ampliar; caja.replaceChildren(cv);
+    };
+    foto.onload = pintar; foto.onerror = () => { caja.textContent = "No se ha podido ver aquí. Prueba con «Aparte»."; }; foto.src = url;
+    boton(".gi").onclick = () => { if (foto.naturalWidth) { giro = (giro + 1) % 4; pintar(); } }; boton(".zo").onclick = ampliar;
+  } else {
+    boton(".gi").remove(); boton(".zo").remove();
+    const f = d.createElement(tipo === "video" ? "video" : "iframe"); f.title = titulo;
+    if (tipo === "video") f.controls = true;
+    else { caja.classList.add("pg"); f.onload = () => { try {   // las pantallas de ALMMA, sin su menú ni su «Volver» ni su «Cerrar»
+      const p = f.contentDocument, s = p.createElement("style"); s.textContent = '#menubar,#toolbar,#btn_volver_comun,#franja_volver,button[onclick*="window.close"]{display:none!important}'; p.head.appendChild(s);
+      p.addEventListener("keydown", e => { if (!e.defaultPrevented) esc(e); });
+    } catch (e) {} }; }
+    f.src = url; caja.replaceChildren(f);
+  }
+  docs.forEach(x => x.addEventListener("keydown", esc, true));
+  const estrecha = () => { if (!cabeIzq()) cerrarIzq(); }; w.addEventListener("resize", estrecha);
+  if (w === window) document.documentElement.classList.add("con-izq");
+  d.body.appendChild(c);
+  izq = { clase, cerrar() { c.remove(); docs.forEach(x => x.removeEventListener("keydown", esc, true)); w.removeEventListener("resize", estrecha); document.documentElement.classList.remove("con-izq"); } };
+}
+addEventListener("pagehide", cerrarIzq);   // la Agenda quita la ficha entera al cerrarla
+// enlaces de la ficha a facturas, albaranes de devolución e instrucciones (con Ctrl, pestaña aparte)
+document.addEventListener("DOMContentLoaded", () => document.getElementById("panel_detalle").addEventListener("click", e => {
+  const a = e.target.closest("a[href]"), h = a && a.getAttribute("href"); if (!h || !cabeIzq() || e.ctrlKey || e.metaKey || e.shiftKey) return;
+  const t = /^factura_imprimir\.html/.test(h) ? "Factura " : /^devolucion_albaran\.html/.test(h) ? "Devolución " : /^instrucciones\.html/.test(h) ? "Instrucciones · " : ""; if (!t) return;
+  e.preventDefault(); mostrarIzq({ url: h + (t === "Factura " ? "&ver=1" : ""), titulo: t + a.textContent.trim(), tipo: "pagina" });
+}));
+
 async function verAlbaranTransportista(linea) {
   const ruta = ((window._albPorLinea || {})[linea] || {}).archivo;
-  if (!ruta) return;
+  if (!ruta || !pedidoActivo) return;
+  const { anyo, orden } = pedidoActivo;
   const { data, error } = await client.storage.from("albaranes").createSignedUrl(ruta, 300);
   if (error) { alert("No se pudo abrir el albarán: " + error.message); return; }
-  abrirNueva(data.signedUrl);
+  if (esLaFicha(anyo, orden)) mostrarIzq({ url: data.signedUrl, titulo: "Albarán de fábrica · Orden " + anyo + "/" + orden + " · línea " + linea, tipo: "foto" });
 }
 
 async function editarUbicacion(linea, actual) {
@@ -3734,7 +3859,7 @@ async function marcarRecibida(linea, recibida) {
   if (error) { alert("No se pudo actualizar: " + error.message); return; }
   await cargarLineas();
   const { data: ord } = await client.from("ordenes").select("estado").eq("anyo", pedidoActivo.anyo).eq("orden", pedidoActivo.orden).maybeSingle();
-  if (ord) document.getElementById("ch_estado").value = ord.estado;
+  if (ord) { document.getElementById("ch_estado").value = ord.estado; deLaBase("ch_estado"); }
   cargarPedidos();
 }
 
@@ -3902,6 +4027,7 @@ async function editarLinea(linea) {
 }
 
 function mostrarNuevaLinea(mostrar) {
+  olvidarTocadas(document.getElementById("caja_nueva_linea"));   // se abre recién rellenada, o se cierra guardada o cancelada
   if (!mostrar || lineaEditando === null) {
     document.getElementById("ln_titulo").textContent = "Nueva línea";
     document.getElementById("ln_btn_guardar").textContent = "+ Añadir línea";
@@ -4052,7 +4178,7 @@ async function confirmarTraspaso() {
                          : "\n\n📦 Mercancía pendiente: las líneas están sin recibir. Saldrá en Planificar cuando se reciban en Entradas Almacén.") +
     "\nQueda enlazada en el Historial.");
   const { data: ord } = await client.from("ordenes").select("estado, pendiente_facturar").eq("anyo", pedidoActivo.anyo).eq("orden", pedidoActivo.orden).maybeSingle();
-  if (ord) { document.getElementById("ch_estado").value = ord.estado; document.getElementById("ch_pendiente_facturar").checked = !!ord.pendiente_facturar; }
+  if (ord) { document.getElementById("ch_estado").value = ord.estado; document.getElementById("ch_pendiente_facturar").checked = !!ord.pendiente_facturar; deLaBase("ch_estado", "ch_pendiente_facturar"); }
   cargarPedidos();
   await cargarLineas();
   await cargarHistorial({ anyo: pedidoActivo.anyo, orden: pedidoActivo.orden });
@@ -4152,23 +4278,27 @@ async function crearIncidencia(avisarTienda) {
   const tipo = document.getElementById("inc_tipo").value.trim();
   const descripcion = document.getElementById("inc_descripcion").value.trim();
   if (!descripcion) { alert("Describe la incidencia."); return; }
+  const { anyo, orden } = pedidoActivo;   // la orden de ahora: si se abre otra mientras se guarda, el aviso sigue yendo a esta
 
   const { error } = await client.from("incidencias").insert({
-    anyo: pedidoActivo.anyo, orden: pedidoActivo.orden,
+    anyo, orden,
     tipo: tipo || null, descripcion, creado_por: staffUserId,
   });
   if (error) { alert("No se pudo registrar: " + error.message); return; }
 
-  document.getElementById("inc_tipo").value = "";
-  document.getElementById("inc_descripcion").value = "";
-  await cargarIncidencias();
-  cargarHistorial(pedidoActivo);
-  document.getElementById("ch_estado").value = "incidencia";
+  vaciarEnviado(anyo, orden, "inc_tipo", tipo);
+  vaciarEnviado(anyo, orden, "inc_descripcion", descripcion);
+  if (esLaFicha(anyo, orden)) {
+    document.getElementById("ch_estado").value = "incidencia";
+    deLaBase("ch_estado");
+    cargarHistorial(pedidoActivo);
+    await cargarIncidencias();
+  }
   cargarPedidos();
 
   if (avisarTienda) {
     const texto = `⚠️ Incidencia registrada${tipo ? " (" + tipo + ")" : ""}: ${descripcion}`.slice(0, 2000);
-    const { error: errChat } = await client.from("mensajes_orden").insert({ anyo: pedidoActivo.anyo, orden: pedidoActivo.orden, texto });
+    const { error: errChat } = await client.from("mensajes_orden").insert({ anyo, orden, texto });
     if (errChat) alert("La incidencia se registró, pero no se pudo avisar a la tienda: " + errChat.message);
     else alert("Incidencia registrada y aviso enviado a la tienda en el chat de la orden.");
   }
@@ -4294,6 +4424,7 @@ async function avisarTiendaCompleta() {
 // --- chat de la orden (migracion/60_chat_de_la_orden.sql) ---
 async function cargarChat(anyo, orden, soy) {
   const { data } = await client.from("mensajes_orden").select("id, autor_tipo, autor_nombre, texto, creado_en").eq("anyo", anyo).eq("orden", orden).order("creado_en");
+  if (!esLaFicha(anyo, orden)) return;   // ya se ha abierto otra orden: ni se pinta aquí ni se da por leído
   const cont = document.getElementById("chat_lista");
   cont.innerHTML = chatClaro(data, soy) || '<div class="muted">Aún no hay mensajes. Escribe el primero.</div>';
   cont.scrollTop = cont.scrollHeight;
@@ -4309,7 +4440,7 @@ async function enviarChat(anyo, orden, soy) {
   if (!texto) return;
   const { error } = await client.from("mensajes_orden").insert({ anyo, orden, texto });
   if (error) { alert("No se pudo enviar: " + error.message); return; }
-  ta.value = ""; await cargarChat(anyo, orden, soy);
+  vaciarEnviado(anyo, orden, "chat_texto", texto); await cargarChat(anyo, orden, soy);
 }
 
 let conMensaje = new Set();
@@ -4413,14 +4544,15 @@ async function registrarLlamada() {
   const canal = document.getElementById("llamada_canal").value;
   const notas = document.getElementById("llamada_notas").value.trim();
   if (!notas) { alert("Describe brevemente el contacto."); return; }
+  const { anyo, orden } = pedidoActivo;
 
   const { error } = await client.from("llamadas_orden").insert({
-    anyo: pedidoActivo.anyo, orden: pedidoActivo.orden, canal, notas, creado_por: staffUserId,
+    anyo, orden, canal, notas, creado_por: staffUserId,
   });
   if (error) { alert("No se pudo registrar: " + error.message); return; }
 
-  document.getElementById("llamada_notas").value = "";
-  await cargarLlamadas();
+  vaciarEnviado(anyo, orden, "llamada_notas", notas);
+  if (esLaFicha(anyo, orden)) await cargarLlamadas();
 }
 
 comprobarSesion();
@@ -4457,7 +4589,7 @@ const{data}=await client.from("staff").select("es_admin, es_montador").eq("user_
 if(data&&data.es_admin)document.getElementById("btn_admin").style.display="";if(data&&data.es_montador){const bm=document.getElementById("btn_modo_mont");if(bm)bm.style.display="";}}catch(e){}})();
 
 // «✔ Visto» en la bandeja de avisos: quita también el recuadro rojo de la ficha abierta
-window.alQuitarAvisos = () => { if (pedidoActivo) pintarCambiosTiendaFicha(pedidoActivo.anyo, pedidoActivo.orden); };
+window.alQuitarAvisos = () => { if (pedidoActivo) { pintarCambiosTiendaFicha(pedidoActivo.anyo, pedidoActivo.orden); pintarServicios(pedidoActivo.anyo, pedidoActivo.orden); } };
 
 </script>
 <div style="position:fixed;left:0;right:0;bottom:0;z-index:2147483647;background:#ea580c;color:#fff;font:700 12px/1.6 sans-serif;text-align:center;pointer-events:none;opacity:.92">BASE DE PRUEBAS · datos inventados · aquí se puede probar sin miedo</div></body>

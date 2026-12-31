@@ -432,7 +432,9 @@ async function verDoc(n, i) {
 }
 const pasaDoc = d => { const n = (docs[vis.n] || []).length; verDoc(vis.n, (vis.i + d + n) % n); };
 /* las órdenes al lado de la agenda (28-12-2026, petición de Arturo): la pantalla Órdenes para buscar (sin o) o la ficha de una */
+const sinGrabarFicha = () => { try { const w = $("fc").querySelector("iframe").contentWindow; return w.almmaSinGrabar && w.almmaSinGrabar() && !confirm("En la orden que tienes abierta hay algo escrito sin grabar.\n\n¿Seguir sin grabarlo?"); } catch (e) { return false; } };
 function verFicha(o, tab) {
+  if (sinGrabarFicha()) return;
   $("ft").textContent = o ? "Orden " + o.n + (o.cli ? " · " + o.cli : "") : "Órdenes"; $("l-lista").hidden = !o;
   const f = document.createElement("iframe"); f.title = $("ft").textContent; 
   f.onload = () => { try { const s = f.contentDocument.createElement("style"); s.textContent = "#menubar,#toolbar{display:none !important}"; f.contentDocument.head.appendChild(s); } catch (e) {} };   // sin su menú ni su «Volver»/«Salir»: aquí sacarían de la agenda
@@ -441,6 +443,7 @@ function verFicha(o, tab) {
 }
 function ladoTodo(si) { document.body.classList.toggle("lado-todo", si); $("l-todo").textContent = si ? "Media pantalla" : "Toda la pantalla"; }
 function cierraLado() {
+  if (sinGrabarFicha()) return;
   $("lado").hidden = true; $("fc").innerHTML = ""; document.body.classList.remove("con-lado"); ladoTodo(false); $("b-ords").setAttribute("aria-expanded", "false");
   cargar().catch(e => avisa("No se ha podido actualizar: " + e.message));
 }
@@ -860,6 +863,6 @@ $("busca").addEventListener("input", () => { masLista = 30; pinta(); });
 </script>
 <script src="volver.js?v=20"></script><script src="menu_oficina.js?v=11" defer></script>
 <script src="fondo_tienda.js?v=6"></script>
-<script src="avisos_oficina.js?v=16"></script>
+<script src="avisos_oficina.js?v=17"></script>
 <div style="position:fixed;left:0;right:0;bottom:0;z-index:2147483647;background:#ea580c;color:#fff;font:700 12px/1.6 sans-serif;text-align:center;pointer-events:none;opacity:.92">BASE DE PRUEBAS · datos inventados · aquí se puede probar sin miedo</div></body>
 </html>
