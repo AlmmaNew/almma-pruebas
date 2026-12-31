@@ -19,7 +19,7 @@
       A("🏬", "Stock de las tiendas", "Unidades, mínimos, entradas y salidas de cada tienda", "stock.html", "stock existencias inventario unidades minimo articulos tienda recuento entrada salida"),
       A("🍳", "Presupuesto de cocina", "Calculadora con la tarifa de cocinas", "presupuesto_cocina.html", "presupuesto cocina cocinas calculadora metros muebles bajos altos campana electrodomesticos"),
       A("✉️", "Correos a las tiendas", "Cartas y archivos a una o varias tiendas, y copia de los enviados", "correos.html", "correo email mail carta enviar masivo tiendas subida precios aumento 2027 adjunto"),
-      A("⚠️", "Incidencias", "Gestión de incidencias: abiertas, en proceso y resueltas", "incidencias.html", "incidencia problema reclamacion rotura reponer queja"),
+      A("⚠️", "Incidencias por arreglar", "Órdenes de incidencia sin terminar", "incidencias.html", "incidencia problema reclamacion rotura reponer queja"), A("⚠️", "Problemas apuntados", "Incidencias: lo que apuntan montador y oficina, y si alguien lo arregla", "incidencias.html?tab=apuntados", "incidencia problema apuntado resuelta foto"),
       A("🔔", "Recordatorios de mañana", "Planificar · WhatsApp a los clientes del día siguiente", "planificar.html?vista=rec", "recordatorio cita whatsapp manana aviso cliente"),
       A("⚡", "Urgentes y entregas 24h–48h", "Planificar", "planificar.html", "urgente 24 48 entrega rapida"),
       A("🗺", "Mapa de zonas y propuesta de rutas", "Planificar", "planificar.html", "mapa zona comarca ruta propuesta equipos citas agendar"),

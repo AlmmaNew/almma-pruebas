@@ -48,16 +48,25 @@ input,select{padding:8px 10px;border:1px solid var(--border);border-radius:6px;f
 .fotos figure{margin:0;width:170px;} .fotos img{width:170px;height:130px;object-fit:cover;border-radius:6px;border:1px solid var(--border);}
 .fotos figcaption{font-size:13px;color:var(--muted);margin-top:2px;} .fotos .de-inc img{border:2px solid #dc2626;}
 .acc{margin-top:10px;display:flex;gap:8px;} .acc button,.acc a{padding:5px 12px;font-size:13px;} .acc a{background:#fff;color:var(--text);border:1px solid var(--border);border-radius:6px;text-decoration:none;display:inline-flex;align-items:center;}
+body[data-lista="arreglar"] .solo-ap{display:none !important;}
+#listas .n,.gr h2 .n{display:inline-block;min-width:22px;text-align:center;border-radius:999px;padding:1px 8px;margin-left:4px;background:#dcc8a6;color:#2c1721;font-size:13px;font-weight:700;}
+#aviso{padding-top:12px;}
+.gr{margin-top:20px;} .gr h2{font:400 23px/1.2 Georgia,"Times New Roman",serif;margin:0;color:#2c1721;} .gr h2 .n{font-family:"Segoe UI",Arial,sans-serif;vertical-align:middle;} .gr>p{margin:3px 0 10px;color:var(--muted);font-size:14px;}
+.inc h3 a,.bien a,.ojo a,.meta a{color:#1666a3;} .inc.sin{border-left-color:#f97316;} .inc.espera{border-left-color:#eab308;} .inc.dia{border-left-color:#2563eb;}
+.chip.azul{background:#dbeafe;color:#1e40af;} .chip.naranja{background:#ffedd5;color:#9a3412;}
+.art{list-style:none;margin:8px 0;padding:0;font-size:14px;} .art li{padding:2px 0;} .art .no{color:#92400e;font-weight:600;} .art .si{color:#166534;}
+.ojo,.bien{border-radius:8px;padding:8px 12px;margin:8px 0;font-size:14px;} .ojo{background:#fef2f2;border:1px solid #fecaca;color:#7f1d1d;} .bien{background:#f0fdf4;border:1px solid #bbf7d0;color:#14532d;}
+.prob{border-top:1px solid var(--border);padding-top:10px;margin-top:10px;} .prob .acc{margin-top:6px;}
 #titulo_imp{display:none;padding:0 24px;}
 @media print{
-  #menubar,#toolbar,.barra,.aviso,.acc{display:none !important;}
+  #menubar,#toolbar,.barra,.aviso,.acc,#listas{display:none !important;}
   body{background:#fff;} #titulo_imp{display:block;}
   .inc{border:1px solid #999;border-left:6px solid #333;} .fotos img{width:150px;height:115px;}
 }
 </style>
 <link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="apple-touch-icon.png"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="ALMMA"><script src="pwa.js" defer></script>
 <link rel="stylesheet" href="estilo_oficina.css?v=23">
-<script src="filtros.js?v=2"></script><script src="volver.js?v=21" defer></script><script src="menu_oficina.js?v=12" defer></script>
+<script src="filtros.js?v=2"></script><script src="volver.js?v=21" defer></script><script src="menu_oficina.js?v=13" defer></script>
 <script src="fondo_tienda.js?v=8" defer></script>
 <script src="avisos_oficina.js?v=19" defer></script>
 <link rel="stylesheet" href="marca.css?v=4">
@@ -113,15 +122,16 @@ input,select{padding:8px 10px;border:1px solid var(--border);border-radius:6px;f
 <div class="barra">
   <div class="campo-mini" style="max-width:120px"><label>Nº de orden</label><input id="f_orden" type="number" placeholder="p. ej. 1234"></div>
   <div class="campo-mini" style="max-width:100px"><label>Año de la orden</label><input id="f_anyo" type="number" placeholder="todos"></div>
-  <div class="campo-mini" style="max-width:150px"><label>Aviso desde</label><input id="f_desde" type="date"></div>
-  <div class="campo-mini" style="max-width:150px"><label>Aviso hasta</label><input id="f_hasta" type="date"></div>
+  <div class="campo-mini" style="max-width:150px"><label>Abierta desde</label><input id="f_desde" type="date"></div>
+  <div class="campo-mini" style="max-width:150px"><label>Abierta hasta</label><input id="f_hasta" type="date"></div>
   <div class="campo-mini" style="min-width:180px"><label>Cliente (contiene)</label><input id="f_cliente" type="text" placeholder="Nombre del cliente"></div>
   <div class="campo-mini" style="min-width:200px"><label>Tienda</label><select id="f_tienda"><option value="">Todas</option></select></div>
-  <div class="campo-mini" style="max-width:160px"><label>Estado</label><select id="f_estado"><option value="activas">Abiertas y en proceso</option><option value="">Todas</option><option value="abierta">Abiertas</option><option value="en_proceso">En proceso</option><option value="resuelta">Resueltas</option></select></div>
+  <div class="campo-mini solo-ap" style="max-width:160px"><label>Estado</label><select id="f_estado"><option value="activas">Abiertas y en proceso</option><option value="">Todas</option><option value="abierta">Abiertas</option><option value="en_proceso">En proceso</option><option value="resuelta">Resueltas</option></select></div>
   <button onclick="cargar()">Buscar</button>
   <button class="secondary" onclick="limpiar()">Limpiar</button>
   <button class="secondary" onclick="imprimir()">🖨 Imprimir</button>
 </div>
+<div class="pestanas" id="listas"><button type="button" data-l="arreglar" class="activa" onclick="verLista('arreglar')">🔧 Por arreglar <span class="n" id="n_arreglar">…</span></button><button type="button" data-l="apuntados" onclick="verLista('apuntados')">⚠ Problemas apuntados <span class="n" id="n_apuntados">…</span></button></div>
 <div class="aviso" id="aviso"></div>
 <div id="lista"></div>
 
@@ -164,67 +174,141 @@ async function iniciar() {
   const q = new URLSearchParams(location.search);
   if (q.get("orden")) $("f_orden").value = q.get("orden");
   if (q.get("anyo")) $("f_anyo").value = q.get("anyo");
-  if (!location.search) await Filtros.recordar({ donde: ".barra", alCambiar: cargar, campos: { f_cliente: "Cliente", f_tienda: "Tienda", f_estado: "Estado", f_orden: "Orden", f_anyo: "Año", f_desde: "Aviso desde", f_hasta: "Aviso hasta" } });
+  if (q.get("tab") === "apuntados" || q.get("orden")) LISTA = "apuntados";
+  pintaPestanas();
+  if (!q.get("orden") && !q.get("anyo")) await Filtros.recordar({ donde: ".barra", alCambiar: cargar, campos: { f_cliente: "Cliente", f_tienda: "Tienda", f_estado: "Estado", f_orden: "Orden", f_anyo: "Año", f_desde: "Abierta desde", f_hasta: "Abierta hasta" } });
   cargar();
 }
 
 function limpiar() { ["f_orden","f_anyo","f_desde","f_hasta","f_cliente","f_tienda"].forEach(i => $(i).value = ""); $("f_estado").value = "activas"; cargar(); }
 
-let ultimas = [], turno = 0, espera_cli = 0;
-// 31-12-2026: los filtros se aplican al elegirlos (antes había que pulsar Buscar y parecía que la tienda no filtraba)
-["f_orden","f_anyo","f_desde","f_hasta","f_tienda","f_estado"].forEach(i => $(i).addEventListener("change", () => cargar()));
+/* 31-12-2026 (petición de Arturo): dos listas.
+   · «Por arreglar» = ÓRDENES de incidencia sin terminar (estado incidencia o marca con_incidencia, sin montar y sin cerrar), por lo que les falta.
+   · «Problemas apuntados» = lo que apuntan el montador (Mi día) y la oficina (ficha → Incidencias), junto por orden; primero lo que no tiene ninguna orden que lo arregle.
+   Una orden arregla a otra si nació de ella (anyo_ant/orden_ant), es de la misma tienda y no es un pedido partido: la misma regla que el SQL 255. */
+let ultimas = [], turno = 0, espera_cli = 0, LISTA = "arreglar";
+["f_orden","f_anyo","f_desde","f_hasta","f_tienda","f_estado"].forEach(i => $(i).addEventListener("change", () => cargar()));   // los filtros se aplican al elegirlos
 $("f_cliente").addEventListener("input", () => { clearTimeout(espera_cli); espera_cli = setTimeout(cargar, 400); });
 ["f_orden","f_anyo","f_cliente"].forEach(i => $(i).addEventListener("keydown", e => { if (e.key === "Enter") cargar(); }));
-async function cargar() {
-  clearTimeout(espera_cli); const mio = ++turno;   // si se cambia otro filtro antes de acabar, vale el último
-  $("aviso").textContent = "Cargando…"; $("lista").innerHTML = "";
-  let q = client.from("incidencias").select("id, anyo, orden, tipo, descripcion, estado, created_at, resuelto_at, resuelta_con_anyo, resuelta_con_orden, ordenes(nombre_cli, domicilio_cli, localidad_cli, telefono_cli, tienda_id, fecha_prev_montaje, num_pedido)").order("created_at", { ascending:false }).limit(300);
+
+const clave = (a, o) => a + "/" + o, dia = d => d ? String(d).slice(0, 10) : "", HOY = () => new Date().toLocaleDateString("sv-SE");
+const fdia = d => dia(d).split("-").reverse().join("/");
+const hace = d => { const n = Math.round((new Date(HOY()) - new Date(new Date(d).toLocaleDateString("sv-SE"))) / 864e5); return n <= 0 ? "hoy" : n === 1 ? "ayer" : "hace " + n + " días"; };
+const enlace = (a, o) => '<a href="pedidos.html?anyo=' + a + '&orden=' + o + '">' + a + '/' + o + '</a>';
+const ORD = "anyo, orden, estado, con_incidencia, partida, anyo_ant, orden_ant, nombre_cli, domicilio_cli, localidad_cli, telefono_cli, tienda_id, num_pedido, fecha_prev_montaje, fecha_montaje, fecha_creacion, cierre_motivo";
+// lo de una tabla para muchas órdenes: por año y de 100 en 100, todo a la vez. ca/co = columnas de año y orden
+async function deOrdenes(tabla, sel, claves, ca = "anyo", co = "orden", mas = q => q) {
+  const por = {}; [...new Set(claves)].forEach(k => { const [a, o] = k.split("/"); (por[a] ||= []).push(+o); });
+  const p = []; for (const [a, l] of Object.entries(por)) for (let n = 0; n < l.length; n += 100) p.push(mas(client.from(tabla).select(sel).eq(ca, +a).in(co, l.slice(n, n + 100))));
+  const r = await Promise.all(p), mal = r.find(x => x.error); if (mal) throw mal.error;
+  return r.flatMap(x => x.data || []);
+}
+const agrupa = (l, f) => l.reduce((m, x) => ((m[f(x)] ||= []).push(x), m), {});
+
+function verLista(cual) { LISTA = cual; pintaPestanas(); cargar(); }
+function pintaPestanas() { document.body.dataset.lista = LISTA; document.querySelectorAll("#listas button").forEach(b => { const s = b.dataset.l === LISTA; b.classList.toggle("activa", s); b.setAttribute("aria-pressed", s); }); }
+
+async function pidePorArreglar() {
+  let q = client.from("ordenes").select(ORD + ", observaciones").is("fecha_montaje", null).is("cierre_motivo", null)
+    .in("estado", ["incidencia", "en_proceso", "recepcionado_parcial", "recepcionado_total", "agendado"]).or("estado.eq.incidencia,con_incidencia.is.true").order("fecha_creacion").limit(1000);
+  if ($("f_orden").value) q = q.eq("orden", +$("f_orden").value);
+  if ($("f_anyo").value) q = q.eq("anyo", +$("f_anyo").value);
+  if ($("f_desde").value) q = q.gte("fecha_creacion", $("f_desde").value);
+  if ($("f_hasta").value) q = q.lt("fecha_creacion", diaSig($("f_hasta").value));
+  const { data, error } = await q; if (error) throw error;
+  return data || [];
+}
+async function pideApuntados() {
+  let q = client.from("incidencias").select("id, anyo, orden, tipo, descripcion, estado, created_at, resuelto_at, resuelta_con_anyo, resuelta_con_orden, ordenes(" + ORD + ")").order("created_at", { ascending:false }).limit(1000);
   if ($("f_orden").value) q = q.eq("orden", +$("f_orden").value);
   if ($("f_anyo").value) q = q.eq("anyo", +$("f_anyo").value);
   if ($("f_desde").value) q = q.gte("created_at", $("f_desde").value);
-  if ($("f_hasta").value) q = q.lt("created_at", new Date(new Date($("f_hasta").value + "T12:00:00").getTime() + 86400000).toISOString().slice(0, 10));
+  if ($("f_hasta").value) q = q.lt("created_at", diaSig($("f_hasta").value));
   const est = $("f_estado").value;
   if (est === "activas") q = q.in("estado", ["abierta", "en_proceso"]); else if (est) q = q.eq("estado", est);
-  const { data, error } = await q;
-  if (mio !== turno) return;
-  if (error) { $("aviso").textContent = "Error: " + error.message; return; }
-  let lista = data || [];
-  const cli = normBusq($("f_cliente").value), tie = $("f_tienda").value;
-  if (cli) lista = lista.filter(i => normBusqDato(i.ordenes?.nombre_cli).includes(cli));
-  if (tie) lista = lista.filter(i => i.ordenes?.tienda_id === tie);
-  // fotos de las órdenes implicadas (las de la incidencia y las demás que subió el montador)
-  const porAnyo = {}; lista.forEach(i => (porAnyo[i.anyo] ||= new Set()).add(i.orden));
-  const fotos = {};
-  for (const [a, set] of Object.entries(porAnyo)) {
-    const ords = [...set];
-    for (let n = 0; n < ords.length; n += 100) {
-      const { data: fs } = await client.from("fotos_orden").select("anyo, orden, incidencia_id, storage_path, categoria, comentario, created_at").eq("anyo", +a).in("orden", ords.slice(n, n + 100)).order("created_at");
-      (fs || []).forEach(f => (fotos[f.anyo + "/" + f.orden] ||= []).push(f));
-    }
-  }
-  lista.forEach(i => { i.fotos = fotos[i.anyo + "/" + i.orden] || []; });
-  if (mio !== turno) return;
-  ultimas = lista;
-  const rutas = [...new Set(lista.flatMap(i => i.fotos.map(f => f.storage_path)))], urls = {};
-  for (let n = 0; n < rutas.length; n += 100) {
-    const { data: su } = await client.storage.from("ordenes-adjuntos").createSignedUrls(rutas.slice(n, n + 100), 3600);
-    (su || []).forEach(d => { if (d.signedUrl) urls[d.path] = d.signedUrl; });
-  }
-  if (mio !== turno) return;
-  $("aviso").textContent = lista.length + (lista.length === 1 ? " incidencia" : " incidencias") + (tie ? " de " + (tiendas[tie] || "la tienda") : "") + (data && data.length === 300 ? " (se muestran las 300 más recientes: afina los filtros)" : "");
-  $("lista").innerHTML = lista.map(i => {
-    const o = i.ordenes || {};
-    const dir = [o.domicilio_cli, o.localidad_cli].filter(Boolean).join(", ");
-    const fs = i.fotos.map(f => '<figure class="' + (f.incidencia_id === i.id ? "de-inc" : "") + '">' + (!urls[f.storage_path] ? "" : /\.(mp4|mov|webm|m4v|3gp)$/i.test(f.storage_path) ? '<video src="' + urls[f.storage_path] + '" controls preload="metadata" playsinline style="width:170px;height:130px;border-radius:6px;background:#000"></video>' : '<img src="' + urls[f.storage_path] + '" alt="">') +
-      '<figcaption>' + (f.incidencia_id === i.id ? "⚠ Incidencia" : "Orden") + (f.comentario ? " · " + esc(f.comentario) : "") + ' · ' + fmt(f.created_at) + '</figcaption></figure>').join("");
-    return '<div class="inc ' + i.estado + '"><h3>Orden ' + i.anyo + '/' + i.orden + ' — ' + esc(o.nombre_cli || "") + '<span class="chip ' + i.estado + '">' + ETQ[i.estado] + '</span></h3>' +
-      '<div class="meta">Tienda: <b>' + esc(tiendas[o.tienda_id] || "—") + '</b>' + (o.num_pedido ? ' · Pedido ' + esc(o.num_pedido) : "") + (dir ? ' · ' + esc(dir) : "") + (o.telefono_cli ? ' · ☎ ' + esc(o.telefono_cli) : "") +
-      '<br>Montaje previsto: ' + fmt(o.fecha_prev_montaje) + ' · Aviso: ' + fmt(i.created_at) + (i.resuelto_at ? ' · Resuelta: ' + fmt(i.resuelto_at) + (i.resuelta_con_orden ? ' al terminar la orden <a href="pedidos.html?anyo=' + i.resuelta_con_anyo + '&orden=' + i.resuelta_con_orden + '">' + i.resuelta_con_anyo + '/' + i.resuelta_con_orden + '</a>' : "") : "") + '</div>' +
-      '<div><b>' + esc(i.tipo || "Incidencia") + '</b></div>' + (i.descripcion ? '<div class="desc">' + esc(i.descripcion) + '</div>' : "") +
-      (fs ? '<div class="fotos">' + fs + '</div>' : '<div class="meta">Sin fotos.</div>') +
-      '<div class="acc"><a href="pedidos.html?anyo=' + i.anyo + '&orden=' + i.orden + '">Abrir orden</a>' +
-      (i.estado !== "resuelta" ? '<button onclick="cambiar(\'' + i.id + '\',\'' + (i.estado === "abierta" ? "en_proceso" : "resuelta") + '\')">' + (i.estado === "abierta" ? "Pasar a en proceso" : "Marcar resuelta") + '</button>' : "") + '</div></div>';
-  }).join("") || '<div class="aviso">No hay incidencias con esos filtros.</div>';
+  const { data, error } = await q; if (error) throw error;
+  return data || [];
+}
+const diaSig = d => new Date(new Date(d + "T12:00:00").getTime() + 86400000).toISOString().slice(0, 10);
+
+async function cargar() {
+  clearTimeout(espera_cli); const mio = ++turno;   // si se cambia otro filtro antes de acabar, vale el último
+  $("aviso").textContent = "Cargando…"; $("lista").innerHTML = "";
+  try {
+    const cli = normBusq($("f_cliente").value), tie = $("f_tienda").value;
+    const pasa = o => (!cli || normBusqDato(o?.nombre_cli).includes(cli)) && (!tie || o?.tienda_id === tie);
+    const [arr, apu] = await Promise.all([pidePorArreglar(), pideApuntados()]);
+    if (mio !== turno) return;
+    const A = arr.filter(pasa), P = apu.filter(i => pasa(i.ordenes)), G = Object.values(agrupa(P, i => clave(i.anyo, i.orden)));
+    $("n_arreglar").textContent = A.length; $("n_apuntados").textContent = G.length;
+    const html = LISTA === "arreglar" ? await htmlArreglar(A) : await htmlApuntados(G, mio);
+    if (mio !== turno || html == null) return;
+    const de = tie ? " de " + (tiendas[tie] || "la tienda") : "";
+    $("aviso").textContent = LISTA === "arreglar" ? A.length + (A.length === 1 ? " orden de incidencia sin terminar" : " órdenes de incidencia sin terminar") + de
+      : P.length + (P.length === 1 ? " problema apuntado" : " problemas apuntados") + " en " + G.length + (G.length === 1 ? " orden" : " órdenes") + de + (apu.length === 1000 ? " (solo los 1.000 más recientes: afina los filtros)" : "");
+    $("lista").innerHTML = html;
+  } catch (e) { if (mio === turno) $("aviso").textContent = "No se ha podido cargar: " + (e.message || e); }
+}
+
+const meta = o => 'Tienda: <b>' + esc(tiendas[o.tienda_id] || "—") + '</b>' + (o.num_pedido ? ' · Pedido ' + esc(o.num_pedido) : "") + ([o.domicilio_cli, o.localidad_cli].some(Boolean) ? ' · ' + esc([o.domicilio_cli, o.localidad_cli].filter(Boolean).join(", ")) : "") + (o.telefono_cli ? ' · ☎ ' + esc(o.telefono_cli) : "");
+const grupo = (t, s, l) => l.length ? '<section class="gr"><h2>' + t + ' <span class="n">' + l.length + '</span></h2><p>' + s + '</p>' + l.join("") + '</section>' : "";
+
+/* ---------- 1. Por arreglar ---------- */
+async function htmlArreglar(A) {
+  const ks = A.map(o => clave(o.anyo, o.orden)), ant = A.filter(o => o.orden_ant).map(o => clave(o.anyo_ant, o.orden_ant));
+  const [lin, io, inc, citas] = await Promise.all([
+    deOrdenes("linorden", "anyo, orden, linea, cantidad, descripcion, tipolinea, recibido, recibido_at", ks), deOrdenes("incidencias_orden", "anyo, orden, que_paso", ks),
+    deOrdenes("incidencias", "anyo, orden, tipo, descripcion, estado, created_at", ks.concat(ant)), deOrdenes("citas_montaje", "anyo, orden, fecha_hora, estado", ks, "anyo", "orden", q => q.in("estado", ["propuesta", "avisada"]))]);
+  const f = x => clave(x.anyo, x.orden), L = agrupa(lin, f), Q = agrupa(io, f), I = agrupa(inc, f), C = agrupa(citas, f), hoy = HOY(), g = { pasada: [], sin: [], espera: [], dia: [] };
+  A.forEach(o => {
+    const k = clave(o.anyo, o.orden), art = (L[k] || []).filter(l => (l.tipolinea ?? 1) === 1).sort((a, b) => a.linea - b.linea), ok = l => l.recibido === "S" || !!l.recibido_at, falta = art.filter(l => !ok(l)), prev = dia(o.fecha_prev_montaje), cita = (C[k] || [])[0];
+    const txt = i => [i.tipo, i.descripcion].filter(Boolean).join(": ");
+    const de = (I[k] || []).filter(i => i.estado !== "resuelta").map(txt), orig = o.orden_ant ? (I[clave(o.anyo_ant, o.orden_ant)] || []).map(txt) : [];
+    const que = (Q[k] || []).map(x => x.que_paso).filter(Boolean).concat(de), porque = que.length ? que : orig.length ? orig : [o.observaciones].filter(t => t && t.trim());
+    const cual = prev && prev < hoy ? "pasada" : prev ? "dia" : falta.length ? "espera" : "sin";
+    const chip = cual === "pasada" ? '<span class="chip">El día pasó: ' + fdia(prev) + '</span>' : cual === "dia" ? '<span class="chip azul">Montaje: ' + fdia(prev) + '</span>' : cita ? '<span class="chip en_proceso">Propuesto al cliente: ' + fmt(cita.fecha_hora) + (dia(cita.fecha_hora) < hoy ? " (ya pasó)" : "") + '</span>' : cual === "sin" ? '<span class="chip naranja">Falta darle día</span>' : "";
+    g[cual].push('<div class="inc ' + cual + '"><h3>Orden ' + enlace(o.anyo, o.orden) + ' — ' + esc(o.nombre_cli || "") + chip + '</h3><div class="meta">' + meta(o) +
+      '<br>Abierta ' + hace(o.fecha_creacion) + (o.orden_ant ? ' · viene de la orden ' + enlace(o.anyo_ant, o.orden_ant) : "") + '</div>' +
+      '<div class="desc">' + (porque.length ? porque.map(esc).join("\n") : '<span class="meta">Nadie ha escrito qué ha pasado. Se apunta en la ficha de la orden.</span>') + '</div>' +
+      (art.length ? '<ul class="art">' + art.map(l => '<li class="' + (ok(l) ? "si" : "no") + '">' + (ok(l) ? "✔" : "⏳ Falta:") + ' ' + (l.cantidad > 1 ? l.cantidad + " × " : "") + esc(l.descripcion || "artículo sin nombre") + '</li>').join("") + '</ul>' : '<div class="meta">Sin mercancía: solo hay que ir.</div>') +
+      (falta.length && (cual === "dia") ? '<div class="ojo">⚠ Tiene día puesto y falta mercancía por llegar.</div>' : "") +
+      '<div class="acc"><a href="pedidos.html?anyo=' + o.anyo + '&orden=' + o.orden + '">Abrir orden</a></div></div>');
+  });
+  return grupo("El día ya pasó y no consta el montaje", "O no se hizo, o falta la firma. Hay que darle otro día o apuntar que está montada.", g.pasada) +
+    grupo("Se puede ir: falta darle día", "Está todo en el almacén o no hace falta mercancía.", g.sin) +
+    grupo("Esperando mercancía", "Al recibir todo lo que falta, pasa sola a la lista de arriba.", g.espera) +
+    grupo("Con día puesto", "Ya están en la agenda.", g.dia) || '<div class="aviso">No hay órdenes de incidencia sin terminar con esos filtros.</div>';
+}
+
+/* ---------- 2. Problemas apuntados ---------- */
+async function htmlApuntados(G, mio) {
+  const ks = G.map(l => clave(l[0].anyo, l[0].orden));
+  const [hijas, fotosL] = await Promise.all([deOrdenes("ordenes", ORD, ks, "anyo_ant", "orden_ant"), deOrdenes("fotos_orden", "anyo, orden, incidencia_id, storage_path, categoria, comentario, created_at", ks, "anyo", "orden", q => q.order("created_at"))]);
+  const H = agrupa(hijas.filter(h => !h.partida), h => clave(h.anyo_ant, h.orden_ant)), F = agrupa(fotosL, x => clave(x.anyo, x.orden));
+  const rutas = [...new Set(fotosL.map(f => f.storage_path))], urls = {}, pp = [];
+  for (let n = 0; n < rutas.length; n += 100) pp.push(client.storage.from("ordenes-adjuntos").createSignedUrls(rutas.slice(n, n + 100), 3600));
+  (await Promise.all(pp)).forEach(r => (r.data || []).forEach(d => { if (d.signedUrl) urls[d.path] = d.signedUrl; }));
+  if (mio !== turno) return null;
+  ultimas = G.flat();
+  const g = { sin: [], con: [], hechas: [] };
+  G.forEach(l => {
+    const { anyo, orden } = l[0], o = l[0].ordenes || {}, k = clave(anyo, orden), viva = l.some(i => i.estado !== "resuelta");
+    const hs = (H[k] || []).filter(h => h.tienda_id === o.tienda_id && !h.cierre_motivo), pend = hs.filter(h => !h.fecha_montaje), sinMontar = !o.fecha_montaje && !o.cierre_motivo && !["completado", "terminado_incidencia"].includes(o.estado);
+    const est = h => h.fecha_montaje ? "montada el " + fdia(h.fecha_montaje) : h.fecha_prev_montaje ? "con día: " + fdia(h.fecha_prev_montaje) : "aún sin día";
+    const nota = !viva ? "" : pend.length ? '<div class="bien">🔧 Para arreglarlo está la orden ' + pend.map(h => enlace(h.anyo, h.orden) + ' (' + est(h) + ')').join(", ") + '. Al firmarla, esto se marca resuelto solo.</div>'
+      : sinMontar ? '<div class="bien">🔧 Esta misma orden sigue sin terminar (' + est(o) + '). Cuando esté arreglado, márcalo resuelto.</div>'
+      : hs.length ? '<div class="ojo">La orden ' + hs.map(h => enlace(h.anyo, h.orden) + ' (' + est(h) + ')').join(", ") + ' ya se hizo y esto sigue abierto. Si quedó arreglado, márcalo resuelto; si no, hace falta otra orden.</div>'
+      : '<div class="ojo">⚠ Nadie lo está arreglando: no hay ninguna orden para volver. Ábrela con «Traspasar a Incidencias» en la ficha o, si ya está arreglado, márcalo resuelto.</div>';
+    const fotos = (F[k] || []).map(f => { const suya = l.some(i => i.id === f.incidencia_id); return '<figure class="' + (suya ? "de-inc" : "") + '">' + (!urls[f.storage_path] ? "" : /\.(mp4|mov|webm|m4v|3gp)$/i.test(f.storage_path) ? '<video src="' + urls[f.storage_path] + '" controls preload="metadata" playsinline style="width:170px;height:130px;border-radius:6px;background:#000"></video>' : '<img src="' + urls[f.storage_path] + '" alt="" loading="lazy">') +
+      '<figcaption>' + (suya ? "⚠ Incidencia" : "Orden") + (f.comentario ? " · " + esc(f.comentario) : "") + ' · ' + fmt(f.created_at) + '</figcaption></figure>'; }).join("");
+    const cual = !viva ? "hechas" : pend.length || sinMontar ? "con" : "sin";
+    g[cual].push('<div class="inc ' + (cual === "hechas" ? "resuelta" : cual === "con" ? "en_proceso" : "") + '"><h3>Orden ' + enlace(anyo, orden) + ' — ' + esc(o.nombre_cli || "") + '</h3><div class="meta">' + meta(o) + (o.fecha_montaje ? '<br>Montada el ' + fdia(o.fecha_montaje) : o.fecha_prev_montaje ? '<br>Montaje previsto: ' + fdia(o.fecha_prev_montaje) : "") + '</div>' + nota +
+      l.map(i => '<div class="prob"><div><b>' + esc(i.tipo || "Incidencia") + '</b><span class="chip ' + i.estado + '">' + ETQ[i.estado] + '</span> <span class="meta">apuntado el ' + fmt(i.created_at) + ' (' + hace(i.created_at) + ')' + (i.resuelto_at ? ' · resuelto el ' + fmt(i.resuelto_at) + (i.resuelta_con_orden ? ' con la orden ' + enlace(i.resuelta_con_anyo, i.resuelta_con_orden) : "") : "") + '</span></div>' +
+        (i.descripcion ? '<div class="desc">' + esc(i.descripcion) + '</div>' : "") +
+        (i.estado !== "resuelta" ? '<div class="acc">' + (i.estado === "abierta" ? '<button class="secondary" onclick="cambiar(\'' + i.id + '\',\'en_proceso\')">Pasar a en proceso</button>' : "") + '<button class="secondary" onclick="cambiar(\'' + i.id + '\',\'resuelta\')">✔ Marcar resuelta</button></div>' : "") + '</div>').join("") +
+      (fotos ? '<div class="fotos">' + fotos + '</div>' : '<div class="meta">Sin fotos.</div>') + '<div class="acc"><a href="pedidos.html?anyo=' + anyo + '&orden=' + orden + '">Abrir orden</a></div></div>');
+  });
+  return grupo("Sin nadie que lo arregle", "Montajes con un problema abierto y ninguna orden pendiente para volver.", g.sin) + grupo("Ya hay una orden para arreglarlo", "Alguien tiene que ir ya. Al firmar la orden nueva, se marcan resueltos solos.", g.con) + grupo("Resueltos", "Ya están arreglados.", g.hechas) || '<div class="aviso">No hay problemas apuntados con esos filtros.</div>';
 }
 
 async function cambiar(id, estado) {
@@ -239,9 +323,9 @@ function imprimir() {
   if ($("f_orden").value) f.push("orden " + $("f_orden").value);
   if ($("f_cliente").value) f.push("cliente «" + $("f_cliente").value + "»");
   if ($("f_tienda").value) f.push("tienda " + tiendas[$("f_tienda").value]);
-  if ($("f_desde").value || $("f_hasta").value) f.push("avisos " + ($("f_desde").value || "…") + " a " + ($("f_hasta").value || "…"));
+  if ($("f_desde").value || $("f_hasta").value) f.push("abiertas " + ($("f_desde").value || "…") + " a " + ($("f_hasta").value || "…"));
   $("titulo_filtros").textContent = (f.join(" · ") || "Todas") + " · impreso el " + new Date().toLocaleDateString("es-ES");
-  imprimirPagina({ selector: "#lista", nombre: "incidencias", titulo: "ALMMA - Incidencias · " + $("titulo_filtros").textContent, ancho: 900, quitar: ".acc" });
+  imprimirPagina({ selector: "#lista", nombre: "incidencias", titulo: "ALMMA - " + (LISTA === "arreglar" ? "Incidencias por arreglar" : "Problemas apuntados") + " · " + $("titulo_filtros").textContent, ancho: 900, quitar: ".acc" });
 }
 iniciar();
 </script>

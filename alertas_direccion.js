@@ -88,7 +88,7 @@
     // 4. Incidencias viejas
     if (inc) {
       const v = inc.filter(i => i.estado !== "resuelta" && i.estado !== "cerrada" && !i.resuelto_at && dias(d10(i.created_at)) > U.incidenciaDias);
-      if (v.length) A.push({ nivel: "a", ico: "⚠️", titulo: v.length + " incidencias abiertas desde hace más de " + U.incidenciaDias + " días", detalle: "La más antigua, hace " + dias(d10(v[0].created_at)) + " días. Si ya están resueltas, ciérralas en Incidencias.", href: "incidencias.html", clave: "incid" });
+      if (v.length) A.push({ nivel: "a", ico: "⚠️", titulo: v.length + " incidencias abiertas desde hace más de " + U.incidenciaDias + " días", detalle: "La más antigua, hace " + dias(d10(v[0].created_at)) + " días. Si ya están resueltas, ciérralas en Incidencias.", href: "incidencias.html?tab=apuntados", clave: "incid" });
     }
     // 5. Facturación del mes por debajo del año pasado
     if (fMes && fLY && HOY.getDate() >= U.caidaDesdeDia) {

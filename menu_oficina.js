@@ -1,5 +1,5 @@
 /* ALMMA · menú único de la oficina (25-12-2026, petición de Arturo: «ordenar todo, páginas y botones, como la Agenda sencilla»).
-   Se carga en el <head> de todas las pantallas que usa la oficina, DESPUÉS de volver.js:  <script src="menu_oficina.js?v=3" defer></script>
+   Se carga en el <head> de todas las pantallas que usa la oficina, DESPUÉS de volver.js:  <script src="menu_oficina.js?v=4" defer></script>
    - Pone arriba el mismo menú en todas: 7 apartados, las pantallas del apartado en el que se está y un título claro.
    - Quita de la vista los menús que tenía cada pantalla (la barra oscura y los botones que solo llevaban a otra pantalla).
      No los borra: si este fichero no carga, la pantalla se queda como estaba antes.
@@ -11,7 +11,7 @@
   const MENU = [
     { id: "pedidos", ico: "📋", t: "Pedidos", c: "#2c1721", d: "Buscar, crear y seguir cada orden", ps: [
       { p: "pedidos.html", ico: "📋", t: "Órdenes", d: "Buscar, crear y cambiar pedidos", q: "¿Qué orden buscas?", s: "Escribe el cliente o el número y pulsa Buscar. Pincha una fila para abrirla." },
-      { p: "incidencias.html", ico: "⚠️", t: "Incidencias", d: "Problemas abiertos y resueltos", q: "¿Qué problemas hay abiertos?", s: "Lo que ha fallado en un montaje y cómo va." },
+      { p: "incidencias.html", ico: "⚠️", t: "Incidencias", d: "Por arreglar y problemas apuntados", q: "¿Qué queda por arreglar?", s: "Las órdenes para volver a casa del cliente y los problemas que se han apuntado." },
       { p: "revisar_ordenes.html", ico: "🧹", t: "Revisar órdenes antiguas", d: "Órdenes sin cerrar de hace meses o años", q: "¿Qué órdenes antiguas siguen abiertas?", s: "Ábrelas y ciérralas si ya no hacen falta.", mas: 1 },
     ] },
     { id: "almacen", ico: "📦", t: "Almacén", c: "#2c1721", d: "Lo que llega, lo que falta y lo que se devuelve", ps: [
@@ -189,7 +189,7 @@ body.mn-si #toolbar button{color:#2c1721;background:#fff;border:1px solid #8d7d8
     let pidiendo = null;
     const buscar = async () => {
       if (!window.ALMMA_BUSCAR) try {
-        await (pidiendo ||= new Promise((ok, ko) => { const s = document.createElement("script"); s.src = "buscador.js?v=3"; s.onload = ok; s.onerror = ko; document.head.appendChild(s); }));
+        await (pidiendo ||= new Promise((ok, ko) => { const s = document.createElement("script"); s.src = "buscador.js?v=4"; s.onload = ok; s.onerror = ko; document.head.appendChild(s); }));
       } catch (e) { pidiendo = null; location.href = "inicio.html?buscar=1"; return; }
       cerrar(); window.ALMMA_BUSCAR(client, st);
     };
