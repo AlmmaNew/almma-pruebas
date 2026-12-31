@@ -10,6 +10,7 @@
 <script src="capacidad.js?v=20"></script>
 <script src="alertas_direccion.js?v=2"></script>
 <script src="recordatorios.js?v=20"></script>
+<script src="subir_archivos.js?v=20"></script><script src="notas_hoy.js?v=1"></script><script src="calendario.js?v=20"></script>
 <script src="menu_oficina.js?v=11"></script><script src="buscador.js?v=2"></script>
 <script src="juego.js?v=3" defer></script>
 <script src="juego_oficina.js?v=1" defer></script>
@@ -126,6 +127,7 @@ async function init() {
     document.querySelector("main").insertBefore(document.getElementById("bus_ord"), document.getElementById("res_bus"));
     document.getElementById("buscar").placeholder = "🔍 Cliente, teléfono, nº de orden, tarifas…";
     aps = window.ALMMA_APARTADOS({ es_admin: st.es_admin, es_montador: st.es_montador, finanzas });
+    if (window.montarNotasHoy) montarNotasHoy(client, user.id, document.querySelector(".cabini"));   // «📌 Para hoy», arriba del todo (notas_hoy.js)
     if (window.montarJuegoOficina) montarJuegoOficina(document.querySelector(".cabini"));   // «El día en la oficina», arriba a la derecha
     if (window.montarJuegoSemana) montarJuegoSemana(document.querySelector(".cabini"));
   } else {
