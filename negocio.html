@@ -13,7 +13,7 @@
    2) Rentabilidad por tienda: facturado (cabfacturas, base sin IVA, sin proformas) entre montajes de los últimos 12 meses, frente a un
       coste por montaje (sale de nóminas + gastos de Contabilidad, sin IVA; se puede cambiar a mano).
    3) Almacenaje: lo que se podría cobrar por la mercancía que pasa mucho tiempo en la nave (días desde la recepción hasta el montaje). */
-:root{--primary:#2563eb;--bg:#f1f5f9;--card:#fff;--border:#e2e8f0;--text:#0f172a;--muted:#64748b;--serie:#2563eb;--serie-prev:#93c5fd;--serie-ant:#cbd5e1;--bien:#15803d;--mal:#b91c1c;--aviso:#b45309;}
+:root{--primary:#2563eb;--bg:#f1f5f9;--card:#fff;--border:#e2e8f0;--text:#0f172a;--muted:#4b5563;--serie:#2563eb;--serie-prev:#93c5fd;--serie-ant:#cbd5e1;--bien:#15803d;--mal:#b91c1c;--aviso:#b45309;}
 *{box-sizing:border-box;}
 body{margin:0;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Arial,sans-serif;background:var(--bg);color:var(--text);}
 #toolbar{display:flex;align-items:center;flex-wrap:wrap;gap:8px;padding:8px 20px;background:#fff;border-bottom:1px solid var(--border);}
@@ -49,17 +49,17 @@ tr.prev td{color:#1e40af;background:#f8fbff;}
 .leyenda span::before{content:"";display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:6px;vertical-align:-1px;background:var(--c);}
 .leyenda span.linea::before{height:0;border-top:2px dashed var(--c);background:none;vertical-align:3px;}
 #graf{position:relative;} #graf svg{display:block;width:100%;height:auto;}
-#graf .eje{font-size:11px;fill:#64748b;} #graf .rej{stroke:#eef2f7;}
+#graf .eje{font-size:13px;fill:#64748b;} #graf .rej{stroke:#eef2f7;}
 #tip{position:absolute;pointer-events:none;background:#0f172a;color:#fff;font-size:12px;padding:7px 10px;border-radius:8px;line-height:1.5;display:none;white-space:nowrap;z-index:5;}
 details summary{cursor:pointer;font-size:13px;color:var(--primary);margin-top:8px;}
 #bloqueo{display:none;}
 @media (max-width:600px){main{padding:14px 16px 50px;} #toolbar{padding:8px 16px;}}
 </style>
-<link rel="stylesheet" href="estilo_oficina.css?v=20">
+<link rel="stylesheet" href="estilo_oficina.css?v=22">
 <link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="apple-touch-icon.png"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="ALMMA"><script src="pwa.js" defer></script>
 <script src="volver.js?v=20" defer></script><script src="menu_oficina.js?v=11" defer></script>
-<script src="fondo_tienda.js?v=6" defer></script>
-<script src="avisos_oficina.js?v=17" defer></script>
+<script src="fondo_tienda.js?v=8" defer></script>
+<script src="avisos_oficina.js?v=18" defer></script>
 </head>
 <body>
 <div id="toolbar">

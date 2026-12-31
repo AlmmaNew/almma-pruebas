@@ -10,7 +10,7 @@
 <script src="imprimir_movil.js?v=20"></script>
 <script src="bajar_fotos.js?v=20"></script>
 <style>
-:root{--primary:#2563eb;--bg:#f5f6fa;--card:#fff;--border:#e2e4eb;--text:#1f2430;--muted:#6b7280;}
+:root{--primary:#2563eb;--bg:#f5f6fa;--card:#fff;--border:#e2e4eb;--text:#1f2430;--muted:#4b5563;}
 *{box-sizing:border-box;}
 body{margin:0;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Arial,sans-serif;background:var(--bg);color:var(--text);}
 button{background:#dbeafe;color:#1e3a8a;border:1px solid #93c5fd;font-weight:600;padding:8px 16px;border-radius:6px;cursor:pointer;font-size:14px;}
@@ -18,7 +18,7 @@ button{background:#dbeafe;color:#1e3a8a;border:1px solid #93c5fd;font-weight:600
 .wrap{max-width:1000px;margin:0 auto;padding:20px 16px;}
 .card{background:var(--card);border:1px solid #bfdbfe;border-radius:8px;padding:16px;margin-bottom:16px;}
 .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px;}
-.k{font-size:11.5px;color:#475569;font-weight:700;text-transform:uppercase;letter-spacing:.05em;} .v{font-size:16px;font-weight:700;color:#0f172a;margin-top:2px;overflow-wrap:anywhere;}
+.k{font-size:13px;color:#475569;font-weight:700;text-transform:uppercase;letter-spacing:.05em;} .v{font-size:16px;font-weight:700;color:#0f172a;margin-top:2px;overflow-wrap:anywhere;}
 .card>b:first-child{display:block;font-size:15px;font-weight:800;text-transform:uppercase;letter-spacing:.03em;color:#1e3a8a;border-bottom:2px solid #dbeafe;padding-bottom:6px;margin-bottom:8px;} .card.incid>b:first-child{color:#c2410c;border-color:#fdba74;}
 .grid>div{border-left:3px solid #bfdbfe;padding-left:10px;}
 table{width:100%;border-collapse:collapse;font-size:14.5px;} th{background:#dbeafe;color:#1e3a8a;text-align:left;padding:8px;} td{padding:8px;border-top:1px solid #dbeafe;}
@@ -48,10 +48,10 @@ table{width:100%;border-collapse:collapse;font-size:14.5px;} th{background:#dbea
 </style>
 <link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="apple-touch-icon.png"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="ALMMA"><script src="pwa.js" defer></script>
 <script src="volver.js?v=20" defer></script>
-<script src="fondo_tienda.js?v=6" defer></script>
-<script src="avisos_oficina.js?v=17" defer></script>
-<link rel="stylesheet" href="estilo_oficina.css?v=20">
-<link rel="stylesheet" href="estilo_tienda.css?v=2">
+<script src="fondo_tienda.js?v=8" defer></script>
+<script src="avisos_oficina.js?v=18" defer></script>
+<link rel="stylesheet" href="estilo_oficina.css?v=22">
+<link rel="stylesheet" href="estilo_tienda.css?v=3">
 </head>
 <body class="pt claros">
 <div id="toolbar"><button onclick="volver()">&larr; Volver</button><button onclick="location.href='inicio.html'">🏠 Inicio</button><b id="titulo" style="color:#1e3a8a">Orden</b><span style="flex:1"></span><span class="muted">Consulta (puedes adjuntar documentos)</span></div>
@@ -216,7 +216,7 @@ function formAnadir(o) {
     const rutas = [...(fo.data || []).map(x => x.storage_path), ...(en.data || []).map(x => x.firma_storage_path)].filter(Boolean);
     const urls = {};
     if (rutas.length) { const { data } = await client.storage.from("ordenes-adjuntos").createSignedUrls(rutas, 3600); (data || []).forEach(d => urls[d.path] = d.signedUrl); }
-    const img = (r, t) => urls[r] && /\.(mp4|mov|webm|m4v|3gp)$/i.test(r) ? '<div style="display:inline-block;width:240px;margin:0 8px 8px 0;vertical-align:top"><video src="'+urls[r]+'" controls preload="metadata" playsinline style="width:240px;border-radius:8px;border:1px solid #cbd5e1;background:#000"></video>'+(t ? '<div style="font-size:11px">'+esc(t)+'</div>' : "")+'</div>' : urls[r] ? '<a href="'+urls[r]+'" target="_blank"><div style="display:inline-block;width:120px;margin:0 8px 8px 0;vertical-align:top"><img src="'+urls[r]+'" style="width:120px;height:120px;object-fit:cover;border-radius:8px;border:1px solid #cbd5e1">'+(t ? '<div style="font-size:11px">'+esc(t)+'</div>' : "")+'</div></a>' : "";
+    const img = (r, t) => urls[r] && /\.(mp4|mov|webm|m4v|3gp)$/i.test(r) ? '<div style="display:inline-block;width:240px;margin:0 8px 8px 0;vertical-align:top"><video src="'+urls[r]+'" controls preload="metadata" playsinline style="width:240px;border-radius:8px;border:1px solid #cbd5e1;background:#000"></video>'+(t ? '<div style="font-size:13px">'+esc(t)+'</div>' : "")+'</div>' : urls[r] ? '<a href="'+urls[r]+'" target="_blank"><div style="display:inline-block;width:120px;margin:0 8px 8px 0;vertical-align:top"><img src="'+urls[r]+'" style="width:120px;height:120px;object-fit:cover;border-radius:8px;border:1px solid #cbd5e1">'+(t ? '<div style="font-size:13px">'+esc(t)+'</div>' : "")+'</div></a>' : "";
     const firmas = (en.data || []).map(x => '<div style="margin-bottom:8px">Firmado por <b>'+esc(x.firmante_nombre)+'</b>'+(x.firmante_dni ? " · DNI <b>"+esc(x.firmante_dni)+"</b>" : "")+' · '+(x.firmado_at ? new Date(x.firmado_at).toLocaleString("es-ES") : "")+'<br>'+img(x.firma_storage_path)+'</div>').join("");
     const fotosL = fo.data || [];
     const fotos = (fotosL.length ? '<div style="margin:4px 0 10px">' + botonBajarFotos(anyo, orden, fotosL) + '</div>' : "") +
@@ -612,7 +612,7 @@ async function cargarDocumentos(anyo, orden) {
   const cont = document.getElementById("docs_lista");
   cont.innerHTML = (data || []).map(d =>
     '<div style="display:flex;gap:12px;align-items:flex-start;margin-bottom:10px">'+
-      '<div class="miniatura" data-ruta="'+esc(d.storage_path)+'" style="width:90px;height:120px;flex:none;border:1px solid var(--border);border-radius:6px;background:#f1f5f9;display:flex;align-items:center;justify-content:center;overflow:hidden;cursor:pointer;font-size:11px;color:var(--muted)">…</div>'+
+      '<div class="miniatura" data-ruta="'+esc(d.storage_path)+'" style="width:90px;height:120px;flex:none;border:1px solid var(--border);border-radius:6px;background:#f1f5f9;display:flex;align-items:center;justify-content:center;overflow:hidden;cursor:pointer;font-size:13px;color:var(--muted)">…</div>'+
       '<div><b>'+esc(d.nombre || "documento")+'</b><div class="muted">'+new Date(d.created_at).toLocaleString("es-ES")+'</div></div></div>'
   ).join("") || '<div class="muted">Sin documentos.</div>';
   cont.querySelectorAll(".miniatura").forEach(el => { el.onclick = () => abrirDocumento(el.dataset.ruta); pintarMiniatura(el); });

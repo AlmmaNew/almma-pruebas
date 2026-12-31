@@ -3,6 +3,7 @@
 // tabla tiendas_logo), muy suaves (8 %) y fijos ABAJO: la tienda a la izquierda y ALMMA a la derecha. Va POR ENCIMA de todo como una marca de agua transparente (detrás quedaba tapado por
 // las tablas blancas); no estorba: no recoge clics y se mezcla con «multiply» para no aclarar el texto. Tiendas: su logo + el de ALMMA; oficina, montadores y DeCA: solo el de ALMMA. Opacidad 13 %.
 // El logo de la tienda se ESTIRA hasta su recuadro (se guarda reducido a 400×200 y si no quedaba más pequeño que el de ALMMA).
+// Desde el 31-12-2026 se ve SOLO en Inicio (tiendas, oficina…); en las pantallas de trabajo no.
 // No sale al imprimir ni dentro de «Mi tienda» (pantalla metida en otra). Usa el `client` de Supabase de la propia página.
 (function () {
   if (window.top !== window) return;
@@ -25,6 +26,9 @@
     document.head.appendChild(st);
     const d = document.createElement("div"); d.id = "fondo_tienda"; if (tienda) d.className = "tienda"; d.setAttribute("aria-hidden", "true");
     if (logo) { const i = document.createElement("img"); i.src = logo; i.alt = ""; d.appendChild(i); }
+    // 31-12-2026: en las pantallas de trabajo estorbaba al leer: solo se ve en Inicio. En las demás el elemento sigue (oculto), porque
+    // estilo_tienda.css mira si existe «#fondo_tienda.tienda» para saber que ha entrado una tienda.
+    if (!/(^|\/)inicio(\.html)?$/.test(location.pathname)) d.style.display = "none"; else d.style.zIndex = -1;   // en Inicio, por detrás de los recuadros
     const a = document.createElement("div"); a.className = "almma"; a.innerHTML = "Alm<span>m</span>a"; d.appendChild(a);
     document.body.appendChild(d);
   }

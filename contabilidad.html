@@ -10,7 +10,7 @@
 <script src="calendario.js?v=20"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
 <style>
-:root{--primary:#2563eb;--bg:#f5f6fa;--card:#fff;--border:#e2e4eb;--text:#1f2430;--muted:#6b7280;--ok:#15803d;--okbg:#f0fdf4;--warn:#b45309;--warnbg:#fffbeb;--bad:#dc2626;--badbg:#fef2f2;}
+:root{--primary:#2563eb;--bg:#f5f6fa;--card:#fff;--border:#e2e4eb;--text:#1f2430;--muted:#4b5563;--ok:#15803d;--okbg:#f0fdf4;--warn:#b45309;--warnbg:#fffbeb;--bad:#dc2626;--badbg:#fef2f2;}
 *{box-sizing:border-box;}
 body{margin:0;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Arial,sans-serif;background:var(--bg);color:var(--text);font-size:14px;}
 button{background:var(--primary);color:#fff;border:none;padding:8px 16px;border-radius:6px;cursor:pointer;font-size:14px;font-family:inherit;}
@@ -21,7 +21,7 @@ button.peq{padding:4px 10px;font-size:12px;}
 button.rojo{background:#fff;color:var(--bad);border:1px solid #fecaca;}
 button:disabled{opacity:.4;cursor:not-allowed;}
 input,select{padding:7px 9px;border:1px solid var(--border);border-radius:6px;font-size:14px;font-family:inherit;background:#fff;}
-label.l{display:block;font-size:11px;color:var(--muted);font-weight:600;margin-bottom:3px;}
+label.l{display:block;font-size:13px;color:var(--muted);font-weight:600;margin-bottom:3px;}
 
 #menubar{background:#1f2430;color:#e5e7eb;display:flex;align-items:center;padding:0 12px;font-size:13px;}
 #menubar .brand{font-weight:700;color:#fff;padding:10px 16px 10px 0;font-size:15px;}
@@ -61,7 +61,7 @@ tr.sec td{background:#f1f5f9;font-weight:700;color:#334155;}
 tr.res td{background:#1e3a8a;color:#fff;font-weight:700;}
 td.neg,.neg{color:var(--bad);} td.pos,.pos{color:var(--ok);}
 td.in input{width:90px;text-align:right;padding:3px 6px;}
-.chip{display:inline-block;border-radius:10px;padding:1px 8px;font-size:11px;font-weight:700;}
+.chip{display:inline-block;border-radius:10px;padding:1px 8px;font-size:13px;font-weight:700;}
 .chip.a{background:#e0e7ff;color:#3730a3;} .chip.j{background:#fce7f3;color:#9d174d;}
 .chip.ok{background:var(--okbg);color:var(--ok);} .chip.w{background:var(--warnbg);color:var(--warn);} .chip.b{background:var(--badbg);color:var(--bad);}
 .chip.pd{background:#faeddc;color:#7a4519;}
@@ -85,10 +85,10 @@ svg text{font-family:inherit;}
 .eq td:first-child{font-weight:600;}
 ul.q{padding-left:18px;} ul.q li{margin-bottom:8px;}
 </style>
-<link rel="stylesheet" href="estilo_oficina.css?v=20">
+<link rel="stylesheet" href="estilo_oficina.css?v=22">
 <script src="volver.js?v=20" defer></script><script src="menu_oficina.js?v=11" defer></script>
-<script src="fondo_tienda.js?v=6" defer></script>
-<script src="avisos_oficina.js?v=17" defer></script>
+<script src="fondo_tienda.js?v=8" defer></script>
+<script src="avisos_oficina.js?v=18" defer></script>
 </head>
 <body>
 <div id="menubar">
@@ -326,7 +326,7 @@ function vLiq(){
   // qué meses suman las tarjetas: desde «Liquidar desde» hasta el mes actual
   const mmin=s=>s.charAt(0)+s.slice(1).toLowerCase();
   const rango=!L.length?'':L.length===1?mmin(MES[L[0].m-1]):mmin(MES[L[0].m-1])+'–'+MES[L[L.length-1].m-1].toLowerCase();
-  const rk=rango?` <span style="color:#64748b;font-weight:normal">· ${rango}</span>`:'';
+  const rk=rango?` <span style="color:#4b5563;font-weight:normal">· ${rango}</span>`:'';
   return cab('Liquidación Arturo / José — 50 % del montaje','El montaje se reparte a medias. El almacén es 100 % de Arturo y va aparte (columnas azules).','LIQUIDACION')+
   `<div class="bar"><div><label class="l">Liquidar desde</label><select id="liqd">${MES.slice(0,MES_ACT).map((m,i)=>`<option value="${i+1}" ${S.liqDesde===i+1?'selected':''}>${m}</option>`).join('')}</select></div><div><label class="l">Ver de</label><select id="liqvd">${optVer(vD)}</select></div><div><label class="l">a</label><select id="liqvh">${optVer(vH)}</select></div>${vD!==S.liqDesde||vH!==MES_ACT?'<div><button class="sec peq" data-liqtodo="1">Ver todo</button></div>':''}<span class="sub" style="margin:0 0 6px">Enero–junio no tienen gastos apuntados, así que no se computan.</span></div>
   ${rango?`<div style="margin:4px 0 6px;font-size:13px;color:#334155">📅 Las tarjetas suman <b>${L.length===1?'solo ':'de '}${rango.toLowerCase().replace('–',' a ')}</b> (lo elegido en «Ver de … a …»). Cada mes por separado está en la tabla de abajo.</div>`:''}
@@ -639,7 +639,7 @@ function vIva(){
   const plazo=['hasta el 20 de abril','hasta el 20 de julio','hasta el 20 de octubre','hasta el 30 de enero'];
   const celda=(q,f)=>(est(q.q)==='f'||est(q.q)==='x')?'<td class="n"></td>':`<td class="n">${f(q)}</td>`;
   const chipR=x=>`<span class="chip ${x>=0?'b':'ok'}">${x>=0?'a ingresar':'a compensar'}</span>`;
-  const cabQ=Q.map(q=>`<th class="n">T${q.q} ${est(q.q)==='e'?'<span class="chip w">en curso</span>':est(q.q)==='x'?'<span class="chip" style="background:#f1f5f9;color:#64748b">no computa</span>':est(q.q)==='f'?'':'<span class="chip ok">cerrado</span>'}</th>`).join('');
+  const cabQ=Q.map(q=>`<th class="n">T${q.q} ${est(q.q)==='e'?'<span class="chip w">en curso</span>':est(q.q)==='x'?'<span class="chip" style="background:#f1f5f9;color:#4b5563">no computa</span>':est(q.q)==='f'?'':'<span class="chip ok">cerrado</span>'}</th>`).join('');
   const porCli={};facturas().filter(f=>f.mes>=S.liqDesde&&f.mes<=MES_ACT&&f.socio===tit&&f.serie!=='5').forEach(f=>{const r=porCli[f.cli]||(porCli[f.cli]={cli:f.cli,t:[0,0,0,0]});r.t[Math.ceil(f.mes/3)-1]+=f.total;});
   const L347=Object.values(porCli).map(r=>Object.assign(r,{tot:r.t.reduce((a,b)=>a+b,0)})).filter(r=>r.tot>3005.06).sort((a,b)=>b.tot-a.tot);
   const ivaPag=S.gastos.filter(g=>g.sop===tit&&(g.cat==='IVA'||g.cat==='IVA aplazado')&&g.mes>=S.liqDesde&&g.mes<=MES_ACT).reduce((s,g)=>s+g.imp,0);

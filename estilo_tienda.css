@@ -36,7 +36,7 @@ body.pt.claros button:not(.az):not(.ok):not(.ok48):not(.nar):not(.on){box-shadow
 /* ---------- tablas ---------- */
 body.pt table:not(.lineas-table){border:1px solid var(--of-borde);border-radius:var(--of-radio);border-collapse:separate;border-spacing:0;overflow:hidden;box-shadow:var(--of-sombra);}
 body.pt .card table{box-shadow:none;}
-body.pt table:not(.lineas-table) th{background:#f8fafc;color:var(--of-suave);font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.2px;padding:11px 10px;}
+body.pt table:not(.lineas-table) th{background:#f8fafc;color:var(--of-suave);font-size:13px;font-weight:700;text-transform:uppercase;letter-spacing:.2px;padding:11px 10px;}
 body.pt table:not(.lineas-table) td{padding:10px;border-top:1px solid #eef2f7;}
 body.pt table a,body.pt .tabulator a{color:var(--of-azul-osc);font-weight:700;text-decoration:none;}
 body.pt table a:hover,body.pt .tabulator a:hover{text-decoration:underline;}

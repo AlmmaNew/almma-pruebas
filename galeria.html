@@ -61,7 +61,7 @@ main{max-width:1300px;margin:0 auto;padding:12px 20px 40px;}
 .orden{background:var(--card);border-radius:16px;box-shadow:var(--sombra);margin-bottom:18px;overflow:hidden;border:1px solid var(--borde);}
 .cab{display:flex;gap:14px;align-items:flex-start;padding:14px 18px;border-bottom:1px solid var(--borde);background:linear-gradient(180deg,#fff,#f8fafc);}
 .num{flex:none;background:var(--azul-claro);color:var(--azul);border:1px solid #bfdbfe;border-radius:12px;padding:8px 12px;text-align:center;min-width:92px;}
-.num small{display:block;font-size:11px;font-weight:700;letter-spacing:.6px;opacity:.75;}
+.num small{display:block;font-size:13px;font-weight:700;letter-spacing:.6px;opacity:.75;}
 .num b{display:block;font-size:19px;font-weight:800;line-height:1.15;}
 .datos{flex:1;min-width:0;}
 .cliente{font-size:17px;font-weight:700;margin:2px 0 4px;overflow:hidden;text-overflow:ellipsis;}
@@ -72,7 +72,7 @@ main{max-width:1300px;margin:0 auto;padding:12px 20px 40px;}
 .abrir{font-size:13px;color:var(--azul2);text-decoration:none;font-weight:600;}
 .abrir:hover{text-decoration:underline;}
 .bajar{border:1px solid #bfdbfe !important;background:#eff6ff !important;color:#1e40af !important;border-radius:9px;padding:6px 11px;font-size:13px;font-weight:700;cursor:pointer;box-shadow:none !important;}
-.estado{font-size:11px;font-weight:700;border-radius:6px;padding:2px 7px;background:#e2e8f0;color:#334155;text-transform:uppercase;letter-spacing:.3px;}
+.estado{font-size:13px;font-weight:700;border-radius:6px;padding:2px 7px;background:#e2e8f0;color:#334155;text-transform:uppercase;letter-spacing:.3px;}
 .estado.en_proceso{background:#f1f5f9;color:#475569;} .estado.recepcionado_parcial{background:#fef9c3;color:#a16207;} .estado.recepcionado_total{background:#ffedd5;color:#c2410c;}
 .estado.completado{background:#bbf7d0;color:#166534;}
 .estado.incidencia{background:#fee2e2;color:#b91c1c;} .estado.terminado_incidencia,.estado.conincid{background:#bbf7d0;color:#b91c1c;}
@@ -83,8 +83,8 @@ main{max-width:1300px;margin:0 auto;padding:12px 20px 40px;}
 .mini img,.mini video{width:100%;height:100%;object-fit:cover;display:block;transition:transform .25s ease;}
 .mini:hover img,.mini:hover video{transform:scale(1.05);}
 .mini::after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,transparent 55%,rgba(0,0,0,.55));pointer-events:none;}
-.mini .etq{position:absolute;left:8px;bottom:7px;z-index:2;color:#fff;font-size:11px;font-weight:700;text-shadow:0 1px 2px #0008;text-align:left;}
-.mini .cat{position:absolute;top:7px;left:7px;z-index:2;font-size:10px;font-weight:800;border-radius:6px;padding:2px 6px;text-transform:uppercase;letter-spacing:.3px;}
+.mini .etq{position:absolute;left:8px;bottom:7px;z-index:2;color:#fff;font-size:13px;font-weight:700;text-shadow:0 1px 2px #0008;text-align:left;}
+.mini .cat{position:absolute;top:7px;left:7px;z-index:2;font-size:12px;font-weight:800;border-radius:6px;padding:2px 6px;text-transform:uppercase;letter-spacing:.3px;}
 .cat.entrega_ok{background:var(--verde-claro);color:var(--verde);}
 .cat.incidencia{background:var(--rojo-claro);color:var(--rojo);}
 .cat.otro{background:var(--ambar-claro);color:var(--ambar);}
@@ -112,7 +112,7 @@ main{max-width:1300px;margin:0 auto;padding:12px 20px 40px;}
 .v-flecha:hover{background:rgba(255,255,255,.28);}
 .v-flecha.izq{left:10px;} .v-flecha.der{right:10px;}
 .v-pie{color:#e2e8f0;padding:10px 16px calc(14px + env(safe-area-inset-bottom));text-align:center;font-size:14px;}
-.v-pie .cat{display:inline-block;font-size:11px;font-weight:800;border-radius:6px;padding:2px 7px;text-transform:uppercase;margin-right:8px;}
+.v-pie .cat{display:inline-block;font-size:13px;font-weight:800;border-radius:6px;padding:2px 7px;text-transform:uppercase;margin-right:8px;}
 .v-tiras{display:flex;gap:6px;justify-content:center;overflow-x:auto;padding:0 16px 10px;}
 .v-tiras button{flex:none;width:54px;height:54px;border-radius:8px;overflow:hidden;border:2px solid transparent;padding:0;background:#1e293b;cursor:pointer;opacity:.55;}
 .v-tiras button.on{border-color:#fff;opacity:1;}
@@ -134,11 +134,11 @@ main{max-width:1300px;margin:0 auto;padding:12px 20px 40px;}
   .v-tiras{display:none;}
 }
 </style>
-<link rel="stylesheet" href="estilo_oficina.css?v=20">
+<link rel="stylesheet" href="estilo_oficina.css?v=22">
 <script src="filtros.js?v=1"></script><script src="volver.js?v=20" defer></script><script src="menu_oficina.js?v=11" defer></script>
-<script src="fondo_tienda.js?v=6" defer></script>
-<script src="avisos_oficina.js?v=17" defer></script>
-<link rel="stylesheet" href="estilo_tienda.css?v=2">
+<script src="fondo_tienda.js?v=8" defer></script>
+<script src="avisos_oficina.js?v=18" defer></script>
+<link rel="stylesheet" href="estilo_tienda.css?v=3">
 </head>
 <body>
 <header>

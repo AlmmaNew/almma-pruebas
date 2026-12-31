@@ -9,7 +9,7 @@
 <script src="tiendas_activas.js?v=21"></script>
 <script src="busqueda.js?v=2"></script>
 <style>
-:root{--primary:#2563eb;--bg:#f5f6fa;--card:#fff;--border:#e2e4eb;--text:#1f2430;--muted:#6b7280;}
+:root{--primary:#2563eb;--bg:#f5f6fa;--card:#fff;--border:#e2e4eb;--text:#1f2430;--muted:#4b5563;}
 *{box-sizing:border-box;}
 body{margin:0;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Arial,sans-serif;background:var(--bg);color:var(--text);}
 button{background:var(--primary);color:#fff;border:none;padding:8px 16px;border-radius:6px;cursor:pointer;font-size:14px;}
@@ -22,7 +22,7 @@ input,select,textarea{padding:7px 9px;border:1px solid var(--border);border-radi
 #toolbar h1{font-size:17px;margin:0 8px 0 0;}
 main{padding:14px 24px 60px;max-width:1400px;}
 .filtros{background:#fff;border:1px solid var(--border);border-radius:10px;padding:12px 14px;margin-bottom:12px;display:flex;gap:10px;flex-wrap:wrap;align-items:flex-end;}
-.filtros label,.form label{display:block;font-size:11px;color:var(--muted);margin-bottom:4px;font-weight:600;}
+.filtros label,.form label{display:block;font-size:13px;color:var(--muted);margin-bottom:4px;font-weight:600;}
 .peq{font-size:12px;color:var(--muted);}
 .tarjetas{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:12px;}
 .tarj{background:#fff;border:1px solid var(--border);border-radius:10px;padding:10px 14px;min-width:150px;cursor:pointer;}
@@ -33,18 +33,18 @@ th,td{padding:7px 9px;border-bottom:1px solid var(--border);text-align:left;vert
 th{background:#eff6ff;color:#1e3a8a;font-size:12px;position:sticky;top:0;}
 td.n{text-align:right;white-space:nowrap;}
 .uds{font-size:17px;font-weight:700;display:inline-block;min-width:44px;text-align:center;border-radius:6px;padding:1px 6px;}
-.uds.bajo{background:#fee2e2;color:#b91c1c;} .uds.cero{background:#e5e7eb;color:#6b7280;} .uds.ok{background:#dcfce7;color:#166534;}
-tr.baja td{color:#9ca3af;}
+.uds.bajo{background:#fee2e2;color:#b91c1c;} .uds.cero{background:#e5e7eb;color:#4b5563;} .uds.ok{background:#dcfce7;color:#166534;}
+tr.baja td{color:#64748b;}
 #ventana{position:fixed;inset:0;background:rgba(15,23,42,.45);display:none;align-items:center;justify-content:center;z-index:50;}
 #ventana>div{background:#fff;border-radius:12px;padding:18px 20px;max-width:620px;width:94%;max-height:90vh;overflow:auto;box-shadow:0 10px 30px rgba(0,0,0,.25);}
 .form{display:grid;grid-template-columns:1fr 1fr;gap:10px;} .form .ancho{grid-column:1/-1;} .form input,.form select,.form textarea{width:100%;}
 .aviso{background:#fff7ed;border:1px solid #fdba74;color:#9a3412;padding:8px 12px;border-radius:8px;font-size:13px;margin:8px 0;}
 .mov-e{color:#15803d;font-weight:700;} .mov-s{color:#b91c1c;font-weight:700;} .mov-a{color:#1d4ed8;font-weight:700;}
 </style>
-<link rel="stylesheet" href="estilo_oficina.css?v=20">
+<link rel="stylesheet" href="estilo_oficina.css?v=22">
 <script src="volver.js?v=20" defer></script><script src="menu_oficina.js?v=11" defer></script>
-<script src="fondo_tienda.js?v=6" defer></script>
-<script src="avisos_oficina.js?v=17" defer></script>
+<script src="fondo_tienda.js?v=8" defer></script>
+<script src="avisos_oficina.js?v=18" defer></script>
 </head>
 <body>
 <div id="toolbar"><h1>📦 Stock de las tiendas</h1><button class="secondary" onclick="location.href='inicio.html'">🏠 Inicio</button></div>
