@@ -369,7 +369,7 @@ async function cargarPaquete(){
     if (yo) { nombreMontador = yo.nombre; await kvSet("nombre", yo.nombre); document.getElementById("quien").textContent = yo.nombre; }
     else { document.getElementById("quien").textContent = "Oficina"; if (!verTodos) verEquipos(true); }
     // los montadores solo reciben lo suyo (lo decide la seguridad de la base de datos); el administrador recibe todos los equipos
-    const sel = "anyo, orden, importe_pendiente, nombre_cli, domicilio_cli, localidad_cli, telefono_cli, telefono2_cli, num_pedido, estado, con_incidencia, fecha_prev_montaje, horamont, no_montado, obs_albaran, equipo:ordenes_montadores(montador_id, montadores(nombre)), entregas(id, firmante_nombre, firmante_dni, firmado_at, firma_storage_path), incidencias(id, tipo, descripcion, created_at), fotos:fotos_orden(id, storage_path, categoria, comentario, created_at)";
+    const sel = "anyo, orden, viaje, importe_pendiente, nombre_cli, domicilio_cli, localidad_cli, telefono_cli, telefono2_cli, num_pedido, estado, con_incidencia, fecha_prev_montaje, horamont, no_montado, obs_albaran, equipo:ordenes_montadores(montador_id, montadores(nombre)), entregas(id, firmante_nombre, firmante_dni, firmado_at, firma_storage_path), incidencias(id, tipo, descripcion, created_at), fotos:fotos_orden(id, storage_path, categoria, comentario, created_at)";
     const rangos = [[diaN(-1), diaN(diaSig() + 1)]];   // ayer … último día de «Mañana»
     if (esAdmin && fechaLibre && (fechaLibre < rangos[0][0] || fechaLibre >= rangos[0][1])) { const f2 = new Date(fechaLibre + "T12:00:00"); f2.setDate(f2.getDate() + 1); rangos.push([fechaLibre, ISO(f2)]); }
     let data = [], error = null;
@@ -406,7 +406,7 @@ async function cargarPaquete(){
       } catch(_){}
     }
     const ordenes = (data || []).map(o => ({
-      anyo:o.anyo, orden:o.orden, pendiente:Math.max(Number(o.importe_pendiente) || 0, 0), cobros:cobros[o.anyo + "/" + o.orden] || [], nombre_cli:o.nombre_cli, domicilio_cli:o.domicilio_cli, localidad_cli:o.localidad_cli,
+      anyo:o.anyo, orden:o.orden, viaje:o.viaje || null, pendiente:Math.max(Number(o.importe_pendiente) || 0, 0), cobros:cobros[o.anyo + "/" + o.orden] || [], nombre_cli:o.nombre_cli, domicilio_cli:o.domicilio_cli, localidad_cli:o.localidad_cli,
       telefono_cli:o.telefono_cli, telefono2_cli:o.telefono2_cli, num_pedido:o.num_pedido, estado:o.estado, con_incidencia:!!o.con_incidencia, no_montado:o.no_montado || null,
       dia:String(o.fecha_prev_montaje).slice(0,10), horamont:o.horamont, obs:o.obs_albaran, vendedor:(tiendas[o.anyo + "/" + o.orden] || {}).dependiente || "", tienda:(tiendas[o.anyo + "/" + o.orden] || {}).tienda || "", tel_vendedor:(tiendas[o.anyo + "/" + o.orden] || {}).tv || "", tel_tienda:(tiendas[o.anyo + "/" + o.orden] || {}).tt || "", tel_local:(tiendas[o.anyo + "/" + o.orden] || {}).tl || "",
       equipo:(o.equipo || []).map(e => e.montadores?.nombre).filter(Boolean),
@@ -492,7 +492,7 @@ function pintar(){
   [0, 1, 2, 3].forEach(i => { const n = visibles.filter(o => dias[i].includes(o.dia)).length; document.getElementById("n" + i).textContent = (i === 3 && !dias[i].length) ? "" : n + (n === 1 ? " montaje" : " montajes"); });
   const hoy = visibles.filter(o => dias[diaVista].includes(o.dia)).sort((a,b) => {
     const ea = verTodos ? a.equipo.join(" + ") : "", eb = verTodos ? b.equipo.join(" + ") : "";
-    return a.dia.localeCompare(b.dia) || ea.localeCompare(eb) || (a.horamont || "99").localeCompare(b.horamont || "99");
+    return a.dia.localeCompare(b.dia) || ea.localeCompare(eb) || (a.horamont || "99").localeCompare(b.horamont || "99") || (a.viaje || "").localeCompare(b.viaje || "") || a.orden - b.orden;
   });
   document.getElementById("pie").textContent = "Montajes cargados " + new Date(paquete.cargado).toLocaleString("es-ES", { weekday:"short", hour:"2-digit", minute:"2-digit" }) + (navigator.onLine ? "" : " · sin cobertura: se usa lo guardado");
   if (!hoy.length && ocultos) lista.innerHTML = "";   // lo que aún no les toca ver: se deja vacío, sin mensaje
@@ -515,11 +515,17 @@ function pintar(){
         (pendienteReal(o) ? '<div class="eq" style="color:var(--rojo)">💶 Pendiente de pago: <b>' + euros(pendienteReal(o)) + '</b></div>' : "") +
         (o.equipo.length > 1 && !verTodos ? '<div class="eq">Equipo: ' + esc(o.equipo.join(" + ")) + '</div>' : "") +
         (noM ? '<div class="eq" style="color:#7c2d12;font-weight:700">🚪 ' + esc(noM.motivo) + '</div>' : "") +
-        avisoInstr(o) +
+        avisoJuntas(o) + avisoInstr(o) +
         '<div class="ver">Ver detalle ›</div></div>';
     }).join("");
   }
   if (detalleK) pintarDetalle();
+}
+
+// 🔗 órdenes que van en el mismo viaje (SQL 262): misma casa, pero cada una con su firma y su cobro
+function avisoJuntas(o){
+  const l = o.viaje ? paquete.ordenes.filter(x => x.viaje === o.viaje && x.dia === o.dia && (x.anyo !== o.anyo || x.orden !== o.orden)) : [];
+  return l.length ? '<div class="eq" style="background:#eef6fb;border-left:4px solid #1666a3;border-radius:6px;padding:6px 9px;color:#104f80;font-weight:700">🔗 Misma casa: también la ' + l.map(x => x.anyo + "/" + x.orden + (situacion(x).hecho ? " (hecha)" : "")).join(" y la ") + '. Cada una se firma y se cobra aparte.</div>' : "";
 }
 
 /* ---------- Detalle de un montaje ---------- */
@@ -713,7 +719,7 @@ function pintarDetalle(){
   const k = detalleK;
   document.getElementById("det_cuerpo").innerHTML =
     '<div class="sec"><div class="fila1"><span class="hora">' + esc((o.horamont && o.horamont !== "M") ? o.horamont : "Sin hora") + '</span>' + chipEstado(o) + '</div>' +
-      '<div class="cliente">' + esc(o.nombre_cli) + '</div>' +
+      '<div class="cliente">' + esc(o.nombre_cli) + '</div>' + avisoJuntas(o) +
       '<div class="dato"><b>Orden</b><span>' + o.anyo + '/' + o.orden + '</span></div>' +
       (o.num_pedido ? '<div class="dato"><b>Pedido</b><span>' + esc(o.num_pedido) + '</span></div>' : "") +
       '<div class="dato"><b>Día</b><span>' + esc(o.dia.split("-").reverse().join("/")) + '</span></div>' +

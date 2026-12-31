@@ -21,7 +21,7 @@ async function diaRecordatorio(client, desde) {
 // órdenes de ese día y cuáles ya tienen recordatorio apuntado: { ordenes: [{anyo, orden, ...}], enviados: Map("aaaa/n" → {canal, fecha}) }
 async function recordatoriosDe(client, fecha) {
   const sig = new Date(fecha + "T12:00:00"); sig.setDate(sig.getDate() + 1);
-  const { data, error } = await client.from("ordenes").select("anyo, orden, estado, horamont, tienda_id, tiendas(nombre, nombre_comercial)")
+  const { data, error } = await client.from("ordenes").select("anyo, orden, estado, horamont, viaje, tienda_id, tiendas(nombre, nombre_comercial)")
     .gte("fecha_prev_montaje", fecha).lt("fecha_prev_montaje", recIso(sig)).is("fecha_montaje", null).is("cierre_motivo", null)
     .not("estado", "in", "(completado,terminado_incidencia)");
   if (error) throw error;
@@ -34,5 +34,8 @@ async function recordatoriosDe(client, fecha) {
       .in("orden", [...new Set(ordenes.map(o => o.orden))]);
     (ll || []).forEach(l => { const n = l.anyo + "/" + l.orden; if (ordenes.some(o => o.anyo + "/" + o.orden === n) && !enviados.has(n)) enviados.set(n, { canal: l.canal, fecha: l.fecha }); });
   }
-  return { fecha, ordenes, enviados };
+  // las que van juntas (SQL 262) llevan un solo recordatorio: enviado en una, vale para todas; «sinEnviar» cuenta viajes, no órdenes
+  ordenes.forEach(o => { const n = o.anyo + "/" + o.orden; if (o.viaje && enviados.has(n)) ordenes.filter(x => x.viaje === o.viaje).forEach(x => { const k = x.anyo + "/" + x.orden; if (!enviados.has(k)) enviados.set(k, enviados.get(n)); }); });
+  const sinEnviar = new Set(ordenes.filter(o => !enviados.has(o.anyo + "/" + o.orden)).map(o => o.viaje || o.anyo + "/" + o.orden)).size;
+  return { fecha, ordenes, enviados, sinEnviar };
 }

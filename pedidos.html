@@ -17,6 +17,7 @@
 <script src="instrucciones_orden.js?v=20"></script>
 <script src="bajar_fotos.js?v=21"></script>
 <script src="equipos_fechas.js?v=20"></script>
+<script src="juntas.js?v=3"></script>
 <script src="https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.min.js"></script>
 <link href="https://cdn.jsdelivr.net/npm/tabulator-tables@5.6.1/dist/css/tabulator.min.css" rel="stylesheet">
 <script src="https://cdn.jsdelivr.net/npm/tabulator-tables@5.6.1/dist/js/tabulator.min.js"></script>
@@ -530,6 +531,7 @@ body.con-lado #avisos_oficina,body.con-lado .leyenda-listado,body.con-lado #mn .
     <div class="ph-pasos" id="d_pasos"></div>
     <div class="ph-auditoria" id="d_auditoria"></div>
     <div id="d_anulada" style="display:none;margin-top:10px;background:#f6f1e7;border:2px solid #6f5f67;border-radius:12px;padding:12px 16px;font-size:14.5px;color:#3d2430;"></div>
+    <div id="d_juntas"></div>
     <div id="d_cambios_tienda" style="display:none;"></div>
     <div id="d_no_montado" style="display:none;margin-top:10px;background:#fff7ed;border:3px solid #7c2d12;border-radius:12px;padding:12px 16px;font-size:14.5px;color:#431407;"></div>
     <div id="d_devol" style="display:none;margin-top:10px;background:#faf5ff;border:2px solid #7c3aed;border-radius:12px;padding:8px 14px;font-size:14.5px;"></div>
@@ -687,6 +689,7 @@ body.con-lado #avisos_oficina,body.con-lado .leyenda-listado,body.con-lado #mn .
       <div class="tarjeta-titulo">Equipo del montaje<span id="ch_equipo_nombre"></span></div>
       <div id="ch_equipo_inicial" style="display:none;font-weight:700;color:#5b21b6;margin:0 0 8px;"></div>
       <div id="ch_montadores" class="chips"></div>
+      <div id="m_juntas"></div>
     </div>
 
     <div class="tarjeta">
@@ -2168,6 +2171,7 @@ async function abrirPanel(orden, leida) {
     llenarSelectDependiente(o.tienda_id, o.dependiente_id),
     Promise.all([pintarMontadores(o), cargarEquipoFicha(o, miApertura)]).then(() => { if (miApertura === aperturaPanel) { pintarResumenOrden(o); pintarIncidencias(); } }),
     cargarCitaPendiente(o, miApertura),
+    cargarJuntas(o, miApertura),
     cargarUrgente(o, miApertura),
     cargarTiempoTotal(o, miApertura),
     cargarFacturasOrden(o, miApertura),
@@ -3304,6 +3308,20 @@ async function noLlegoReserva() {
 async function trasCambioReserva() {
   const o = reservaOrden;
   await cargarReserva(o, aperturaPanel); cargarLineas(); cargarLlamadas(); refrescarAvisos();
+  await releerCita(o);
+}
+/* 🔗 Van juntas (juntas.js, SQL 262): esta orden y otra del mismo cliente, en el mismo viaje */
+async function cargarJuntas(o, miApertura) {
+  const caja = document.getElementById("d_juntas"), mano = document.getElementById("m_juntas"); caja.innerHTML = mano.innerHTML = "";
+  await Juntas.ficha(client, o, caja, mano, () => miApertura === aperturaPanel);
+}
+Juntas.alCambiar = async () => {
+  if (!pedidoActivo) return;
+  const o = { anyo: pedidoActivo.anyo, orden: pedidoActivo.orden };
+  await releerCita(o); cargarLlamadas();
+  if (pedidoActivo && pedidoActivo.anyo === o.anyo && pedidoActivo.orden === o.orden) await cargarJuntas(pedidoActivo, aperturaPanel);
+};
+async function releerCita(o) {
   // la orden cambia de fecha y estado: se refresca la cabecera
   const { data } = await client.from("ordenes").select("*").eq("anyo", o.anyo).eq("orden", o.orden).maybeSingle();
   // (si no, «💾 Grabar cambios» volvería a poner la fecha, la franja, el estado y el equipo de antes)

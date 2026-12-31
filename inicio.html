@@ -9,7 +9,7 @@
 <script src="busqueda.js?v=2"></script>
 <script src="capacidad.js?v=20"></script>
 <script src="alertas_direccion.js?v=4"></script>
-<script src="recordatorios.js?v=20"></script>
+<script src="recordatorios.js?v=21"></script>
 <script src="subir_archivos.js?v=20"></script><script src="notas_hoy.js?v=4"></script><script src="calendario.js?v=21"></script>
 <script src="menu_oficina.js?v=13"></script><script src="buscador.js?v=4"></script>
 <script src="juego_cuenta.js?v=1" defer></script>
@@ -280,7 +280,7 @@ async function avisoRecordatorios() {
   try {
     const a = document.querySelector('a.boton[href="planificar.html"]'); if (!a) return;
     const dia = await diaRecordatorio(client), r = await recordatoriosDe(client, dia);
-    const n = r.ordenes.filter(o => !r.enviados.has(o.anyo + "/" + o.orden)).length;
+    const n = r.sinEnviar;
     if (!n) return;
     const tarde = new Date().getHours() >= 17;
     a.href = "planificar.html?vista=rec";

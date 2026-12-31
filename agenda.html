@@ -13,7 +13,8 @@
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.1/dist/umd/supabase.js" integrity="sha384-FwcSWLQVADltHPNUvAcFYVAWQOxfo21+ooyn1d4/w2k41CctUzs4Fn9o3nO11RE7" crossorigin="anonymous"></script>
 <script src="sesion.js?v=21"></script>
 <script src="equipos_fechas.js?v=20"></script>
-<script src="recordatorios.js?v=20"></script>
+<script src="recordatorios.js?v=21"></script>
+<script src="juntas.js?v=3"></script>
 <style>
 :root{--bg:#dcc8a6;--ink:#2c1721;--paper:#fff;--line:#e3dcc6;--soft:#65565d;--blue:#1666a3;--red:#c2231d;--ok:#0f6b39;--esp:#8a4b00;}
 *{box-sizing:border-box;min-width:0;}
@@ -140,7 +141,7 @@ function horas(h) {
 }
 const pasada = (f, m) => { const H = hoy(); if (f !== H) return f < H; const [h, mi] = new Date().toLocaleTimeString("es-ES", { timeZone: "Europe/Madrid", hour: "2-digit", minute: "2-digit", hour12: false }).split(":"); return m + 120 <= +h * 60 + +mi; };
 
-const SEL = "anyo, orden, nombre_cli, domicilio_cli, localidad_cli, telefono_cli, telefono2_cli, telefono_whatsapp, tienda_id, estado, con_incidencia, no_montado, partida, fecha_recepcion, fecha_creacion, fecha_prev_montaje, fecha_limite, fecha_montaje, horamont, cierre_motivo, tiendas(nombre, nombre_comercial), linorden(tipolinea, descripcion, cantidad, proveedor, recibido, recibido_at), ordenes_montadores(montador_id)";
+const SEL = "anyo, orden, nombre_cli, domicilio_cli, localidad_cli, telefono_cli, telefono2_cli, telefono_whatsapp, tienda_id, estado, con_incidencia, no_montado, partida, viaje, fecha_recepcion, fecha_creacion, fecha_prev_montaje, fecha_limite, fecha_montaje, horamont, cierre_motivo, tiendas(nombre, nombre_comercial), linorden(tipolinea, descripcion, cantidad, proveedor, recibido, recibido_at), ordenes_montadores(montador_id)";
 const CITA = "id, anyo, orden, fecha_hora, hora, equipo_id, estado, franja_desde, respuesta_cliente, respuesta_preferencia, respuesta_comentario, respuesta_nueva, respuesta_at, confirmado_at, nota_cliente, nota_cliente_at, intento_anular_at, intento_tipo, intento_motivo, intento_preferencia";
 let pidenDia = {}, equipos = [], montadores = [], nombres = {}, fest = {}, ausencias = [], pila = [], atrasadas = [], trabajos = [], urgentes = new Set(), ords = {}, yo = null;
 let eqF = "";       // filtro de equipo: "" = todos, o la clave del equipo (id, o "x:nombres" si van personas sin equipo)
@@ -161,10 +162,16 @@ const esMenut = r => /menut/i.test(((r.tiendas || {}).nombre || "") + " " + ((r.
 function orden(r) {
   const lin = r.linorden || [], arts = lin.filter(l => l.tipolinea === 1 && (l.descripcion || "").trim()).map(l => l.descripcion.trim());
   return { n: r.anyo + "/" + r.orden, anyo: r.anyo, orden: r.orden, cli: r.nombre_cli || "Sin nombre", nom: r.nombre_cli || "", loc: (r.localidad_cli || "").trim(), dir: r.domicilio_cli || "", tel1: r.telefono_cli || "", tel2: r.telefono2_cli || "", telW: r.telefono_whatsapp || "",
-    tienda: (r.tiendas || {}).nombre_comercial || (r.tiendas || {}).nombre || "", arts, que: arts.slice(0, 2).join(", ") + (arts.length > 2 ? " y más" : ""), estado: r.estado, inc: !!r.con_incidencia || r.estado === "incidencia", partida: !!r.partida,
+    tienda: (r.tiendas || {}).nombre_comercial || (r.tiendas || {}).nombre || "", arts, que: arts.slice(0, 2).join(", ") + (arts.length > 2 ? " y más" : ""), estado: r.estado, inc: !!r.con_incidencia || r.estado === "incidencia", partida: !!r.partida, viaje: r.viaje || null,
     rec: r.fecha_recepcion || lin.map(l => l.recibido_at).filter(Boolean).sort().pop() || r.fecha_creacion || "", piezas: lin.filter(l => l.tipolinea === 1).map(l => [(l.proveedor || 0) + "|" + String(l.descripcion || "").trim().replace(/\s+/g, " ").toUpperCase(), +l.cantidad || 1]), todoRec: lin.filter(l => l.tipolinea === 1).every(l => l.recibido_at || l.recibido === "S"),
     fprev: r.fecha_prev_montaje ? String(r.fecha_prev_montaje).slice(0, 10) : null, hora: r.horamont || "", lim: r.fecha_limite || null, hecho: !!r.fecha_montaje, noM: r.no_montado, cerrada: !!r.cierre_motivo, mont: (r.ordenes_montadores || []).map(x => x.montador_id) };
 }
+// 🔗 van juntas (juntas.js, SQL 262): una sola tarjeta, con los artículos de todas
+const sumaJuntas = (o, con) => {
+  const l = [o, ...con]; o.partes = l.map(m => ({ n: m.n, piezas: m.piezas }));
+  o.arts = l.flatMap(m => m.arts); o.que = o.arts.slice(0, 2).join(", ") + (o.arts.length > 2 ? " y más" : ""); o.lim = l.map(m => m.lim).filter(Boolean).sort()[0] || null;
+};
+Juntas.alCambiar = async que => { $("hoja").close(); await haz(async () => [que === "no" ? "Anotado: van por separado." : que === "separar" ? "Separadas." : "Van juntas: a partir de ahora, un solo viaje."]); };
 // el equipo es fijo; quién va depende del día (equipos_fechas.js, SQL 217)
 const personas = (q, f) => EquiposFechas.en(q, f);
 const mismo = (a, b) => a.length === b.length && a.every(x => b.includes(x));
@@ -196,16 +203,17 @@ async function cargar() {
   const citaDe = Object.fromEntries(abiertas.map(c => [k(c), c])), confDe = Object.fromEntries(confirmadas.map(c => [k(c), c])), nuevas = {};
   const mete = l => l.filter(r => !r.cierre_motivo && !esMenut(r)).map(r => { const o = orden(r); return nuevas[o.n] = o; });
   // lo que ha pedido la tienda y sigue sin contestar: un día reservado o entrega urgente (SQL 173 y 163)
-  const [pr, pu] = await Promise.all([client.from("reservas_fecha").select("anyo, orden, fecha").eq("estado", "solicitada"), client.from("entregas_24_48").select("anyo, orden, plazo_horas").eq("estado", "solicitada")]);
+  const [pr, pu] = await Promise.all([client.from("reservas_fecha").select("anyo, orden, fecha").eq("estado", "solicitada"), client.from("entregas_24_48").select("anyo, orden, plazo_horas").eq("estado", "solicitada"), Juntas.cargar(client, SEL, orden)]);
   pidenDia = {}; (pr.data || []).forEach(x => pidenDia[x.anyo + "/" + x.orden] = "La tienda pide el " + corto(x.fecha)); (pu.data || []).forEach(x => pidenDia[x.anyo + "/" + x.orden] = "La tienda pide entrega en " + (x.plazo_horas || 48) + " horas");
-  const a = mete(sinDia), b = mete(incid).filter(o => o.todoRec), c = mete(conDia), d = mete(viejas);
+  const plega = l => Juntas.plegar(l, n => !!(confDe[n] || citaDe[n]), sumaJuntas);
+  const a = mete(sinDia), b = mete(incid).filter(o => o.todoRec), c = plega(mete(conDia)), d = plega(mete(viejas));
   // órdenes con cita abierta que no han venido en ninguna lista
   const faltan = {}; abiertas.filter(x => !nuevas[k(x)]).forEach(x => (faltan[x.anyo] ||= []).push(x.orden));
   for (const [y, l] of Object.entries(faltan)) mete(await pide(O().eq("anyo", +y).in("orden", l)));
   primeras = await EquiposFechas.iniciales(client, Object.values(nuevas).filter(o => (o.inc || o.partida) && !o.hecho), equipos, H);
   ords = nuevas; urgentes = new Set([...urg, ...e48].map(k));
   const orden1 = (x, y) => urgentes.has(y.n) - urgentes.has(x.n) || (x.lim || "9").localeCompare(y.lim || "9") || (x.rec < y.rec ? -1 : 1);
-  const lim = suma(H, -VIEJA), vieja = o => !urgentes.has(o.n) && !o.lim && !o.inc && String(o.rec).slice(0, 10) < lim, sin = [...a, ...b].filter(o => !citaDe[o.n] && !fuera.has(o.n)).sort(orden1);
+  const lim = suma(H, -VIEJA), vieja = o => !urgentes.has(o.n) && !o.lim && !o.inc && String(o.rec).slice(0, 10) < lim, sin = plega([...a, ...b].filter(o => !citaDe[o.n] && !fuera.has(o.n))).sort(orden1);
   pila = sin.filter(o => !vieja(o)); antiguas = sin.filter(vieja);
   atrasadas = d.filter(o => !citaDe[o.n]);
   trabajos = [];
@@ -213,7 +221,7 @@ async function cargar() {
     const conf = confDe[o.n], e = conf && conf.equipo_id || (equipos.find(q => q.activo && mismo(personas(q, o.fprev), o.mont)) || {}).id, [min, fin] = horas(o.hora);
     trabajos.push({ o, f: o.fprev, eq: e || "x:" + (listaNombres(o.mont) || "Sin equipo"), min, fin, hora: o.hora, cita: conf || null, est: o.hecho || o.estado === "completado" ? "hecho" : citaDe[o.n] ? "cambia" : "conf", nueva: citaDe[o.n] });
   }
-  for (const x of abiertas) { const o = ords[k(x)]; if (!o || o.hecho) continue;
+  for (const x of abiertas) { const o = ords[k(x)]; if (!o || o.hecho) continue; Juntas.completar(o, sumaJuntas);
     const [h1, h2] = horas(x.hora), min = x.franja_desde ?? h1;
     trabajos.push({ o, f: diaDe(x.fecha_hora), eq: x.equipo_id, min, fin: x.franja_desde != null ? min + 120 : h2, hora: x.hora, cita: x, est: x.respuesta_cliente === "no" ? "no" : x.estado === "avisada" || x.respuesta_cliente ? "avisada" : "prop" }); }
   trabajos.forEach((t, i) => { t.i = i; t.ocu = t.min == null ? null : Math.max(t.fin || 0, t.min + Math.max(120, dura(t.o) || 0)); });
@@ -222,7 +230,7 @@ async function cargar() {
 }
 const EST = { hecho: ["Montado", "ok"], conf: ["Confirmado", "ok"], avisada: ["Avisado, sin contestar", "esp"], prop: ["Falta avisar", ""], no: ["Dice que no puede", ""], cambia: ["Se va a cambiar de día", "esp"] };
 // lo que dura: el tiempo total de la orden o, si no lo tiene, la suma de sus artículos (null = no se sabe)
-const dura = o => tOrden[o.n] ?? (o.piezas.length && o.piezas.every(([c]) => tArt[c] != null) ? Math.round(o.piezas.reduce((s, [c, n]) => s + tArt[c] * n, 0)) : null);
+const dura = o => o.partes ? o.partes.map(dura).reduce((s, x) => s == null || x == null ? null : s + x, 0) : tOrden[o.n] ?? (o.piezas.length && o.piezas.every(([c]) => tArt[c] != null) ? Math.round(o.piezas.reduce((s, [c, n]) => s + tArt[c] * n, 0)) : null);
 const duraTxt = m => m >= 480 ? "todo el día" : m < 60 ? m + " min" : (Math.round(m / 30) / 2).toString().replace(".", ",") + " h", largoT = o => (dura(o) || 0) > 150;
 /* pueblos cerca: coordenadas de cada población (geo_lugares, las guarda Planificar) y distancia en línea recta × 1,3 */
 function pueblo(s) { return norm(s).replace(/\(.*?\)/g, " ").replace(/[^a-z ]/g, " ").replace(/\s+/g, " ").trim(); }
@@ -264,12 +272,12 @@ const porAvisar = () => trabajos.filter(t => t.est === "prop" && t.f >= hoy()).s
 const porRecordar = () => trabajos.filter(t => t.f === recDia && t.est === "conf" && recHay.has(t.o.n) && !recEnv.has(t.o.n)).sort((a, b) => (a.min ?? 0) - (b.min ?? 0));
 const contestados = () => trabajos.filter(t => t.cita && t.est !== "hecho" && t.est !== "cambia" && (t.est === "no" || t.cita.respuesta_nueva));
 
-const albaran = (o, extra) => `<div class="alb" data-mueve="o:${o.n}"><button data-n="${o.n}"><span class="n">Albarán ${o.n}${o.tienda ? " · " + esc(o.tienda) : ""}</span><b>${esc(o.cli)}</b><span>${esc([o.loc, o.que].filter(Boolean).join(" · "))}</span>${urgentes.has(o.n) ? '<span class="ojo">Urgente</span>' : ""}${o.lim && !o.hecho ? '<span class="ojo">Hasta el ' + corto(o.lim) + (o.lim < hoy() ? " (ya ha pasado)" : "") + '</span>' : ""}${pidenDia[o.n] ? '<span class="ojo">' + pidenDia[o.n] + ' (sin contestar)</span>' : ""}${o.inc ? '<span class="ojo">Incidencia</span>' : ""}${primeraTxt(o)}${extra || ""}<span class="go">${extra ? "Cambiar el día" : "Poner día"}</span></button>${tira(o)}</div>`;
+const albaran = (o, extra) => `<div class="alb" data-mueve="o:${o.n}"><button data-n="${o.n}"><span class="n">Albarán ${o.n}${o.tienda ? " · " + esc(o.tienda) : ""}</span><b>${esc(o.cli)}</b><span>${esc([o.loc, o.que].filter(Boolean).join(" · "))}</span>${urgentes.has(o.n) ? '<span class="ojo">Urgente</span>' : ""}${o.lim && !o.hecho ? '<span class="ojo">Hasta el ' + corto(o.lim) + (o.lim < hoy() ? " (ya ha pasado)" : "") + '</span>' : ""}${pidenDia[o.n] ? '<span class="ojo">' + pidenDia[o.n] + ' (sin contestar)</span>' : ""}${o.inc ? '<span class="ojo">Incidencia</span>' : ""}${primeraTxt(o)}${extra || ""}<span class="go">${extra ? "Cambiar el día" : "Poner día"}</span></button>${Juntas.etiqueta(o)}${tira(o)}</div>`;
 // alguien puso a mano a otras personas en esa orden (o se montó con otras): se dice en la tarjeta
 const vanOtros = t => { const q = equipos.find(x => x.id === t.eq); return !q || !t.o.fprev || t.o.fprev !== t.f || !t.o.mont.length || mismo(personas(q, t.f), t.o.mont) ? "" : `<span><strong>Van ${esc(listaNombres(t.o.mont))}</strong></span>`; };
-const trabajo = (t, conDia) => `<div class="job ${EST[t.est][1]}${conDia || !una() ? "" : suya(t) ? " suya" : " otra-t"}"${t.est === "hecho" || t.est === "cambia" ? "" : ` data-mueve="t:${t.i}"`}><button data-t="${t.i}"><b>${esc(t.o.cli)}</b>${t.o.noM && t.est !== "hecho" ? '<span class="ojo">🚪 No montado</span>' : ""}<span>${esc([t.o.loc, t.o.que].filter(Boolean).join(" · "))}</span>${conDia ? `<span><strong>${esc(cap(corto(t.f)) + " · " + horaTxt(t) + " · " + nomEq(t.eq))}</strong></span>` : horaTxt(t) === t.enHueco ? "" : `<span><strong>${esc(horaTxt(t))}</strong></span>`}${largoT(t.o) ? `<span>Dura ${duraTxt(dura(t.o))}</span>` : ""}${vanOtros(t)}<em>${EST[t.est][0]}</em></button>${tira(t.o)}</div>`;
+const trabajo = (t, conDia) => `<div class="job ${EST[t.est][1]}${conDia || !una() ? "" : suya(t) ? " suya" : " otra-t"}"${t.est === "hecho" || t.est === "cambia" ? "" : ` data-mueve="t:${t.i}"`}><button data-t="${t.i}"><b>${esc(t.o.cli)}</b>${t.o.noM && t.est !== "hecho" ? '<span class="ojo">🚪 No montado</span>' : ""}<span>${esc([t.o.loc, t.o.que].filter(Boolean).join(" · "))}</span>${conDia ? `<span><strong>${esc(cap(corto(t.f)) + " · " + horaTxt(t) + " · " + nomEq(t.eq))}</strong></span>` : horaTxt(t) === t.enHueco ? "" : `<span><strong>${esc(horaTxt(t))}</strong></span>`}${largoT(t.o) ? `<span>Dura ${duraTxt(dura(t.o))}</span>` : ""}${vanOtros(t)}${t.o.con ? `<span><strong>🔗 Con la ${Juntas.numeros(t.o).join(", ")}</strong></span>` : ""}<em>${EST[t.est][0]}</em></button>${tira(t.o)}</div>`;
 const nomTi = o => o.tienda || "Sin tienda", una = () => tienda && tienda !== "*", suya = t => (una() || eqF) && (!una() || nomTi(t.o) === tienda) && (!eqF || t.eq === eqF);   // «una» = hay una tienda elegida: sus montajes se resaltan en los días
-const buscaEn = () => { const b = norm($("busca").value).split(/\s+/).filter(Boolean); return o => { if (tienda && tienda !== "*" && nomTi(o) !== tienda) return false; const t = norm([o.n, o.cli, o.loc, o.tienda, o.que].join(" ")); return b.every(x => t.includes(x)); }; };
+const buscaEn = () => { const b = norm($("busca").value).split(/\s+/).filter(Boolean); return o => { if (tienda && tienda !== "*" && nomTi(o) !== tienda) return false; const t = norm([o.n, ...Juntas.numeros(o), o.cli, o.loc, o.tienda, o.que].join(" ")); return b.every(x => t.includes(x)); }; };
 const suplen = (q, f) => mismo(personas(q, f), EquiposFechas.en(q, f, true)) ? "" : `<br><strong>Cambio por unos días</strong> (siempre: ${esc(listaNombres(EquiposFechas.en(q, f, true)))})`;
 function columna(e, js) {
   const q = equipos.find(x => x.id === e), pone = q && q.activo, aus = q ? ausentes(q, dia) : [], dob = pone && js.length ? dobles(q, dia, undefined, x => del(dia, x.id).length) : [], sitio = t => t.min == null ? null : FRANJAS.map(h => h * 60).filter(h => h <= t.min).pop() ?? FRANJAS[0] * 60;
@@ -521,7 +529,7 @@ function loQueDice(c) {
 function abreTrabajo(i) {
   const t = trabajos[i]; if (!t) return; sel = t.o; sel.t = t;
   const c = t.cita, info = largo(t.f) + " · " + horaTxt(t) + " · " + nomEq(t.eq), dice = loQueDice(c);
-  const datos = `<p>${esc([t.o.dir, t.o.loc].filter(Boolean).join(", "))}${t.o.que ? "<br>" + esc(t.o.que) : ""}</p>${tira(t.o)}` + (dice ? `<div class="dijo">${dice}</div>` : "");
+  const datos = `<p>${esc([t.o.dir, t.o.loc].filter(Boolean).join(", "))}${t.o.que ? "<br>" + esc(t.o.que) : ""}</p>${t.est === "hecho" ? "" : Juntas.etiqueta(t.o)}${tira(t.o)}` + (dice ? `<div class="dijo">${dice}</div>` : "");
   if (t.est === "hecho") return hoja(cab(t.o.cli, info) + datos + "<h3>Ya está montado</h3><p>Desde aquí no se cambia.</p>" + ficha(t.o) + CIERRA);
   if (t.o.noM) return hoja(cab(t.o.cli, info) + datos + `<div class="falta">🚪 No montado: ${esc(t.o.noM.motivo)}${t.o.noM.nota ? " · " + esc(t.o.noM.nota) : ""}</div><p>No es una incidencia. Vuelve a «Sin día» para darle otro.</p><button class="w p" data-a="nomont">Quitar este día y darle otro</button>` + llama(t.o) + ficha(t.o) + CIERRA);
   if (t.est === "cambia") return hoja(cab(t.o.cli, info) + datos + `<p>Se ha propuesto pasarlo al ${esc(corto(diaDe(t.nueva.fecha_hora)))}. Este día sigue en pie hasta que el cliente diga que sí al nuevo.</p>` + ficha(t.o) + CIERRA);
@@ -641,6 +649,7 @@ function coloca(f, e, m, visto) {
   if (t && t.f === f && t.eq === e && t.min === m) return $("hoja").close();
   if (t && (t.est === "conf" || t.est === "avisada")) ojos.push("El cliente ya " + (t.est === "conf" ? "tiene confirmado" : "está avisado para") + " el " + largo(t.f).toLowerCase() + ", " + horaTxt(t) + ". Habrá que avisarle del cambio.");
   if (!visto) { if (!laborable(f)) ojos.push(fest[f] ? "Ese día es festivo (" + fest[f] + ")." : "Ese día es fin de semana."); const a = ausentes(q, f); if (a.length) ojos.push("Ese día no está: " + a.join(", ") + "."); }
+  Juntas.avisos(o).forEach(x => ojos.push(x));
   if (o.lim && f > o.lim) ojos.push("Hay que entregarlo como muy tarde el " + largo(o.lim).toLowerCase() + ".");
   const fin = m + Math.max(120, dura(o) || 0), x = choca(f, e, m, fin, o.n);
   if (x && (largoT(o) || largoT(x.o))) ojos.push(largoT(o) ? "Este montaje dura " + duraTxt(dura(o)) + " y ese día ya tienen a " + x.o.cli + " (" + horaTxt(x) + ")." : "A esa hora aún están con " + x.o.cli + ", que dura " + duraTxt(dura(x.o)) + ".");

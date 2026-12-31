@@ -137,7 +137,7 @@ async function cargarMontajes(){
   const fin = new Date(semanaIni.getFullYear(), semanaIni.getMonth(), semanaIni.getDate()+7);
   document.getElementById("rango_semana").textContent = semanaIni.toLocaleDateString("es-ES") + " – " + new Date(+fin-864e5).toLocaleDateString("es-ES");
   const { data, error } = await client.from("ordenes")
-    .select("anyo, orden, nombre_cli, localidad_cli, estado, con_incidencia, no_montado, fecha_prev_montaje, fecha_montaje, horamont, importe_cobrado, tipo_cobro, facturada, anyo_factura, serie_factura, numero_factura, ordenes_montadores(montador_id), linorden(linea, tipolinea, descripcion, cantidad, recibido, recibido_at, importe_cobrar, facturada, facturada_anyo, facturada_serie, facturada_factura)")
+    .select("anyo, orden, viaje, nombre_cli, localidad_cli, estado, con_incidencia, no_montado, fecha_prev_montaje, fecha_montaje, horamont, importe_cobrado, tipo_cobro, facturada, anyo_factura, serie_factura, numero_factura, ordenes_montadores(montador_id), linorden(linea, tipolinea, descripcion, cantidad, recibido, recibido_at, importe_cobrar, facturada, facturada_anyo, facturada_serie, facturada_factura)")
     .gte("fecha_prev_montaje", iso(semanaIni)).lt("fecha_prev_montaje", iso(fin)).order("fecha_prev_montaje");
   if (error) { document.getElementById("montajes_tabla").innerHTML = '<span class="muted">Error: '+esc(error.message)+'</span>'; return; }
   ordenesSemana = data || []; rutasCam = {}; urgentes = {};
@@ -196,7 +196,10 @@ function claveEquipo(o){
   const n = o.ordenes_montadores.map(a => (nom[a.montador_id] || "?").toUpperCase()).sort();
   return n.length ? n.join("/") : SIN_EQ;
 }
-const porHora = (a,b) => (a.horamont || "99").localeCompare(b.horamont || "99") || a.orden - b.orden;
+const porHora = (a,b) => (a.horamont || "99").localeCompare(b.horamont || "99") || (a.viaje || "").localeCompare(b.viaje || "") || a.orden - b.orden;
+// 🔗 las que van en el mismo viaje (SQL 262), aunque alguna ya esté montada: «2026/3223»
+const vaCon = o => o.viaje ? ordenesSemana.filter(x => x.viaje === o.viaje && x !== o && !(x.anyo === o.anyo && x.orden === o.orden)).map(x => x.anyo + "/" + x.orden) : [];
+const conPdf = o => vaCon(o).length ? "MISMA CASA, VA CON LA " + vaCon(o).join(" Y LA ") : "";
 const horaPdf = h => h ? String(h).replace(/:00/g, "").replace(/^0(\d)/, "$1").replace(/-0(\d)/, "-$1") : "-";   // «16:00-18:00» → «16-18» (la columna del PDF es estrecha)
 // ya montada: completada (o el estado antiguo terminado_incidencia) o con fecha de montaje real
 const montada = o => o.estado === "completado" || o.estado === "terminado_incidencia" || !!o.fecha_montaje;
@@ -253,7 +256,7 @@ function pintarMontajes(){
         const clase = hecha ? 'hecha' + (o.con_incidencia || o.estado === "terminado_incidencia" ? ' conincid' : '') : o.estado === "incidencia" ? 'incid' : (o.ordenes_montadores.length ? 'con' : 'sin');
         const anadirTd = hecha ? '<span class="muted" title="Ya montada: no se asignan montadores">—</span>' : '<select onchange="anadir('+o.anyo+','+o.orden+',this)"><option value="">Elegir...</option>'+opts+'</select>';
         const u = urgente(o);
-        h += '<tr class="'+clase+(u ? ' urg' : '')+'"><td><b>'+esc(o.horamont || "—")+'</b></td><td><a href="pedidos.html?anyo='+o.anyo+'&orden='+o.orden+'">'+o.anyo+'/'+o.orden+'</a>'+(u ? '<br><span class="etq urg" title="Pedido urgente">⚡ URGENTE</span>'+(u.motivo ? '<div class="urg-mot">'+esc(u.motivo)+'</div>' : '') : '')+'</td><td>'+esc(o.nombre_cli)+'</td><td>'+esc(o.localidad_cli)+'</td><td>'+celdaEstado(o)+celdaFalta(o)+'</td><td>'+(asig||'<span class="muted">Sin montador</span>')+'</td><td class="num">'+eur(importeOrden(o))+'</td><td>'+textoCobro(cobroOrden(o))+'</td><td class="noprint">'+anadirTd+'</td></tr>';
+        h += '<tr class="'+clase+(u ? ' urg' : '')+'"><td><b>'+esc(o.horamont || "—")+'</b></td><td><a href="pedidos.html?anyo='+o.anyo+'&orden='+o.orden+'">'+o.anyo+'/'+o.orden+'</a>'+(u ? '<br><span class="etq urg" title="Pedido urgente">⚡ URGENTE</span>'+(u.motivo ? '<div class="urg-mot">'+esc(u.motivo)+'</div>' : '') : '')+'</td><td>'+esc(o.nombre_cli)+(vaCon(o).length ? '<br><span class="etq" style="background:#dcecf7;color:#104f80">🔗 Misma casa: con la '+vaCon(o).join(", ")+'</span>' : '')+'</td><td>'+esc(o.localidad_cli)+'</td><td>'+celdaEstado(o)+celdaFalta(o)+'</td><td>'+(asig||'<span class="muted">Sin montador</span>')+'</td><td class="num">'+eur(importeOrden(o))+'</td><td>'+textoCobro(cobroOrden(o))+'</td><td class="noprint">'+anadirTd+'</td></tr>';
       }
       h += filaSuma("Subtotal " + eq, delEq, "sub");
     }
@@ -327,7 +330,7 @@ async function imprimirListado(){
         const delEq = delDia.filter(o => claveEquipo(o) === eq).sort(porHora);
         hay(40); t(eq, M, y, 9.5, B); const cam = camiones.find(c => c.id === rutasCam[d+"|"+eq]); if (cam) t("Camion: " + cam.matricula, X.loc, y, 8.5); y -= 13;
         for (const o of delEq) {
-          const cli = envolver(F, 8.5, o.nombre_cli || "", 205), loc = envolver(F, 8.5, o.localidad_cli || "", 112);
+          const cli = envolver(F, 8.5, o.nombre_cli || "", 205).concat(conPdf(o) ? envolver(F, 8.5, conPdf(o), 205) : []), loc = envolver(F, 8.5, o.localidad_cli || "", 112);
           const mon = envolver(F, 8.5, o.ordenes_montadores.map(a => nom[a.montador_id] || "?").join(", ") || "Sin montador", 142), cob = cobroTxt(cobroOrden(o));
           const u = urgente(o), n = Math.max(cli.length, loc.length, mon.length, cob.length, u ? 2 : 1); hay(n * 10.5 + 4);
           if (u) { page.drawRectangle({ x: M, y: y - (n-1)*10.5 - 3, width: W-2*M, height: n*10.5 + 1, color: rgb(1,.93,.7) }); t("URGENTE", X.orden, y - 10.5, 8, B); }
@@ -388,7 +391,7 @@ async function imprimirHoja(dia, equipo, btn, enviar){
     let det = [];
     for (const [a, lst] of Object.entries(porAnyo)) {
       const { data, error } = await client.from("ordenes")
-        .select("anyo, orden, nombre_cli, telefono_cli, telefono2_cli, domicilio_cli, localidad_cli, num_pedido, horamont, obs_albaran, observaciones, tiendas(nombre), linorden(linea, tipolinea, descripcion, cantidad, recibido, recibido_at, ubicacion, bultos, peso_kg, proveedor)")
+        .select("anyo, orden, viaje, nombre_cli, telefono_cli, telefono2_cli, domicilio_cli, localidad_cli, num_pedido, horamont, obs_albaran, observaciones, tiendas(nombre), linorden(linea, tipolinea, descripcion, cantidad, recibido, recibido_at, ubicacion, bultos, peso_kg, proveedor)")
         .eq("anyo", +a).in("orden", lst);
       if (error) throw error; det.push(...data);
     }
@@ -460,7 +463,7 @@ async function imprimirHoja(dia, equipo, btn, enviar){
       av.forEach((s, i) => t(s, M + 8, y - 2 - i * 14, 11, B, ROJO_BULTOS)); y -= av.length * 14 + 10;
     }
     for (const o of det) {
-      const nom = envolver(B, 9, o.nombre_cli || "", 232), ped = envolver(F, 8.5, o.num_pedido || "", 98);
+      const nom = envolver(B, 9, o.nombre_cli || "", 232).concat(conPdf(o) ? envolver(B, 9, conPdf(o), 232) : []), ped = envolver(F, 8.5, o.num_pedido || "", 98);
       const dir = envolver(F, 8.5, [o.domicilio_cli, o.localidad_cli].filter(Boolean).join(" - "), 232);
       const obs = o.obs_albaran || o.observaciones ? envolver(F, 8.5, "Observaciones: " + (o.obs_albaran || o.observaciones), 232) : [];
       const lineas = o.linorden.filter(l => l.tipolinea !== 4).sort((a,b) => a.linea - b.linea).map(l => ({ falta: conFalta.includes(o) && sinRecibir(l), ubi: l.ubicacion || "", desc: envolver(F, 8.5, (conFalta.includes(o) && sinRecibir(l) ? "SIN RECIBIR: " : "") + (l.descripcion || ""), 300), cant: l.cantidad ?? "", fab: envolver(F, 8.5, fab[l.proveedor] || "", 210), bul: l.bultos ?? "" }));

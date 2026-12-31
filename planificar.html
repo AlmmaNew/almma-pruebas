@@ -9,7 +9,8 @@
 <script src="equipos_fechas.js?v=20"></script>
 <script src="calendario.js?v=21"></script>
 <script src="tiendas_activas.js?v=21"></script>
-<script src="recordatorios.js?v=20"></script>
+<script src="recordatorios.js?v=21"></script>
+<script src="juntas.js?v=3"></script>
 <style>
 :root{--primary:#1666a3;--bg:#faf6ec;--card:#fff;--border:#e5dccf;--text:#231219;--muted:#54454d;}
 *{box-sizing:border-box;}
@@ -622,7 +623,7 @@ async function cargarTiempos(){
 }
 async function cargarGeo(){ const data = await todo(() => client.from("geo_lugares").select("*")); geo = Object.fromEntries(data.map(g => [g.clave, g])); }
 
-const ORD_SEL = "anyo, orden, nombre_cli, domicilio_cli, localidad_cli, telefono_cli, telefono2_cli, telefono_whatsapp, tienda_id, estado, con_incidencia, no_montado, partida, fecha_creacion, fecha_recepcion, fecha_prev_montaje, fecha_limite, horamont, bultos, linorden(tipolinea, proveedor, descripcion, cantidad, recibido, recibido_at), ordenes_montadores(montador_id)";
+const ORD_SEL = "anyo, orden, nombre_cli, domicilio_cli, localidad_cli, telefono_cli, telefono2_cli, telefono_whatsapp, tienda_id, estado, con_incidencia, no_montado, partida, viaje, fecha_creacion, fecha_recepcion, fecha_prev_montaje, fecha_limite, horamont, bultos, linorden(tipolinea, proveedor, descripcion, cantidad, recibido, recibido_at), ordenes_montadores(montador_id)";
 // mercancía de la orden toda recibida (o ninguna que recibir); las de incidencia copian sus líneas ya recibidas (SQL 130)
 const todoRecibido = r => (r.linorden || []).filter(l => l.tipolinea === 1).every(l => l.recibido_at || l.recibido === "S");
 function normOrden(r){
@@ -637,7 +638,7 @@ function normOrden(r){
     inc: r.estado === "incidencia" || (!!r.con_incidencia && ["recepcionado_total", "agendado"].includes(r.estado)),
     ultRec: rec.length ? rec[rec.length-1] : null, lim: r.fecha_limite || null,   // ⏰ hay que montarla ese día como muy tarde (SQL 231)
     fprev: r.fecha_prev_montaje ? String(r.fecha_prev_montaje).slice(0,10) : null, hora: r.horamont || "",
-    mont: (r.ordenes_montadores || []).map(a => a.montador_id),
+    mont: (r.ordenes_montadores || []).map(a => a.montador_id), viaje: r.viaje || null, todoRec: todoRecibido(r),
     lineas: lin.filter(l => l.tipolinea === 1 && clave(l.descripcion)).map(l => ({ fab: l.proveedor || 0, art: clave(l.descripcion), desc: l.descripcion, cant: Math.max(1, l.cantidad || 1) })),
   };
 }
@@ -648,12 +649,21 @@ const ANYO_RECIENTE = +HOY.slice(0, 4) - 1;
 const qPendientes = () => client.from("ordenes").select(ORD_SEL).eq("estado", "recepcionado_total")
   .or("fecha_prev_montaje.is.null,fecha_prev_montaje.gte." + HOY).order("anyo").order("orden");
 let cargaN = 0, antiguasListas = false;
+/* 🔗 Van juntas (juntas.js, SQL 262): dos órdenes del mismo viaje salen en una sola fila, con los artículos de las dos */
+let juntasListas = Promise.resolve();
+const sumaJuntas = (o, con) => {
+  o.lineas0 = o.lineas; o.lineas = [o, ...con].flatMap(m => m.lineas0 || m.lineas);
+  con.forEach(m => { if (m.lim && (!o.lim || m.lim < o.lim)) o.lim = m.lim; if (urgentes[m.n] && !urgentes[o.n]) urgentes[o.n] = urgentes[m.n]; });
+};
+const plegarPend = l => Juntas.plegar(l, n => citasAbiertas.some(c => c.anyo + "/" + c.orden === n), sumaJuntas, n => !sacadas[n]);
+const conJuntas = ns => [...new Set(ns.flatMap(n => { const o = pend.find(x => x.n === n); return o ? [n, ...Juntas.numeros(o)] : [n]; }))];
+Juntas.alCambiar = async que => { await cargarTodo(); toast(que === "no" ? "Anotado: van por separado." : que === "separar" ? "Separadas." : "🔗 Van juntas: a partir de ahora, un solo viaje."); };
 async function cargarAntiguas(n){
   try {
     const raw = await todoRapido(() => qPendientes().lt("anyo", ANYO_RECIENTE), 300, 4);
     if (n !== cargaN) return;   // mientras tanto se ha vuelto a cargar todo: esto ya no vale
     const ya = new Set(pend.map(o => o.n));
-    pend = pend.concat(raw.map(normOrden).filter(o => !ya.has(o.n) && !planificaLaTienda(o.tiendaId)));
+    pend = plegarPend(pend.concat(raw.map(normOrden).filter(o => !ya.has(o.n) && !Juntas.cabeza[o.n] && !planificaLaTienda(o.tiendaId))));
     antiguasListas = true;
     await Promise.all([cargarFabricantes(), cargarPrimeras()]);
     rellenarFiltros(); pintar(); situarEnMapa();
@@ -673,8 +683,10 @@ async function cargarTodo(descarga){
   try {
     const [raw, rawInc] = await (descarga || descargarPendientes());
     pend = [...raw, ...rawInc.filter(todoRecibido)].map(normOrden).filter(o => !planificaLaTienda(o.tiendaId));
+    juntasListas = Juntas.cargar(client, ORD_SEL, normOrden);
     // todo lo que no depende entre sí, a la vez
     await Promise.all([cargarSacadas(), cargarUrgentes(), cargarDocs(), cargarTiendasFacturadas(), cargarAgenda(true), cargarCitas(), cargarAusencias()]);
+    pend = plegarPend(pend);
     await Promise.all([cargarFabricantes(), cargarPrimeras()]);
   } catch (e) {
     document.getElementById("lista").innerHTML = '<div class="ya-cita" style="color:#b91c1c">Error al cargar: ' + esc(e.message) + '</div>';
@@ -703,6 +715,7 @@ async function cargarUrgentes(){
   try {
     const data = await todo(() => client.from("planificar_urgentes").select("anyo, orden, motivo, marcada_at"));
     urgentes = Object.fromEntries(data.map(s => [s.anyo + "/" + s.orden, s])); hayUrgentes = true;
+    Object.entries(Juntas.cabeza).forEach(([n, o]) => { if (urgentes[n] && !urgentes[o.n]) urgentes[o.n] = urgentes[n]; });
   } catch (e) { urgentes = {}; hayUrgentes = false; }   // sin el SQL 135 la pantalla sigue funcionando, sin urgentes
   try {   // 🚚 entregas 24h–48h confirmadas a la tienda (SQL 136): salen también en Urgentes, las primeras, por plazo
     const data = await todo(() => client.from("entregas_24_48").select("anyo, orden, limite_desde, limite_hasta, importe").eq("estado", "confirmada"));
@@ -771,6 +784,7 @@ async function cargarCitas(){
     const { data: os } = await client.from("ordenes").select(ORD_SEL).eq("anyo", +a).in("orden", lst);
     (os || []).forEach(r => { const o = normOrden(r); ordenesCita[o.n] = o; });
   }));
+  await juntasListas; Object.values(ordenesCita).forEach(o => Juntas.completar(o, sumaJuntas));
 }
 // Agendadas: un rango que cubre la semana y el mes que se ven, y siempre las 3 próximas semanas (para las opciones)
 async function cargarAgenda(forzar){
@@ -785,6 +799,7 @@ async function cargarAgenda(forzar){
       .gte("fecha_hora", ini).lt("fecha_hora", fin)]);
   agenda = raw.map(normOrden).filter(o => !planificaLaTienda(o.tiendaId));
   citasConf = {}; (cc || []).forEach(c => citasConf[c.anyo + "/" + c.orden] = c);
+  await juntasListas; agenda = Juntas.plegar(agenda, n => !!citasConf[n], sumaJuntas);
 }
 async function cargarFabricantes(){
   const cods = [...new Set([...pend, ...agenda, ...Object.values(ordenesCita)].flatMap(o => o.lineas.map(l => l.fab)).filter(c => c && !(c in fabs)))];
@@ -972,6 +987,10 @@ const usaMedia = t => t && !t.fijado_a_mano && (t.n_medidas || 0) >= (cfg.min_me
 function efectivo(fab, art){ const t = tiempos[fab + "|" + art]; if (!t) return null; return usaMedia(t) ? r5(+t.media_real) : (t.minutos ?? null); }
 const cacheT = new Map();
 function tiempoOrden(o){
+  if (o.con && !cacheT.has(o.n)) {   // 🔗 van juntas: lo de cada una por separado, sumado
+    const l = [{ ...o, con: null, lineas: o.lineas0 }, ...o.con.map(m => ({ ...m, con: null, lineas: m.lineas0 || m.lineas }))].map(tiempoOrden).filter(x => !x.sinLineas), S = k => l.reduce((s, x) => s + (x[k] || 0), 0);
+    cacheT.set(o.n, { t: l.length && l.every(x => x.t != null) ? S("t") : null, parcial: S("parcial"), falta: S("falta"), auto: l.some(x => x.auto), med: l.some(x => x.med), sinLineas: !l.length, total: l.some(x => x.total), suma: l.length && l.every(x => x.suma != null) ? S("suma") : null, sumaParcial: S("sumaParcial"), faltaArt: S("faltaArt") });
+  }
   if (cacheT.has(o.n)) return cacheT.get(o.n);
   let s = 0, falta = 0, auto = false, med = false;
   for (const l of o.lineas) {
@@ -1014,7 +1033,7 @@ const diaNoVale = (e, f) => !!festivos[f] || ausentesEq(e, f).length > 0;   // e
 // «de» = la orden (o las órdenes) que se ponen ese día: avisa también si se pasa de la fecha límite o no es el día que ha pedido la tienda
 function aceptaDia(e, f, de){
   const l = ausentesEq(e, f), fe = festivos[f], os = [].concat(de || []).filter(Boolean);
-  const pl = os.filter(o => o.lim && f > o.lim).map(o => "⏰ La " + o.n + " hay que entregarla como muy tarde el " + fdia(o.lim) + ".\n").concat(os.filter(o => pedidas[o.n] && pedidas[o.n].f && pedidas[o.n].f !== f).map(o => pedidas[o.n].t.replace("Pide", "La tienda pide para la " + o.n) + " (sin contestar).\n")).join("");
+  const pl = os.filter(o => o.lim && f > o.lim).map(o => "⏰ La " + o.n + " hay que entregarla como muy tarde el " + fdia(o.lim) + ".\n").concat(os.filter(o => pedidas[o.n] && pedidas[o.n].f && pedidas[o.n].f !== f).map(o => pedidas[o.n].t.replace("Pide", "La tienda pide para la " + o.n) + " (sin contestar).\n")).concat(os.flatMap(o => Juntas.avisos(o)).map(x => x + "\n")).join("");
   if (!l.length && !fe && !pl) return true;
   return confirm("⚠ ATENCIÓN · " + fdia(f) + "\n\n" + pl + (fe ? "🎉 Es festivo: " + fe + ".\n" : "") + (l.length ? "🏖 De " + nomEq(e) + ": " + txtAus(l) + ".\n" : "") + "\n¿Seguir igualmente?");
 }
@@ -1123,7 +1142,7 @@ function pendientesVisibles(sinFiltroTienda){
     && (!lim || (meses > 0 ? (o.inc || urgentes[o.n] || ent2448[o.n] || o.lim || pedidas[o.n] || (o.ultRec && o.ultRec >= lim)) : (!o.inc && !o.lim && !pedidas[o.n] && (!o.ultRec || o.ultRec < lim))))
     && (!ft || o.tiendaId === ft)
     && (!soloSin || tiempoOrden(o).t == null)
-    && (!filtro || normBusq(o.n + " " + o.cli + " " + o.loc + " " + nomTienda(o.tiendaId) + " " + o.dir).includes(filtro)));
+    && (!filtro || normBusq([o.n, ...Juntas.numeros(o)].join(" ") + " " + o.cli + " " + o.loc + " " + nomTienda(o.tiendaId) + " " + o.dir).includes(filtro)));
 }
 function pintar(){
   cacheT.clear(); cacheDia.clear(); construirParadas();
@@ -1239,6 +1258,7 @@ function marcarTodas(){ pendientesVisibles().forEach(o => marcadas.add(o.n)); pi
 function marcadasVisibles(){ const v = new Set(pendientesVisibles().map(o => o.n)); return [...marcadas].filter(x => v.has(x)); }
 async function sacar(lista){
   if (!lista.length) return;
+  lista = conJuntas(lista);   // las que van juntas salen y vuelven a la vez
   const motivo = prompt((lista.length === 1 ? "Sacar la orden " + lista[0] : "Sacar " + lista.length + " órdenes") +
     " de la lista.\n\nLa orden NO cambia (ni estado ni fechas): solo deja de salir aquí. Se puede devolver con «Ver las sacadas de la lista».\n\nMotivo (opcional):", "No se va a montar");
   if (motivo === null) return;
@@ -1253,6 +1273,7 @@ async function sacar(lista){
 }
 async function devolver(lista){
   if (!lista.length) return;
+  lista = conJuntas(lista);
   for (let i = 0; i < lista.length; i += 200) {
     const trozo = lista.slice(i, i + 200);
     const { error } = await client.from("planificar_sacadas").delete().or(trozo.map(n => { const [a, o] = n.split("/"); return "and(anyo.eq." + a + ",orden.eq." + o + ")"; }).join(","));
@@ -1271,7 +1292,7 @@ async function yaNoSacada(n){
 // al buscar, si lo que se busca está sacado de la lista, se dice (con su botón para devolverlo)
 function avisoSacadas(){
   if (!filtro || document.getElementById("ver_sacadas").checked) return "";
-  const l = pend.filter(o => sacadas[o.n] && normBusq(o.n + " " + o.cli + " " + o.loc + " " + nomTienda(o.tiendaId) + " " + o.dir).includes(filtro));
+  const l = pend.filter(o => sacadas[o.n] && normBusq([o.n, ...Juntas.numeros(o)].join(" ") + " " + o.cli + " " + o.loc + " " + nomTienda(o.tiendaId) + " " + o.dir).includes(filtro));
   return l.slice(0, 5).map(o => '<div class="ya-cita">🚫 <b>' + o.n + '</b> · ' + esc(o.cli) + ' está <b>sacada de la lista</b>' + (sacadas[o.n].motivo ? ' («' + esc(sacadas[o.n].motivo) + '»)' : "") + ': por eso no sale. <button class="secondary peq" onclick="devolver([\'' + o.n + '\'])">↩ Devolver a la lista</button></div>').join("") +
     (l.length > 5 ? '<div class="muted">Y ' + (l.length - 5) + ' más: mira «Más filtros» → «Ver las sacadas de la lista».</div>' : "");
 }
@@ -1295,6 +1316,7 @@ async function pasarUrgentes(lista){
 }
 async function quitarUrgentes(lista){
   if (!lista.length) return;
+  lista = conJuntas(lista);
   const { error } = await client.from("planificar_urgentes").delete().or(lista.map(n => { const [a, o] = n.split("/"); return "and(anyo.eq." + a + ",orden.eq." + o + ")"; }).join(","));
   if (error) { alert("No se ha podido quitar: " + error.message); return; }
   lista.forEach(n => marcadas.delete(n));
@@ -1424,7 +1446,7 @@ function filaPendiente(o){
                                    : '<button class="bsacar" title="Sacar de la lista: no se va a montar" onclick="sacar([\'' + o.n + '\'])">🚫 Sacar</button>') + '</div>' : "") +
       (hayUrgentes && !sac ? '<div class="acc-fila">' + (urg ? '<button class="burg" title="Proponer el primer día posible o elegir día y hora a mano, y avisar al cliente" onclick="abrirUrgenteDia(\'' + o.n + '\')">📅 Buscar día</button><button class="burg quitar" title="Quitar de urgentes: vuelve a su zona" onclick="quitarUrgentes([\'' + o.n + '\'])">Quitar ⚡</button>'
                                             : '<button class="burg" title="Pasar a la tabla de urgentes, arriba del todo" onclick="pasarUrgentes([\'' + o.n + '\'])">⚡ Urgente</button>') + '</div>' : "") + '</td>' +
-    '<td><span class="cli">' + esc(o.cli) + '</span><div class="muted">' + esc(o.dir) + '</div><div class="km">' + kmTxt + '</div>' + botonDocs(o) + (o.lim || pedidas[o.n] ? '<div style="margin-top:3px">' + etqLim(o) + '</div>' : "") +
+    '<td><span class="cli">' + esc(o.cli) + '</span><div class="muted">' + esc(o.dir) + '</div><div class="km">' + kmTxt + '</div>' + botonDocs(o) + (o.lim || pedidas[o.n] ? '<div style="margin-top:3px">' + etqLim(o) + '</div>' : "") + Juntas.etiqueta(o) +
       (urg ? '<div class="urg-info">⚡ Urgente desde el ' + fdia(String(urg.marcada_at).slice(0, 10)) + (urg.motivo ? ": " + esc(urg.motivo) : "") + ' · ' + esc(zonaDe(o)) + '</div>' : "") +
       (e48 ? '<div class="urg-info" style="color:' + (h48 < 0 ? "#dc2626" : "#104f80") + '">🚚 Entrega 24h–48h: hasta el ' + new Date(e48.limite_hasta).toLocaleString("es-ES", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" }) + (h48 < 0 ? " · ⛔ fuera de plazo" : " · quedan " + h48 + " h laborables") + '</div>' : "") +
       (sac ? '<div class="sacada-info">🚫 Sacada el ' + fdia(String(sac.sacada_at).slice(0, 10)) + (sac.motivo ? ": " + esc(sac.motivo) : "") + '</div>' : "") + '</td>' +
@@ -1502,6 +1524,7 @@ function paradaHtml(s, e, f){
   return '<div class="ordag ' + s.estado + (inc ? " inc" : "") + (eu ? " urg" : "") + '"><span class="hora">' + esc(s.hora || "—") + '</span>' + eu + (hecha ? "" : etqLim(o)) +
     '<a href="pedidos.html?anyo=' + o.anyo + '&orden=' + o.orden + '" target="_blank"><b>' + o.n + '</b></a> ' + esc(o.loc) +
     ' <span class="muted">· ' + esc((o.cli || "").split(" ")[0]) + ' · ' + (T.t != null ? txtT(T.t) : "⏱ ?") + '</span>' +
+    (o.con ? '<span class="est" style="background:#dcecf7;color:#104f80" title="Van en el mismo viaje">🔗 con la ' + Juntas.numeros(o).join(", ") + (o.con.some(m => !m.todoRec) ? " · 📦 falta mercancía" : "") + '</span>' : "") +
     (noM ? '<span class="est" style="background:#7c2d12;color:#fff" title="' + esc(noM.motivo + (noM.nota ? " · " + noM.nota : "")) + '">🚪 No montado · ' + esc(noM.motivo) + '</span>' :
     '<span class="est ' + s.estado + (inc ? " inc" : "") + '" title="' + titulo + '">' + etiqueta + '</span>') +
     '<span class="acc">' + bts + ((docs[o.n] || []).length ? '<button class="ic" title="Pedido y planos que ha enviado la tienda (' + docs[o.n].length + ')" onclick="verDocs(' + o.anyo + ',' + o.orden + ')">📎</button>' : "") +
@@ -2102,6 +2125,7 @@ async function cargarRespuestas(){
     todo(() => client.from("llamadas_orden").select("id, anyo, orden, fecha, notas").eq("anyo", a).in("orden", l).gte("fecha", desde).like("notas", "El cliente %").order("id")).then(r => notas.push(...r)),
     todo(() => client.from("llamadas_orden").select("id, anyo, orden, fecha, notas").eq("anyo", a).in("orden", l).gte("fecha", desde).or("notas.like.📲 Cita *,notas.like.🔔 Recordatorio de la cita del *").order("id")).then(r => envios.push(...r)),
     todo(() => client.from("ordenes").select(ORD_SEL).eq("anyo", a).in("orden", l).order("orden")).then(r => r.forEach(x => { const o = normOrden(x); ords[o.n] = o; }))]));
+  await juntasListas; Object.values(ords).forEach(o => Juntas.completar(o, sumaJuntas));
   rcOrd = ords;
   const grupos = {}; citas.forEach(c => (grupos[c.anyo + "/" + c.orden] ||= []).push({ ...c, fecha: iso(new Date(c.fecha_hora)) }));
   const cuenta = c => c.respuesta_cliente || c.nota_cliente || c.estado === "avisada" || c.estado === "confirmada";
@@ -2336,7 +2360,7 @@ async function irDia(f){ lunes = lunesDe(f); vista = "tabla"; await cargarAgenda
 function elegir(e, f){ sel = (sel && sel.e === e && sel.f === f) ? null : { e, f }; pintar(); }
 
 /* ======================= acciones ======================= */
-const buscarOrden = (a, o) => pend.find(x => x.anyo === a && x.orden === o) || ordenesCita[a + "/" + o] || agenda.find(x => x.anyo === a && x.orden === o) || rcOrd[a + "/" + o];
+const buscarOrden = (a, o) => pend.find(x => x.anyo === a && x.orden === o) || ordenesCita[a + "/" + o] || agenda.find(x => x.anyo === a && x.orden === o) || rcOrd[a + "/" + o] || Juntas.cabeza[a + "/" + o];
 // Si el día pasa de la jornada, avisa pero deja hacerlo
 function aceptaCarga(o, e, f, h){
   const p = dia(e, f, { o, estado: "propuesta", hora: h });
@@ -2802,7 +2826,8 @@ async function cargarRecordatorios(forzar){
   const { data: cc } = await client.from("citas_montaje").select("id, anyo, orden, estado, equipo_id, franja_desde, confirmado_at, nota_cliente_at").eq("estado", "confirmada")
     .gte("fecha_hora", recDia).lt("fecha_hora", suma(recDia, 1));
   const citas = {}; (cc || []).forEach(c => citas[c.anyo + "/" + c.orden] = c);
-  recOrd = filas.map(normOrden).filter(o => !planificaLaTienda(o.tiendaId)).map(o => Object.assign(o, { cita: citas[o.n] || null }))
+  await juntasListas;
+  recOrd = Juntas.plegar(filas.map(normOrden).filter(o => !planificaLaTienda(o.tiendaId)), n => !!citas[n], sumaJuntas).map(o => Object.assign(o, { cita: citas[o.n] || null }))
     .sort((a, b) => (minHora(a.hora) ?? 9999) - (minHora(b.hora) ?? 9999) || a.cli.localeCompare(b.cli));
   recCargado = Date.now();
   pintarAvisoRec();
