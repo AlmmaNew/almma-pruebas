@@ -263,7 +263,9 @@ async function descargarPdf() {
     }
     const nombre = (document.title || "factura").replace(/[^\w\-]+/g, "_") + ".pdf";
     const blob = pdf.output("blob"), fichero = new File([blob], nombre, { type: "application/pdf" });
-    if (navigator.canShare && navigator.canShare({ files: [fichero] })) {
+    // «Compartir» solo en el móvil: el Chrome de Windows también sabe, y sacaba la ventana de compartir en vez de descargar
+    const movil = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent) || (/Mac/.test(navigator.platform) && navigator.maxTouchPoints > 1);
+    if (movil && navigator.canShare && navigator.canShare({ files: [fichero] })) {
       try { await navigator.share({ files: [fichero], title: nombre }); est.textContent = "PDF listo."; return; }
       catch (e) { if (e && e.name === "AbortError") { est.textContent = ""; return; } }
     }
