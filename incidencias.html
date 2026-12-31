@@ -170,8 +170,13 @@ async function iniciar() {
 
 function limpiar() { ["f_orden","f_anyo","f_desde","f_hasta","f_cliente","f_tienda"].forEach(i => $(i).value = ""); $("f_estado").value = "activas"; cargar(); }
 
-let ultimas = [];
+let ultimas = [], turno = 0, espera_cli = 0;
+// 31-12-2026: los filtros se aplican al elegirlos (antes había que pulsar Buscar y parecía que la tienda no filtraba)
+["f_orden","f_anyo","f_desde","f_hasta","f_tienda","f_estado"].forEach(i => $(i).addEventListener("change", () => cargar()));
+$("f_cliente").addEventListener("input", () => { clearTimeout(espera_cli); espera_cli = setTimeout(cargar, 400); });
+["f_orden","f_anyo","f_cliente"].forEach(i => $(i).addEventListener("keydown", e => { if (e.key === "Enter") cargar(); }));
 async function cargar() {
+  clearTimeout(espera_cli); const mio = ++turno;   // si se cambia otro filtro antes de acabar, vale el último
   $("aviso").textContent = "Cargando…"; $("lista").innerHTML = "";
   let q = client.from("incidencias").select("id, anyo, orden, tipo, descripcion, estado, created_at, resuelto_at, resuelta_con_anyo, resuelta_con_orden, ordenes(nombre_cli, domicilio_cli, localidad_cli, telefono_cli, tienda_id, fecha_prev_montaje, num_pedido)").order("created_at", { ascending:false }).limit(300);
   if ($("f_orden").value) q = q.eq("orden", +$("f_orden").value);
@@ -181,6 +186,7 @@ async function cargar() {
   const est = $("f_estado").value;
   if (est === "activas") q = q.in("estado", ["abierta", "en_proceso"]); else if (est) q = q.eq("estado", est);
   const { data, error } = await q;
+  if (mio !== turno) return;
   if (error) { $("aviso").textContent = "Error: " + error.message; return; }
   let lista = data || [];
   const cli = normBusq($("f_cliente").value), tie = $("f_tienda").value;
@@ -197,13 +203,15 @@ async function cargar() {
     }
   }
   lista.forEach(i => { i.fotos = fotos[i.anyo + "/" + i.orden] || []; });
+  if (mio !== turno) return;
   ultimas = lista;
   const rutas = [...new Set(lista.flatMap(i => i.fotos.map(f => f.storage_path)))], urls = {};
   for (let n = 0; n < rutas.length; n += 100) {
     const { data: su } = await client.storage.from("ordenes-adjuntos").createSignedUrls(rutas.slice(n, n + 100), 3600);
     (su || []).forEach(d => { if (d.signedUrl) urls[d.path] = d.signedUrl; });
   }
-  $("aviso").textContent = lista.length + (lista.length === 1 ? " incidencia" : " incidencias") + (data && data.length === 300 ? " (se muestran las 300 más recientes: afina los filtros)" : "");
+  if (mio !== turno) return;
+  $("aviso").textContent = lista.length + (lista.length === 1 ? " incidencia" : " incidencias") + (tie ? " de " + (tiendas[tie] || "la tienda") : "") + (data && data.length === 300 ? " (se muestran las 300 más recientes: afina los filtros)" : "");
   $("lista").innerHTML = lista.map(i => {
     const o = i.ordenes || {};
     const dir = [o.domicilio_cli, o.localidad_cli].filter(Boolean).join(", ");
