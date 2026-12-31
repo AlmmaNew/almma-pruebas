@@ -1,0 +1,32 @@
+/* =====================================================================
+   ALMMA — imagen de marca común a TODA la web (31-12-2026, petición de Arturo: «que no parezcan 3 webs distintas»)
+   Los colores salen del logo bordado, los mismos que en login.html:
+   tela berenjena #2c1721 · etiqueta beige #dcc8a6 · hilo azul #1666a3 (botones y enlaces) · papel crema #fbf7ee (fondo).
+   Se enlaza la ÚLTIMA del <head>. Los colores de los ESTADOS de las órdenes (claros de fondo y rayas) no son de la marca: no se tocan aquí.
+   ===================================================================== */
+:root{--tela:#2c1721;--tela2:#3d2430;--etiqueta:#dcc8a6;--papel:#fbf7ee;--hilo:#1666a3;--titulos:Georgia,"Times New Roman",serif;
+  /* la «costura» de abajo de las barras, como la del logo */
+  --costura:repeating-linear-gradient(90deg,#dcc8a6 0 9px,transparent 9px 16px) 0 calc(100% - 3px)/100% 2px no-repeat;}
+body{background-color:var(--papel);}
+
+/* barra de arriba: tiendas, galería, instrucciones, perfil y Mi día (la de la oficina la pone menu_oficina.js) */
+body.pt #toolbar,body.pt #topbar,body.pt > header,body:not(.mn-si) > header,body:has(#fondo_tienda.tienda) > header{background:var(--costura),var(--tela);color:#fff;border-bottom:0;padding-bottom:12px;box-shadow:none;}
+.lg{display:block;height:30px;width:auto;flex:none;margin-right:6px;}
+body.pt #toolbar button.principal,body.pt #toolbar button.principal:hover,body.pt #topbar button.principal,body.pt #topbar button.principal:hover{background:var(--etiqueta);border-color:var(--etiqueta);color:var(--tela);}
+body.pt #topbar .brand{margin-right:auto;}
+body.pt #topbar .brand small,body.pt #toolbar .muted{color:#dccfd5;}
+@media (max-width:700px){.lg{height:24px;}}
+
+/* pestañas: la elegida, en berenjena con letra beige (igual que en el menú de la oficina) */
+body.pt .tabs:not(#panel_detalle .tabs){background:transparent !important;box-shadow:none;border-bottom:0;padding-top:12px !important;}
+body.pt .tabs:not(#panel_detalle .tabs) .tab.activa,body.pt .tabs:not(#panel_detalle .tabs) .tab.on{background:var(--tela);border-color:var(--tela);color:var(--etiqueta);box-shadow:none;}
+@media print{.lg{display:none;}}
+/* títulos grandes, con la letra de la entrada */
+h1{font-family:var(--titulos);font-weight:400;letter-spacing:0;}
+/* móvil: barra de tienda y Mi día sin salirse */
+body:not(.mn-si) > header > button{background:rgba(255,255,255,.12);border:1px solid rgba(255,255,255,.28);color:#fff;border-radius:10px;padding:8px 12px;font:inherit;font-size:14px;font-weight:600;}
+@media (max-width:700px){
+  body.ini > header{padding:10px 12px 14px;gap:8px;} body.ini > header .lg{margin-right:auto;height:26px;} body.ini > header .quien:empty{display:none;}
+  body.ini #logo_ini{order:-1;margin:0 auto;} body.pt #toolbar{flex-wrap:wrap;}
+  body.pt table:not(.tabulator-table){max-width:100%;} body.pt .card{overflow-x:auto;}
+}

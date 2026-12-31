@@ -3,14 +3,14 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#1e3a8a">
+<meta name="theme-color" content="#2c1721">
 <title>ALMMA - Galería de fotos</title>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
-<script src="sesion.js?v=20"></script>
-<script src="calendario.js?v=20"></script>
+<script src="sesion.js?v=21"></script>
+<script src="calendario.js?v=21"></script>
 <script src="busqueda.js?v=2"></script>
 <script src="condiciones.js"></script>
-<script src="bajar_fotos.js?v=20"></script>
+<script src="bajar_fotos.js?v=21"></script>
 <link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="apple-touch-icon.png"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="ALMMA"><script src="pwa.js" defer></script>
 <style>
 /* ALMMA · Galería de fotos de las órdenes.
@@ -21,8 +21,8 @@
      (SQL 59: la regla pasa por `ordenes`, así que respeta «vendedores ven todo» y las varias tiendas del administrador).
    DeCA no entra. */
 :root{
-  --azul:#1e3a8a;--azul2:#2563eb;--azul-claro:#eff6ff;--bg:#f1f5f9;--card:#fff;--borde:#e2e8f0;
-  --txt:#0f172a;--gris:#64748b;--verde:#15803d;--verde-claro:#dcfce7;--rojo:#b91c1c;--rojo-claro:#fee2e2;
+  --azul:#104f80;--azul2:#1666a3;--azul-claro:#eff6ff;--bg:#f6f1e7;--card:#fff;--borde:#e5dccf;
+  --txt:#231219;--gris:#6f5f67;--verde:#15803d;--verde-claro:#dcfce7;--rojo:#b91c1c;--rojo-claro:#fee2e2;
   --ambar:#92400e;--ambar-claro:#fef3c7;--sombra:0 1px 2px rgba(15,23,42,.06),0 8px 24px -12px rgba(15,23,42,.25);
 }
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent;}
@@ -30,7 +30,7 @@ body{margin:0;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Ari
 button,input,select{font:inherit;}
 
 /* Cabecera */
-header{position:sticky;top:0;z-index:30;background:linear-gradient(135deg,#1e3a8a,#2563eb);color:#fff;
+header{position:sticky;top:0;z-index:30;background:linear-gradient(135deg,#104f80,#1666a3);color:#fff;
   padding:12px 20px;padding-top:calc(12px + env(safe-area-inset-top));box-shadow:0 4px 20px -8px rgba(30,58,138,.6);}
 .fila-top{display:flex;align-items:center;gap:12px;max-width:1300px;margin:0 auto;}
 .marca{font-weight:800;font-size:20px;letter-spacing:.5px;}
@@ -52,14 +52,14 @@ header{position:sticky;top:0;z-index:30;background:linear-gradient(135deg,#1e3a8
 .casilla{display:flex;align-items:center;gap:6px;font-size:14px;font-weight:600;background:#fff;border:1px solid var(--borde);border-radius:12px;padding:9px 12px;cursor:pointer;}
 .fechas{display:flex;flex-wrap:wrap;align-items:center;gap:6px;background:#fff;border:1px solid var(--borde);border-radius:12px;padding:4px 6px 4px 12px;font-size:14px;font-weight:600;color:var(--gris);}
 .fechas .sel{border:none;padding:6px 4px;}
-.limpiar{border:none;background:#f1f5f9;border-radius:8px;width:28px;height:28px;cursor:pointer;color:var(--gris);}
-.limpiar:hover{background:#e2e8f0;}
+.limpiar{border:none;background:#f6f1e7;border-radius:8px;width:28px;height:28px;cursor:pointer;color:var(--gris);}
+.limpiar:hover{background:#e5dccf;}
 .resumen{max-width:1300px;margin:0 auto;padding:4px 20px 0;color:var(--gris);font-size:13px;}
 
 /* Órdenes */
 main{max-width:1300px;margin:0 auto;padding:12px 20px 40px;}
 .orden{background:var(--card);border-radius:16px;box-shadow:var(--sombra);margin-bottom:18px;overflow:hidden;border:1px solid var(--borde);}
-.cab{display:flex;gap:14px;align-items:flex-start;padding:14px 18px;border-bottom:1px solid var(--borde);background:linear-gradient(180deg,#fff,#f8fafc);}
+.cab{display:flex;gap:14px;align-items:flex-start;padding:14px 18px;border-bottom:1px solid var(--borde);background:linear-gradient(180deg,#fff,#fcf9f2);}
 .num{flex:none;background:var(--azul-claro);color:var(--azul);border:1px solid #bfdbfe;border-radius:12px;padding:8px 12px;text-align:center;min-width:92px;}
 .num small{display:block;font-size:13px;font-weight:700;letter-spacing:.6px;opacity:.75;}
 .num b{display:block;font-size:19px;font-weight:800;line-height:1.15;}
@@ -68,18 +68,18 @@ main{max-width:1300px;margin:0 auto;padding:12px 20px 40px;}
 .meta{display:flex;flex-wrap:wrap;gap:6px 14px;color:var(--gris);font-size:13px;}
 .meta span{white-space:nowrap;}
 .der{flex:none;display:flex;flex-direction:column;align-items:flex-end;gap:6px;}
-.cuenta{background:#0f172a;color:#fff;border-radius:999px;padding:4px 10px;font-size:12px;font-weight:700;}
+.cuenta{background:#231219;color:#fff;border-radius:999px;padding:4px 10px;font-size:12px;font-weight:700;}
 .abrir{font-size:13px;color:var(--azul2);text-decoration:none;font-weight:600;}
 .abrir:hover{text-decoration:underline;}
-.bajar{border:1px solid #bfdbfe !important;background:#eff6ff !important;color:#1e40af !important;border-radius:9px;padding:6px 11px;font-size:13px;font-weight:700;cursor:pointer;box-shadow:none !important;}
-.estado{font-size:13px;font-weight:700;border-radius:6px;padding:2px 7px;background:#e2e8f0;color:#334155;text-transform:uppercase;letter-spacing:.3px;}
+.bajar{border:1px solid #bfdbfe !important;background:#eff6ff !important;color:#104f80 !important;border-radius:9px;padding:6px 11px;font-size:13px;font-weight:700;cursor:pointer;box-shadow:none !important;}
+.estado{font-size:13px;font-weight:700;border-radius:6px;padding:2px 7px;background:#e5dccf;color:#43333b;text-transform:uppercase;letter-spacing:.3px;}
 .estado.en_proceso{background:#f1f5f9;color:#475569;} .estado.recepcionado_parcial{background:#fef9c3;color:#a16207;} .estado.recepcionado_total{background:#ffedd5;color:#c2410c;}
 .estado.completado{background:#bbf7d0;color:#166534;}
 .estado.incidencia{background:#fee2e2;color:#b91c1c;} .estado.terminado_incidencia,.estado.conincid{background:#bbf7d0;color:#b91c1c;}
 .estado.agendado{background:#dbeafe;color:#1d4ed8;}
 
 .rejilla{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px;padding:14px 18px 18px;}
-.mini{position:relative;aspect-ratio:1/1;border-radius:12px;overflow:hidden;background:#e2e8f0;cursor:zoom-in;border:none;padding:0;}
+.mini{position:relative;aspect-ratio:1/1;border-radius:12px;overflow:hidden;background:#e5dccf;cursor:zoom-in;border:none;padding:0;}
 .mini img,.mini video{width:100%;height:100%;object-fit:cover;display:block;transition:transform .25s ease;}
 .mini:hover img,.mini:hover video{transform:scale(1.05);}
 .mini::after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,transparent 55%,rgba(0,0,0,.55));pointer-events:none;}
@@ -90,7 +90,7 @@ main{max-width:1300px;margin:0 auto;padding:12px 20px 40px;}
 .cat.otro{background:var(--ambar-claro);color:var(--ambar);}
 .mini .play{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;z-index:2;pointer-events:none;}
 .mini .play span{width:44px;height:44px;border-radius:50%;background:rgba(15,23,42,.65);color:#fff;display:flex;align-items:center;justify-content:center;font-size:18px;padding-left:3px;}
-.mini.cargando{background:linear-gradient(90deg,#e2e8f0 25%,#f1f5f9 50%,#e2e8f0 75%);background-size:200% 100%;animation:brillo 1.2s infinite;}
+.mini.cargando{background:linear-gradient(90deg,#e5dccf 25%,#f6f1e7 50%,#e5dccf 75%);background-size:200% 100%;animation:brillo 1.2s infinite;}
 @keyframes brillo{to{background-position:-200% 0;}}
 
 .vacio{text-align:center;padding:60px 20px;color:var(--gris);}
@@ -111,10 +111,10 @@ main{max-width:1300px;margin:0 auto;padding:12px 20px 40px;}
 .v-flecha{position:absolute;top:50%;transform:translateY(-50%);width:48px;height:48px;border-radius:50%;border:none;background:rgba(255,255,255,.14);color:#fff;font-size:24px;cursor:pointer;}
 .v-flecha:hover{background:rgba(255,255,255,.28);}
 .v-flecha.izq{left:10px;} .v-flecha.der{right:10px;}
-.v-pie{color:#e2e8f0;padding:10px 16px calc(14px + env(safe-area-inset-bottom));text-align:center;font-size:14px;}
+.v-pie{color:#e5dccf;padding:10px 16px calc(14px + env(safe-area-inset-bottom));text-align:center;font-size:14px;}
 .v-pie .cat{display:inline-block;font-size:13px;font-weight:800;border-radius:6px;padding:2px 7px;text-transform:uppercase;margin-right:8px;}
 .v-tiras{display:flex;gap:6px;justify-content:center;overflow-x:auto;padding:0 16px 10px;}
-.v-tiras button{flex:none;width:54px;height:54px;border-radius:8px;overflow:hidden;border:2px solid transparent;padding:0;background:#1e293b;cursor:pointer;opacity:.55;}
+.v-tiras button{flex:none;width:54px;height:54px;border-radius:8px;overflow:hidden;border:2px solid transparent;padding:0;background:#3d2430;cursor:pointer;opacity:.55;}
 .v-tiras button.on{border-color:#fff;opacity:1;}
 .v-tiras img{width:100%;height:100%;object-fit:cover;display:block;}
 .v-tiras .vid{color:#fff;font-size:18px;display:flex;align-items:center;justify-content:center;height:100%;}
@@ -134,16 +134,17 @@ main{max-width:1300px;margin:0 auto;padding:12px 20px 40px;}
   .v-tiras{display:none;}
 }
 </style>
-<link rel="stylesheet" href="estilo_oficina.css?v=22">
-<script src="filtros.js?v=1"></script><script src="volver.js?v=20" defer></script><script src="menu_oficina.js?v=11" defer></script>
+<link rel="stylesheet" href="estilo_oficina.css?v=23">
+<script src="filtros.js?v=2"></script><script src="volver.js?v=21" defer></script><script src="menu_oficina.js?v=12" defer></script>
 <script src="fondo_tienda.js?v=8" defer></script>
-<script src="avisos_oficina.js?v=18" defer></script>
-<link rel="stylesheet" href="estilo_tienda.css?v=3">
+<script src="avisos_oficina.js?v=19" defer></script>
+<link rel="stylesheet" href="estilo_tienda.css?v=5">
+<link rel="stylesheet" href="marca.css?v=4">
 </head>
 <body>
 <header>
   <div class="fila-top">
-    <span class="marca">ALMMA</span>
+    <span class="marca"><img class="lg" src="logo_barra.svg" alt="ALMMA"></span>
     <span class="titulo">📷 <b>Galería de fotos</b> <span id="quien"></span></span>
     <button class="btn-h" id="btn_volver" onclick="volver()">← Volver</button>
   </div>

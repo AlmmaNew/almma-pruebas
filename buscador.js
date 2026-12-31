@@ -102,14 +102,14 @@
   }
 
   /* ---------- la ventana ---------- */
-  const CSS = `#bq{position:fixed;inset:0;z-index:2147483050;background:#0f172a80;padding:7vh 12px 20px;font:16px/1.4 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Arial,sans-serif;color:#1d1a12;text-align:left}
-#bq *{box-sizing:border-box}#bq .v{max-width:820px;max-height:100%;margin:0 auto;display:flex;flex-direction:column;background:#fff;border:3px solid #1d1a12;border-radius:16px;overflow:hidden;box-shadow:0 18px 40px #0006}
-#bq .c{display:flex;gap:8px;padding:12px;background:#f8f3e4;border-bottom:2px solid #1d1a12}#bq input{flex:1;min-width:0;width:auto;margin:0;height:50px;padding:0 14px;border:2px solid #8b8061;border-radius:12px;background:#fff;color:#1d1a12;font-family:inherit;font-size:19px;font-weight:600}
-#bq input:focus{outline:3px solid #60a5fa}#bq button{margin:0;border:2px solid #1d1a12;border-radius:12px;background:#fff;color:#1d1a12;font-family:inherit;font-size:16px;line-height:1.2;font-weight:600;padding:8px 16px;min-height:44px;width:auto;cursor:pointer;box-shadow:none}
-#bq .r{overflow-y:auto;padding:6px 12px 14px}#bq h3{margin:12px 6px 4px;font-size:14px;font-weight:700;color:#5b5442;letter-spacing:0;text-transform:none}
-#bq a.f{display:flex;gap:4px 14px;align-items:center;padding:10px 12px;border-radius:12px;color:#1d1a12;text-decoration:none;border:2px solid transparent}#bq a.f:hover{background:#fdf6dd}#bq a.f.on{background:#fff3c4;border-color:#ffd23f}
+  const CSS = `#bq{position:fixed;inset:0;z-index:2147483050;background:#0f172a80;padding:7vh 12px 20px;font:16px/1.4 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Arial,sans-serif;color:#2c1721;text-align:left}
+#bq *{box-sizing:border-box}#bq .v{max-width:820px;max-height:100%;margin:0 auto;display:flex;flex-direction:column;background:#fff;border:3px solid #2c1721;border-radius:16px;overflow:hidden;box-shadow:0 18px 40px #0006}
+#bq .c{display:flex;gap:8px;padding:12px;background:#f8f3e4;border-bottom:2px solid #2c1721}#bq input{flex:1;min-width:0;width:auto;margin:0;height:50px;padding:0 14px;border:2px solid #8d7d85;border-radius:12px;background:#fff;color:#2c1721;font-family:inherit;font-size:19px;font-weight:600}
+#bq input:focus{outline:3px solid #4db8ea}#bq button{margin:0;border:2px solid #2c1721;border-radius:12px;background:#fff;color:#2c1721;font-family:inherit;font-size:16px;line-height:1.2;font-weight:600;padding:8px 16px;min-height:44px;width:auto;cursor:pointer;box-shadow:none}
+#bq .r{overflow-y:auto;padding:6px 12px 14px}#bq h3{margin:12px 6px 4px;font-size:14px;font-weight:700;color:#65565d;letter-spacing:0;text-transform:none}
+#bq a.f{display:flex;gap:4px 14px;align-items:center;padding:10px 12px;border-radius:12px;color:#2c1721;text-decoration:none;border:2px solid transparent}#bq a.f:hover{background:#fdf6dd}#bq a.f.on{background:#f3ebdc;border-color:#dcc8a6}
 #bq a.f em{font-style:normal;font-size:22px;width:30px;text-align:center;flex:none}#bq a.f>span{flex:1;min-width:0;overflow-wrap:anywhere}#bq a.f b{font-size:17px}#bq a.f small{display:block;font-size:14.5px;color:#4b4535}#bq a.f i{flex:none;font-style:normal;text-align:right;font-size:13.5px;color:#4b4535}#bq a.f i u{display:inline-block;text-decoration:none;border-radius:8px;padding:2px 9px;font-weight:700}
-#bq p{margin:14px 8px;color:#4b4535}#bq mark{background:#ffe891;color:inherit;border-radius:3px}
+#bq p{margin:14px 8px;color:#4b4535}#bq mark{background:#ead9bb;color:inherit;border-radius:3px}
 @media(max-width:700px){#bq{padding:8px 6px}#bq a.f{flex-wrap:wrap}#bq a.f i{flex-basis:100%;text-align:left}}@media print{#bq{display:none}}`;
   let caja = null, turno = 0, pendiente = false, foco = null, st = {}, cli = null, espera = null;
   const enPedidos = () => /(^|\/)pedidos(\.html)?$/.test(location.pathname);
@@ -120,7 +120,7 @@
     let h = ""; for (let i = 0; i < s.length; i++) h += (on[i] && !on[i - 1] ? "<mark>" : "") + esc(s[i]) + (on[i] && !on[i + 1] ? "</mark>" : ""); return h;
   }
   function filaOrden(o, ts) {
-    const e = o.cierre_motivo ? ["🚫 Cerrada sin montar", "#e5e7eb", "#374151"] : o.estado === "completado" && o.con_incidencia ? EST.terminado_incidencia : EST[o.estado] || [o.estado || "", "#e2e8f0", "#334155"], t = o.tiendas || {};
+    const e = o.cierre_motivo ? ["🚫 Cerrada sin montar", "#e5e7eb", "#43333b"] : o.estado === "completado" && o.con_incidencia ? EST.terminado_incidencia : EST[o.estado] || [o.estado || "", "#e5dccf", "#43333b"], t = o.tiendas || {};
     return fila("pedidos.html?anyo=" + o.anyo + "&orden=" + o.orden, "📋", o.anyo + "/" + o.orden + " · " + (marcar(o.nombre_cli, ts) || "Sin nombre"),
       [t.nombre || t.nombre_comercial ? "🏬 " + esc(t.nombre_comercial || t.nombre) : "", o.num_pedido ? "Ref. " + marcar(o.num_pedido, ts) : "", [o.domicilio_cli, o.localidad_cli].filter(Boolean).map(x => marcar(x, ts)).join(", "), [o.telefono_cli, o.telefono2_cli].filter(Boolean).map(esc).join(" / ")].filter(Boolean).join(" · "),
       '<u style="background:' + e[1] + ";color:" + e[2] + '">' + esc(e[0]) + "</u><br>" + (o.fecha_montaje ? "Montada el " + fd(o.fecha_montaje) : o.fecha_prev_montaje ? "Montaje el " + fd(o.fecha_prev_montaje) : ""), o.anyo + "/" + o.orden);

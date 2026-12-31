@@ -5,19 +5,19 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>ALMMA - Mi tienda</title>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.1/dist/umd/supabase.js" integrity="sha384-FwcSWLQVADltHPNUvAcFYVAWQOxfo21+ooyn1d4/w2k41CctUzs4Fn9o3nO11RE7" crossorigin="anonymous"></script>
-<script src="sesion.js?v=20"></script>
-<script src="calendario.js?v=20"></script>
+<script src="sesion.js?v=21"></script>
+<script src="calendario.js?v=21"></script>
 <script src="busqueda.js?v=2"></script>
-<script src="bajar_fotos.js?v=20"></script>
+<script src="bajar_fotos.js?v=21"></script>
 <style>
-:root{--primary:#2563eb;--bg:#f5f6fa;--card:#fff;--border:#e2e4eb;--text:#1f2430;--muted:#4b5563;}
+:root{--primary:#1666a3;--bg:#faf6ec;--card:#fff;--border:#e5dccf;--text:#231219;--muted:#54454d;}
 *{box-sizing:border-box;}
 body{margin:0;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Arial,sans-serif;background:var(--bg);color:var(--text);}
 button{background:var(--primary);color:#fff;border:none;padding:8px 16px;border-radius:6px;cursor:pointer;font-size:14px;}
-button.secondary{background:#dbeafe;color:#1e3a8a;border:1px solid #93c5fd;font-weight:600;}
+button.secondary{background:#dbeafe;color:#104f80;border:1px solid #93c5fd;font-weight:600;}
 input,select{padding:8px 10px;border:1px solid var(--border);border-radius:6px;font-size:14px;font-family:inherit;}
 #toolbar{display:flex;gap:8px;padding:10px 16px;background:var(--card);border-bottom:1px solid var(--border);flex-wrap:wrap;align-items:center;}
-#toolbar .spacer{flex:1;} #toolbar b{color:#1e3a8a;font-size:15px;margin-right:8px;}
+#toolbar .spacer{flex:1;} #toolbar b{color:#104f80;font-size:15px;margin-right:8px;}
 .tabs{display:flex;gap:2px;padding:12px 24px 0;border-bottom:1px solid var(--border);background:var(--card);flex-wrap:wrap;}
 .tab{background:none;color:var(--muted);padding:10px 16px;font-weight:600;border-radius:0;border-bottom:2px solid transparent;}
 .tab.activa{color:var(--primary);border-bottom-color:var(--primary);}
@@ -25,14 +25,14 @@ input,select{padding:8px 10px;border:1px solid var(--border);border-radius:6px;f
 .panel{display:none;padding:20px 24px;} .panel.activa{display:block;}
 .tarjetas{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:14px;margin-bottom:18px;}
 .tarjeta{background:var(--card);border:1px solid #bfdbfe;border-left:5px solid #2563eb;border-radius:8px;padding:14px 16px;}
-.tarjeta .n{font-size:28px;font-weight:700;color:#1e3a8a;} .tarjeta .t{font-size:13px;color:var(--muted);}
+.tarjeta .n{font-size:28px;font-weight:700;color:#104f80;} .tarjeta .t{font-size:13px;color:var(--muted);}
 .tarjeta.aviso{border-left-color:#d97706;background:#fffbeb;}
 .barra{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:14px;}
 table{width:100%;border-collapse:collapse;background:var(--card);border:1px solid #bfdbfe;font-size:13px;}
-th{background:#dbeafe;color:#1e3a8a;text-align:left;padding:9px 8px;} td{padding:8px;border-top:1px solid #dbeafe;}
+th{background:#dbeafe;color:#104f80;text-align:left;padding:9px 8px;} td{padding:8px;border-top:1px solid #dbeafe;}
 tr.bloq td:first-child{border-left:5px solid #d97706;}
 .muted{color:var(--muted);font-size:13px;}
-button.on{background:#1e40af;color:#fff;border:1px solid #1e3a8a;font-weight:600;}
+button.on{background:#104f80;color:#fff;border:1px solid #104f80;font-weight:600;}
 tr.fila{cursor:pointer;} tr.fila:hover td{background:#eff6ff;}
 #overlay{display:none;position:fixed;inset:0;background:rgba(0,0,0,.2);z-index:30;}
 #det{display:none;position:fixed;top:0;right:0;bottom:0;width:min(640px,100vw);background:var(--card);border-left:1px solid var(--border);z-index:31;padding:20px;overflow-y:auto;}
@@ -44,16 +44,17 @@ tr.fila{cursor:pointer;} tr.fila:hover td{background:#eff6ff;}
 .caja{background:var(--card);border:1px dashed #93c5fd;border-radius:8px;padding:14px;margin-bottom:14px;}
 </style>
 <link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="apple-touch-icon.png"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="ALMMA"><script src="pwa.js" defer></script>
-<script src="volver.js?v=20" defer></script>
+<script src="volver.js?v=21" defer></script>
 <script src="fondo_tienda.js?v=8" defer></script>
-<script src="avisos_oficina.js?v=18" defer></script>
-<link rel="stylesheet" href="estilo_oficina.css?v=22">
-<link rel="stylesheet" href="estilo_tienda.css?v=3">
+<script src="avisos_oficina.js?v=19" defer></script>
+<link rel="stylesheet" href="estilo_oficina.css?v=23">
+<link rel="stylesheet" href="estilo_tienda.css?v=5">
+<link rel="stylesheet" href="marca.css?v=4">
 </head>
 <body class="pt">
 <div id="toolbar">
   <img id="tienda_logo" alt="" style="display:none;max-height:34px;max-width:120px;object-fit:contain;background:#fff;border-radius:4px;padding:2px 4px">
-  <b>ALMMA · <span id="tienda_nombre">Mi tienda</span></b>
+  <img class="lg" src="logo_barra.svg" alt="ALMMA"><b><span id="tienda_nombre">Mi tienda</span></b>
   <button class="secondary" onclick="location.href='inicio.html'">🏠 Inicio</button>
   <button class="secondary" onclick="location.href='galeria.html'">📷 Fotos</button>
   <button class="principal" onclick="abrirNuevoPedido()">+ Nuevo pedido</button>
@@ -77,7 +78,7 @@ tr.fila{cursor:pointer;} tr.fila:hover td{background:#eff6ff;}
   <div class="barra"><input id="o_buscar" placeholder="Buscar cliente, referencia, nº..." oninput="pintarOrdenes()" style="width:320px">
   <select id="o_vend" onchange="pintarOrdenes()" title="Filtrar por vendedor"><option value="">Todos los vendedores</option></select>
   <span class="muted">Desde</span> <input type="date" id="o_d" onchange="cargarOrdenes()"> <span class="muted">hasta</span> <input type="date" id="o_h" onchange="cargarOrdenes()"> <button class="secondary" onclick="limpiarFechas('o')">Quitar fechas</button></div>
-  <div class="leyenda-listado"><span><i style="background:#ffffff;border-left:4px solid #94a3b8"></i>En proceso</span><span><i style="background:#fef9c3;border-left:4px solid #eab308"></i>Recepción parcial</span><span><i style="background:#ffedd5;border-left:4px solid #f97316"></i>Recepcionada (pendiente de montar)</span><span><i style="background:#dbeafe;border-left:4px solid #2563eb"></i>Agendada</span><span><i style="background:#bbf7d0;border-left:4px solid #15803d"></i>Montada y finalizada</span><span><i style="background:#bbf7d0;border-left:4px solid #dc2626"></i>⚠ Montada con incidencias</span><span><i style="background:#fee2e2;border-left:4px solid #dc2626"></i>Incidencia (sin montar)</span></div>
+  <div class="leyenda-listado"><span><i style="background:#ffffff;border-left:4px solid #a3949b"></i>En proceso</span><span><i style="background:#fef9c3;border-left:4px solid #eab308"></i>Recepción parcial</span><span><i style="background:#ffedd5;border-left:4px solid #f97316"></i>Recepcionada (pendiente de montar)</span><span><i style="background:#dbeafe;border-left:4px solid #1666a3"></i>Agendada</span><span><i style="background:#bbf7d0;border-left:4px solid #15803d"></i>Montada y finalizada</span><span><i style="background:#bbf7d0;border-left:4px solid #dc2626"></i>⚠ Montada con incidencias</span><span><i style="background:#fee2e2;border-left:4px solid #dc2626"></i>Incidencia (sin montar)</span></div>
   <div id="o_tabla"><span class="muted">Cargando...</span></div>
 </div>
 
@@ -115,14 +116,14 @@ tr.fila{cursor:pointer;} tr.fila:hover td{background:#eff6ff;}
 
 <div class="panel" id="p_equipo">
   <div class="barra">
-    <h3 style="margin:0;color:#1e3a8a">Equipo de la tienda</h3>
+    <h3 style="margin:0;color:#104f80">Equipo de la tienda</h3>
     <span class="muted">Vendedores y personas con acceso a la web.</span>
     <span style="flex:1"></span>
     <label class="muted"><input type="checkbox" id="q_ant" onchange="pintarEquipo()"> Ver también vendedores antiguos</label>
     <button onclick="abrirFicha(null)">+ Nueva persona</button>
   </div>
   <div id="e_tabla"><span class="muted">Cargando...</span></div>
-  <h3 style="margin:26px 0 8px;color:#1e3a8a">Datos de la tienda</h3>
+  <h3 style="margin:26px 0 8px;color:#104f80">Datos de la tienda</h3>
   <div class="caja"><b>Logo de la tienda</b>
     <div class="muted" style="margin:4px 0 8px">Aparece en esta pantalla y en los albaranes de entrega que imprime ALMMA con vuestra mercancía. Mejor una imagen horizontal sobre fondo blanco o transparente (PNG o JPG); se reduce sola.</div>
     <div id="lg_caja"><span class="muted">Cargando...</span></div></div>
@@ -131,7 +132,7 @@ tr.fila{cursor:pointer;} tr.fila:hover td{background:#eff6ff;}
     <div id="pa_caja"><span class="muted">Cargando...</span></div></div>
   <div id="pa_fondo" onclick="cerrarPrevAlb()" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:40"></div>
   <div id="pa_prev" style="display:none;position:fixed;z-index:41;top:3vh;left:50%;transform:translateX(-50%);width:min(860px,96vw);height:94vh;background:#e8ebf2;border-radius:12px;box-shadow:0 20px 40px -10px rgba(0,0,0,.35);overflow:hidden;flex-direction:column">
-    <div style="display:flex;align-items:center;gap:10px;padding:10px 14px;background:#1f2430;color:#fff"><b style="flex:1">Así quedará el albarán (con un cliente de ejemplo)</b><button class="secondary" onclick="cerrarPrevAlb()">Cerrar</button></div>
+    <div style="display:flex;align-items:center;gap:10px;padding:10px 14px;background:#231219;color:#fff"><b style="flex:1">Así quedará el albarán (con un cliente de ejemplo)</b><button class="secondary" onclick="cerrarPrevAlb()">Cerrar</button></div>
     <iframe id="pa_if" style="flex:1;border:0;width:100%;background:#e8ebf2"></iframe></div>
   <div class="caja"><b>Teléfonos de la tienda</b>
     <div class="muted" style="margin:4px 0 8px">Los ven los montadores en su móvil para poder llamaros si tienen una duda con un pedido. El móvil de cada vendedor se cambia en su ficha (botón Editar).</div>
@@ -146,7 +147,7 @@ tr.fila{cursor:pointer;} tr.fila:hover td{background:#eff6ff;}
 
 <div id="ficha_fondo" onclick="cerrarFicha()" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,.35);z-index:40"></div>
 <div id="ficha" style="display:none;position:fixed;z-index:41;top:50%;left:50%;transform:translate(-50%,-50%);width:min(520px,94vw);max-height:92vh;overflow-y:auto;background:var(--card);border-radius:12px;padding:20px 22px;box-shadow:0 20px 40px -10px rgba(0,0,0,.35)">
-  <h3 id="f_titulo" style="margin:0 0 12px;color:#1e3a8a"></h3>
+  <h3 id="f_titulo" style="margin:0 0 12px;color:#104f80"></h3>
   <div class="f"><label>Nombre *</label><input id="f_nombre"></div>
   <div class="f"><label>Teléfono (móvil)</label><input id="f_tel" placeholder="6…"></div>
   <div class="f"><label>Email de contacto (para avisos de sus pedidos)</label><input id="f_email" placeholder="vendedor@…"><div class="muted">Distinto del email con el que entra a la web. Hasta 3 separados por coma.</div></div>
@@ -542,7 +543,7 @@ async function verPrevAlb(id){
   const datos = { o: { anyo: Number(hoy.slice(0, 4)), orden: 1234, fecha_prev_montaje: hoy, nombre_cli: "CLIENTE DE EJEMPLO", domicilio_cli: "Calle Inventada, 1", localidad_cli: "Valencia", telefono_cli: "600 000 000", num_pedido: "PED-0001" },
     t: tienda, lins: [{ articulo: "REF-1", descripcion: "Sofá de 3 plazas", cantidad: 1 }, { articulo: "REF-2", descripcion: "Mesa de centro", cantidad: 1 }] };
   const base = location.href.replace(/[^\/]*$/, "");
-  const css = ':root{--text:#1f2430;--muted:#4b5563;--line:#cfd6e4;}*{box-sizing:border-box;}body{margin:0;background:#e8ebf2;color:var(--text);font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Arial,sans-serif;font-size:13px;}' +
+  const css = ':root{--text:#231219;--muted:#54454d;--line:#cfd6e4;}*{box-sizing:border-box;}body{margin:0;background:#e8ebf2;color:var(--text);font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Arial,sans-serif;font-size:13px;}' +
     '.hoja{width:210mm;min-height:297mm;margin:16px auto;background:#fff;padding:16mm 16mm 14mm;box-shadow:0 2px 14px rgba(0,0,0,.18);display:flex;flex-direction:column;}' +
     '.cab{display:flex;justify-content:space-between;gap:20px;align-items:flex-start;}.titulo{text-align:right;}.titulo .tipo{font-size:22px;font-weight:800;letter-spacing:.5px;}.titulo .num{font-weight:700;margin-top:2px;}';
   document.getElementById("pa_if").srcdoc = '<!DOCTYPE html><html><head><meta charset="UTF-8"><base href="' + esc(base) + '"><style>' + css + '</style><script src="albaran_hoja.js?v=4"><\/script></head><body><div id="h"></div><script>' +
@@ -605,7 +606,7 @@ async function guardarEmailsTienda(id){
 /* Equipo: vendedores (con o sin perfil de acceso) — migracion/84_equipo_de_la_tienda.sql */
 let equipo = [], cuentas = {}, idFicha = null, tiendasFicha = [];
 const nomTienda = id => (misTiendas.find(t => t.id === id) || {}).nombre || "";
-function pintarChips(){ document.getElementById("f_tiendas").innerHTML = misTiendas.map(t => { const on = tiendasFicha.includes(t.id); return '<button type="button" onclick="clicTienda(\'' + t.id + '\')" style="border-radius:20px;padding:7px 14px;border:1px solid ' + (on ? '#1e40af;background:#1e40af;color:#fff' : '#93c5fd;background:#eff6ff;color:#1e3a8a') + ';font-weight:600">' + (on ? "✓ " : "") + esc(t.nombre) + '</button>'; }).join(""); }
+function pintarChips(){ document.getElementById("f_tiendas").innerHTML = misTiendas.map(t => { const on = tiendasFicha.includes(t.id); return '<button type="button" onclick="clicTienda(\'' + t.id + '\')" style="border-radius:20px;padding:7px 14px;border:1px solid ' + (on ? '#104f80;background:#104f80;color:#fff' : '#93c5fd;background:#eff6ff;color:#104f80') + ';font-weight:600">' + (on ? "✓ " : "") + esc(t.nombre) + '</button>'; }).join(""); }
 function clicTienda(id){ tiendasFicha = tiendasFicha.includes(id) ? tiendasFicha.filter(x => x !== id) : tiendasFicha.concat(id); pintarChips(); }
 async function cargarEquipo(){
   cargarTelefonos(); cargarEmails(); cargarLogos(); cargarPersAlbaran(); cargarVerTodo();
@@ -628,7 +629,7 @@ function pintarEquipo(){
       (!x.user_id ? '<button onclick="abrirFicha(\'' + x.id + '\', true)">Dar perfil</button>'
         : '<button class="secondary" onclick="bloqueo(\'' + x.user_id + '\',' + !!c.bloqueado + ')">' + (c.bloqueado ? "Desbloquear" : "Bloquear") + '</button> <button class="secondary" onclick="pass(\'' + x.user_id + '\')">Contraseña</button>');
     return '<tr class="' + (c && c.bloqueado ? 'bloq' : '') + '"><td><b>' + esc(x.nombre) + '</b></td>' + (multi() ? '<td>' + x.tiendas.map(id => esc(nomTienda(id))).join(' · ') + '</td>' : '') +
-      '<td>' + (x.es_admin_tienda ? '<b style="color:#1e3a8a">Administrador</b>' : 'Vendedor') + '</td><td>' + esc(x.telefono) + '</td><td>' + esc(x.email) + '</td><td>' + acceso + '</td><td style="white-space:nowrap">' + acc + '</td></tr>';
+      '<td>' + (x.es_admin_tienda ? '<b style="color:#104f80">Administrador</b>' : 'Vendedor') + '</td><td>' + esc(x.telefono) + '</td><td>' + esc(x.email) + '</td><td>' + acceso + '</td><td style="white-space:nowrap">' + acc + '</td></tr>';
   };
   document.getElementById("e_tabla").innerHTML = lista.length
     ? '<table><tr><th>Nombre</th>' + (multi() ? '<th>Tienda</th>' : '') + '<th>Rol</th><th>Teléfono</th><th>Email de contacto</th><th>Acceso a la web</th><th></th></tr>' + lista.map(fila).join("") + '</table>'

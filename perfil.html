@@ -5,14 +5,14 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>ALMMA - Mi perfil</title>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.1/dist/umd/supabase.js" integrity="sha384-FwcSWLQVADltHPNUvAcFYVAWQOxfo21+ooyn1d4/w2k41CctUzs4Fn9o3nO11RE7" crossorigin="anonymous"></script>
-<script src="sesion.js?v=20"></script>
+<script src="sesion.js?v=21"></script>
 <style>
-:root{--primary:#2563eb;--bg:#f5f6fa;--card:#fff;--border:#e2e4eb;--text:#1f2430;--muted:#4b5563;}
+:root{--primary:#1666a3;--bg:#faf6ec;--card:#fff;--border:#e5dccf;--text:#231219;--muted:#54454d;}
 *{box-sizing:border-box;}
 body{margin:0;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Arial,sans-serif;background:var(--bg);color:var(--text);}
-header{background:#1f2430;color:#fff;padding:12px 16px;display:flex;align-items:center;gap:12px;}
+header{background:#231219;color:#fff;padding:12px 16px;display:flex;align-items:center;gap:12px;}
 header b{font-size:16px;flex:1;}
-header button{background:#374151;}
+header button{background:#43333b;}
 main{max-width:520px;margin:0 auto;padding:16px;}
 .card{background:var(--card);border:1px solid var(--border);border-radius:12px;padding:16px;margin-bottom:16px;}
 .card h2{margin:0 0 12px;font-size:17px;}
@@ -23,14 +23,15 @@ button{background:var(--primary);color:#fff;border:none;padding:12px 18px;border
 .nota{font-size:13px;color:var(--muted);margin-top:8px;}
 </style>
 <link rel="manifest" href="manifest.webmanifest">
-<script src="volver.js?v=20" defer></script><script src="menu_oficina.js?v=11" defer></script>
+<script src="volver.js?v=21" defer></script><script src="menu_oficina.js?v=12" defer></script>
 <script src="fondo_tienda.js?v=8" defer></script>
-<script src="avisos_oficina.js?v=18" defer></script>
-<link rel="stylesheet" href="estilo_oficina.css?v=22">
-<link rel="stylesheet" href="estilo_tienda.css?v=3">
+<script src="avisos_oficina.js?v=19" defer></script>
+<link rel="stylesheet" href="estilo_oficina.css?v=23">
+<link rel="stylesheet" href="estilo_tienda.css?v=5">
+<link rel="stylesheet" href="marca.css?v=4">
 </head>
 <body class="pt">
-<header><button onclick="volver()">← Volver</button><b>👤 Mi perfil</b><button onclick="logout()">Salir</button></header>
+<header><img class="lg" src="logo_barra.svg" alt="ALMMA"><button onclick="volver()">← Volver</button><b>👤 Mi perfil</b><button onclick="logout()">Salir</button></header>
 <main>
   <div class="card">
     <h2>Mis datos</h2>
@@ -126,7 +127,7 @@ async function empezarCod() {
     '<li>En la aplicación, pulsa <b>+</b> y <b>Escanear un código QR</b>, y apunta a este dibujo:<br><img id="cod_qr" alt="Código QR para la aplicación del móvil" style="width:210px;height:210px;background:#fff;border:1px solid var(--border);border-radius:8px;margin:10px 0;display:block">' +
     '<details class="nota" style="margin:0 0 10px"><summary>¿Estás en el mismo móvil y no lo puedes escanear?</summary>En la aplicación elige «Introducir clave» y copia esta:<br><b style="word-break:break-all;user-select:all" id="cod_clave"></b></details></li>' +
     '<li>Escribe aquí las 6 cifras que salen en el móvil:<br><b>No te llegará ningún mensaje: el código sale en la aplicación</b>, en la línea que pone ALMMA.</li></ol><input id="cod_num" inputmode="numeric" autocomplete="one-time-code" maxlength="7" aria-label="Código de 6 cifras" style="margin-top:8px;font-size:22px;letter-spacing:.25em;text-align:center">' +
-    '<button onclick="confirmarCod()">Activar</button> <button style="background:#6b7280" onclick="cancelarCod()">Cancelar</button>';
+    '<button onclick="confirmarCod()">Activar</button> <button style="background:#6f5f67" onclick="cancelarCod()">Cancelar</button>';
   $("cod_qr").src = data.totp.qr_code; $("cod_clave").textContent = data.totp.secret;
 }
 async function confirmarCod() {
@@ -156,7 +157,7 @@ document.querySelectorAll('input[type=password]').forEach(inp => {
   inp.style.paddingRight = '46px';
   const b = document.createElement('button');
   b.type = 'button';
-  b.style.cssText = 'position:absolute;right:4px;top:50%;transform:translateY(-50%);width:auto;margin:0;padding:6px 8px;background:transparent;color:#4b5563;border:none;font-size:18px;line-height:1;cursor:pointer';
+  b.style.cssText = 'position:absolute;right:4px;top:50%;transform:translateY(-50%);width:auto;margin:0;padding:6px 8px;background:transparent;color:#54454d;border:none;font-size:18px;line-height:1;cursor:pointer';
   const pinta = () => { const oculto = inp.type === 'password'; b.textContent = oculto ? '👁' : '🙈'; b.title = oculto ? 'Mostrar contraseña' : 'Ocultar contraseña'; b.setAttribute('aria-label', b.title); };
   b.addEventListener('click', () => { inp.type = inp.type === 'password' ? 'text' : 'password'; pinta(); inp.focus(); });
   pinta(); caja.appendChild(b);

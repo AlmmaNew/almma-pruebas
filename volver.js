@@ -76,9 +76,9 @@
     const est = document.createElement("style");
     est.textContent =
       "#btn_volver_comun{cursor:pointer;font-weight:600;white-space:nowrap}" +
-      "#franja_volver{display:flex;padding:8px 16px;background:#fff;border-bottom:1px solid #e2e8f0}" +
-      "#franja_volver #btn_volver_comun{background:#fff;color:#334155;border:1px solid #cbd5e1;border-radius:8px;padding:7px 14px;font-size:14px}" +
-      "#franja_volver #btn_volver_comun:hover{background:#f1f5f9}" +
+      "#franja_volver{display:flex;padding:8px 16px;background:#fff;border-bottom:1px solid #e5dccf}" +
+      "#franja_volver #btn_volver_comun{background:#fff;color:#43333b;border:1px solid #cdc0b3;border-radius:8px;padding:7px 14px;font-size:14px}" +
+      "#franja_volver #btn_volver_comun:hover{background:#f6f1e7}" +
       "@media print{#btn_volver_comun,#franja_volver{display:none !important}}";
     document.head.appendChild(est);
 

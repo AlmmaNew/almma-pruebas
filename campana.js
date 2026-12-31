@@ -16,16 +16,16 @@
 
     const st = document.createElement("style");
     st.textContent =
-      "#campana_btn{position:fixed;right:16px;bottom:16px;z-index:10000;width:52px;height:52px;border-radius:50%;border:none;background:#1e40af;color:#fff;font-size:24px;cursor:pointer;box-shadow:0 2px 10px rgba(0,0,0,.3)}" +
+      "#campana_btn{position:fixed;right:16px;bottom:16px;z-index:10000;width:52px;height:52px;border-radius:50%;border:none;background:#104f80;color:#fff;font-size:24px;cursor:pointer;box-shadow:0 2px 10px rgba(0,0,0,.3)}" +
       "#campana_num{position:absolute;top:-4px;right:-4px;min-width:22px;height:22px;border-radius:11px;background:#dc2626;color:#fff;font:700 12px -apple-system,Arial,sans-serif;display:none;align-items:center;justify-content:center;padding:0 5px}" +
-      "#campana_panel{position:fixed;right:16px;bottom:78px;z-index:10000;width:min(420px,calc(100vw - 32px));max-height:70vh;background:#fff;border:1px solid #cbd5e1;border-radius:10px;box-shadow:0 6px 24px rgba(0,0,0,.25);display:none;flex-direction:column;font:14px -apple-system,BlinkMacSystemFont,'Segoe UI',Arial,sans-serif;color:#111827}" +
+      "#campana_panel{position:fixed;right:16px;bottom:78px;z-index:10000;width:min(420px,calc(100vw - 32px));max-height:70vh;background:#fff;border:1px solid #cdc0b3;border-radius:10px;box-shadow:0 6px 24px rgba(0,0,0,.25);display:none;flex-direction:column;font:14px -apple-system,BlinkMacSystemFont,'Segoe UI',Arial,sans-serif;color:#111827}" +
       "#campana_panel .cab{display:flex;gap:8px;align-items:center;padding:10px 12px;border-bottom:1px solid #e5e7eb}" +
       "#campana_panel .cab b{flex:1}#campana_panel .cab select{max-width:150px;padding:3px;font-size:12px}" +
-      "#campana_panel .cab button,#campana_panel .it button{border:1px solid #cbd5e1;background:#f8fafc;color:#111827;border-radius:6px;padding:3px 8px;cursor:pointer;font-size:12px}" +
+      "#campana_panel .cab button,#campana_panel .it button{border:1px solid #cdc0b3;background:#fcf9f2;color:#111827;border-radius:6px;padding:3px 8px;cursor:pointer;font-size:12px}" +
       "#campana_lista{overflow-y:auto}" +
-      "#campana_panel .it{display:flex;gap:8px;align-items:flex-start;padding:9px 12px;border-bottom:1px solid #f1f5f9}" +
-      "#campana_panel .it a{color:#1e40af;font-weight:600;text-decoration:none}#campana_panel .it .m{flex:1}" +
-      "#campana_panel .it .f{color:#6b7280;font-size:12px}";
+      "#campana_panel .it{display:flex;gap:8px;align-items:flex-start;padding:9px 12px;border-bottom:1px solid #f6f1e7}" +
+      "#campana_panel .it a{color:#104f80;font-weight:600;text-decoration:none}#campana_panel .it .m{flex:1}" +
+      "#campana_panel .it .f{color:#6f5f67;font-size:12px}";
     document.head.appendChild(st);
 
     const btn = document.createElement("button");
@@ -49,7 +49,7 @@
         (i.creado_en ? '<div class="f">' + new Date(i.creado_en).toLocaleString("es-ES", { dateStyle: "short", timeStyle: "short" }) + "</div>" : "") + "</div>" +
         (puedeQuitar(i) ? '<button data-id="' + i.id + '" title="Quitar de la lista">✕</button>'
           : i.id ? '<span class="f" title="Solo lo puede quitar el vendedor de esta orden o el administrador de la tienda">🔒</span>' : "") + "</div>"
-      ).join("") || '<div style="padding:18px;text-align:center;color:#6b7280">No hay avisos pendientes 🎉</div>';
+      ).join("") || '<div style="padding:18px;text-align:center;color:#6f5f67">No hay avisos pendientes 🎉</div>';
       document.querySelectorAll("#campana_lista button[data-id]").forEach(b => b.onclick = async () => {
         if (!confirm(rol === "staff" ? "¿Quitar este aviso de la lista? Dejará de verse para todos en la oficina." : "¿Quitar este aviso de la lista? Dejará de verse para todos en la tienda.")) return;
         await client.rpc("quitar_avisos", { p_ids: [b.dataset.id] }); cargar();

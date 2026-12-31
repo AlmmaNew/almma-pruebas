@@ -23,11 +23,11 @@
 
   function montar() {
     const s = document.createElement("style"); s.id = "lado_css"; s.textContent = `
-#lado{position:fixed;inset:0 0 0 50vw;z-index:99990;display:flex;flex-direction:column;background:#fff;border-left:4px solid #1d1a12;font:16px/1.3 -apple-system,"Segoe UI",Roboto,Arial,sans-serif}
+#lado{position:fixed;inset:0 0 0 50vw;z-index:99990;display:flex;flex-direction:column;background:#fff;border-left:4px solid #2c1721;font:16px/1.3 -apple-system,"Segoe UI",Roboto,Arial,sans-serif}
 #lado[hidden]{display:none} body.lado-todo #lado{left:0;border:0}
-#lado .vb{display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding:8px 12px;background:#1d1a12;color:#fff} #lado .vb b{flex:1;min-width:120px}
-#lado .vb button{font-family:inherit;font-size:15px;font-weight:600;min-height:40px;padding:6px 14px;margin:0;border:0;border-radius:10px;background:#fff;color:#1d1a12;cursor:pointer} #lado .vb button:hover{background:#ffd23f}
-#lado .m{flex:1;display:flex;position:relative} #lado iframe{border:0;flex:1;width:100%;position:relative} #lado .m::before{content:"Abriendo…";position:absolute;inset:0;display:grid;place-items:center;color:#5b5442}
+#lado .vb{display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding:8px 12px;background:#2c1721;color:#fff} #lado .vb b{flex:1;min-width:120px}
+#lado .vb button{font-family:inherit;font-size:15px;font-weight:600;min-height:40px;padding:6px 14px;margin:0;border:0;border-radius:10px;background:#fff;color:#2c1721;cursor:pointer} #lado .vb button:hover{background:#dcc8a6}
+#lado .m{flex:1;display:flex;position:relative} #lado iframe{border:0;flex:1;width:100%;position:relative} #lado .m::before{content:"Abriendo…";position:absolute;inset:0;display:grid;place-items:center;color:#65565d}
 body.con-lado{width:50vw!important;max-width:50vw!important}
 @media(max-width:799px){#lado{left:0;border:0} #lado .td{display:none} body.con-lado{width:auto!important;max-width:none!important}}
 @media print{#lado{display:none!important} body.con-lado{width:auto!important;max-width:none!important}}`;
@@ -87,7 +87,7 @@ body.con-lado{width:50vw!important;max-width:50vw!important}
     if (!caja) montar();
     k = nueva; caja.querySelector("b").textContent = "Orden " + k; caja.hidden = false; encoger(cabe());
     if (!cabe() && !(history.state || {}).almmaLado) history.pushState({ ...(history.state || {}), almmaLado: true }, "");
-    const h = "anyo=" + a + "&orden=" + n; document.getElementById("lado_marca").textContent = `a[href$="${h}"],a[href*="${h}&"]{background:#ffd23f!important;color:#1d1a12!important;border-radius:6px;box-shadow:0 0 0 3px #ffd23f}`;
+    const h = "anyo=" + a + "&orden=" + n; document.getElementById("lado_marca").textContent = `a[href$="${h}"],a[href*="${h}&"]{background:#dcc8a6!important;color:#2c1721!important;border-radius:6px;box-shadow:0 0 0 3px #dcc8a6}`;
     dispatchEvent(new CustomEvent("almma-orden", { detail: k }));   // Órdenes marca la fila
     if (listo) return void ficha().irAOrden(a, n, tab);
     pend = [a, n, tab]; if (!marco) crear(a, n, tab);   // si aún se está cargando, al acabar abre la última que se ha pedido

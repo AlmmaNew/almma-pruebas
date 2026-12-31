@@ -5,14 +5,14 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>ALMMA - Valoraciones de clientes</title>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.1/dist/umd/supabase.js" integrity="sha384-FwcSWLQVADltHPNUvAcFYVAWQOxfo21+ooyn1d4/w2k41CctUzs4Fn9o3nO11RE7" crossorigin="anonymous"></script>
-<script src="sesion.js?v=20"></script>
+<script src="sesion.js?v=21"></script>
 <style>
 /* ALMMA · Valoraciones de los clientes finales (27-11-2026, migracion/151_valoraciones.sql).
    Pestaña «Pedir»: montajes de los últimos días a los que aún no se ha pedido valoración. «📲 WhatsApp» abre el mensaje con el
    enlace (valoracion.html?v=<código>) y lo apunta como enviado. Pestaña «Resultados»: caritas, por tienda, por montador, qué destacan
    o qué falla y los comentarios. Las malas avisan además. La ve toda la oficina (is_staff) y, desde el 21-12-2026 (SQL 213),
    también las TIENDAS: solo sus pedidos, por mis_valoraciones(); la tabla no la leen. Una sola pregunta por pedido. */
-:root{--primary:#2563eb;--bg:#f1f5f9;--card:#fff;--border:#e2e8f0;--text:#0f172a;--muted:#4b5563;--estrella:#f59e0b;}
+:root{--primary:#1666a3;--bg:#f6f1e7;--card:#fff;--border:#e5dccf;--text:#231219;--muted:#54454d;--estrella:#f59e0b;}
 *{box-sizing:border-box;}
 body{margin:0;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Arial,sans-serif;background:var(--bg);color:var(--text);}
 #toolbar{display:flex;align-items:center;flex-wrap:wrap;gap:8px;padding:8px 20px;background:#fff;border-bottom:1px solid var(--border);}
@@ -30,33 +30,34 @@ main{max-width:1250px;margin:0 auto;padding:18px 20px 60px;}
 .tarjeta h2{font-size:16px;margin:0 0 4px;} .tarjeta > .muted{margin:0 0 12px;}
 .tiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:12px;margin-bottom:16px;}
 .tile{background:#fff;border:1px solid var(--border);border-radius:12px;padding:14px 16px;}
-.tile .k{font-size:12px;font-weight:700;color:#475569;text-transform:uppercase;letter-spacing:.3px;} .tile .v{font-size:26px;font-weight:800;margin:6px 0 2px;font-variant-numeric:tabular-nums;} .tile .d{font-size:13px;color:var(--muted);}
+.tile .k{font-size:12px;font-weight:700;color:#54454d;text-transform:uppercase;letter-spacing:.3px;} .tile .v{font-size:26px;font-weight:800;margin:6px 0 2px;font-variant-numeric:tabular-nums;} .tile .d{font-size:13px;color:var(--muted);}
 .dos{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:16px;} .dos > *{min-width:0;} @media (max-width:900px){.dos{grid-template-columns:minmax(0,1fr);}}
 .dos .tarjeta{margin-bottom:0;} .bloque{margin-bottom:16px;}
 .tw{overflow-x:auto;max-height:520px;overflow-y:auto;}
 table{border-collapse:collapse;width:100%;font-size:13px;}
-th,td{padding:7px 8px;border-bottom:1px solid #eef2f7;text-align:left;vertical-align:top;}
-th{position:sticky;top:0;background:#f8fafc;font-size:12px;color:#475569;z-index:1;}
+th,td{padding:7px 8px;border-bottom:1px solid #f0e9dc;text-align:left;vertical-align:top;}
+th{position:sticky;top:0;background:#fcf9f2;font-size:12px;color:#54454d;z-index:1;}
 td.n,th.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap;}
 tr.hecha td{opacity:.5;}
 .est{color:var(--estrella);letter-spacing:1px;white-space:nowrap;}
 .chip{display:inline-block;border-radius:10px;padding:1px 8px;font-size:12px;font-weight:700;}
-.chip.r{background:#fee2e2;color:#991b1b;} .chip.a{background:#fef3c7;color:#92400e;} .chip.v{background:#dcfce7;color:#166534;} .chip.g{background:#f1f5f9;color:#475569;}
-.com{border-top:1px solid #eef2f7;padding:10px 0;} .com:first-child{border-top:0;} .com.nueva{background:#fffbeb;margin:0 -16px;padding:10px 16px;}
-.com .cab{display:flex;flex-wrap:wrap;gap:8px;align-items:baseline;font-size:13px;} .com .cab b{font-size:14px;} .com .txt{margin-top:4px;font-size:14px;} .com .asp{font-size:12px;color:#475569;margin-top:3px;}
+.chip.r{background:#fee2e2;color:#991b1b;} .chip.a{background:#fef3c7;color:#92400e;} .chip.v{background:#dcfce7;color:#166534;} .chip.g{background:#f6f1e7;color:#54454d;}
+.com{border-top:1px solid #f0e9dc;padding:10px 0;} .com:first-child{border-top:0;} .com.nueva{background:#fffbeb;margin:0 -16px;padding:10px 16px;}
+.com .cab{display:flex;flex-wrap:wrap;gap:8px;align-items:baseline;font-size:13px;} .com .cab b{font-size:14px;} .com .txt{margin-top:4px;font-size:14px;} .com .asp{font-size:12px;color:#54454d;margin-top:3px;}
 .minib{display:inline-block;height:8px;border-radius:4px;background:var(--estrella);vertical-align:middle;margin-right:6px;}
 #estado{font-size:13px;color:var(--muted);min-height:18px;margin-bottom:10px;}
 .nota{font-size:12px;color:var(--muted);margin-top:8px;line-height:1.5;}
 @media (max-width:600px){main{padding:14px 16px 50px;} #toolbar{padding:8px 16px;}}
 </style>
-<link rel="stylesheet" href="estilo_oficina.css?v=22">
-<link rel="stylesheet" href="estilo_tienda.css?v=3">
+<link rel="stylesheet" href="estilo_oficina.css?v=23">
+<link rel="stylesheet" href="estilo_tienda.css?v=5">
 <style>body.pt #toolbar h1{color:#fff !important;} body.pt #toolbar .tabs{background:none !important;border:none !important;box-shadow:none !important;padding:0 !important;}</style>
 <script src="condiciones.js"></script>
 <link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="apple-touch-icon.png"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="ALMMA"><script src="pwa.js" defer></script>
-<script src="volver.js?v=20" defer></script><script src="menu_oficina.js?v=11" defer></script>
+<script src="volver.js?v=21" defer></script><script src="menu_oficina.js?v=12" defer></script>
 <script src="fondo_tienda.js?v=8" defer></script>
-<script src="avisos_oficina.js?v=18" defer></script>
+<script src="avisos_oficina.js?v=19" defer></script>
+<link rel="stylesheet" href="marca.css?v=4">
 </head>
 <body>
 <div id="toolbar">

@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>ALMMA - Imprimir facturas</title>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.1/dist/umd/supabase.js" integrity="sha384-FwcSWLQVADltHPNUvAcFYVAWQOxfo21+ooyn1d4/w2k41CctUzs4Fn9o3nO11RE7" crossorigin="anonymous"></script>
-<script src="sesion.js?v=20"></script>
+<script src="sesion.js?v=21"></script>
 <script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
@@ -78,7 +78,7 @@ body.previa .hoja::after{content:attr(data-marca);position:absolute;top:45%;left
 </style>
 <style>.al-lado #b_cerrar,.al-lado #btn_volver_comun,.al-lado #franja_volver{display:none!important} .al-lado #b_imp{order:-1;font-weight:700}</style>
 <script>if (window.top !== window && new URLSearchParams(location.search).get("ver")) document.documentElement.classList.add("al-lado");   // al lado, en Facturación</script>
-<script src="volver.js?v=20" defer></script>
+<script src="volver.js?v=21" defer></script>
 </head>
 <body>
 <div id="aviso_login" class="aviso-login" style="display:none"><span>¿Quieres ver más cosas, como todas tus facturas y pedidos? Inicia sesión con tu usuario de ALMMA.</span><a href="login.html">Iniciar sesión</a></div>

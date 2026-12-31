@@ -5,9 +5,9 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>ALMMA - Administración</title>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.1/dist/umd/supabase.js" integrity="sha384-FwcSWLQVADltHPNUvAcFYVAWQOxfo21+ooyn1d4/w2k41CctUzs4Fn9o3nO11RE7" crossorigin="anonymous"></script>
-<script src="sesion.js?v=20"></script>
-<script src="calendario.js?v=20"></script>
-<script src="festivos.js?v=20"></script>
+<script src="sesion.js?v=21"></script>
+<script src="calendario.js?v=21"></script>
+<script src="festivos.js?v=21"></script>
 <script src="tiendas_activas.js?v=21"></script>
 <script src="busqueda.js?v=2"></script>
 <script src="condiciones.js"></script>
@@ -15,29 +15,29 @@
 <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
 <script src="imprimir_movil.js?v=20"></script>
 <style>
-:root{--primary:#2563eb;--bg:#f5f6fa;--card:#fff;--border:#e2e4eb;--text:#1f2430;--muted:#4b5563;}
+:root{--primary:#1666a3;--bg:#faf6ec;--card:#fff;--border:#e5dccf;--text:#231219;--muted:#54454d;}
 *{box-sizing:border-box;}
 body{margin:0;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Arial,sans-serif;background:var(--bg);color:var(--text);}
 button{background:var(--primary);color:#fff;border:none;padding:8px 16px;border-radius:6px;cursor:pointer;font-size:14px;}
-button.secondary{background:#dbeafe;color:#1e3a8a;border:1px solid #93c5fd;font-weight:600;}
+button.secondary{background:#dbeafe;color:#104f80;border:1px solid #93c5fd;font-weight:600;}
 input,select{padding:8px 10px;border:1px solid var(--border);border-radius:6px;font-size:14px;font-family:inherit;}
 #toolbar{display:flex;gap:8px;padding:10px 16px;background:var(--card);border-bottom:1px solid var(--border);flex-wrap:wrap;align-items:center;}
-#toolbar .spacer{flex:1;} #toolbar b{color:#1e3a8a;font-size:15px;margin-right:8px;}
+#toolbar .spacer{flex:1;} #toolbar b{color:#104f80;font-size:15px;margin-right:8px;}
 .tabs{display:flex;gap:2px;padding:12px 24px 0;border-bottom:1px solid var(--border);background:var(--card);flex-wrap:wrap;}
 .tab{background:none;color:var(--muted);padding:10px 16px;font-weight:600;border-radius:0;border-bottom:2px solid transparent;}
 .tab.activa{color:var(--primary);border-bottom-color:var(--primary);}
 .panel{display:none;padding:20px 24px;} .panel.activa{display:block;}
 .tarjetas{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:14px;}
 .tarjeta{background:var(--card);border:1px solid #bfdbfe;border-left:5px solid #2563eb;border-radius:8px;padding:14px 16px;cursor:pointer;}
-.tarjeta .n{font-size:30px;font-weight:700;color:#1e3a8a;} .tarjeta .t{font-size:13px;color:var(--muted);}
+.tarjeta .n{font-size:30px;font-weight:700;color:#104f80;} .tarjeta .t{font-size:13px;color:var(--muted);}
 .tarjeta.aviso{border-left-color:#d97706;background:#fffbeb;} .tarjeta.ok{border-left-color:#16a34a;}
 .barra{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:14px;}
 table{width:100%;border-collapse:collapse;background:var(--card);border:1px solid #bfdbfe;border-radius:8px;overflow:hidden;font-size:13px;}
-th{background:#dbeafe;color:#1e3a8a;text-align:left;padding:9px 8px;} td{padding:8px;border-top:1px solid #dbeafe;vertical-align:top;}
+th{background:#dbeafe;color:#104f80;text-align:left;padding:9px 8px;} td{padding:8px;border-top:1px solid #dbeafe;vertical-align:top;}
 tr.sin td:first-child{border-left:5px solid #d97706;} tr.con td:first-child{border-left:5px solid #16a34a;}
 tr.dia th{background:#eff6ff;font-size:12px;}
-.chip{display:inline-block;background:#dbeafe;color:#1e3a8a;border-radius:12px;padding:2px 4px 2px 10px;margin:0 4px 4px 0;font-size:12px;}
-.chip button{background:none;color:#1e3a8a;padding:0 6px;font-size:14px;}
+.chip{display:inline-block;background:#dbeafe;color:#104f80;border-radius:12px;padding:2px 4px 2px 10px;margin:0 4px 4px 0;font-size:12px;}
+.chip button{background:none;color:#104f80;padding:0 6px;font-size:14px;}
 .muted{color:var(--muted);font-size:13px;}
 tr.eq td{background:#eff6ff;border-top:2px solid #93c5fd;}
 #overlay{display:none;position:fixed;inset:0;background:rgba(0,0,0,.2);z-index:30;}
@@ -48,10 +48,11 @@ tr.eq td{background:#eff6ff;border-top:2px solid #93c5fd;}
 @media (max-width:700px){body table:not(#almcal *){display:block;max-width:100%;overflow-x:auto;}}
 </style>
 <link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="apple-touch-icon.png"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="ALMMA"><script src="pwa.js" defer></script>
-<link rel="stylesheet" href="estilo_oficina.css?v=22">
-<script src="volver.js?v=20" defer></script><script src="menu_oficina.js?v=11" defer></script>
+<link rel="stylesheet" href="estilo_oficina.css?v=23">
+<script src="volver.js?v=21" defer></script><script src="menu_oficina.js?v=12" defer></script>
 <script src="fondo_tienda.js?v=8" defer></script>
-<script src="avisos_oficina.js?v=18" defer></script>
+<script src="avisos_oficina.js?v=19" defer></script>
+<link rel="stylesheet" href="marca.css?v=4">
 </head>
 <body>
 <div id="overlay" onclick="cerrarDetalle();cerrarEditor()"></div>

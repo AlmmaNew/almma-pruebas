@@ -15,7 +15,7 @@
     quitarGlobo(); deQuien = el;
     const [t, ...r] = (el.dataset.globo || "").split("\n"); if (!t) return;
     globo = document.createElement("div"); globo.id = "av_globo"; globo.setAttribute("role", "tooltip");
-    globo.style.cssText = "position:fixed;z-index:2147483300;max-width:min(300px,calc(100vw - 16px));background:#0f172a;color:#f1f5f9;border-radius:10px;padding:9px 12px;font:13px/1.45 -apple-system,'Segoe UI',Arial,sans-serif;text-align:left;white-space:pre-line;box-shadow:0 8px 24px rgba(0,0,0,.35);pointer-events:none;left:0;top:0";
+    globo.style.cssText = "position:fixed;z-index:2147483300;max-width:min(300px,calc(100vw - 16px));background:#231219;color:#f6f1e7;border-radius:10px;padding:9px 12px;font:13px/1.45 -apple-system,'Segoe UI',Arial,sans-serif;text-align:left;white-space:pre-line;box-shadow:0 8px 24px rgba(0,0,0,.35);pointer-events:none;left:0;top:0";
     const b = document.createElement("b"); b.textContent = t; b.style.cssText = "display:block;font-size:14px;color:#fff"; globo.appendChild(b);
     if (r.length) globo.appendChild(document.createTextNode(r.join("\n")));
     document.body.appendChild(globo);
@@ -32,7 +32,7 @@
   /* ---------- FORMATO CLARO de avisos y mensajes (20-12-2026): título en mayúsculas con su color, «ANTES / AHORA» en dos recuadros,
      cada dato con su etiqueta y lo que alguien ha escrito aparte. Lo usan la bandeja, la ficha de la orden (pedidos.html) y la pantalla del pedido
      de la tienda. Solo cambia cómo se ve: los textos guardados no se tocan. ---------- */
-  const TONO = { rojo: "#b91c1c", naranja: "#c2410c", verde: "#15803d", azul: "#1d4ed8", morado: "#6d28d9", gris: "#475569" };
+  const TONO = { rojo: "#b91c1c", naranja: "#c2410c", verde: "#15803d", azul: "#104f80", morado: "#6d28d9", gris: "#54454d" };
   const TILDE = { "°": "á", "©": "é", "≠": "í", "≥": "ó", "∫": "ú", "±": "ñ" };   // avisos automáticos guardados con las tildes estropeadas («mercanc√≠a»)
   const arregla = s => String(s || "").replace(/√([°©≠≥∫±])/g, (x, c) => TILDE[c]);
   const eh = s => String(s == null ? "" : s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -98,26 +98,26 @@
     }).join("");
   };
   const estiloClaro = document.createElement("style");
-  estiloClaro.textContent = ".avz{border:2px solid var(--t);border-radius:12px;overflow:hidden;background:#fff;margin-top:10px;font-size:15px;line-height:1.45;color:#0f172a}" +
+  estiloClaro.textContent = ".avz{border:2px solid var(--t);border-radius:12px;overflow:hidden;background:#fff;margin-top:10px;font-size:15px;line-height:1.45;color:#231219}" +
     ".avz-c{display:flex;gap:4px 12px;align-items:center;justify-content:space-between;flex-wrap:wrap;background:var(--t);color:#fff;padding:8px 14px}.avz-c b{font-size:15px;font-weight:800;text-transform:uppercase;letter-spacing:.04em}.avz-c time{font-size:13px;font-weight:600;text-transform:uppercase}" +
     ".avz-b{padding:12px 14px}.avz-b>*+*,.av-f .avz-x>*+*{margin-top:10px!important}.avz-b p,.av-f .avz-x p{margin:0;overflow-wrap:anywhere}.avz-b p.ya,.av-f .avz-x p.ya{font-weight:800;color:var(--t)}" +
-    ".avz-p{display:flex;gap:8px 16px;align-items:center;flex-wrap:wrap;border-top:1px solid #e2e8f0;background:#f8fafc;padding:8px 14px;font-size:14px}.avz-p i{flex:1}" +
-    ".avz-l>span,.avz-ba span,.avz-ba h6{display:block;font-size:13px;font-weight:700;text-transform:uppercase;letter-spacing:.05em;color:#475569;margin:0 0 3px}.avz-l ul{margin:0;padding:0;list-style:none}.avz-l li{font-weight:700;padding:3px 0}.avz-l li+li{border-top:1px solid #e2e8f0}" +
-    ".avz-q{border-left:4px solid #94a3b8;background:#f1f5f9;border-radius:0 8px 8px 0;padding:8px 12px;white-space:pre-line;overflow-wrap:anywhere;font-size:15px}" +
+    ".avz-p{display:flex;gap:8px 16px;align-items:center;flex-wrap:wrap;border-top:1px solid #e5dccf;background:#fcf9f2;padding:8px 14px;font-size:14px}.avz-p i{flex:1}" +
+    ".avz-l>span,.avz-ba span,.avz-ba h6{display:block;font-size:13px;font-weight:700;text-transform:uppercase;letter-spacing:.05em;color:#54454d;margin:0 0 3px}.avz-l ul{margin:0;padding:0;list-style:none}.avz-l li{font-weight:700;padding:3px 0}.avz-l li+li{border-top:1px solid #e5dccf}" +
+    ".avz-q{border-left:4px solid #a3949b;background:#f6f1e7;border-radius:0 8px 8px 0;padding:8px 12px;white-space:pre-line;overflow-wrap:anywhere;font-size:15px}" +
     ".avz-ba{display:grid;grid-template-columns:1fr 1fr;gap:8px}.avz-ba h6{grid-column:1/-1;margin:0}.avz-ba>div{border-radius:8px;padding:8px 12px;white-space:pre-line;overflow-wrap:anywhere}.avz-ba .a{background:#fef2f2;border:1px solid #fecaca;color:#7f1d1d}.avz-ba .b{background:#f0fdf4;border:1px solid #86efac;color:#14532d;font-weight:600}.avz-ba .a span{color:#b91c1c}.avz-ba .b span{color:#15803d}" +
-    ".avz-t{display:flex;gap:4px 10px;align-items:center;justify-content:space-between;flex-wrap:wrap}.avz-t b{background:var(--t);color:#fff;border-radius:6px;padding:4px 10px;font-size:12.5px;font-weight:800;text-transform:uppercase;letter-spacing:.04em}.avz-t time{color:#475569;font-size:13px;font-weight:600}" +
+    ".avz-t{display:flex;gap:4px 10px;align-items:center;justify-content:space-between;flex-wrap:wrap}.avz-t b{background:var(--t);color:#fff;border-radius:6px;padding:4px 10px;font-size:12.5px;font-weight:800;text-transform:uppercase;letter-spacing:.04em}.avz-t time{color:#54454d;font-size:13px;font-weight:600}" +
     ".avz-lt{display:table;margin-top:5px;background:#c2410c;color:#fff;border-radius:6px;padding:3px 8px;font-size:13px;line-height:1.35;font-weight:800;text-transform:uppercase;letter-spacing:.03em}.avz-lt span{font-weight:600;text-transform:none;letter-spacing:0;margin-left:6px;display:inline-block}" +
-    ".avz-h{margin-top:10px;border:1px solid #94a3b8;border-radius:12px;padding:8px 14px;background:#f8fafc}.avz-h summary{cursor:pointer;font-weight:800;font-size:13.5px;text-transform:uppercase;letter-spacing:.03em;color:#334155}" +
-    ".avz-dia{display:flex;align-items:center;gap:10px;color:#475569;font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:.05em;margin:8px 0 2px}.avz-dia:before,.avz-dia:after{content:'';flex:1;border-top:1px solid #cbd5e1}" +
+    ".avz-h{margin-top:10px;border:1px solid #a3949b;border-radius:12px;padding:8px 14px;background:#fcf9f2}.avz-h summary{cursor:pointer;font-weight:800;font-size:13.5px;text-transform:uppercase;letter-spacing:.03em;color:#43333b}" +
+    ".avz-dia{display:flex;align-items:center;gap:10px;color:#54454d;font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:.05em;margin:8px 0 2px}.avz-dia:before,.avz-dia:after{content:'';flex:1;border-top:1px solid #cdc0b3}" +
     ".avz-m{max-width:82%;align-self:flex-start;padding:9px 14px 11px;border-radius:12px;font-size:15px;line-height:1.45;white-space:pre-wrap;overflow-wrap:anywhere;color:#0f172a;border:1px solid #fdba74;border-left:5px solid #ea580c;background:#fff7ed}.avz-m.al{border-color:#93c5fd;border-left-color:#2563eb;background:#eff6ff}.avz-m.mio{align-self:flex-end}" +
-    ".avz-m .q{display:flex;gap:16px;justify-content:space-between;align-items:baseline;margin-bottom:3px}.avz-m .q b{font-size:12px;font-weight:800;text-transform:uppercase;letter-spacing:.04em;color:#c2410c}.avz-m.al .q b{color:#1d4ed8}.avz-m .q time{font-size:12.5px;font-weight:600;color:#475569}" +
+    ".avz-m .q{display:flex;gap:16px;justify-content:space-between;align-items:baseline;margin-bottom:3px}.avz-m .q b{font-size:12px;font-weight:800;text-transform:uppercase;letter-spacing:.04em;color:#c2410c}.avz-m.al .q b{color:#104f80}.avz-m .q time{font-size:12.5px;font-weight:600;color:#54454d}" +
     "@media(max-width:560px){.avz-ba{grid-template-columns:1fr}.avz-m{max-width:94%}}";
   document.head.appendChild(estiloClaro);
 
   if (window.top !== window) return;
   const TIPOS_OFICINA = [
     { id: "incid", ico: "⚠️", t: "Incidencias", c: "#dc2626", d: "Incidencias que abre, acepta o cambia una tienda." },
-    { id: "chat", ico: "💬", t: "Mensajes", c: "#2563eb", d: "Mensajes de las tiendas sin leer. Se quitan solos al leerlos en la orden." },
+    { id: "chat", ico: "💬", t: "Mensajes", c: "#1666a3", d: "Mensajes de las tiendas sin leer. Se quitan solos al leerlos en la orden." },
     { id: "urg", ico: "🚚", t: "Urgentes y reservas", c: "#7c3aed", d: "Entregas en 24–48 h y reservas de fecha." },
     { id: "cambios", ico: "✏️", t: "Pedidos nuevos y cambios", c: "#c2410c", d: "Los pedidos que crean las tiendas, para revisarlos. Lo que las tiendas cambian o añaden en las órdenes, cambios de tienda y archivos que suben." },
     { id: "listas", ico: "📦", t: "Completas: avisar a la tienda", c: "#15803d", d: "Ha llegado toda la mercancía y falta decírselo a la tienda. Pulsa «📣 Avisar a la tienda»: «✔ Visto» solo quita el aviso, no le manda nada. Se quitan solas cuando la orden tiene día de montaje. No es el número de órdenes sin agendar: ese está en Planificar." },
@@ -128,7 +128,7 @@
   // lo que ve una TIENDA (administrador y vendedores; qué órdenes, lo decide la base de datos)
   const TIPOS_TIENDA = [
     { id: "incid", ico: "⚠️", t: "Incidencias", c: "#dc2626", d: "ALMMA ha escrito qué ha pasado: di si es correcto o modifícalo." },
-    { id: "chat", ico: "💬", t: "Mensajes", c: "#2563eb", d: "Mensajes de ALMMA sin leer. Se quitan solos al abrir el pedido." },
+    { id: "chat", ico: "💬", t: "Mensajes", c: "#1666a3", d: "Mensajes de ALMMA sin leer. Se quitan solos al abrir el pedido." },
     { id: "urg", ico: "🚚", t: "Urgentes y reservas", c: "#7c3aed", d: "Respuestas de ALMMA a tus entregas en 24–48 h y a tus reservas de fecha." },
     { id: "listas", ico: "📦", t: "Pedidos completos", c: "#15803d", d: "Toda la mercancía está en el almacén y aún no se ha montado." },
     { id: "dev", ico: "↩️", t: "Devoluciones", c: "#6d28d9", d: "Mercancía de tus pedidos que se devuelve a la fábrica." },
@@ -302,24 +302,24 @@
 
   /* ---------- pantalla ---------- */
   const CSS = "#avisos_oficina{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:12px 24px 0}main #avisos_oficina{margin:0 0 18px}#avisos_oficina:empty{display:none}" +
-    ".av-b{display:inline-flex!important;align-items:center;gap:7px;border:1px solid #cbd5e1!important;background:#fff!important;color:#64748b!important;border-radius:999px!important;padding:7px 13px!important;font:600 13.5px -apple-system,'Segoe UI',Arial,sans-serif!important;cursor:pointer;box-shadow:none!important;margin:0!important;width:auto!important}" +
-    ".av-b b{display:inline-flex;align-items:center;justify-content:center;min-width:22px;height:22px;border-radius:11px;padding:0 6px;background:#e2e8f0;color:#64748b;font-size:12.5px}" +
+    ".av-b{display:inline-flex!important;align-items:center;gap:7px;border:1px solid #cdc0b3!important;background:#fff!important;color:#6f5f67!important;border-radius:999px!important;padding:7px 13px!important;font:600 13.5px -apple-system,'Segoe UI',Arial,sans-serif!important;cursor:pointer;box-shadow:none!important;margin:0!important;width:auto!important}" +
+    ".av-b b{display:inline-flex;align-items:center;justify-content:center;min-width:22px;height:22px;border-radius:11px;padding:0 6px;background:#e5dccf;color:#6f5f67;font-size:12.5px}" +
     ".av-b.hay{color:var(--c)!important;border-color:var(--c)!important}.av-b.hay b{background:var(--c);color:#fff}.av-b.sel{background:var(--c)!important;border-color:var(--c)!important;color:#fff!important}.av-b.sel b{background:#fff;color:var(--c)}" +
     ".av-b:hover{filter:brightness(.96)}" +
-    "#av_campana{position:relative;cursor:pointer;white-space:nowrap}#av_campana b{display:none;margin-left:5px;background:#dc2626;color:#fff;border-radius:10px;padding:1px 7px;font-size:12px}#av_campana.hay b{display:inline-block}#av_campana.suelta{position:fixed;right:16px;bottom:30px;z-index:10000;border:1px solid #1e40af;background:#1e40af;color:#fff;border-radius:999px;padding:10px 14px;font-size:15px}" +
+    "#av_campana{position:relative;cursor:pointer;white-space:nowrap}#av_campana b{display:none;margin-left:5px;background:#dc2626;color:#fff;border-radius:10px;padding:1px 7px;font-size:12px}#av_campana.hay b{display:inline-block}#av_campana.suelta{position:fixed;right:16px;bottom:30px;z-index:10000;border:1px solid #104f80;background:#104f80;color:#fff;border-radius:999px;padding:10px 14px;font-size:15px}" +
     "#av_velo{display:none;position:fixed;inset:0;z-index:2147483100;background:rgba(15,23,42,.4)}#av_velo.ver{display:block}" +
-    "#av_panel{position:absolute;top:0;right:0;bottom:0;width:min(680px,100vw);background:#f8fafc;display:flex;flex-direction:column;box-shadow:-8px 0 30px rgba(0,0,0,.25);font:14px/1.45 -apple-system,BlinkMacSystemFont,'Segoe UI',Arial,sans-serif;color:#1e293b;text-align:left}" +
+    "#av_panel{position:absolute;top:0;right:0;bottom:0;width:min(680px,100vw);background:#fcf9f2;display:flex;flex-direction:column;box-shadow:-8px 0 30px rgba(0,0,0,.25);font:14px/1.45 -apple-system,BlinkMacSystemFont,'Segoe UI',Arial,sans-serif;color:#3d2430;text-align:left}" +
     "#av_panel .cab{display:flex;align-items:center;gap:10px;padding:12px 16px;background:#fff}#av_panel .cab strong{flex:1;font-size:20px;font-weight:800;text-transform:uppercase;letter-spacing:.02em;color:var(--c)}" +
-    "#av_panel .tipos{display:flex;flex-wrap:wrap;gap:6px;padding:0 16px 12px;background:#fff;border-bottom:1px solid #e2e8f0}" +
-    "#av_panel .sub{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:12px 16px 4px}#av_panel .sub span{flex:1 1 220px;color:#475569;font-size:13px}" +
-    "#av_panel .sub select{max-width:210px;width:auto;padding:6px 8px;border:1px solid #cbd5e1;border-radius:8px;background:#fff;font-size:13px}" +
-    "#av_lista{flex:1;overflow-y:auto;padding:8px 16px 40px}#av_lista h4{margin:16px 0 4px;font-size:12.5px;text-transform:uppercase;letter-spacing:.04em;color:#64748b}" +
-    ".av-f{background:#fff;border:1px solid #cbd5e1;border-left:7px solid var(--c);border-radius:12px;padding:14px 16px;margin:12px 0;box-shadow:0 2px 6px rgba(15,23,42,.07)}.av-f.marcha{border-left-color:#94a3b8;box-shadow:none}" +
-    ".av-f .q{font-size:18px;font-weight:800;color:#0f172a;text-transform:uppercase;line-height:1.25}.av-f .s{display:flex;flex-wrap:wrap;gap:4px 0;color:#334155;font-size:14px;margin-top:4px}.av-f .s>span+span{border-left:1px solid #94a3b8;margin-left:10px;padding-left:10px}.av-f .s .n{font-weight:800;color:#0f172a;text-transform:uppercase}" +
-    ".av-f .x{margin-top:12px;padding-top:12px;border-top:1px solid #cbd5e1;font-size:15px;color:#0f172a}.av-f .x.sigue{border-top-style:dashed;margin-top:8px;padding-top:8px}.av-f .avz-x{margin-top:8px}.av-f .x.sigue .avz-x{margin-top:2px}.av-f .pie{display:flex;flex-wrap:wrap;gap:4px 16px;color:#334155;font-size:14px;font-weight:600}" +
+    "#av_panel .tipos{display:flex;flex-wrap:wrap;gap:6px;padding:0 16px 12px;background:#fff;border-bottom:1px solid #e5dccf}" +
+    "#av_panel .sub{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:12px 16px 4px}#av_panel .sub span{flex:1 1 220px;color:#54454d;font-size:13px}" +
+    "#av_panel .sub select{max-width:210px;width:auto;padding:6px 8px;border:1px solid #cdc0b3;border-radius:8px;background:#fff;font-size:13px}" +
+    "#av_lista{flex:1;overflow-y:auto;padding:8px 16px 40px}#av_lista h4{margin:16px 0 4px;font-size:12.5px;text-transform:uppercase;letter-spacing:.04em;color:#6f5f67}" +
+    ".av-f{background:#fff;border:1px solid #cdc0b3;border-left:7px solid var(--c);border-radius:12px;padding:14px 16px;margin:12px 0;box-shadow:0 2px 6px rgba(15,23,42,.07)}.av-f.marcha{border-left-color:#a3949b;box-shadow:none}" +
+    ".av-f .q{font-size:18px;font-weight:800;color:#231219;text-transform:uppercase;line-height:1.25}.av-f .s{display:flex;flex-wrap:wrap;gap:4px 0;color:#43333b;font-size:14px;margin-top:4px}.av-f .s>span+span{border-left:1px solid #a3949b;margin-left:10px;padding-left:10px}.av-f .s .n{font-weight:800;color:#231219;text-transform:uppercase}" +
+    ".av-f .x{margin-top:12px;padding-top:12px;border-top:1px solid #cdc0b3;font-size:15px;color:#231219}.av-f .x.sigue{border-top-style:dashed;margin-top:8px;padding-top:8px}.av-f .avz-x{margin-top:8px}.av-f .x.sigue .avz-x{margin-top:2px}.av-f .pie{display:flex;flex-wrap:wrap;gap:4px 16px;color:#43333b;font-size:14px;font-weight:600}" +
     ".av-f .bs{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}" +
-    "#av_panel .bt{border:1px solid #cbd5e1;background:#fff;color:#334155;border-radius:8px;padding:7px 13px;font:600 13px -apple-system,'Segoe UI',Arial,sans-serif;cursor:pointer;text-decoration:none;margin:0;width:auto}#av_panel .bt.p{background:#2563eb;border-color:#2563eb;color:#fff}#av_panel .bt.av{background:#15803d;border-color:#15803d;color:#fff}#av_panel .bt:disabled{opacity:.5}" +
-    "#av_panel .vacio{text-align:center;color:#64748b;padding:44px 10px;font-size:15px}#av_panel .mal{background:#fef2f2;border:1px solid #fecaca;color:#991b1b;border-radius:8px;padding:9px 12px;margin:8px 0}" +
+    "#av_panel .bt{border:1px solid #cdc0b3;background:#fff;color:#43333b;border-radius:8px;padding:7px 13px;font:600 13px -apple-system,'Segoe UI',Arial,sans-serif;cursor:pointer;text-decoration:none;margin:0;width:auto}#av_panel .bt.p{background:#1666a3;border-color:#1666a3;color:#fff}#av_panel .bt.av{background:#15803d;border-color:#15803d;color:#fff}#av_panel .bt:disabled{opacity:.5}" +
+    "#av_panel .vacio{text-align:center;color:#6f5f67;padding:44px 10px;font-size:15px}#av_panel .mal{background:#fef2f2;border:1px solid #fecaca;color:#991b1b;border-radius:8px;padding:9px 12px;margin:8px 0}" +
     "@media(max-width:700px){#avisos_oficina{margin:10px 12px 0}.av-b{padding:6px 10px!important;font-size:13px!important}}@media print{#avisos_oficina,#av_campana,#av_velo{display:none!important}}";
 
   // con una orden abierta en la mitad derecha (lado.js o la Agenda), la bandeja se queda en la izquierda (31-12-2026, petición de Arturo).
@@ -376,7 +376,7 @@
       '<div class="bs">' + (f.ver ? '<a class="bt p" href="devoluciones.html?ver=' + f.ver + '">Abrir en Devoluciones</a></div></div>' : '<a class="bt p" data-abrir="' + k + '" data-tab="' + pestana(f) + '" href="' + enlace(f) + '">' + (abierto === "chat" ? "💬 Leer y contestar" : tienda && abierto === "incid" ? "Aceptar o modificar" : tienda ? "Abrir el pedido" : f.textos.some(x => /^Pedido NUEVO/.test(x.t)) ? "💶 Abrir y poner el importe" : "Abrir la orden") + '</a>' + (f.enlace ? '<a class="bt" href="' + f.enlace + '">💬 Respuestas de clientes</a>' : "") +
       (!tienda && ["chat", "cli", "urg", "incid"].includes(abierto) ? '<a class="bt" data-abrir="' + k + '" data-tab="tab_montadores" href="pedidos.html?anyo=' + f.anyo + "&orden=" + f.orden + '&tab=tab_montadores" data-globo="👷 Para montadores\nElige si este aviso sale en el albarán o en la hoja de carga.">👷 Para montadores</a>' : "") +
       (f.sinAvisar ? '<button type="button" class="bt av" data-avisar="' + k + '">📣 Avisar a la tienda</button>' : "") +
-      (sePuedeQuitar(f) ? '<button type="button" class="bt" data-visto="' + k + '">✔ Visto</button>' : f.candado ? '<span style="align-self:center;color:#475569;font-size:13px" data-globo="🔒 No lo puedes quitar\nSolo el vendedor de este pedido o el administrador de la tienda.">🔒 Lo quita su vendedor o el administrador</span>' : "") + "</div></div>");
+      (sePuedeQuitar(f) ? '<button type="button" class="bt" data-visto="' + k + '">✔ Visto</button>' : f.candado ? '<span style="align-self:center;color:#54454d;font-size:13px" data-globo="🔒 No lo puedes quitar\nSolo el vendedor de este pedido o el administrador de la tienda.">🔒 Lo quita su vendedor o el administrador</span>' : "") + "</div></div>");
   }
   function abrir(id) { abierto = id; filtro = ""; document.getElementById("av_velo").classList.add("ver"); pintar(); document.getElementById("av_lista").scrollTop = 0; }
   function cerrar() { abierto = null; document.getElementById("av_velo").classList.remove("ver"); pintar(); }

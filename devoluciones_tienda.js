@@ -7,9 +7,9 @@
   const num = v => String(Math.round(Number(v) * 100) / 100).replace(".", ",");
   const MOT = { roto: "Rota o golpeada", defecto: "Con defecto", cambio: "Cambio por otra", equivocado: "Vino equivocada", cortesia: "De cortesía o prestada", otro: "" };
   const st = document.createElement("style");
-  st.textContent = ".dvt{display:flex;gap:14px;flex-wrap:wrap;align-items:flex-start;border:1px solid #e2e4eb;border-left:6px solid #94a3b8;border-radius:10px;background:#fff;padding:12px 14px;margin-top:8px;font-size:14px;line-height:1.45}.dvt.almacen{border-left-color:#f59e0b}.dvt.salida{border-left-color:#15803d}.dvt.por_traer{border-left-color:#7c3aed}" +
-    ".dvt .a{flex:2 1 260px;min-width:0;overflow-wrap:anywhere}.dvt .b{flex:1 1 220px}.dvt b.q{font-size:15px}.dvt .g{color:#5b6475;font-size:13px}.dvt .e{display:inline-block;border-radius:7px;padding:2px 9px;font-weight:700;font-size:13px;background:#e2e8f0;color:#334155}.dvt.almacen .e{background:#ffedd5;color:#9a3412}.dvt.salida .e{background:#dcfce7;color:#166534}.dvt.por_traer .e{background:#f3e8ff;color:#6b21a8}" +
-    ".dvt .f{display:flex;gap:6px;flex-wrap:wrap;margin-top:6px}.dvt .f img{width:72px;height:62px;object-fit:cover;border-radius:7px;border:1px solid #e2e4eb;display:block}";
+  st.textContent = ".dvt{display:flex;gap:14px;flex-wrap:wrap;align-items:flex-start;border:1px solid #e5dccf;border-left:6px solid #a3949b;border-radius:10px;background:#fff;padding:12px 14px;margin-top:8px;font-size:14px;line-height:1.45}.dvt.almacen{border-left-color:#f59e0b}.dvt.salida{border-left-color:#15803d}.dvt.por_traer{border-left-color:#7c3aed}" +
+    ".dvt .a{flex:2 1 260px;min-width:0;overflow-wrap:anywhere}.dvt .b{flex:1 1 220px}.dvt b.q{font-size:15px}.dvt .g{color:#5b6475;font-size:13px}.dvt .e{display:inline-block;border-radius:7px;padding:2px 9px;font-weight:700;font-size:13px;background:#e5dccf;color:#43333b}.dvt.almacen .e{background:#ffedd5;color:#9a3412}.dvt.salida .e{background:#dcfce7;color:#166534}.dvt.por_traer .e{background:#f3e8ff;color:#6b21a8}" +
+    ".dvt .f{display:flex;gap:6px;flex-wrap:wrap;margin-top:6px}.dvt .f img{width:72px;height:62px;object-fit:cover;border-radius:7px;border:1px solid #e5dccf;display:block}";
   document.head.appendChild(st);
   const EST = { por_traer: "Pendiente de traer al almacén", almacen: "En el almacén de ALMMA", salida: "Devuelta a la fábrica", tirada: "Tirada" };
   // null = la tienda no lo ve (o no se ha podido cargar)

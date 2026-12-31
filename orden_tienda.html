@@ -5,25 +5,25 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>ALMMA - Detalle de la orden</title>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.1/dist/umd/supabase.js" integrity="sha384-FwcSWLQVADltHPNUvAcFYVAWQOxfo21+ooyn1d4/w2k41CctUzs4Fn9o3nO11RE7" crossorigin="anonymous"></script>
-<script src="sesion.js?v=20"></script>
+<script src="sesion.js?v=21"></script>
 <script src="https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.min.js"></script>
 <script src="imprimir_movil.js?v=20"></script>
-<script src="bajar_fotos.js?v=20"></script>
+<script src="bajar_fotos.js?v=21"></script>
 <style>
-:root{--primary:#2563eb;--bg:#f5f6fa;--card:#fff;--border:#e2e4eb;--text:#1f2430;--muted:#4b5563;}
+:root{--primary:#1666a3;--bg:#faf6ec;--card:#fff;--border:#e5dccf;--text:#231219;--muted:#54454d;}
 *{box-sizing:border-box;}
 body{margin:0;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Arial,sans-serif;background:var(--bg);color:var(--text);}
-button{background:#dbeafe;color:#1e3a8a;border:1px solid #93c5fd;font-weight:600;padding:8px 16px;border-radius:6px;cursor:pointer;font-size:14px;}
+button{background:#dbeafe;color:#104f80;border:1px solid #93c5fd;font-weight:600;padding:8px 16px;border-radius:6px;cursor:pointer;font-size:14px;}
 #toolbar{display:flex;gap:8px;padding:10px 16px;background:var(--card);border-bottom:1px solid var(--border);align-items:center;}
 .wrap{max-width:1000px;margin:0 auto;padding:20px 16px;}
 .card{background:var(--card);border:1px solid #bfdbfe;border-radius:8px;padding:16px;margin-bottom:16px;}
 .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px;}
-.k{font-size:13px;color:#475569;font-weight:700;text-transform:uppercase;letter-spacing:.05em;} .v{font-size:16px;font-weight:700;color:#0f172a;margin-top:2px;overflow-wrap:anywhere;}
-.card>b:first-child{display:block;font-size:15px;font-weight:800;text-transform:uppercase;letter-spacing:.03em;color:#1e3a8a;border-bottom:2px solid #dbeafe;padding-bottom:6px;margin-bottom:8px;} .card.incid>b:first-child{color:#c2410c;border-color:#fdba74;}
+.k{font-size:13px;color:#54454d;font-weight:700;text-transform:uppercase;letter-spacing:.05em;} .v{font-size:16px;font-weight:700;color:#231219;margin-top:2px;overflow-wrap:anywhere;}
+.card>b:first-child{display:block;font-size:15px;font-weight:800;text-transform:uppercase;letter-spacing:.03em;color:#104f80;border-bottom:2px solid #dbeafe;padding-bottom:6px;margin-bottom:8px;} .card.incid>b:first-child{color:#c2410c;border-color:#fdba74;}
 .grid>div{border-left:3px solid #bfdbfe;padding-left:10px;}
-table{width:100%;border-collapse:collapse;font-size:14.5px;} th{background:#dbeafe;color:#1e3a8a;text-align:left;padding:8px;} td{padding:8px;border-top:1px solid #dbeafe;}
-.muted{color:#475569;font-size:14px;font-weight:400;}
-.est{display:inline-block;padding:5px 14px;border-radius:14px;background:#dbeafe;color:#1e3a8a;font-weight:800;font-size:13px;text-transform:uppercase;letter-spacing:.03em;}
+table{width:100%;border-collapse:collapse;font-size:14.5px;} th{background:#dbeafe;color:#104f80;text-align:left;padding:8px;} td{padding:8px;border-top:1px solid #dbeafe;}
+.muted{color:#54454d;font-size:14px;font-weight:400;}
+.est{display:inline-block;padding:5px 14px;border-radius:14px;background:#dbeafe;color:#104f80;font-weight:800;font-size:13px;text-transform:uppercase;letter-spacing:.03em;}
 .est-en_proceso{background:#f1f5f9;color:#475569;} .est-recepcionado_parcial{background:#fef9c3;color:#a16207;} .est-recepcionado_total{background:#ffedd5;color:#c2410c;} .est-agendado{background:#dbeafe;color:#1d4ed8;}
 .est-completado{background:#bbf7d0;color:#166534;} .est-incidencia{background:#fee2e2;color:#b91c1c;} .est-conincid,.est-terminado_incidencia{background:#bbf7d0;color:#b91c1c;}
 
@@ -33,11 +33,11 @@ table{width:100%;border-collapse:collapse;font-size:14.5px;} th{background:#dbea
 .incid textarea,.incid input[type=text],.incid input[type=number]{width:100%;padding:8px;border:1px solid #fdba74;border-radius:6px;font:inherit;font-size:14px}
 .incid .q{background:#fff;border:1px solid #fed7aa;border-left:5px solid #f97316;border-radius:8px;padding:10px 14px;white-space:pre-wrap;margin:6px 0;font-size:15.5px;color:#0f172a}
 .incid .ok{background:#16a34a;color:#fff;border-color:#15803d}.incid .nar{background:#ea580c;color:#fff;border-color:#c2410c}
-.incid .log{font-size:13.5px;color:#334155;border-top:1px dashed #fdba74;margin-top:10px;padding-top:6px}
+.incid .log{font-size:13.5px;color:#43333b;border-top:1px dashed #fdba74;margin-top:10px;padding-top:6px}
 .incid label.op{display:flex;gap:8px;align-items:flex-start;margin:4px 0;font-size:14px}.incid label.op input{width:auto;margin-top:3px}
-.e48{border:2px solid #3b82f6;background:#f8fbff}
+.e48{border:2px solid #2f86c6;background:#f8fbff}
 .e48 label.op{display:flex;gap:8px;align-items:flex-start;font-size:14px}.e48 label.op input{width:auto;margin-top:3px}
-.e48 .az{background:#2563eb;color:#fff;border-color:#1d4ed8}.e48 .ok48{background:#16a34a;color:#fff;border-color:#15803d}
+.e48 .az{background:#1666a3;color:#fff;border-color:#104f80}.e48 .ok48{background:#16a34a;color:#fff;border-color:#15803d}
 .e48-esp,.e48-si,.e48-no{margin-top:8px;padding:10px 12px;border-radius:8px;font-size:14px}
 .e48-esp{background:#fef3c7;border:1px solid #f59e0b;color:#78350f}.e48-si{background:#dcfce7;border:1px solid #22c55e;color:#14532d}.e48-no{background:#fee2e2;border:1px solid #f87171;color:#7f1d1d}
 .am{border:2px solid #f97316;background:#fff7ed;border-radius:10px;padding:14px 16px}.am>b{font-size:15px;color:#c2410c;text-transform:uppercase}
@@ -47,14 +47,15 @@ table{width:100%;border-collapse:collapse;font-size:14.5px;} th{background:#dbea
 .am-ok{background:#dcfce7;border:1px solid #22c55e;color:#14532d;font-weight:700;border-radius:8px;padding:10px 12px;margin-bottom:10px}
 </style>
 <link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="apple-touch-icon.png"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="ALMMA"><script src="pwa.js" defer></script>
-<script src="volver.js?v=20" defer></script>
+<script src="volver.js?v=21" defer></script>
 <script src="fondo_tienda.js?v=8" defer></script>
-<script src="avisos_oficina.js?v=18" defer></script>
-<link rel="stylesheet" href="estilo_oficina.css?v=22">
-<link rel="stylesheet" href="estilo_tienda.css?v=3">
+<script src="avisos_oficina.js?v=19" defer></script>
+<link rel="stylesheet" href="estilo_oficina.css?v=23">
+<link rel="stylesheet" href="estilo_tienda.css?v=5">
+<link rel="stylesheet" href="marca.css?v=4">
 </head>
 <body class="pt claros">
-<div id="toolbar"><button onclick="volver()">&larr; Volver</button><button onclick="location.href='inicio.html'">🏠 Inicio</button><b id="titulo" style="color:#1e3a8a">Orden</b><span style="flex:1"></span><span class="muted">Consulta (puedes adjuntar documentos)</span></div>
+<div id="toolbar"><img class="lg" src="logo_barra.svg" alt="ALMMA"><button onclick="volver()">&larr; Volver</button><button onclick="location.href='inicio.html'">🏠 Inicio</button><b id="titulo" style="color:#104f80">Orden</b><span style="flex:1"></span><span class="muted">Consulta (puedes adjuntar documentos)</span></div>
 <div class="wrap" id="cont"><span class="muted">Cargando...</span></div>
 <script src="condiciones.js"></script>
 <script src="devoluciones_tienda.js"></script>
@@ -150,7 +151,7 @@ function formAnadir(o) {
   const k = (a,b) => '<div><div class="k">'+a+'</div><div class="v">'+(b || "—")+'</div></div>';
   const lineas = (li.data || []).filter(l => l.tipolinea !== 4);
   document.getElementById("cont").innerHTML =
-    '<div class="card"><div style="margin-bottom:10px">'+(o.cierre_motivo ? '<span class="est" style="background:#e5e7eb;color:#374151">🚫 cerrada por anulación</span>' : '<span class="est est-'+(o.estado === "completado" && o.con_incidencia ? "conincid" : esc(o.estado || "en_proceso"))+'">'+esc(o.estado === "completado" && o.con_incidencia ? "⚠ completado con incidencias" : (o.estado||"").replace(/_/g," "))+'</span>')+'</div><div class="grid">'+
+    '<div class="card"><div style="margin-bottom:10px">'+(o.cierre_motivo ? '<span class="est" style="background:#e5e7eb;color:#43333b">🚫 cerrada por anulación</span>' : '<span class="est est-'+(o.estado === "completado" && o.con_incidencia ? "conincid" : esc(o.estado || "en_proceso"))+'">'+esc(o.estado === "completado" && o.con_incidencia ? "⚠ completado con incidencias" : (o.estado||"").replace(/_/g," "))+'</span>')+'</div><div class="grid">'+
       k("Cliente", esc(o.nombre_cli))+k("Dirección", esc([o.domicilio_cli, o.localidad_cli].filter(Boolean).join(" - ")))+
       k("Teléfono", esc([o.telefono_cli, o.telefono2_cli].filter(Boolean).join(" / ")))+k("Referencia de pedido", esc(o.num_pedido))+k("Vendedor", esc(vend && vend.nombre))+
       k("Creada", f(o.fecha_creacion))+k("Recepción prevista", f(o.fecha_prev_recepcion))+k("Recibida en almacén", f(o.fecha_recepcion))+
@@ -216,7 +217,7 @@ function formAnadir(o) {
     const rutas = [...(fo.data || []).map(x => x.storage_path), ...(en.data || []).map(x => x.firma_storage_path)].filter(Boolean);
     const urls = {};
     if (rutas.length) { const { data } = await client.storage.from("ordenes-adjuntos").createSignedUrls(rutas, 3600); (data || []).forEach(d => urls[d.path] = d.signedUrl); }
-    const img = (r, t) => urls[r] && /\.(mp4|mov|webm|m4v|3gp)$/i.test(r) ? '<div style="display:inline-block;width:240px;margin:0 8px 8px 0;vertical-align:top"><video src="'+urls[r]+'" controls preload="metadata" playsinline style="width:240px;border-radius:8px;border:1px solid #cbd5e1;background:#000"></video>'+(t ? '<div style="font-size:13px">'+esc(t)+'</div>' : "")+'</div>' : urls[r] ? '<a href="'+urls[r]+'" target="_blank"><div style="display:inline-block;width:120px;margin:0 8px 8px 0;vertical-align:top"><img src="'+urls[r]+'" style="width:120px;height:120px;object-fit:cover;border-radius:8px;border:1px solid #cbd5e1">'+(t ? '<div style="font-size:13px">'+esc(t)+'</div>' : "")+'</div></a>' : "";
+    const img = (r, t) => urls[r] && /\.(mp4|mov|webm|m4v|3gp)$/i.test(r) ? '<div style="display:inline-block;width:240px;margin:0 8px 8px 0;vertical-align:top"><video src="'+urls[r]+'" controls preload="metadata" playsinline style="width:240px;border-radius:8px;border:1px solid #cdc0b3;background:#000"></video>'+(t ? '<div style="font-size:13px">'+esc(t)+'</div>' : "")+'</div>' : urls[r] ? '<a href="'+urls[r]+'" target="_blank"><div style="display:inline-block;width:120px;margin:0 8px 8px 0;vertical-align:top"><img src="'+urls[r]+'" style="width:120px;height:120px;object-fit:cover;border-radius:8px;border:1px solid #cdc0b3">'+(t ? '<div style="font-size:13px">'+esc(t)+'</div>' : "")+'</div></a>' : "";
     const firmas = (en.data || []).map(x => '<div style="margin-bottom:8px">Firmado por <b>'+esc(x.firmante_nombre)+'</b>'+(x.firmante_dni ? " · DNI <b>"+esc(x.firmante_dni)+"</b>" : "")+' · '+(x.firmado_at ? new Date(x.firmado_at).toLocaleString("es-ES") : "")+'<br>'+img(x.firma_storage_path)+'</div>').join("");
     const fotosL = fo.data || [];
     const fotos = (fotosL.length ? '<div style="margin:4px 0 10px">' + botonBajarFotos(anyo, orden, fotosL) + '</div>' : "") +
@@ -236,7 +237,7 @@ async function pintarAnulacion(o, montada) {
   const l = data || [], c = o.cierre_motivo ? l.find(x => !x.recuperada) : null, dato = (a, b) => b ? '<div style="margin-top:4px"><b>' + a + ':</b> ' + esc(b) + '</div>' : "";
   const viejas = l.filter(x => x.recuperada);
   if (!o.cierre_motivo && !viejas.length) return;
-  box.innerHTML = '<div class="card" style="background:#f1f5f9;border:2px solid #64748b">' +
+  box.innerHTML = '<div class="card" style="background:#f6f1e7;border:2px solid #6f5f67">' +
     (o.cierre_motivo ? '<div style="display:flex;gap:10px;justify-content:space-between;align-items:center;flex-wrap:wrap"><b style="font-size:16px">🚫 PEDIDO ANULADO</b><button class="secondary" id="anu_rec" onclick="recuperarPedido()">↩ Recuperar el pedido</button></div>' +
       (c ? dato("Motivo", c.causa) + dato("Lo pidió", c.pedido_por) + dato("Explicación", c.detalle) + dato("Anulado por", c.quien + " · " + fh(c.cuando)) : "") : "") +
     viejas.map(x => '<div class="muted" style="margin-top:6px">↩ Estuvo anulado desde el ' + fh(x.cuando) + ' (' + esc(x.quien) + '): ' + esc(x.causa) + '. Recuperado el ' + fh(x.recuperada) + (x.recuperada_quien ? ' por ' + esc(x.recuperada_quien) : "") + '.</div>').join("") + '</div>';
@@ -612,7 +613,7 @@ async function cargarDocumentos(anyo, orden) {
   const cont = document.getElementById("docs_lista");
   cont.innerHTML = (data || []).map(d =>
     '<div style="display:flex;gap:12px;align-items:flex-start;margin-bottom:10px">'+
-      '<div class="miniatura" data-ruta="'+esc(d.storage_path)+'" style="width:90px;height:120px;flex:none;border:1px solid var(--border);border-radius:6px;background:#f1f5f9;display:flex;align-items:center;justify-content:center;overflow:hidden;cursor:pointer;font-size:13px;color:var(--muted)">…</div>'+
+      '<div class="miniatura" data-ruta="'+esc(d.storage_path)+'" style="width:90px;height:120px;flex:none;border:1px solid var(--border);border-radius:6px;background:#f6f1e7;display:flex;align-items:center;justify-content:center;overflow:hidden;cursor:pointer;font-size:13px;color:var(--muted)">…</div>'+
       '<div><b>'+esc(d.nombre || "documento")+'</b><div class="muted">'+new Date(d.created_at).toLocaleString("es-ES")+'</div></div></div>'
   ).join("") || '<div class="muted">Sin documentos.</div>';
   cont.querySelectorAll(".miniatura").forEach(el => { el.onclick = () => abrirDocumento(el.dataset.ruta); pintarMiniatura(el); });

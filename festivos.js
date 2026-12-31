@@ -15,13 +15,13 @@
   window.montarFestivos = function (el) {
     el.innerHTML =
       '<div class="fsx-form" style="display:flex;flex-wrap:wrap;gap:10px;align-items:flex-end;margin-bottom:12px">' +
-      '<label style="display:flex;flex-direction:column;gap:4px;font-size:12px;font-weight:600;color:#475569">Día<input type="date" class="fsx-d" style="padding:8px 10px;border:1px solid #e2e8f0;border-radius:8px"></label>' +
-      '<label style="display:flex;flex-direction:column;gap:4px;font-size:12px;font-weight:600;color:#475569">Hasta (solo si son varios días)<input type="date" class="fsx-h" style="padding:8px 10px;border:1px solid #e2e8f0;border-radius:8px"></label>' +
-      '<label style="display:flex;flex-direction:column;gap:4px;font-size:12px;font-weight:600;color:#475569">Tipo<select class="fsx-t" style="padding:8px 10px;border:1px solid #e2e8f0;border-radius:8px;background:#fff">' + opcTipo("local") + '</select></label>' +
-      '<label style="display:flex;flex-direction:column;gap:4px;font-size:12px;font-weight:600;color:#475569">Nombre<input type="text" class="fsx-n" placeholder="San Vicente Mártir, puente de la Constitución…" maxlength="120" style="padding:8px 10px;border:1px solid #e2e8f0;border-radius:8px;min-width:260px"></label>' +
-      '<button type="button" class="fsx-add" style="background:#2563eb;border:1px solid #2563eb;color:#fff;font-weight:700;border-radius:8px;padding:8px 14px;cursor:pointer">➕ Añadir</button></div>' +
-      '<label style="font-size:13px;color:#64748b"><input type="checkbox" class="fsx-todo"> Ver también los ya pasados</label>' +
-      '<div class="fsx-lista" style="margin-top:8px"><span style="color:#64748b">Cargando…</span></div>';
+      '<label style="display:flex;flex-direction:column;gap:4px;font-size:12px;font-weight:600;color:#54454d">Día<input type="date" class="fsx-d" style="padding:8px 10px;border:1px solid #e5dccf;border-radius:8px"></label>' +
+      '<label style="display:flex;flex-direction:column;gap:4px;font-size:12px;font-weight:600;color:#54454d">Hasta (solo si son varios días)<input type="date" class="fsx-h" style="padding:8px 10px;border:1px solid #e5dccf;border-radius:8px"></label>' +
+      '<label style="display:flex;flex-direction:column;gap:4px;font-size:12px;font-weight:600;color:#54454d">Tipo<select class="fsx-t" style="padding:8px 10px;border:1px solid #e5dccf;border-radius:8px;background:#fff">' + opcTipo("local") + '</select></label>' +
+      '<label style="display:flex;flex-direction:column;gap:4px;font-size:12px;font-weight:600;color:#54454d">Nombre<input type="text" class="fsx-n" placeholder="San Vicente Mártir, puente de la Constitución…" maxlength="120" style="padding:8px 10px;border:1px solid #e5dccf;border-radius:8px;min-width:260px"></label>' +
+      '<button type="button" class="fsx-add" style="background:#1666a3;border:1px solid #1666a3;color:#fff;font-weight:700;border-radius:8px;padding:8px 14px;cursor:pointer">➕ Añadir</button></div>' +
+      '<label style="font-size:13px;color:#6f5f67"><input type="checkbox" class="fsx-todo"> Ver también los ya pasados</label>' +
+      '<div class="fsx-lista" style="margin-top:8px"><span style="color:#6f5f67">Cargando…</span></div>';
     const $ = c => el.querySelector(c);
     $(".fsx-d").addEventListener("change", () => { if ($(".fsx-h").value && $(".fsx-h").value < $(".fsx-d").value) $(".fsx-h").value = ""; });
     $(".fsx-t").addEventListener("change", () => { if ($(".fsx-t").value === "puente" && !$(".fsx-n").value) $(".fsx-n").placeholder = "Puente de…"; });
@@ -33,13 +33,13 @@
       if (!$(".fsx-todo").checked) q = q.gte("fecha", iso(desde));
       const { data, error } = await q;
       if (error) { $(".fsx-lista").innerHTML = '<span style="color:#b91c1c">No se pudieron cargar los festivos: ' + esc(error.message) + '</span>'; return; }
-      if (!data.length) { $(".fsx-lista").innerHTML = '<span style="color:#64748b">No hay festivos. Añade el primero arriba.</span>'; return; }
+      if (!data.length) { $(".fsx-lista").innerHTML = '<span style="color:#6f5f67">No hay festivos. Añade el primero arriba.</span>'; return; }
       const hoy = iso(new Date());
-      $(".fsx-lista").innerHTML = '<table style="width:100%;border-collapse:collapse;font-size:14px"><tr>' + ["Día", "Tipo", "Nombre", ""].map(t => '<th style="text-align:left;font-size:12px;color:#64748b;padding:6px 8px;border-bottom:1px solid #e2e8f0">' + t + '</th>').join("") + '</tr>' +
-        data.map(f => '<tr style="' + (f.fecha < hoy ? "opacity:.55" : "") + '"><td style="padding:5px 8px;border-bottom:1px solid #f1f5f9">' + esc(diaLargo(f.fecha)) + '</td>' +
-          '<td style="padding:5px 8px;border-bottom:1px solid #f1f5f9"><select data-f="' + f.fecha + '" data-c="tipo" style="padding:5px;border:1px solid #e2e8f0;border-radius:6px;background:#fff">' + opcTipo(f.tipo) + '</select></td>' +
-          '<td style="padding:5px 8px;border-bottom:1px solid #f1f5f9"><input data-f="' + f.fecha + '" data-c="nombre" value="' + esc(f.nombre || "") + '" style="width:100%;min-width:200px;padding:5px 8px;border:1px solid #e2e8f0;border-radius:6px"></td>' +
-          '<td style="padding:5px 8px;border-bottom:1px solid #f1f5f9;text-align:right"><button type="button" data-q="' + f.fecha + '" style="border:1px solid #e2e8f0;background:#fff;color:#b91c1c;border-radius:8px;padding:5px 10px;cursor:pointer">🗑 Quitar</button></td></tr>').join("") + '</table>';
+      $(".fsx-lista").innerHTML = '<table style="width:100%;border-collapse:collapse;font-size:14px"><tr>' + ["Día", "Tipo", "Nombre", ""].map(t => '<th style="text-align:left;font-size:12px;color:#6f5f67;padding:6px 8px;border-bottom:1px solid #e5dccf">' + t + '</th>').join("") + '</tr>' +
+        data.map(f => '<tr style="' + (f.fecha < hoy ? "opacity:.55" : "") + '"><td style="padding:5px 8px;border-bottom:1px solid #f6f1e7">' + esc(diaLargo(f.fecha)) + '</td>' +
+          '<td style="padding:5px 8px;border-bottom:1px solid #f6f1e7"><select data-f="' + f.fecha + '" data-c="tipo" style="padding:5px;border:1px solid #e5dccf;border-radius:6px;background:#fff">' + opcTipo(f.tipo) + '</select></td>' +
+          '<td style="padding:5px 8px;border-bottom:1px solid #f6f1e7"><input data-f="' + f.fecha + '" data-c="nombre" value="' + esc(f.nombre || "") + '" style="width:100%;min-width:200px;padding:5px 8px;border:1px solid #e5dccf;border-radius:6px"></td>' +
+          '<td style="padding:5px 8px;border-bottom:1px solid #f6f1e7;text-align:right"><button type="button" data-q="' + f.fecha + '" style="border:1px solid #e5dccf;background:#fff;color:#b91c1c;border-radius:8px;padding:5px 10px;cursor:pointer">🗑 Quitar</button></td></tr>').join("") + '</table>';
     }
     el.addEventListener("change", async e => {
       const t = e.target; if (!t.dataset.f) return;

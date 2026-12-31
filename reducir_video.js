@@ -42,9 +42,9 @@
   function ventana() {
     const d = document.createElement("div");
     d.style.cssText = "position:fixed;inset:0;z-index:21000;background:rgba(15,23,42,.65);display:flex;align-items:center;justify-content:center;padding:20px";
-    d.innerHTML = '<div style="background:#fff;color:#0f172a;border-radius:16px;padding:22px;max-width:380px;width:100%;text-align:center;font:16px -apple-system,Segoe UI,Arial,sans-serif">' +
-      '<div data-t style="font-weight:700;margin-bottom:12px">🎥 Preparando vídeo…</div><div style="height:10px;background:#e2e8f0;border-radius:6px;overflow:hidden"><div data-b style="height:100%;width:0;background:#2563eb"></div></div>' +
-      '<div data-s style="font-size:13px;color:#64748b;margin-top:10px">Se hace más pequeño para que suba antes. No cierres la pantalla.</div><div data-c style="display:flex;gap:10px;margin-top:16px"></div></div>';
+    d.innerHTML = '<div style="background:#fff;color:#231219;border-radius:16px;padding:22px;max-width:380px;width:100%;text-align:center;font:16px -apple-system,Segoe UI,Arial,sans-serif">' +
+      '<div data-t style="font-weight:700;margin-bottom:12px">🎥 Preparando vídeo…</div><div style="height:10px;background:#e5dccf;border-radius:6px;overflow:hidden"><div data-b style="height:100%;width:0;background:#1666a3"></div></div>' +
+      '<div data-s style="font-size:13px;color:#6f5f67;margin-top:10px">Se hace más pequeño para que suba antes. No cierres la pantalla.</div><div data-c style="display:flex;gap:10px;margin-top:16px"></div></div>';
     document.body.appendChild(d);
     const q = a => d.querySelector("[" + a + "]");
     return {
@@ -53,7 +53,7 @@
         q("data-c").innerHTML = "";
         lista.forEach(([t, fn, fuerte]) => {
           const b = document.createElement("button"); b.type = "button"; b.textContent = t; b.onclick = fn;
-          b.style.cssText = "flex:1;border:none;border-radius:12px;padding:13px 8px;font-size:15px;font-weight:700;cursor:pointer;" + (fuerte ? "background:#2563eb;color:#fff" : "background:#e2e8f0;color:#334155");
+          b.style.cssText = "flex:1;border:none;border-radius:12px;padding:13px 8px;font-size:15px;font-weight:700;cursor:pointer;" + (fuerte ? "background:#1666a3;color:#fff" : "background:#e5dccf;color:#43333b");
           q("data-c").appendChild(b);
         });
       },

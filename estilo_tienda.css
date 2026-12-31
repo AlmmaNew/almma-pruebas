@@ -8,19 +8,18 @@
    ===================================================================== */
 
 /* ---------- barra de arriba oscura, como el menú de la oficina ---------- */
-body.pt #toolbar,body.pt #topbar,body.pt > header{background:linear-gradient(90deg,#0f172a,#1e293b);border-bottom:none;padding:9px 20px;gap:8px;min-height:54px;align-items:center;box-shadow:0 1px 4px rgba(15,23,42,.25);}
+body.pt #toolbar,body.pt #topbar,body.pt > header{background:linear-gradient(90deg,#231219,#3d2430);border-bottom:none;padding:9px 20px;gap:8px;min-height:54px;align-items:center;box-shadow:0 1px 4px rgba(15,23,42,.25);}
 body.pt #toolbar > b,body.pt #topbar .brand,body.pt > header > b{color:#fff !important;font-size:16px;font-weight:800;letter-spacing:.2px;}
-body.pt #topbar .brand small{color:#94a3b8;letter-spacing:0;}
-body.pt #toolbar .muted{color:#94a3b8;}
-body.pt #toolbar button,body.pt #toolbar button[onclick],body.pt #topbar button,body.pt > header button{background:rgba(255,255,255,.08);color:#e2e8f0;border:1px solid rgba(255,255,255,.16);border-radius:8px;padding:7px 13px;margin:0;font-size:13px;font-weight:600;box-shadow:none;white-space:nowrap;}
+body.pt #topbar .brand small{color:#a3949b;letter-spacing:0;}
+body.pt #toolbar .muted{color:#a3949b;}
+body.pt #toolbar button,body.pt #toolbar button[onclick],body.pt #topbar button,body.pt > header button{background:rgba(255,255,255,.08);color:#e5dccf;border:1px solid rgba(255,255,255,.16);border-radius:8px;padding:7px 13px;margin:0;font-size:13px;font-weight:600;box-shadow:none;white-space:nowrap;}
 body.pt #toolbar button:hover,body.pt #toolbar button[onclick]:hover,body.pt #topbar button:hover,body.pt > header button:hover{background:rgba(255,255,255,.18);color:#fff;opacity:1;}
-body.pt #toolbar button.principal,body.pt #toolbar button.principal:hover,body.pt #topbar button.principal,body.pt #topbar button.principal:hover{background:#2563eb;border-color:#3b82f6;color:#fff;}
+body.pt #toolbar button.principal,body.pt #toolbar button.principal:hover,body.pt #topbar button.principal,body.pt #topbar button.principal:hover{background:#1666a3;border-color:#2f86c6;color:#fff;}
 body.pt #toolbar button.on{background:rgba(59,130,246,.28);border-color:rgba(147,197,253,.45);color:#fff;cursor:default;}
 body.pt #toolbar button[onclick="logout()"]:hover,body.pt #topbar button[onclick="logout()"]:hover{background:#7f1d1d;border-color:#b91c1c;color:#fff;}
-body:has(#fondo_tienda.tienda) > header{background:linear-gradient(90deg,#0f172a,#1e293b);}
 
 /* ---------- pestañas ---------- */
-body.pt .tabs.tiendas{background:#f8fafc !important;padding:7px 24px !important;}
+body.pt .tabs.tiendas{background:#fcf9f2 !important;padding:7px 24px !important;}
 
 /* ---------- filtros en tarjeta blanca (los márgenes ya los pone cada panel) ---------- */
 body.pt .barra{margin:0 0 14px;}
@@ -29,15 +28,15 @@ body.pt #det .barra,body.pt #ficha .barra,body.pt #p_equipo > .barra{background:
 /* ---------- botones ---------- */
 body.pt button,body.pt input,body.pt select,body.pt textarea{font-family:inherit;}
 body.pt .barra button.on{background:var(--of-azul);color:#fff;border:1px solid var(--of-azul);}
-:where(body.pt.claros) button{background:#fff;color:#334155;border:1px solid #cbd5e1;}
-:where(body.pt.claros) button:hover{background:#f8fafc;}
+:where(body.pt.claros) button{background:#fff;color:#43333b;border:1px solid #cdc0b3;}
+:where(body.pt.claros) button:hover{background:#fcf9f2;}
 body.pt.claros button:not(.az):not(.ok):not(.ok48):not(.nar):not(.on){box-shadow:none;}
 
 /* ---------- tablas ---------- */
 body.pt table:not(.lineas-table){border:1px solid var(--of-borde);border-radius:var(--of-radio);border-collapse:separate;border-spacing:0;overflow:hidden;box-shadow:var(--of-sombra);}
 body.pt .card table{box-shadow:none;}
-body.pt table:not(.lineas-table) th{background:#f8fafc;color:var(--of-suave);font-size:13px;font-weight:700;text-transform:uppercase;letter-spacing:.2px;padding:11px 10px;}
-body.pt table:not(.lineas-table) td{padding:10px;border-top:1px solid #eef2f7;}
+body.pt table:not(.lineas-table) th{background:#fcf9f2;color:var(--of-suave);font-size:13px;font-weight:700;text-transform:uppercase;letter-spacing:.2px;padding:11px 10px;}
+body.pt table:not(.lineas-table) td{padding:10px;border-top:1px solid #f0e9dc;}
 body.pt table a,body.pt .tabulator a{color:var(--of-azul-osc);font-weight:700;text-decoration:none;}
 body.pt table a:hover,body.pt .tabulator a:hover{text-decoration:underline;}
 body.pt .tabla-scroll{margin:0 24px 24px;}
@@ -60,7 +59,7 @@ body.pt .card.incid{border:1px solid #fdba74;border-left:5px solid #f97316;}
 body.pt .card.e48{border:1px solid #bfdbfe;border-left:5px solid #3b82f6;}
 body.pt .leyenda-listado{display:flex;flex-wrap:wrap;gap:6px 14px;}
 body.pt .leyenda-listado span{display:inline-flex;align-items:center;gap:6px;}
-body.pt .leyenda-listado i{display:inline-block;width:16px;height:12px;border:1px solid #cbd5e1;border-radius:2px;}
+body.pt .leyenda-listado i{display:inline-block;width:16px;height:12px;border:1px solid #cdc0b3;border-radius:2px;}
 body.pt .panel .leyenda-listado{padding:0 4px 10px;}
 body.pt main .card input + button{box-shadow:none;}
 body.pt .card > b:first-child{font-size:15px;}

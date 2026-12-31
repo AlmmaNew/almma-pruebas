@@ -5,14 +5,14 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>ALMMA - Revisar órdenes antiguas</title>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.1/dist/umd/supabase.js" integrity="sha384-FwcSWLQVADltHPNUvAcFYVAWQOxfo21+ooyn1d4/w2k41CctUzs4Fn9o3nO11RE7" crossorigin="anonymous"></script>
-<script src="sesion.js?v=20"></script>
+<script src="sesion.js?v=21"></script>
 <script src="busqueda.js?v=2"></script>
 <style>
 /* ALMMA · Revisar órdenes antiguas sin cerrar (27-11-2026, migracion/152_revision_ordenes_viejas.sql).
    Lista de órdenes sin montar ni cerrar con la mercancía recibida (o creadas) hace más de X días, con lo que se sabe de cada una
    y qué hacer. Solo lectura: las órdenes se cierran o anulan en Órdenes (pedidos.html), y al recargar desaparecen de aquí.
    «✔ Revisada» solo se recuerda en este navegador, para ir tachando. «⬇ Excel» descarga lo que se ve (CSV). La ve toda la oficina. */
-:root{--primary:#2563eb;--bg:#f1f5f9;--card:#fff;--border:#e2e8f0;--text:#0f172a;--muted:#4b5563;}
+:root{--primary:#1666a3;--bg:#f6f1e7;--card:#fff;--border:#e5dccf;--text:#231219;--muted:#54454d;}
 *{box-sizing:border-box;}
 body{margin:0;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Arial,sans-serif;background:var(--bg);color:var(--text);}
 #toolbar{display:flex;align-items:center;flex-wrap:wrap;gap:8px;padding:8px 20px;background:#fff;border-bottom:1px solid var(--border);}
@@ -28,29 +28,30 @@ main{max-width:1400px;margin:0 auto;padding:18px 20px 60px;}
 .cats{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:10px;margin-bottom:14px;}
 .cat{background:#fff;border:1px solid var(--border);border-left:5px solid var(--c);border-radius:12px;padding:12px 14px;cursor:pointer;text-align:left;font:inherit;}
 .cat.on{outline:3px solid var(--c);outline-offset:-1px;}
-.cat b{display:block;font-size:22px;font-variant-numeric:tabular-nums;} .cat .t{font-weight:700;font-size:14px;} .cat .d{font-size:12px;color:#475569;margin-top:2px;line-height:1.4;}
+.cat b{display:block;font-size:22px;font-variant-numeric:tabular-nums;} .cat .t{font-weight:700;font-size:14px;} .cat .d{font-size:12px;color:#54454d;margin-top:2px;line-height:1.4;}
 .filtros{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-bottom:10px;}
-.filtros label{font-size:13px;color:#475569;display:flex;align-items:center;gap:6px;}
+.filtros label{font-size:13px;color:#54454d;display:flex;align-items:center;gap:6px;}
 .tarjeta{background:#fff;border:1px solid var(--border);border-radius:12px;padding:0;box-shadow:0 1px 2px rgba(15,23,42,.04),0 4px 14px -6px rgba(15,23,42,.10);overflow:hidden;}
 .tw{overflow:auto;max-height:70vh;}
 table{border-collapse:collapse;width:100%;font-size:13px;}
-th,td{padding:7px 8px;border-bottom:1px solid #eef2f7;text-align:left;vertical-align:top;}
-th{position:sticky;top:0;background:#f8fafc;font-size:12px;color:#475569;z-index:1;white-space:nowrap;}
+th,td{padding:7px 8px;border-bottom:1px solid #f0e9dc;text-align:left;vertical-align:top;}
+th{position:sticky;top:0;background:#fcf9f2;font-size:12px;color:#54454d;z-index:1;white-space:nowrap;}
 td.n{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums;}
 tr.rev td{opacity:.45;} tr.rev td:last-child{opacity:1;}
-a{color:#1d4ed8;font-weight:600;}
+a{color:#104f80;font-weight:600;}
 .chip{display:inline-block;border-radius:10px;padding:1px 8px;font-size:12px;font-weight:700;white-space:nowrap;}
 .que{font-size:12px;line-height:1.45;max-width:320px;}
 .que b{display:block;font-size:13px;}
-.peq{font-size:12px;color:#475569;max-width:260px;}
+.peq{font-size:12px;color:#54454d;max-width:260px;}
 .pie{font-size:12px;color:var(--muted);margin-top:10px;line-height:1.55;}
 @media (max-width:600px){main{padding:14px 16px 50px;} #toolbar{padding:8px 16px;} input[type=search]{min-width:0;width:100%;}}
 </style>
-<link rel="stylesheet" href="estilo_oficina.css?v=22">
+<link rel="stylesheet" href="estilo_oficina.css?v=23">
 <link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="apple-touch-icon.png"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="ALMMA"><script src="pwa.js" defer></script>
-<script src="filtros.js?v=1"></script><script src="volver.js?v=20" defer></script><script src="menu_oficina.js?v=11" defer></script>
+<script src="filtros.js?v=2"></script><script src="volver.js?v=21" defer></script><script src="menu_oficina.js?v=12" defer></script>
 <script src="fondo_tienda.js?v=8" defer></script>
-<script src="avisos_oficina.js?v=18" defer></script>
+<script src="avisos_oficina.js?v=19" defer></script>
+<link rel="stylesheet" href="marca.css?v=4">
 </head>
 <body>
 <div id="toolbar">
@@ -92,7 +93,7 @@ const ESTADOS = { en_proceso: "En proceso", recepcionado_parcial: "Recepción pa
 const enlace = (a, o) => '<a href="pedidos.html?anyo=' + a + "&orden=" + o + '" target="_blank">' + a + "/" + o + "</a>";
 // categorías, de más segura a menos
 const CATS = [
-  { k: "anulada", c: "#64748b", t: "Dice «anulada» o «devolución»", d: "El pedido o las observaciones lo dicen. → Anular." },
+  { k: "anulada", c: "#6f5f67", t: "Dice «anulada» o «devolución»", d: "El pedido o las observaciones lo dicen. → Anular." },
   { k: "sustituida", c: "#7c3aed", t: "Sustituida por otra orden", d: "Otra orden la cita como anterior. → Cerrar." },
   { k: "montada", c: "#16a34a", t: "Montada con otra orden", d: "El cliente tiene otra orden montada de la misma tienda. → Comprobar y cerrar." },
   { k: "muy_vieja", c: "#b45309", t: "Sin pista, más de 2 años", d: "Nada indica qué pasó. → Anular salvo que la mercancía siga en la nave." },

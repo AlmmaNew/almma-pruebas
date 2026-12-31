@@ -5,19 +5,19 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>ALMMA - Inicio</title>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.1/dist/umd/supabase.js" integrity="sha384-FwcSWLQVADltHPNUvAcFYVAWQOxfo21+ooyn1d4/w2k41CctUzs4Fn9o3nO11RE7" crossorigin="anonymous"></script>
-<script src="sesion.js?v=20"></script>
+<script src="sesion.js?v=21"></script>
 <script src="busqueda.js?v=2"></script>
 <script src="capacidad.js?v=20"></script>
-<script src="alertas_direccion.js?v=2"></script>
+<script src="alertas_direccion.js?v=3"></script>
 <script src="recordatorios.js?v=20"></script>
-<script src="subir_archivos.js?v=20"></script><script src="notas_hoy.js?v=2"></script><script src="calendario.js?v=20"></script>
-<script src="menu_oficina.js?v=11"></script><script src="buscador.js?v=2"></script>
+<script src="subir_archivos.js?v=20"></script><script src="notas_hoy.js?v=3"></script><script src="calendario.js?v=21"></script>
+<script src="menu_oficina.js?v=12"></script><script src="buscador.js?v=3"></script>
 <script src="juego_cuenta.js?v=1" defer></script>
-<script src="juego.js?v=4" defer></script>
-<script src="juego_oficina.js?v=2" defer></script>
-<script src="juego_semana.js?v=2" defer></script>
+<script src="juego.js?v=5" defer></script>
+<script src="juego_oficina.js?v=3" defer></script>
+<script src="juego_semana.js?v=3" defer></script>
 <style>
-:root{--primary:#2563eb;--bg:#f5f6fa;--card:#fff;--border:#e2e4eb;--text:#1f2430;--muted:#4b5563;}
+:root{--primary:#1666a3;--bg:#faf6ec;--card:#fff;--border:#e5dccf;--text:#231219;--muted:#54454d;}
 *{box-sizing:border-box;}
 body{margin:0;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Arial,sans-serif;background:var(--bg);color:var(--text);}
 header{display:flex;align-items:center;gap:12px;padding:14px 24px;background:var(--card);border-bottom:1px solid var(--border);}
@@ -43,11 +43,11 @@ h1{font-size:20px;margin:0;flex:1 1 220px;}
 .grupo{background:var(--card);border:1px solid var(--border);border-top:4px solid var(--c);border-radius:12px;padding:12px 10px 8px;box-shadow:0 6px 14px -12px rgba(30,41,59,.35);}
 .grupo h2{font-size:14px;margin:0 6px 8px;color:var(--c);text-transform:uppercase;letter-spacing:.04em;}
 a.boton{display:flex;align-items:center;gap:12px;padding:9px 8px;border-radius:9px;text-decoration:none;color:var(--text);}
-a.boton:hover{background:#f1f5f9;}
+a.boton:hover{background:#f6f1e7;}
 a.boton .ico{font-size:22px;width:30px;text-align:center;flex:none;}
-a.boton b{display:block;font-size:15px;color:#1e3a8a;} a.boton span{display:block;font-size:12.5px;color:var(--muted);line-height:1.3;}
+a.boton b{display:block;font-size:15px;color:#104f80;} a.boton span{display:block;font-size:12.5px;color:var(--muted);line-height:1.3;}
 a.boton.oculto,.grupo.oculto,body.oficina .mas.oculto{display:none;}
-#bus_ord{display:block;width:100%;margin:0 0 14px;padding:14px 18px;border:2px solid #1d1a12;border-radius:12px;background:#fff;color:#1d1a12;font-family:inherit;font-size:17px;line-height:1.3;font-weight:600;text-align:left;cursor:pointer;overflow-wrap:anywhere}#bus_ord[hidden]{display:none}#bus_ord:hover{background:#fff3c4}
+#bus_ord{display:block;width:100%;margin:0 0 14px;padding:14px 18px;border:2px solid #2c1721;border-radius:12px;background:#fff;color:#2c1721;font-family:inherit;font-size:17px;line-height:1.3;font-weight:600;text-align:left;cursor:pointer;overflow-wrap:anywhere}#bus_ord[hidden]{display:none}#bus_ord:hover{background:#f3ebdc}
 #nada_bus{display:none;color:var(--muted);padding:10px 2px;}
 /* Buscador (11-12-2026): apartados de dentro de las pantallas (pestañas, catálogos…) */
 #res_bus{display:none;margin-bottom:18px;background:#fffbeb;border:1px solid #fde68a;border-radius:12px;padding:12px 10px 8px;}
@@ -55,33 +55,34 @@ a.boton.oculto,.grupo.oculto,body.oficina .mas.oculto{display:none;}
 #res_bus .fila{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:2px 12px;}
 a.boton.primero{background:#eff6ff;outline:2px solid #93c5fd;}
 /* buzón de instrucciones: fabricante → modelos */
-#buzon{display:none;margin-top:30px;background:var(--card);border:1px solid #99f6e4;border-radius:12px;padding:18px;}
-#buzon .cab{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-bottom:12px;} #buzon h2{font-size:18px;margin:0;flex:1 1 220px;color:#115e59;}
-#buzon .cab a{background:#0f766e;color:#fff;text-decoration:none;border-radius:8px;padding:9px 14px;font-size:14px;font-weight:700;}
-#buzon .cab a.sec{background:#fff;color:#0f766e;border:1px solid #99f6e4;}
+#buzon{display:none;margin-top:30px;background:var(--card);border:1px solid #cdc0b3;border-radius:12px;padding:18px;}
+#buzon .cab{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-bottom:12px;} #buzon h2{font-size:18px;margin:0;flex:1 1 220px;color:#104f80;}
+#buzon .cab a{background:#1666a3;color:#fff;text-decoration:none;border-radius:8px;padding:9px 14px;font-size:14px;font-weight:700;}
+#buzon .cab a.sec{background:#fff;color:#1666a3;border:1px solid #cdc0b3;}
 #buzon input{width:100%;padding:11px 12px;border:1px solid var(--border);border-radius:8px;font-size:16px;margin-bottom:10px;}
 #buzon details{border-top:1px solid var(--border);} #buzon summary{cursor:pointer;padding:11px 4px;font-weight:700;font-size:15px;}
 #buzon summary span{float:right;color:var(--muted);font-weight:500;font-size:13px;}
-#buzon details a{display:block;padding:9px 8px 9px 22px;color:#1e3a8a;text-decoration:none;font-size:14px;border-radius:6px;} #buzon details a:hover{background:#f0fdfa;}
+#buzon details a{display:block;padding:9px 8px 9px 22px;color:#104f80;text-decoration:none;font-size:14px;border-radius:6px;} #buzon details a:hover{background:#f6f1e7;}
 #buzon .nada{color:var(--muted);font-size:14px;padding:8px 0;}
 /* Inicio de la OFICINA con el aspecto de la Agenda sencilla (25-12-2026, Arturo). Las tiendas siguen con el suyo. */
-body.oficina,body.oficina.mn-si{background:#f8f3e4;color:#1d1a12;} body.oficina>header{display:none;} body.oficina main{max-width:1320px;padding:20px 20px 60px;}
-body.oficina h1{font-size:32px;font-weight:800;} body.oficina #buscar{border:3px solid #1d1a12;border-radius:14px;padding:12px 16px;font-size:18px;flex-basis:400px;}
-body.oficina #botones{grid-template-columns:repeat(auto-fit,minmax(340px,1fr));}
-body.oficina .grupo{border:3px solid #1d1a12;border-radius:16px;padding:0 10px 10px;overflow:hidden;box-shadow:0 4px 0 #0002;}
-body.oficina .grupo h2{margin:0 -10px 8px;padding:10px 16px;background:var(--c);color:#fff;font-size:21px;text-transform:none;letter-spacing:0;} body.oficina .grupo h2 small{display:block;font-size:14.5px;font-weight:500;}
-body.oficina a.boton{padding:10px 8px;border-radius:12px;} body.oficina a.boton:hover{background:#fff3c4;} body.oficina a.boton b{font-size:18px;color:#1d1a12;} body.oficina a.boton span{font-size:14.5px;color:#5b5442;} body.oficina a.boton .ico{font-size:25px;}
-body.oficina .mas{border-top:2px dashed #e3dcc6;margin-top:6px;} body.oficina .mas summary{cursor:pointer;padding:12px 8px 8px;font-weight:700;color:#1546b8;font-size:16px;}
-body.oficina #favs .tit{color:#1d1a12;font-size:16px;text-transform:none;letter-spacing:0;} body.oficina #favs a.boton{border:3px solid #1d1a12;border-radius:14px;} body.oficina #favs a.boton b{font-size:16px;}
-body.oficina #res_bus,body.oficina #buzon{border:3px solid #1d1a12;border-radius:16px;background:#fff;}
-@media (max-width:700px){body.oficina main{padding:14px 12px 60px;}body.oficina h1{font-size:26px;}body.oficina #botones{grid-template-columns:minmax(0,1fr);}}
+body.ini,body.ini.mn-si{background:#fbf7ee;color:#2c1721;} body.oficina>header{display:none;} body.ini main{max-width:1320px;padding:20px 20px 60px;}
+body.ini h1{font:400 36px/1.15 Georgia,"Times New Roman",serif;} body.ini #buscar{border:2px solid #2c1721;border-radius:14px;padding:12px 16px;font-size:18px;flex-basis:400px;}
+body.ini #botones{grid-template-columns:repeat(auto-fit,minmax(340px,1fr));}
+body.ini .grupo{border:2px solid #2c1721;border-radius:16px;padding:0 10px 10px;overflow:hidden;box-shadow:0 4px 0 #0002;}
+body.ini .grupo h2{margin:0 -10px 8px;padding:11px 16px 13px;background:var(--costura),var(--tela);color:#fff;font-size:21px;text-transform:none;letter-spacing:0;} body.ini .grupo h2 small{display:block;font-size:14.5px;font-weight:500;}
+body.ini a.boton{padding:10px 8px;border-radius:12px;} body.ini a.boton:hover{background:#f3ebdc;} body.ini a.boton b{font-size:18px;color:#2c1721;} body.ini a.boton span{font-size:14.5px;color:#65565d;} body.ini a.boton .ico{font-size:25px;}
+body.ini .mas{border-top:2px dashed #e3dcc6;margin-top:6px;} body.ini .mas summary{cursor:pointer;padding:12px 8px 8px;font-weight:700;color:#1666a3;font-size:16px;}
+body.ini #favs .tit{color:#2c1721;font-size:16px;text-transform:none;letter-spacing:0;} body.ini #favs a.boton{border:2px solid #2c1721;border-radius:14px;} body.ini #favs a.boton b{font-size:16px;}
+body.ini #res_bus,body.ini #buzon{border:2px solid #2c1721;border-radius:16px;background:#fff;}
+@media (max-width:700px){body.ini main{padding:14px 12px 60px;}body.ini h1{font-size:28px;}body.ini #botones{grid-template-columns:minmax(0,1fr);}}
 </style>
 <link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="apple-touch-icon.png"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="ALMMA"><script src="pwa.js" defer></script>
 <script src="fondo_tienda.js?v=8" defer></script>
-<script src="avisos_oficina.js?v=18" defer></script>
+<script src="avisos_oficina.js?v=19" defer></script>
+<link rel="stylesheet" href="marca.css?v=4">
 </head>
-<body>
-<header><div class="logo">ALMMA</div><div class="quien" id="quien"></div><button onclick="logout()">Salir</button></header>
+<body class="ini">
+<header><img class="lg" src="logo_barra.svg" alt="ALMMA"><div class="quien" id="quien"></div><button onclick="logout()">Salir</button></header>
 <main><div id="alertas_dir"></div><div id="avisos_oficina"></div>
 <div class="cabini"><h1>¿Qué quieres hacer?</h1><input type="search" id="buscar" placeholder="🔍 Buscar: tarifas, festivos, camiones…" autocomplete="off" enterkeyhint="go"></div>
 <div id="favs"><div class="tit">⭐ Lo que más usas</div><div class="fila" id="favs_fila"></div></div>
@@ -143,7 +144,7 @@ async function init() {
     logoInicio(dep.tienda_id, dep.nombre);   // el nombre de quien entra va debajo del logo de su tienda, no al lado de «ALMMA» (20-12-2026)
     const adm = dep.es_admin_tienda;
     grupos = [
-      G("📋 Pedidos", "#2563eb", [
+      G("📋 Pedidos", "#1666a3", [
         B("➕", "Nuevo pedido", "Crear un pedido", adm ? "tienda.html#nuevo" : "mis-pedidos.html"),
         adm ? B("📋", "Órdenes", "Todos los pedidos de la tienda", "tienda.html#ordenes") : B("📋", "Mis pedidos", "Pedidos de mi tienda", "mis-pedidos.html"),
         adm && B("📦", "Recibidos", "Mercancía llegada al almacén", "tienda.html#recibidos"),
@@ -163,7 +164,7 @@ async function init() {
     document.getElementById("buscar").placeholder = "🔍 Buscar: facturas, urgente, logo…";
   }
   // Ayuda y perfil de la tienda (en la oficina van en «Ajustes y ayuda», menu_oficina.js)
-  if (!esStaff) grupos.push(G("👤 Mi cuenta", "#475569", [B("❓", "Ayuda / Help", "Guías de uso paso a paso", "ayuda_tienda.html"),
+  if (!esStaff) grupos.push(G("👤 Mi cuenta", "#54454d", [B("❓", "Ayuda / Help", "Guías de uso paso a paso", "ayuda_tienda.html"),
     B("👤", "Mi perfil", "Mi nombre, teléfono, contraseña y email", "perfil.html")]));
   pintarGrupos(grupos.filter(g => g.botones.length), aps);
   if (!esStaff) conJuego("montarJuego", f => f(document.querySelector("header button")));   // «Carga el camión», solo las tiendas, arriba a la derecha
@@ -331,7 +332,7 @@ async function cargarBuzon() {
     const html = lista.map(g => {
       const ms = g.modelos.filter(m => toks.every(t => (g.clave + " " + normBusqDato(m.nombre)).includes(t)));
       return ms.length ? '<details' + (toks.length ? " open" : "") + '><summary>' + escB(g.nombre) + '<span>' + ms.length + (ms.length === 1 ? " modelo" : " modelos") + '</span></summary>' +
-        ms.map(m => '<a href="instrucciones.html?id=' + m.id + '">' + escB(m.nombre) + ' <small style="color:#4b5563">(' + m.n + (m.n === 1 ? " archivo" : " archivos") + ')</small></a>').join("") + '</details>' : "";
+        ms.map(m => '<a href="instrucciones.html?id=' + m.id + '">' + escB(m.nombre) + ' <small style="color:#54454d">(' + m.n + (m.n === 1 ? " archivo" : " archivos") + ')</small></a>').join("") + '</details>' : "";
     }).join("");
     document.getElementById("bz_lista").innerHTML = html || '<div class="nada">' + (lista.length ? "No hay ninguno que coincida." : "Todavía está vacío. Sube las primeras instrucciones.") + '</div>';
   };

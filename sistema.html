@@ -5,13 +5,13 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>ALMMA - Sistema</title>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.1/dist/umd/supabase.js" integrity="sha384-FwcSWLQVADltHPNUvAcFYVAWQOxfo21+ooyn1d4/w2k41CctUzs4Fn9o3nO11RE7" crossorigin="anonymous"></script>
-<script src="sesion.js?v=20"></script>
+<script src="sesion.js?v=21"></script>
 <script src="tiendas_activas.js?v=21"></script>
 <script src="busqueda.js?v=2"></script>
 <link href="https://cdn.jsdelivr.net/npm/tabulator-tables@5.6.1/dist/css/tabulator.min.css" rel="stylesheet">
 <script src="https://cdn.jsdelivr.net/npm/tabulator-tables@5.6.1/dist/js/tabulator.min.js"></script>
 <style>
-:root{--primary:#2563eb;--bg:#f5f6fa;--card:#fff;--border:#e2e4eb;--text:#1f2430;--muted:#4b5563;}
+:root{--primary:#1666a3;--bg:#faf6ec;--card:#fff;--border:#e5dccf;--text:#231219;--muted:#54454d;}
 *{box-sizing:border-box;}
 body{margin:0;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Arial,sans-serif;background:var(--bg);color:var(--text);}
 button{background:var(--primary);color:#fff;border:none;padding:8px 16px;border-radius:6px;cursor:pointer;font-size:14px;}
@@ -19,11 +19,11 @@ button:hover{opacity:.9;}
 button.secondary{background:#fff;color:var(--text);border:1px solid var(--border);}
 input,select{padding:8px 10px;border:1px solid var(--border);border-radius:6px;font-size:14px;font-family:inherit;}
 
-#menubar{background:#1f2430;color:#e5e7eb;display:flex;align-items:center;padding:0 12px;font-size:13px;position:relative;z-index:20;}
+#menubar{background:#231219;color:#e5e7eb;display:flex;align-items:center;padding:0 12px;font-size:13px;position:relative;z-index:20;}
 #menubar .brand{font-weight:700;color:#fff;padding:10px 16px 10px 0;font-size:15px;}
 .menu-item{position:relative;}
 .menu-item > span{display:block;padding:10px 14px;cursor:pointer;}
-.menu-item:hover > span, .menu-item.abierto > span{background:#374151;}
+.menu-item:hover > span, .menu-item.abierto > span{background:#43333b;}
 .menu-drop{display:none;position:absolute;top:100%;left:0;background:#fff;color:var(--text);min-width:220px;box-shadow:0 10px 30px -10px rgba(0,0,0,.4);border-radius:0 0 8px 8px;overflow:hidden;}
 .menu-item.abierto .menu-drop{display:block;}
 .menu-drop a{display:block;padding:10px 16px;color:var(--text);text-decoration:none;font-size:13px;border-bottom:1px solid var(--border);}
@@ -50,18 +50,18 @@ input,select{padding:8px 10px;border:1px solid var(--border);border-radius:6px;f
 .campo label{display:block;font-size:12px;color:var(--muted);margin-bottom:4px;font-weight:600;}
 .campo select,.campo input{width:100%;}
 .aviso-carga{color:var(--muted);font-size:13px;}
-#toolbar button:not([onclick="logout()"]){background:#dbeafe;color:#1e3a8a;border:1px solid #93c5fd;font-weight:600;}
+#toolbar button:not([onclick="logout()"]){background:#dbeafe;color:#104f80;border:1px solid #93c5fd;font-weight:600;}
 #toolbar button:not([onclick="logout()"]):hover{background:#bfdbfe;opacity:1;}
-#toolbar button.activo,#toolbar button.activo:hover{background:#1e40af;color:#fff;border:1px solid #1e3a8a;box-shadow:0 2px 6px rgba(30,64,175,.4);}
-#menubar .menu-item > span{background:#dbeafe;color:#1e3a8a;font-weight:600;margin:5px 3px;padding:6px 14px;border-radius:6px;border:1px solid #93c5fd;}
+#toolbar button.activo,#toolbar button.activo:hover{background:#104f80;color:#fff;border:1px solid #104f80;box-shadow:0 2px 6px rgba(30,64,175,.4);}
+#menubar .menu-item > span{background:#dbeafe;color:#104f80;font-weight:600;margin:5px 3px;padding:6px 14px;border-radius:6px;border:1px solid #93c5fd;}
 #menubar .menu-item:hover > span,#menubar .menu-item.abierto > span{background:#bfdbfe;}
-#menubar .menu-item.activo-menu > span{background:#1e40af;color:#fff;border-color:#1e3a8a;box-shadow:0 2px 6px rgba(30,64,175,.4);}
-.menu-drop a{background:#eff6ff;color:#1e3a8a;}
+#menubar .menu-item.activo-menu > span{background:#104f80;color:#fff;border-color:#104f80;box-shadow:0 2px 6px rgba(30,64,175,.4);}
+.menu-drop a{background:#eff6ff;color:#104f80;}
 .menu-drop a:hover{background:#dbeafe;}
-.menu-drop a.activo-link{background:#1e40af;color:#fff;font-weight:600;}
+.menu-drop a.activo-link{background:#104f80;color:#fff;font-weight:600;}
 /* --- listados con el formato de las líneas de la orden: cabecera azul, filas alternas y banda de color a la izquierda --- */
 .tabulator{border:1px solid #bfdbfe;border-radius:8px;}
-.tabulator .tabulator-header{background:#dbeafe;border-bottom:2px solid #93c5fd;color:#1e3a8a;}
+.tabulator .tabulator-header{background:#dbeafe;border-bottom:2px solid #93c5fd;color:#104f80;}
 .tabulator .tabulator-header .tabulator-col{background:#dbeafe;border-right:1px solid #bfdbfe;}
 .tabulator .tabulator-header .tabulator-col .tabulator-col-content{padding:9px 8px;}
 .tabulator .tabulator-header .tabulator-col .tabulator-col-title{font-weight:700;}
@@ -78,18 +78,19 @@ input,select{padding:8px 10px;border:1px solid var(--border);border-radius:6px;f
 .tabulator .tabulator-row.est-incidencia .tabulator-cell:first-child{border-left-color:#dc2626;}
 .tabulator .tabulator-row.rec-si .tabulator-cell:first-child,.tabulator .tabulator-row.ent-exacta .tabulator-cell:first-child{border-left-color:#16a34a;}
 .tabulator .tabulator-row.rec-no .tabulator-cell:first-child{border-left-color:#d97706;background:#fffbeb;}
-.tabulator .tabulator-row.ent-deducida .tabulator-cell:first-child{border-left-color:#94a3b8;}
-.leyenda-listado{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:13px;color:#4b5563;padding:6px 24px 8px;}
+.tabulator .tabulator-row.ent-deducida .tabulator-cell:first-child{border-left-color:#a3949b;}
+.leyenda-listado{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:13px;color:#54454d;padding:6px 24px 8px;}
 .leyenda-listado span{border-left:5px solid var(--c,#94a3b8);padding-left:6px;}
 .mini-list .item{border-left:5px solid #2563eb;background:#f9fbff;border-color:#bfdbfe;border-left-color:#2563eb;}
 .item-pendiente{border-left:5px solid #d97706 !important;background:#fffbeb !important;}
 .linea-recibida{border-left:5px solid #16a34a !important;background:#f6fef9 !important;}
 </style>
 <link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="apple-touch-icon.png"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="ALMMA"><script src="pwa.js" defer></script>
-<link rel="stylesheet" href="estilo_oficina.css?v=22">
-<script src="volver.js?v=20" defer></script><script src="menu_oficina.js?v=11" defer></script>
+<link rel="stylesheet" href="estilo_oficina.css?v=23">
+<script src="volver.js?v=21" defer></script><script src="menu_oficina.js?v=12" defer></script>
 <script src="fondo_tienda.js?v=8" defer></script>
-<script src="avisos_oficina.js?v=18" defer></script>
+<script src="avisos_oficina.js?v=19" defer></script>
+<link rel="stylesheet" href="marca.css?v=4">
 </head>
 <body>
 
@@ -715,7 +716,7 @@ comprobarSesion();
   const pon = (id, items) => { const el = document.getElementById(id); if (el) el.innerHTML = items.map(([c, t]) => `<span style="--c:${c}">${t}</span>`).join(""); };
   pon("leyenda_estados", estados.map(([k, t, c]) => [c, t]));
   pon("leyenda_recibido", [["#16a34a", "Recibido"], ["#d97706", "Pendiente de recibir"]]);
-  pon("leyenda_entradas", [["#16a34a", "Enlazada con su orden (exacta)"], ["#94a3b8", "Deducida por la referencia de pedido (entrada antigua)"]]);
+  pon("leyenda_entradas", [["#16a34a", "Enlazada con su orden (exacta)"], ["#a3949b", "Deducida por la referencia de pedido (entrada antigua)"]]);
 })();
 // marca en azul en qué pantalla y en qué menú estás
 (function () {

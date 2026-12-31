@@ -27,14 +27,14 @@
     return o.estado === "recepcionado_total" ? "total" : o.estado === "recepcionado_parcial" ? "parcial" : "proceso";
   }
   const ETQ = {
-    proceso: ["Sin recibir", "#475569", "Aún no ha llegado la mercancía."],
+    proceso: ["Sin recibir", "#54454d", "Aún no ha llegado la mercancía."],
     parcial: ["Recibido en parte", "#a16207", "Ya ha llegado una parte al almacén."],
     total: ["Todo en el almacén", "#c2410c", "Está completo y pendiente de darle día. Si se añade algo, habrá que esperar a que llegue o entregarlo en dos veces."],
     agendado: ["Agendado", "#1d4ed8", "Ya tiene día de montaje. Lo que se añada puede no llegar a tiempo."],
     hoy: ["Se monta HOY", "#b91c1c", "El camión ya lleva este pedido."],
     entregado: ["Entregado", "#15803d", "Ya está montado: no se le puede añadir nada."],
     incidencia: ["Incidencia abierta", "#b91c1c", "Es un arreglo o una reposición de algo ya entregado."],
-    anulado: ["Anulado", "#475569", "Este pedido se anuló."],
+    anulado: ["Anulado", "#54454d", "Este pedido se anuló."],
   };
 
   // dos valores «son el mismo» aunque cambien tildes, mayúsculas, espacios o signos (el teléfono, solo cifras)
@@ -69,11 +69,11 @@
   }
 
   const BT = "display:block;width:100%;text-align:left;margin:6px 0 0;padding:10px 12px;border-radius:7px;cursor:pointer;font-size:14px;";
-  const AZUL = BT + "background:#2563eb;color:#fff;border:1px solid #2563eb;font-weight:700", BLANCO = BT + "background:#fff;color:#1f2430;border:1px solid #cbd5e1;font-weight:600";
+  const AZUL = BT + "background:#1666a3;color:#fff;border:1px solid #1666a3;font-weight:700", BLANCO = BT + "background:#fff;color:#231219;border:1px solid #cdc0b3;font-weight:600";
   function ventana(html) {
     const f = document.createElement("div");
     f.className = "emergente";   // mis-pedidos.html dentro de «Mi tienda» oculta todo lo demás (body.emb)
-    f.style.cssText = "position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:10000;display:flex;align-items:flex-start;justify-content:center;padding:12px;overflow:auto;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Arial,sans-serif;color:#1f2430";
+    f.style.cssText = "position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:10000;display:flex;align-items:flex-start;justify-content:center;padding:12px;overflow:auto;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Arial,sans-serif;color:#231219";
     f.innerHTML = '<div style="background:#fff;border-radius:10px;max-width:760px;width:100%;box-sizing:border-box;padding:18px 16px;margin:auto 0">' + html + "</div>";
     document.body.appendChild(f);
     return f;
@@ -110,7 +110,7 @@
     return new Promise(resolve => {
       const f = ventana(
         '<h3 style="margin:0 0 8px">«' + esc(nombre) + "» ya tiene " + (lista.length === 1 ? "otro pedido" : "otros pedidos") + "</h3>" +
-        '<p style="margin:0 0 12px;color:#4b5563;font-size:14px">Mira si lo que has subido es <b>el mismo pedido</b> o <b>una compra distinta</b>.</p>' +
+        '<p style="margin:0 0 12px;color:#54454d;font-size:14px">Mira si lo que has subido es <b>el mismo pedido</b> o <b>una compra distinta</b>.</p>' +
         lista.map((o, i) => {
           const [et, col, exp] = ETQ[o.caso], n = o.anyo + "/" + o.orden;
           const cita = o.caso === "agendado" && o.fecha_prev_montaje ? " para el " + fecha(o.fecha_prev_montaje) : o.caso === "entregado" && o.fecha_montaje ? " el " + fecha(o.fecha_montaje) : "";
@@ -119,9 +119,9 @@
             : o.caso === "hoy" && esTienda ? b(i, "hoy", "Es el mismo pedido → no crear nada y abrirlo")
             : o.caso === "anulado" ? b(i, "recuperar", "Es el mismo → recuperarlo y revisarlo")
             : b(i, "completar", "Es el mismo pedido → revisar y completar el " + n);
-          return '<div style="border:1px solid #cbd5e1;border-left:6px solid ' + col + ';border-radius:8px;padding:10px 12px;margin-bottom:10px;font-size:14px"><div><b>' + n + '</b> · <b style="color:' + col + '">' + et + esc(cita) + "</b></div>" +
-            '<div style="font-size:13px;color:#374151">' + esc(o.nombre_cli) + (o.localidad_cli ? " · " + esc(o.localidad_cli) : "") + (o.num_pedido ? " · pedido " + esc(o.num_pedido) : "") + " · creado el " + esc(fecha(o.fecha_creacion)) + "</div>" +
-            '<div style="font-size:12px;color:#6b7280;margin-top:2px">' + exp + " Coincide: " + esc(o.porque.join(", ")) + "." + (o.otroTel ? ' <b style="color:#b45309">El teléfono es otro: puede ser otra persona.</b>' : "") + "</div>" + bot + "</div>";
+          return '<div style="border:1px solid #cdc0b3;border-left:6px solid ' + col + ';border-radius:8px;padding:10px 12px;margin-bottom:10px;font-size:14px"><div><b>' + n + '</b> · <b style="color:' + col + '">' + et + esc(cita) + "</b></div>" +
+            '<div style="font-size:13px;color:#43333b">' + esc(o.nombre_cli) + (o.localidad_cli ? " · " + esc(o.localidad_cli) : "") + (o.num_pedido ? " · pedido " + esc(o.num_pedido) : "") + " · creado el " + esc(fecha(o.fecha_creacion)) + "</div>" +
+            '<div style="font-size:12px;color:#6f5f67;margin-top:2px">' + exp + " Coincide: " + esc(o.porque.join(", ")) + "." + (o.otroTel ? ' <b style="color:#b45309">El teléfono es otro: puede ser otra persona.</b>' : "") + "</div>" + bot + "</div>";
         }).join("") +
         '<button type="button" data-nueva="1" style="' + AZUL + ';text-align:center;padding:12px;font-size:15px">Es otra compra → crear un pedido nuevo</button>' +
         '<button type="button" data-cancel="1" style="' + BLANCO + ';text-align:center">Cancelar</button>');
@@ -158,13 +158,13 @@
     const filas = CAMPOS.map(([k, et]) => {
       const vo = String(o[k] || "").trim(), vp = String(pdf[k] || "").trim();
       let celda;
-      if (!vp) celda = '<span style="color:#6b7280">El documento no lo trae: se deja como está</span>';
+      if (!vp) celda = '<span style="color:#6f5f67">El documento no lo trae: se deja como está</span>';
       else if (!vo) celda = '<label style="cursor:pointer"><input type="checkbox" data-campo="' + k + '" checked> <b style="color:#15803d">Falta en la orden:</b> poner «' + esc(vp) + "»</label>";
       else if (igual(k, vo, vp)) celda = '<span style="color:#15803d">✓ Coincide</span>';
       else celda = '<div style="color:#b45309;font-weight:600;margin-bottom:2px">⚠ No coincide. ¿Cuál se queda?</div>' +
         '<label style="display:block;cursor:pointer"><input type="radio" name="cp_' + k + '" value="orden" checked> El de la orden: «' + esc(vo) + "»</label>" +
         '<label style="display:block;cursor:pointer"><input type="radio" name="cp_' + k + '" value="pdf" data-campo="' + k + '"> El del documento: «' + esc(vp) + "»</label>";
-      return '<tr><td style="padding:7px 8px 7px 0;font-weight:600;vertical-align:top">' + et + '</td><td style="padding:7px 8px;vertical-align:top;color:#374151">' + (esc(vo) || '<i style="color:#9ca3af">vacío</i>') +
+      return '<tr><td style="padding:7px 8px 7px 0;font-weight:600;vertical-align:top">' + et + '</td><td style="padding:7px 8px;vertical-align:top;color:#43333b">' + (esc(vo) || '<i style="color:#9ca3af">vacío</i>') +
         '</td><td style="padding:7px 0;vertical-align:top">' + celda + "</td></tr>";
     }).join("");
 
@@ -177,14 +177,14 @@
     else if (caso === "total") avisos += caja("#ea580c", "<b>📦 Toda la mercancía está ya en el almacén.</b> Si añades algo, el pedido vuelve a «recibido en parte» hasta que llegue lo nuevo.");
     else if (caso === "parcial") avisos += caja("#ca8a04", "<b>📦 Ya han llegado " + (av.recibidas ?? merc.filter(recibida).length) + " de " + (av.total ?? merc.length) + " artículos.</b> Lo recibido no se puede cambiar desde aquí.");
     else if (caso === "incidencia") avisos += caja("#dc2626", "<b>⚠ Es una orden de incidencia.</b> Si es una compra distinta, cancela y crea una orden nueva.");
-    else if (caso === "anulado") avisos += caja("#475569", "<b>🚫 Este pedido estaba anulado.</b> Al guardar se recupera y vuelve a estar en marcha, sin día de montaje.");
+    else if (caso === "anulado") avisos += caja("#54454d", "<b>🚫 Este pedido estaba anulado.</b> Al guardar se recupera y vuelve a estar en marcha, sin día de montaje.");
     if (caso === "agendado" && String(o.fecha_prev_montaje || "9").slice(0, 10) < hoyIso()) avisos += caja("#dc2626", "<b>⚠ Esa fecha ya ha pasado y no consta como entregado.</b> Si el cliente ya lo tiene en casa, cancela y haz un pedido nuevo.");
     if (av.reserva === "reservada") avisos += caja("#7c3aed", "<b>📅 Tiene reservado el " + esc(fecha(av.reserva_fecha)) + ".</b> Lo que añadas también tiene que estar en el almacén ese día" + (Number(av.penalizacion) > 0 ? "; si no, hay una penalización de " + eur(av.penalizacion) : "") + ". Si no va a llegar, mejor un pedido nuevo.");
     if (["aceptada", "confirmada"].includes(av.urgente)) avisos += caja("#7c3aed", "<b>🚚 Tiene una entrega urgente en marcha.</b> Lo que añadas puede no llegar a tiempo, y si sube el precio del montaje, sube también el recargo.");
     if (av.cita_sin_confirmar) avisos += caja("#dc2626", "<b>📲 Hay una cita sin confirmar para el " + esc(fecha(av.cita_sin_confirmar)) + ".</b> Mira si se mantiene.");
 
     // mercancía
-    const TIPO = { nueva: ["Nueva", "#15803d", "#f0fdf4"], igual: ["Ya está en el pedido", "#6b7280", "#f9fafb"], mas: ["Ahora son más", "#c2410c", "#fff7ed"], menos: ["Ahora son menos", "#c2410c", "#fff7ed"], duda: ["¿Es lo mismo?", "#b45309", "#fefce8"] };
+    const TIPO = { nueva: ["Nueva", "#15803d", "#f0fdf4"], igual: ["Ya está en el pedido", "#6f5f67", "#f9fafb"], mas: ["Ahora son más", "#c2410c", "#fff7ed"], menos: ["Ahora son menos", "#c2410c", "#fff7ed"], duda: ["¿Es lo mismo?", "#b45309", "#fefce8"] };
     const lin = (l, i) => {
       const [et, col, fon] = TIPO[l.tipo], rec = l.recibida ? " 🔒 recibido en el almacén" : "", q = l.par ? l.par.q : 0;
       const ch = (txt, marcada) => '<label style="display:block;margin-top:4px;cursor:pointer"><input type="checkbox" data-l="' + i + '"' + (marcada ? " checked" : "") + "> " + txt + "</label>";
@@ -193,15 +193,15 @@
         : l.tipo === "mas" ? '<div style="margin-top:3px">El pedido tiene <b>' + q + "</b>" + rec + " y el documento <b>" + l.cantidad + "</b>.</div>" + ch("Añadir <b>" + (l.cantidad - q) + "</b> más", true)
         : l.tipo === "menos" ? '<div style="margin-top:3px">El pedido tiene <b>' + q + "</b>" + rec + " y el documento <b>" + l.cantidad + "</b>." + (esTienda ? "" : " Si sobran, cámbialo en Líneas.") + "</div>" + (esTienda ? ch("Avisar a ALMMA de que ahora son <b>" + l.cantidad + "</b>", true) : "")
         : l.tipo === "duda" ? (l.par ? '<div style="margin-top:3px">En el pedido hay: «' + esc(q + " × " + l.par.descripcion) + "»" + rec + "</div>" : "") + ra("si", l.par ? "Es lo mismo: ya está en el pedido" : "Ya está en el pedido, escrito de otra forma") + ra("no", "Es otro artículo: <b>añadirlo</b>")
-        : (rec ? '<div style="color:#6b7280">' + rec + "</div>" : "") + (l.recibida && esTienda ? "" : ch("Añadirlo otra vez", false));
+        : (rec ? '<div style="color:#6f5f67">' + rec + "</div>" : "") + (l.recibida && esTienda ? "" : ch("Añadirlo otra vez", false));
       return '<div data-fila="' + i + '" style="padding:8px 10px;border:1px solid ' + col + "55;background:" + fon + ';border-radius:6px;margin-bottom:6px;font-size:13px"><div style="display:flex;gap:8px;justify-content:space-between"><span><b>' + esc(l.cantidad) + "</b> × " + esc(l.descripcion) +
-        (l.fabricante ? ' <span style="color:#6b7280">(' + esc(l.fabricante) + ")</span>" : "") + '</span><b style="font-size:12px;text-align:right;color:' + col + '">' + et + "</b></div>" + abajo + "</div>";
+        (l.fabricante ? ' <span style="color:#6f5f67">(' + esc(l.fabricante) + ")</span>" : "") + '</span><b style="font-size:12px;text-align:right;color:' + col + '">' + et + "</b></div>" + abajo + "</div>";
     };
     const dudas = doc.filter(l => l.tipo === "duda").length;
     const htmlMerc = doc.length ? (dudas ? '<div style="margin-bottom:6px;font-size:13px;color:#92400e">⚠ Hay ' + dudas + (dudas === 1 ? " artículo" : " artículos") + ' que no sabemos si ya está' + (dudas === 1 ? "" : "n") + ' en el pedido. Dilo tú. <a href="#" data-todo="si">Ya está todo</a> · <a href="#" data-todo="no">Todo es nuevo</a></div>' : "") + doc.map(lin).join("")
-      : '<p style="margin:0;font-size:13px;color:#6b7280">El documento no trae artículos.</p>';
+      : '<p style="margin:0;font-size:13px;color:#6f5f67">El documento no trae artículos.</p>';
     const htmlSobran = doc.length && sobran.length ? '<details style="margin-top:8px;font-size:13px"' + (dudas ? "" : " open") + '><summary style="cursor:pointer;font-weight:600">En el pedido, pero no en este documento (' + sobran.length + ")</summary>" +
-      '<p style="margin:4px 0;color:#6b7280">Se quedan como están.' + (esTienda ? " Marca solo lo que el cliente ya no quiere: ALMMA recibirá el aviso." : "") + "</p>" +
+      '<p style="margin:4px 0;color:#6f5f67">Se quedan como están.' + (esTienda ? " Marca solo lo que el cliente ya no quiere: ALMMA recibirá el aviso." : "") + "</p>" +
       sobran.map((s, i) => (esTienda ? '<label style="display:block;padding:3px 0;cursor:pointer"><input type="checkbox" data-sobra="' + i + '"> Ya no va: ' : "<div>· ") + esc(s.q + " × " + s.descripcion) + (s.lineas.every(recibida) ? ' <b style="color:#15803d">✓ recibido</b>' : "") + (esTienda ? "</label>" : "</div>")).join("") + "</details>" : "";
 
     // importes
@@ -211,11 +211,11 @@
     const rI = (v, txt, ch) => '<label style="display:block;margin-top:5px;cursor:pointer"><input type="radio" name="cp_imp" value="' + v + '"' + (ch ? " checked" : "") + "> " + txt + "</label>";
     const hayTxt = "El pedido tiene un precio de venta de <b>" + eur(hay) + "</b> (a cuenta, " + eur(hayCta) + ")";
     const htmlImp = !hay && !pideImporte ? "" : hay && cerrado ? (difTot || difCta ? '<h4 style="margin:16px 0 4px">3. Precio de venta</h4><p style="margin:0;font-size:13px">' + hayTxt + " y el documento, " + eur(total) + ". Ya hay un cobro o una factura, así que no se cambia desde aquí" + (esTienda ? ": ALMMA recibirá el aviso." : ".") + "</p>" : "")
-      : !pideImporte ? "" : '<h4 style="margin:16px 0 4px">3. Precio de venta</h4><div style="font-size:13px;padding:10px 12px;border:1px solid #cbd5e1;border-radius:8px">' + (hay ? hayTxt : "El pedido no tiene precio de venta puesto") +
+      : !pideImporte ? "" : '<h4 style="margin:16px 0 4px">3. Precio de venta</h4><div style="font-size:13px;padding:10px 12px;border:1px solid #cdc0b3;border-radius:8px">' + (hay ? hayTxt : "El pedido no tiene precio de venta puesto") +
         (total ? " y el documento, <b>" + eur(total) + "</b> (a cuenta, " + eur(cuenta) + ")." : ". El documento no trae precio.") + ' <b>¿Qué hacemos?</b>' +
         (!hay ? rI("total", "Poner lo del documento", true) : difTot ? rI("total", "<b>" + eur(total) + "</b> es el total de todo el pedido") + rI("suma", eur(total) + " es solo lo de ahora: se suma → <b>" + eur(hay + total) + "</b>") : difCta ? rI("total", "Poner lo del documento: a cuenta, <b>" + eur(cuenta) + "</b>") : "") +
         rI("otro", "Escribir otro precio") + rI("dejar", !hay ? "Dejarlo sin precio" : "Dejar " + eur(hay) + (conAlgoNuevo && !total ? " (no cambia, o no lo sé)" : ""), hay && !difTot && !difCta) +
-        '<div id="cp_imp_det" hidden style="margin-top:8px;padding-top:8px;border-top:1px dashed #cbd5e1"><label>Precio total <input id="cp_tot" inputmode="decimal" autocomplete="off" style="width:110px;font-size:16px;padding:5px"></label> ' +
+        '<div id="cp_imp_det" hidden style="margin-top:8px;padding-top:8px;border-top:1px dashed #cdc0b3"><label>Precio total <input id="cp_tot" inputmode="decimal" autocomplete="off" style="width:110px;font-size:16px;padding:5px"></label> ' +
         '<label style="margin-left:8px">A cuenta <input id="cp_cta" inputmode="decimal" autocomplete="off" style="width:110px;font-size:16px;padding:5px"></label><div id="cp_queda" style="margin-top:6px"></div>' +
         '<div id="cp_cobra" style="margin-top:4px">¿Quién se lo cobra al cliente? <label><input type="radio" name="cp_quien" value="almma"> ALMMA al entregar</label> <label><input type="radio" name="cp_quien" value="tienda"> ' + (esTienda ? "Nosotros, la tienda" : "La tienda") + "</label></div></div></div>";
 
@@ -225,13 +225,13 @@
 
     const html =
       '<h3 style="margin:0 0 4px">' + (opciones.recuperar ? "Recuperar y completar" : "Completar") + " el pedido " + anyo + "/" + orden + "</h3>" +
-      '<p style="margin:0 0 12px;color:#4b5563;font-size:14px">Revisa lo que trae el documento frente a lo que ya hay. El documento se guardará en el pedido.</p>' + avisos +
+      '<p style="margin:0 0 12px;color:#54454d;font-size:14px">Revisa lo que trae el documento frente a lo que ya hay. El documento se guardará en el pedido.</p>' + avisos +
       '<h4 style="margin:0 0 4px">1. Datos del cliente</h4>' +
-      '<div style="overflow-x:auto"><table style="width:100%;border-collapse:collapse;font-size:13px"><tr style="color:#6b7280;font-size:12px;text-align:left"><th style="padding:4px 8px 4px 0"></th><th style="padding:4px 8px">En el pedido</th><th style="padding:4px 0">Según el documento</th></tr>' + filas + "</table></div>" +
+      '<div style="overflow-x:auto"><table style="width:100%;border-collapse:collapse;font-size:13px"><tr style="color:#6f5f67;font-size:12px;text-align:left"><th style="padding:4px 8px 4px 0"></th><th style="padding:4px 8px">En el pedido</th><th style="padding:4px 0">Según el documento</th></tr>' + filas + "</table></div>" +
       '<h4 style="margin:16px 0 4px">2. Mercancía</h4>' + htmlMerc + htmlSobran + htmlImp + htmlEnt +
       '<div id="cp_error" style="display:none;margin-top:12px;padding:9px 12px;border-radius:7px;background:#fee2e2;color:#991b1b;font-weight:600;font-size:14px"></div>' +
-      '<div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:16px"><button type="button" data-ok="1" style="padding:11px 18px;font-size:15px;font-weight:700;background:#2563eb;color:#fff;border:none;border-radius:6px;cursor:pointer">💾 Guardar en el pedido</button>' +
-      '<button type="button" data-cancel="1" style="padding:11px 18px;background:#fff;color:#1f2430;border:1px solid #cbd5e1;border-radius:6px;cursor:pointer">Cancelar</button></div>';
+      '<div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:16px"><button type="button" data-ok="1" style="padding:11px 18px;font-size:15px;font-weight:700;background:#1666a3;color:#fff;border:none;border-radius:6px;cursor:pointer">💾 Guardar en el pedido</button>' +
+      '<button type="button" data-cancel="1" style="padding:11px 18px;background:#fff;color:#231219;border:1px solid #cdc0b3;border-radius:6px;cursor:pointer">Cancelar</button></div>';
 
     return new Promise(resolve => {
       const f = ventana(html), $ = s => f.querySelector(s), modo = () => ($('[name="cp_imp"]:checked') || {}).value;

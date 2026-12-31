@@ -127,11 +127,11 @@
       const st = document.createElement("style"); st.id = "alertas_dir_css";
       st.textContent = ".adir{background:#fff;border:1px solid #fecaca;border-left:5px solid #dc2626;border-radius:12px;padding:14px 16px;margin:0 0 20px;box-shadow:0 6px 14px -10px rgba(30,41,59,.3);font-family:inherit}" +
         ".adir.ok{border-color:#bbf7d0;border-left-color:#16a34a}.adir h2{font-size:16px;margin:0 0 8px;display:flex;align-items:center;gap:8px}.adir h2 span{flex:1}" +
-        ".adir h2 button,.adir .x{background:#fff;border:1px solid #e2e8f0;border-radius:6px;padding:3px 8px;font-size:12px;cursor:pointer;color:#475569;font-weight:500}" +
-        ".adir .al{display:flex;gap:10px;align-items:flex-start;padding:9px 0;border-top:1px solid #f1f5f9}.adir .al:first-of-type{border-top:0}" +
-        ".adir .ico{font-size:20px;line-height:1.2}.adir .tx{flex:1;min-width:0}.adir .tx a{color:#0f172a;font-weight:700;text-decoration:none;font-size:14px}.adir .tx a:hover{color:#2563eb;text-decoration:underline}" +
-        ".adir .tx div{color:#64748b;font-size:13px;margin-top:2px}.adir .r .tx a{color:#b91c1c}.adir .muted{color:#64748b;font-size:13px}" +
-        ".adir-b{display:inline-flex;align-items:center;gap:8px;background:#fff;border:2px solid #1d1a12;border-radius:999px;padding:7px 14px;margin:0 0 18px;font-family:inherit;font-weight:700;font-size:15px;line-height:1.2;color:#1d1a12;cursor:pointer}.adir-b:hover{background:#fff3c4}.adir-b i{font-style:normal;min-width:22px;padding:2px 6px;border-radius:999px;background:#e2e8f0;color:#334155;text-align:center;font-size:13px}.adir-b i.a{background:#b45309;color:#fff}.adir-b i.r{background:#dc2626;color:#fff}";
+        ".adir h2 button,.adir .x{background:#fff;border:1px solid #e5dccf;border-radius:6px;padding:3px 8px;font-size:12px;cursor:pointer;color:#54454d;font-weight:500}" +
+        ".adir .al{display:flex;gap:10px;align-items:flex-start;padding:9px 0;border-top:1px solid #f6f1e7}.adir .al:first-of-type{border-top:0}" +
+        ".adir .ico{font-size:20px;line-height:1.2}.adir .tx{flex:1;min-width:0}.adir .tx a{color:#231219;font-weight:700;text-decoration:none;font-size:14px}.adir .tx a:hover{color:#1666a3;text-decoration:underline}" +
+        ".adir .tx div{color:#6f5f67;font-size:13px;margin-top:2px}.adir .r .tx a{color:#b91c1c}.adir .muted{color:#6f5f67;font-size:13px}" +
+        ".adir-b{display:inline-flex;align-items:center;gap:8px;background:#fff;border:2px solid #2c1721;border-radius:999px;padding:7px 14px;margin:0 0 18px;font-family:inherit;font-weight:700;font-size:15px;line-height:1.2;color:#2c1721;cursor:pointer}.adir-b:hover{background:#f3ebdc}.adir-b i{font-style:normal;min-width:22px;padding:2px 6px;border-radius:999px;background:#e5dccf;color:#43333b;text-align:center;font-size:13px}.adir-b i.a{background:#b45309;color:#fff}.adir-b i.r{background:#dc2626;color:#fff}";
       document.head.appendChild(st);
     }
     if (!conBoton) cont.innerHTML = '<div class="adir ok"><span class="muted">Comprobando avisos de dirección…</span></div>';

@@ -41,8 +41,8 @@
       const d = document.querySelector(cfg.donde);
       if (d) {
         caja = document.createElement("div"); caja.id = "filtros_puestos"; caja.className = "nopr";
-        caja.style.cssText = "display:none;flex:1 1 100%;align-items:center;gap:6px 14px;flex-wrap:wrap;box-sizing:border-box;margin:4px 0;padding:8px 12px;background:#fff3c4;border:2px solid #e0b100;border-radius:12px;color:#1d1a12;font-size:15px;line-height:1.35;text-align:left";
-        caja.innerHTML = '<span style="flex:1;min-width:180px;overflow-wrap:anywhere"></span><button type="button" style="flex:none;width:auto;min-height:40px;margin:0;padding:6px 14px;border:2px solid #1d1a12;border-radius:10px;background:#fff;color:#1d1a12;font-size:15px;font-weight:600;cursor:pointer">✕ Quitar filtros</button>';
+        caja.style.cssText = "display:none;flex:1 1 100%;align-items:center;gap:6px 14px;flex-wrap:wrap;box-sizing:border-box;margin:4px 0;padding:8px 12px;background:#f3ebdc;border:2px solid #e0b100;border-radius:12px;color:#2c1721;font-size:15px;line-height:1.35;text-align:left";
+        caja.innerHTML = '<span style="flex:1;min-width:180px;overflow-wrap:anywhere"></span><button type="button" style="flex:none;width:auto;min-height:40px;margin:0;padding:6px 14px;border:2px solid #2c1721;border-radius:10px;background:#fff;color:#2c1721;font-size:15px;font-weight:600;cursor:pointer">✕ Quitar filtros</button>';
         if (cfg.antes) { caja.style.flex = "none"; caja.style.margin = "10px 0"; d.before(caja); } else d.append(caja);
         caja.lastChild.onclick = async () => {
           for (const k of Object.keys(extra)) if (extra[k].leer() !== baseX[k]) await extra[k].poner(baseX[k]);

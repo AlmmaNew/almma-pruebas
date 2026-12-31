@@ -102,18 +102,18 @@
   function crear() {
     const st = document.createElement("style");
     st.textContent = `
-#jo_b{display:inline-flex;align-items:center;gap:9px;padding:7px 15px 7px 11px;border:3px solid #1d1a12;border-radius:14px;background:#fff;color:#1d1a12;font:inherit;line-height:1.2;text-align:left;cursor:pointer;} #jo_b:hover{background:#fff3c4;}
-#jo_b em{font-style:normal;font-size:25px;} #jo_b b{display:block;font-size:16.5px;} #jo_b span span{display:block;font-size:13.5px;color:#5b5442;}
-#jo{width:min(680px,calc(100vw - 16px));max-width:none;max-height:calc(100dvh - 16px);box-sizing:border-box;border:3px solid #1d1a12;border-radius:18px;padding:20px 22px;background:#fdfbf5;color:#1d1a12;font-family:inherit;font-size:17px;line-height:1.45;overflow-x:hidden;}
+#jo_b{display:inline-flex;align-items:center;gap:9px;padding:7px 15px 7px 11px;border:3px solid #2c1721;border-radius:14px;background:#fff;color:#2c1721;font:inherit;line-height:1.2;text-align:left;cursor:pointer;} #jo_b:hover{background:#f3ebdc;}
+#jo_b em{font-style:normal;font-size:25px;} #jo_b b{display:block;font-size:16.5px;} #jo_b span span{display:block;font-size:13.5px;color:#65565d;}
+#jo{width:min(680px,calc(100vw - 16px));max-width:none;max-height:calc(100dvh - 16px);box-sizing:border-box;border:3px solid #2c1721;border-radius:18px;padding:20px 22px;background:#fdfbf5;color:#2c1721;font-family:inherit;font-size:17px;line-height:1.45;overflow-x:hidden;}
 #jo::backdrop{background:rgba(29,26,18,.6);} #jo p{margin:0 0 8px;}
-#jo .jo-cab{display:flex;align-items:flex-start;gap:12px;} #jo h2{margin:0;font-size:24px;line-height:1.2;flex:1;} #jo h2 small{display:block;font-size:15px;font-weight:500;color:#5b5442;}
-#jo button{font-family:inherit;} #jo_x{border:2px solid #1d1a12;background:#fff;border-radius:10px;padding:7px 13px;font-size:17px;cursor:pointer;color:#1d1a12;}
-#jo_puntos{display:flex;gap:6px;margin:14px 0 18px;} #jo_puntos i{flex:1;height:8px;border-radius:4px;background:#e3dcc6;} #jo_puntos .ya{background:#1d1a12;} #jo_puntos .si{background:#15803d;} #jo_puntos .no{background:#c2410c;}
-#jo .jo-q{display:inline-block;font-size:15px;font-weight:700;background:#fff3c4;border-radius:8px;padding:4px 10px;} #jo .jo-t{font-size:21px;font-weight:700;line-height:1.35;margin:10px 0 16px;outline:none;}
-#jo .jo-ops{display:grid;gap:9px;} #jo .jo-ops button{text-align:left;padding:13px 15px;border:2px solid #1d1a12;border-radius:12px;background:#fff;color:#1d1a12;font-size:17px;line-height:1.35;cursor:pointer;} #jo .jo-ops button:not(:disabled):hover{background:#fff3c4;}
-#jo .jo-ops button:disabled{cursor:default;} #jo .jo-ops .si{background:#dcfce7;border-color:#15803d;color:#14532d;font-weight:700;} #jo .jo-ops .no{background:#ffedd5;border-color:#c2410c;color:#7c2d12;} #jo .jo-ops .gris{border-color:#d6cfb8;color:#5b5442;background:transparent;}
+#jo .jo-cab{display:flex;align-items:flex-start;gap:12px;} #jo h2{margin:0;font-size:24px;line-height:1.2;flex:1;} #jo h2 small{display:block;font-size:15px;font-weight:500;color:#65565d;}
+#jo button{font-family:inherit;} #jo_x{border:2px solid #2c1721;background:#fff;border-radius:10px;padding:7px 13px;font-size:17px;cursor:pointer;color:#2c1721;}
+#jo_puntos{display:flex;gap:6px;margin:14px 0 18px;} #jo_puntos i{flex:1;height:8px;border-radius:4px;background:#e3dcc6;} #jo_puntos .ya{background:#2c1721;} #jo_puntos .si{background:#15803d;} #jo_puntos .no{background:#c2410c;}
+#jo .jo-q{display:inline-block;font-size:15px;font-weight:700;background:#f3ebdc;border-radius:8px;padding:4px 10px;} #jo .jo-t{font-size:21px;font-weight:700;line-height:1.35;margin:10px 0 16px;outline:none;}
+#jo .jo-ops{display:grid;gap:9px;} #jo .jo-ops button{text-align:left;padding:13px 15px;border:2px solid #2c1721;border-radius:12px;background:#fff;color:#2c1721;font-size:17px;line-height:1.35;cursor:pointer;} #jo .jo-ops button:not(:disabled):hover{background:#f3ebdc;}
+#jo .jo-ops button:disabled{cursor:default;} #jo .jo-ops .si{background:#dcfce7;border-color:#15803d;color:#14532d;font-weight:700;} #jo .jo-ops .no{background:#ffedd5;border-color:#c2410c;color:#7c2d12;} #jo .jo-ops .gris{border-color:#d6cfb8;color:#65565d;background:transparent;}
 #jo .jo-e{margin-top:14px;outline:none;} #jo .jo-e b{display:block;font-size:19px;margin-bottom:4px;} #jo .jo-e.si b{color:#15803d;} #jo .jo-e.no b{color:#b45309;}
-#jo .jo-pie{display:flex;flex-wrap:wrap;align-items:center;gap:10px 16px;margin-top:16px;} #jo .jo-pr{border:0;border-radius:12px;background:#1546b8;color:#fff;font-weight:700;font-size:17px;padding:13px 20px;cursor:pointer;} #jo .jo-pie a{color:#1546b8;font-weight:700;}
+#jo .jo-pie{display:flex;flex-wrap:wrap;align-items:center;gap:10px 16px;margin-top:16px;} #jo .jo-pr{border:0;border-radius:12px;background:#1666a3;color:#fff;font-weight:700;font-size:17px;padding:13px 20px;cursor:pointer;} #jo .jo-pie a{color:#1666a3;font-weight:700;}
 #jo .jo-rep{padding:10px 0;border-top:1px solid #e3dcc6;} #jo .jo-rep b,#jo .jo-rep span{display:block;} #jo .jo-rep span{color:#15803d;font-weight:600;}
 #jo button:focus-visible,#jo_b:focus-visible,#jo a:focus-visible{outline:3px solid #f59e0b;outline-offset:2px;}
 @media (max-width:700px){#jo{padding:15px;} #jo .jo-t{font-size:19px;} #jo h2{font-size:21px;} #jo_b span span{display:none;} #jo_b{padding:6px 12px 6px 9px;}}`;

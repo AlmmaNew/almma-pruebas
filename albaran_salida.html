@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>ALMMA - Albarán de entrega</title>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.1/dist/umd/supabase.js" integrity="sha384-FwcSWLQVADltHPNUvAcFYVAWQOxfo21+ooyn1d4/w2k41CctUzs4Fn9o3nO11RE7" crossorigin="anonymous"></script>
-<script src="sesion.js?v=20"></script>
+<script src="sesion.js?v=21"></script>
 <script src="imprimir_movil.js?v=20"></script>
 <script src="albaran_hoja.js?v=4"></script>
 <style>
@@ -46,7 +46,7 @@ td.num,th.num{text-align:right;white-space:nowrap;}
 }
 @media screen and (max-width:850px){.hoja{zoom:.45;margin:8px auto;} #barra{padding:10px 12px;flex-wrap:wrap;}}
 </style>
-<script src="volver.js?v=20" defer></script>
+<script src="volver.js?v=21" defer></script>
 </head>
 <body>
 <div id="barra"><button onclick="imprimirAlbaran()">Imprimir / Guardar PDF</button><button class="sec" onclick="window.close()">Cerrar</button><label style="display:flex;gap:6px;align-items:center;font-size:13px;cursor:pointer" title="Junta en una sola línea los artículos repetidos, sumando las cantidades"><input type="checkbox" id="chk_agrupar" onchange="pintarAlbaran()" style="width:auto"> Agrupar líneas iguales</label><span id="estado">Cargando…</span></div>

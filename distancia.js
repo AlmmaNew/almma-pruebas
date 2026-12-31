@@ -72,27 +72,27 @@
       const dir = el(o.dir).value.trim(), loc = el(o.loc).value.trim();
       if (!dir && !loc) { pintar(""); return; }
       const idT = o.tiendaId();
-      if (!idT) { pintar("Elige la tienda para calcular la distancia.", "#6b7280"); return; }
-      pintar("Calculando la distancia…", "#6b7280");
+      if (!idT) { pintar("Elige la tienda para calcular la distancia.", "#6f5f67"); return; }
+      pintar("Calculando la distancia…", "#6f5f67");
       try {
         const t = await datosTienda(o.client, idT);
         const alm = !!(t && t.km_desde_almacen);
-        if (!t || !(alm || t.direccion || t.localidad)) { pintar("La tienda no tiene dirección en su ficha: no se puede calcular la distancia.", "#6b7280"); return; }
+        if (!t || !(alm || t.direccion || t.localidad)) { pintar("La tienda no tiene dirección en su ficha: no se puede calcular la distancia.", "#6f5f67"); return; }
         const origen = alm ? ALMACEN : await coordenadas([t.direccion, t.cp, t.localidad, "España"]) || await coordenadas([t.localidad, t.provincia, "España"]);
         let destino = await coordenadas([dir, loc, "España"]), aprox = false;
         if (!destino && loc) { destino = await coordenadas([loc, "España"]); aprox = true; }
         if (mio !== turno) return;
-        if (!origen) { pintar("No se ha podido situar la dirección de la tienda en el mapa.", "#6b7280"); return; }
+        if (!origen) { pintar("No se ha podido situar la dirección de la tienda en el mapa.", "#6f5f67"); return; }
         if (!destino) { pintar("No se ha encontrado esa dirección en el mapa: revisa cómo está escrita.", "#b45309"); return; }
         const d = await km(origen, destino);
         if (mio !== turno) return;
-        if (d == null) { pintar("No se ha podido calcular la ruta por carretera.", "#6b7280"); return; }
+        if (d == null) { pintar("No se ha podido calcular la ruta por carretera.", "#6f5f67"); return; }
         const txt = d.toLocaleString("es-ES", { maximumFractionDigits: 1 }) + " km por carretera desde " + (alm ? "el almacén de ALMMA (Meliana)" : "la tienda") + (aprox ? " (aprox., solo por la localidad)" : "");
         if (d > LIMITE_KM) pintar("⚠️ <b>Más de " + LIMITE_KM + " km</b> · " + txt, "#b91c1c");
         else pintar("✔ " + txt, "#15803d");
       } catch (e) {
         console.error("distancia.js:", e);
-        if (mio === turno) pintar("No se pudo calcular la distancia ahora mismo (mapa sin respuesta).", "#6b7280");
+        if (mio === turno) pintar("No se pudo calcular la distancia ahora mismo (mapa sin respuesta).", "#6f5f67");
       }
     }
     const programar = () => { clearTimeout(temporizador); temporizador = setTimeout(calcular, 1200); };

@@ -17,21 +17,21 @@
   const cuando = t => new Date(t).toLocaleString("es-ES", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
   const extDe = n => (String(n).match(/\.([a-z0-9]+)$/i) || ["", ""])[1].toLowerCase();
 
-  const CSS = `#hoy{background:#eaf5fe;border:3px solid #1d1a12;border-radius:16px;overflow:hidden;margin:0 0 20px;color:#1d1a12;font-size:16px;line-height:1.4}
-#hoy button,#hoy .bt{font:inherit;font-size:15px;color:#1d1a12;background:#fff;border:2px solid #1d1a12;border-radius:10px;padding:7px 12px;cursor:pointer}
+  const CSS = `#hoy{background:#eaf5fe;border:3px solid #2c1721;border-radius:16px;overflow:hidden;margin:0 0 20px;color:#2c1721;font-size:16px;line-height:1.4}
+#hoy button,#hoy .bt{font:inherit;font-size:15px;color:#2c1721;background:#fff;border:2px solid #2c1721;border-radius:10px;padding:7px 12px;cursor:pointer}
 #hoy button:hover,#hoy .bt:hover{background:#dff0fd} #hoy button:disabled{opacity:.55;cursor:default}
 #hoy .hcab{display:flex;flex-wrap:wrap;gap:6px 10px;align-items:center;background:#8cc8f5;padding:8px 12px}
 #hoy .hcab .hpl{flex:1 1 200px;display:flex;align-items:center;gap:10px;background:none;border:0;padding:4px;font-size:20px;font-weight:800;text-align:left}
 #hoy .hpl small{margin-left:auto;font-size:14.5px;font-weight:500;text-decoration:underline}
 #hoy .hn{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;padding:12px 16px;border-top:1px solid #b9dbf3}
 #hoy .hn.vieja{background:#fdecec} #hoy .hn>.ht{flex:1 1 320px;min-width:0;overflow-wrap:anywhere}
-#hoy .htx{white-space:pre-wrap;font-size:17px} #hoy .hq{font-size:14.5px;color:#3f4a54} #hoy .hq b{color:#8a4b00} #hoy .vieja .hq b{color:#a11a1a} #hoy .hq b.ti{color:#1546b8}
+#hoy .htx{white-space:pre-wrap;font-size:17px} #hoy .hq{font-size:14.5px;color:#3f4a54} #hoy .hq b{color:#8a4b00} #hoy .vieja .hq b{color:#a11a1a} #hoy .hq b.ti{color:#1666a3}
 #hoy .har{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 4px} #hoy .har button{border-width:1px;font-size:14.5px;padding:5px 10px;max-width:100%;overflow-wrap:anywhere;text-align:left}
 #hoy .hac{display:flex;flex-wrap:wrap;gap:6px} #hoy .hac .ok{background:#15803d;border-color:#15803d;color:#fff;font-weight:700} #hoy .hac .su{border-color:#7f9db3}
-#hoy .hpie{display:flex;flex-wrap:wrap;gap:4px 18px;padding:8px 16px;border-top:1px solid #b9dbf3} #hoy .hpie button{border:0;background:none;padding:4px 0;color:#1546b8;font-weight:700;text-decoration:underline}
+#hoy .hpie{display:flex;flex-wrap:wrap;gap:4px 18px;padding:8px 16px;border-top:1px solid #b9dbf3} #hoy .hpie button{border:0;background:none;padding:4px 0;color:#1666a3;font-weight:700;text-decoration:underline}
 #hoy form{padding:14px 16px;border-top:1px solid #b9dbf3;background:#f6fbff} #hoy form label{display:block;font-weight:700;font-size:15px;margin:0 0 3px}
-#hoy textarea,#hoy select,#hoy input[type=date]{font:inherit;width:100%;border:2px solid #8a8064;border-radius:10px;padding:9px 11px;background:#fff;color:#1d1a12} #hoy textarea{min-height:62px;resize:vertical}
-#hoy .hf{display:flex;flex-wrap:wrap;gap:10px;margin:10px 0} #hoy .hf>div{flex:1 1 200px} #hoy .herr{color:#a11a1a;font-weight:700;min-height:0} #hoy .hg{background:#1d1a12!important;color:#fff!important;font-weight:700}
+#hoy textarea,#hoy select,#hoy input[type=date]{font:inherit;width:100%;border:2px solid #8a8064;border-radius:10px;padding:9px 11px;background:#fff;color:#2c1721} #hoy textarea{min-height:62px;resize:vertical}
+#hoy .hf{display:flex;flex-wrap:wrap;gap:10px;margin:10px 0} #hoy .hf>div{flex:1 1 200px} #hoy .herr{color:#a11a1a;font-weight:700;min-height:0} #hoy .hg{background:#2c1721!important;color:#fff!important;font-weight:700}
 #hoy .htit{padding:10px 16px 6px;border-top:1px solid #b9dbf3;font-weight:800;background:#d3eafb} #hoy [hidden]{display:none!important}
 @media print{#hoy{display:none}}`;
 

@@ -1,6 +1,7 @@
 <!doctype html><html lang="es"><head><meta charset="utf-8"><title>ALMMA - Incidencias</title><meta name="viewport" content="width=device-width,initial-scale=1">
 <!-- Diagrama de las incidencias (09-12-2026, petición de Arturo). Página fija, sin base de datos. -->
-<link rel="stylesheet" href="flujos.css"><script src="volver.js?v=20" defer></script>
+<link rel="stylesheet" href="flujos.css"><script src="volver.js?v=21" defer></script>
+<link rel="stylesheet" href="marca.css?v=4">
 </head><body><main>
 <p class="barra noprint"><a href="inicio.html">&larr; Volver al inicio</a> · <a href="flujos.html">🗺 Mapa de diagramas</a> · <a href="ayuda.html">❓ Ayuda</a> · <a href="#" onclick="window.print();return false">🖨 Imprimir / guardar PDF</a></p>
 <h1>⚠️ Incidencias</h1>
@@ -72,7 +73,7 @@
 <div class="flecha"><div>▼</div></div>
 
 <!-- 4 -->
-<div class="paso" style="--m:#1d4ed8">
+<div class="paso" style="--m:#104f80">
   <div class="num">4</div>
   <div class="caja">
     <span class="quien q-oficina">🏢 Oficina</span><span class="quien q-cliente">🙋 Cliente final</span>
@@ -99,7 +100,7 @@
 <h2 class="sec">A tener en cuenta</h2>
 <div class="rama">
   <div class="desvio" style="--d:#b45309;--db:#fffbeb;margin:0"><b class="t">Gestión de Incidencias</b> (pantalla aparte) lleva la lista de los problemas avisados, con su estado <b>abierta → en proceso → resuelta</b>. Se resuelve <b>sola</b> al firmar la orden que la arregla; a mano, solo si se arregló sin orden nueva. Resolverla <b>no cambia la orden</b>: el estado de la orden se cambia a mano si hace falta.</div>
-  <div class="desvio" style="--d:#6b7280;--db:#f8fafc;margin:0"><b class="t">Se pueden facturar</b> las órdenes completadas, completadas con incidencia y en incidencia: en Pendientes salen con un aviso.</div>
+  <div class="desvio" style="--d:#6f5f67;--db:#fcf9f2;margin:0"><b class="t">Se pueden facturar</b> las órdenes completadas, completadas con incidencia y en incidencia: en Pendientes salen con un aviso.</div>
   <div class="desvio" style="--d:#0f766e;--db:#f0fdfa;margin:0"><b class="t">Abrir una incidencia nunca hace retroceder</b> una orden montada: sigue Completada (con ⚠) y recibir mercancía tampoco la devuelve a Planificar.</div>
   <div class="desvio" style="--d:#6d28d9;--db:#faf5ff;margin:0"><b class="t">↩️ Lo roto o cambiado que se trae al almacén</b> para la fábrica se apunta en <b>Devoluciones</b>, enlazado a esta orden: <a href="flujo_devoluciones.html">diagrama de las devoluciones</a>.</div>
 </div>

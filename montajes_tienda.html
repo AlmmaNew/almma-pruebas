@@ -5,21 +5,21 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>ALMMA - Montajes</title>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.1/dist/umd/supabase.js" integrity="sha384-FwcSWLQVADltHPNUvAcFYVAWQOxfo21+ooyn1d4/w2k41CctUzs4Fn9o3nO11RE7" crossorigin="anonymous"></script>
-<script src="sesion.js?v=20"></script>
+<script src="sesion.js?v=21"></script>
 <script src="busqueda.js?v=2"></script>
-<script src="bajar_fotos.js?v=20"></script>
+<script src="bajar_fotos.js?v=21"></script>
 <style>
-:root{--primary:#2563eb;--bg:#f5f6fa;--card:#fff;--border:#e2e4eb;--text:#1f2430;--muted:#4b5563;}
+:root{--primary:#1666a3;--bg:#faf6ec;--card:#fff;--border:#e5dccf;--text:#231219;--muted:#54454d;}
 *{box-sizing:border-box;}
 body{margin:0;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Arial,sans-serif;background:var(--bg);color:var(--text);}
-button{background:#dbeafe;color:#1e3a8a;border:1px solid #93c5fd;font-weight:600;padding:8px 16px;border-radius:6px;cursor:pointer;font-size:14px;}
-button.on{background:#1e40af;color:#fff;border-color:#1e3a8a;}
+button{background:#dbeafe;color:#104f80;border:1px solid #93c5fd;font-weight:600;padding:8px 16px;border-radius:6px;cursor:pointer;font-size:14px;}
+button.on{background:#104f80;color:#fff;border-color:#104f80;}
 input{padding:8px 10px;border:1px solid var(--border);border-radius:6px;font-size:14px;}
 #toolbar{display:flex;gap:8px;padding:10px 16px;background:var(--card);border-bottom:1px solid var(--border);align-items:center;flex-wrap:wrap;}
 .wrap{max-width:1100px;margin:0 auto;padding:18px 16px;}
 .barra{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:14px;}
 table{width:100%;border-collapse:collapse;background:var(--card);border:1px solid #bfdbfe;font-size:13px;}
-th{background:#dbeafe;color:#1e3a8a;text-align:left;padding:9px 8px;} td{padding:8px;border-top:1px solid #dbeafe;}
+th{background:#dbeafe;color:#104f80;text-align:left;padding:9px 8px;} td{padding:8px;border-top:1px solid #dbeafe;}
 tr.fila{cursor:pointer;} tr.fila:hover td{background:#eff6ff;}
 .muted{color:var(--muted);font-size:13px;}
 #overlay{display:none;position:fixed;inset:0;background:rgba(0,0,0,.2);z-index:30;}
@@ -30,14 +30,15 @@ tr.fila{cursor:pointer;} tr.fila:hover td{background:#eff6ff;}
 .ok{color:#15803d;font-weight:700;}
 </style>
 <link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="apple-touch-icon.png"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="ALMMA"><script src="pwa.js" defer></script>
-<script src="volver.js?v=20" defer></script>
+<script src="volver.js?v=21" defer></script>
 <script src="fondo_tienda.js?v=8" defer></script>
-<script src="avisos_oficina.js?v=18" defer></script>
-<link rel="stylesheet" href="estilo_oficina.css?v=22">
-<link rel="stylesheet" href="estilo_tienda.css?v=3">
+<script src="avisos_oficina.js?v=19" defer></script>
+<link rel="stylesheet" href="estilo_oficina.css?v=23">
+<link rel="stylesheet" href="estilo_tienda.css?v=5">
+<link rel="stylesheet" href="marca.css?v=4">
 </head>
 <body class="pt claros">
-<div id="toolbar"><b style="color:#1e3a8a;margin-right:10px">ALMMA</b>
+<div id="toolbar"><img class="lg" src="logo_barra.svg" alt="ALMMA">
   <button onclick="location.href='inicio.html'">🏠 Inicio</button>
   <button onclick="location.href=destino" id="t_ped">Mis pedidos</button><button class="on" disabled>Montajes</button><button onclick="location.href='galeria.html'">📷 Fotos</button></div>
 <div class="wrap">

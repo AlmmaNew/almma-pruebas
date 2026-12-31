@@ -1,17 +1,17 @@
 <!doctype html><html lang="es"><head><meta charset="utf-8"><title>ALMMA - Diagrama de flujo</title><meta name="viewport" content="width=device-width,initial-scale=1">
 <!-- Diagrama de flujo de una orden (09-12-2026, petición de Arturo). Página fija, sin base de datos: como las ayudas, no pide sesión. -->
 <style>
-:root{--tienda:#7c3aed;--oficina:#2563eb;--almacen:#ea580c;--montador:#0f766e;--cliente:#db2777;--factura:#475569;--borde:#e2e4eb;--muted:#6b7280}
+:root{--tienda:#7c3aed;--oficina:#1666a3;--almacen:#ea580c;--montador:#0f766e;--cliente:#db2777;--factura:#54454d;--borde:#e5dccf;--muted:#6f5f67}
 *{box-sizing:border-box}
-body{font-family:-apple-system,Segoe UI,Roboto,Arial,sans-serif;margin:0;background:#f5f6fa;color:#1f2937;line-height:1.45}
+body{font-family:-apple-system,Segoe UI,Roboto,Arial,sans-serif;margin:0;background:#faf6ec;color:#231219;line-height:1.45}
 main{max-width:980px;margin:0 auto;padding:22px 18px 60px}
-h1{color:#1e3a8a;margin:6px 0 4px;font-size:24px}
-.intro{color:#374151;margin:0 0 16px}
+h1{color:#104f80;margin:6px 0 4px;font-size:24px}
+.intro{color:#43333b;margin:0 0 16px}
 .barra{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:0 0 18px}
-.barra a{color:#1e3a8a}
+.barra a{color:#104f80}
 .filtro{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 18px}
 .filtro button{border:1px solid var(--borde);background:#fff;border-radius:999px;padding:7px 13px;font-size:14px;cursor:pointer}
-.filtro button.on{background:#1e3a8a;color:#fff;border-color:#1e3a8a}
+.filtro button.on{background:#104f80;color:#fff;border-color:#104f80}
 /* quién hace cada paso */
 .quien{display:inline-block;font-size:12px;font-weight:700;color:#fff;border-radius:999px;padding:2px 9px;margin:0 4px 4px 0;white-space:nowrap}
 .q-tienda{background:var(--tienda)} .q-oficina{background:var(--oficina)} .q-almacen{background:var(--almacen)}
@@ -22,33 +22,33 @@ h1{color:#1e3a8a;margin:6px 0 4px;font-size:24px}
 .e-parcial{background:#fef9c3;border-color:#eab308} .e-total{background:#ffedd5;border-color:#f97316}
 .e-agendado{background:#dbeafe;border-color:#2563eb} .e-completado{background:#bbf7d0;border-color:#15803d}
 .e-conincid{background:#bbf7d0;border-color:#dc2626} .e-incidencia{background:#fee2e2;border-color:#dc2626}
-.e-anulada{background:#e5e7eb;border-color:#6b7280;color:#475569}
+.e-anulada{background:#e5e7eb;border-color:#6f5f67;color:#54454d}
 /* el diagrama */
 .flujo{position:relative}
 .paso{display:grid;grid-template-columns:54px 1fr 190px;gap:14px;align-items:start}
-.num{width:46px;height:46px;border-radius:50%;background:#1e3a8a;color:#fff;font-weight:800;font-size:20px;display:flex;align-items:center;justify-content:center;margin-top:10px;box-shadow:0 4px 10px -6px rgba(30,58,138,.6)}
-.caja{background:#fff;border:1px solid var(--borde);border-left:6px solid var(--c,#1e3a8a);border-radius:12px;padding:12px 14px;box-shadow:0 6px 14px -12px rgba(30,41,59,.45)}
+.num{width:46px;height:46px;border-radius:50%;background:#104f80;color:#fff;font-weight:800;font-size:20px;display:flex;align-items:center;justify-content:center;margin-top:10px;box-shadow:0 4px 10px -6px rgba(30,58,138,.6)}
+.caja{background:#fff;border:1px solid var(--borde);border-left:6px solid var(--c,#104f80);border-radius:12px;padding:12px 14px;box-shadow:0 6px 14px -12px rgba(30,41,59,.45)}
 .caja h2{font-size:18px;margin:2px 0 6px;color:#111827}
 .caja p{margin:4px 0}
 .caja ul{margin:6px 0 4px;padding-left:20px} .caja li{margin:2px 0}
 .pantallas{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
-.pantallas a{font-size:13px;text-decoration:none;color:#1e3a8a;background:#eef2ff;border:1px solid #c7d2fe;border-radius:8px;padding:4px 9px}
+.pantallas a{font-size:13px;text-decoration:none;color:#104f80;background:#eef2ff;border:1px solid #c7d2fe;border-radius:8px;padding:4px 9px}
 .pantallas a:hover{background:#e0e7ff}
 .resul{margin-top:12px;display:flex;flex-direction:column;gap:6px;align-items:flex-start}
 .resul small{color:var(--muted);font-size:12px}
 .flecha{display:grid;grid-template-columns:54px 1fr 190px;gap:14px}
-.flecha div{width:46px;text-align:center;color:#94a3b8;font-size:26px;line-height:34px}
-.flecha div::before{content:"";display:block;width:3px;height:14px;background:#cbd5e1;margin:0 auto -6px}
+.flecha div{width:46px;text-align:center;color:#a3949b;font-size:26px;line-height:34px}
+.flecha div::before{content:"";display:block;width:3px;height:14px;background:#cdc0b3;margin:0 auto -6px}
 /* desvíos (lo que se sale del camino normal) */
 .desvio{margin-top:10px;border:2px dashed var(--d,#dc2626);background:var(--db,#fff7f7);border-radius:10px;padding:8px 11px;font-size:14px}
 .desvio b.t{color:var(--d,#b91c1c)}
-details.mas{margin-top:8px} details.mas summary{cursor:pointer;color:#1e3a8a;font-size:14px;font-weight:600}
+details.mas{margin-top:8px} details.mas summary{cursor:pointer;color:#104f80;font-size:14px;font-weight:600}
 /* la cita: mini-diagrama en línea */
 .cadena{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin:8px 0 4px}
-.cadena span.p{background:#f1f5f9;border:1px solid #cbd5e1;border-radius:8px;padding:4px 9px;font-size:13px;font-weight:600}
-.cadena span.f{color:#94a3b8;font-weight:700}
+.cadena span.p{background:#f6f1e7;border:1px solid #cdc0b3;border-radius:8px;padding:4px 9px;font-size:13px;font-weight:600}
+.cadena span.f{color:#a3949b;font-weight:700}
 .leyenda{background:#fff;border:1px solid var(--borde);border-radius:12px;padding:12px 14px;margin:0 0 20px}
-.leyenda h3{margin:0 0 8px;font-size:15px;color:#1e3a8a}
+.leyenda h3{margin:0 0 8px;font-size:15px;color:#104f80}
 .leyenda .fila{display:flex;flex-wrap:wrap;gap:6px 10px;align-items:center;margin:4px 0}
 .paso.apagado .caja,.paso.apagado .resul{opacity:.28} .paso.apagado .num{opacity:.35}
 .fin{margin-top:22px;background:#ecfdf5;border-left:4px solid #059669;padding:10px 14px;border-radius:8px}
@@ -64,7 +64,8 @@ details.mas{margin-top:8px} details.mas summary{cursor:pointer;color:#1e3a8a;fon
   .paso{break-inside:avoid} .paso.apagado .caja,.paso.apagado .resul,.paso.apagado .num{opacity:1}
   details.mas>*{display:block}
 }
-</style><script src="volver.js?v=20" defer></script>
+</style><script src="volver.js?v=21" defer></script>
+<link rel="stylesheet" href="marca.css?v=4">
 </head><body><main>
 <p class="barra noprint"><a href="inicio.html">&larr; Volver al inicio</a> · <a href="flujos.html">🗺 Mapa de diagramas</a> · <a href="flujo_mercancia.html">📦 Camino de la mercancía</a> · <a href="ayuda.html">❓ Ayuda</a> · <a href="#" onclick="window.print();return false">🖨 Imprimir / guardar PDF</a></p>
 <h1>🔀 Diagrama de flujo de una orden</h1>
@@ -103,7 +104,7 @@ details.mas{margin-top:8px} details.mas summary{cursor:pointer;color:#1e3a8a;fon
     </ul>
     <div class="pantallas"><a href="mis-pedidos.html">➕ Nuevo pedido (tienda)</a><a href="pedidos.html">📋 Órdenes (oficina)</a></div>
     <details class="mas"><summary>Opciones con coste extra que puede pedir la tienda</summary>
-      <div class="desvio" style="--d:#1d4ed8;--db:#eff6ff"><b class="t">🚚 Entrega urgente 24 h / 48 h:</b> la tienda la pide desde la orden; la oficina responde <b>Sí</b> (queda confirmada y se añade la línea del recargo: el % de montaje sobre el PVP sube un 50 % en 24 h o un 30 % en 48 h, más 100 € o 60 € de urgencia) o <b>No</b>. Si la orden no tiene importe, la tienda escribe el precio del pedido al pedirla y se avisa a la oficina. Si no se puede hacer porque la mercancía no está o por otro motivo ajeno a ALMMA, se cobran solo 120 € en lugar del recargo. Las cocinas no tienen entrega urgente.</div>
+      <div class="desvio" style="--d:#104f80;--db:#eff6ff"><b class="t">🚚 Entrega urgente 24 h / 48 h:</b> la tienda la pide desde la orden; la oficina responde <b>Sí</b> (queda confirmada y se añade la línea del recargo: el % de montaje sobre el PVP sube un 50 % en 24 h o un 30 % en 48 h, más 100 € o 60 € de urgencia) o <b>No</b>. Si la orden no tiene importe, la tienda escribe el precio del pedido al pedirla y se avisa a la oficina. Si no se puede hacer porque la mercancía no está o por otro motivo ajeno a ALMMA, se cobran solo 120 € en lugar del recargo. Las cocinas no tienen entrega urgente.</div>
       <div class="desvio" style="--d:#7c3aed;--db:#f5f3ff"><b class="t">📅 Reserva de fecha:</b> la tienda reserva un día aunque no haya llegado la mercancía (20 €). Al aceptarla la oficina, la orden queda <b>Agendada</b>. Si se anula con 48 horas laborables o más, los 20 € se devuelven en la factura de esta orden. Con menos, no se devuelven. Si llega el día y la mercancía no está, o se anula con menos de 24 horas sin que haya llegado, tampoco, y se cobran 120 € de penalización.</div>
     </details>
   </div>
@@ -204,7 +205,7 @@ details.mas{margin-top:8px} details.mas summary{cursor:pointer;color:#1e3a8a;fon
 
 </div>
 
-<div class="desvio" style="--d:#6b7280;--db:#f8fafc;margin-top:22px"><b class="t">🚫 Órdenes que nunca se van a montar:</b> no se borran. Se <b>sacan de la lista</b> de Planificar o se <b>cierran por anulación</b> (la oficina o la tienda, con <b>🚫 Anular</b> y el motivo): quedan <span class="est e-anulada">🚫 Cerrada por anulación</span> y se pueden recuperar.
+<div class="desvio" style="--d:#6f5f67;--db:#fcf9f2;margin-top:22px"><b class="t">🚫 Órdenes que nunca se van a montar:</b> no se borran. Se <b>sacan de la lista</b> de Planificar o se <b>cierran por anulación</b> (la oficina o la tienda, con <b>🚫 Anular</b> y el motivo): quedan <span class="est e-anulada">🚫 Cerrada por anulación</span> y se pueden recuperar.
   <div class="pantallas"><a href="revisar_ordenes.html">🧹 Revisar órdenes antiguas</a></div></div>
 
 <div class="fin">💬 En cualquier momento, la tienda y la oficina hablan por el <b>chat de la orden</b>, y los <b>🔔 avisos</b> enseñan lo nuevo, por tipos (respuestas de clientes, solicitudes de la tienda, valoraciones bajas…). Para el detalle de cada pantalla, mira la <a href="ayuda.html">❓ Ayuda</a>.</div>

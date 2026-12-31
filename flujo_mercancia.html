@@ -1,13 +1,13 @@
 <!doctype html><html lang="es"><head><meta charset="utf-8"><title>ALMMA - Camino de la mercancía</title><meta name="viewport" content="width=device-width,initial-scale=1">
 <!-- Diagrama del camino de la mercancía con todos sus estados (09-12-2026, petición de Arturo). Página fija, sin base de datos (como flujo.html y las ayudas). -->
 <style>
-:root{--tienda:#7c3aed;--oficina:#2563eb;--almacen:#ea580c;--montador:#0f766e;--cliente:#db2777;--fabricante:#854d0e;--borde:#e2e4eb;--muted:#6b7280}
+:root{--tienda:#7c3aed;--oficina:#1666a3;--almacen:#ea580c;--montador:#0f766e;--cliente:#db2777;--fabricante:#854d0e;--borde:#e5dccf;--muted:#6f5f67}
 *{box-sizing:border-box}
-body{font-family:-apple-system,Segoe UI,Roboto,Arial,sans-serif;margin:0;background:#f5f6fa;color:#1f2937;line-height:1.45}
+body{font-family:-apple-system,Segoe UI,Roboto,Arial,sans-serif;margin:0;background:#faf6ec;color:#231219;line-height:1.45}
 main{max-width:980px;margin:0 auto;padding:22px 18px 60px}
-h1{color:#1e3a8a;margin:6px 0 4px;font-size:24px}
-.intro{color:#374151;margin:0 0 16px}
-.barra{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:0 0 18px} .barra a{color:#1e3a8a}
+h1{color:#104f80;margin:6px 0 4px;font-size:24px}
+.intro{color:#43333b;margin:0 0 16px}
+.barra{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:0 0 18px} .barra a{color:#104f80}
 .quien{display:inline-block;font-size:12px;font-weight:700;color:#fff;border-radius:999px;padding:2px 9px;margin:0 4px 4px 0;white-space:nowrap}
 .q-tienda{background:var(--tienda)} .q-oficina{background:var(--oficina)} .q-almacen{background:var(--almacen)}
 .q-montador{background:var(--montador)} .q-cliente{background:var(--cliente)} .q-fabricante{background:var(--fabricante)}
@@ -19,37 +19,37 @@ h1{color:#1e3a8a;margin:6px 0 4px;font-size:24px}
 .e-conincid{background:#bbf7d0;border-color:#dc2626} .e-incidencia{background:#fee2e2;border-color:#dc2626}
 /* estados de la MERCANCÍA (cada línea) */
 .mer{display:inline-flex;align-items:center;gap:5px;font-size:13px;font-weight:700;border-radius:999px;padding:4px 11px;border:2px solid var(--m);background:var(--mb);color:var(--m);white-space:nowrap}
-.m1{--m:#475569;--mb:#f1f5f9} .m2{--m:#a16207;--mb:#fefce8} .m3{--m:#c2410c;--mb:#fff7ed} .m4{--m:#1d4ed8;--mb:#eff6ff}
+.m1{--m:#54454d;--mb:#f6f1e7} .m2{--m:#a16207;--mb:#fefce8} .m3{--m:#c2410c;--mb:#fff7ed} .m4{--m:#104f80;--mb:#eff6ff}
 .m5{--m:#15803d;--mb:#f0fdf4} .m6{--m:#b91c1c;--mb:#fef2f2} .m7{--m:#6d28d9;--mb:#f5f3ff}
 /* cinta de estados arriba */
 .cinta{background:#fff;border:1px solid var(--borde);border-radius:12px;padding:14px;margin:0 0 20px}
-.cinta h3{margin:0 0 10px;font-size:15px;color:#1e3a8a}
+.cinta h3{margin:0 0 10px;font-size:15px;color:#104f80}
 .cinta .linea{display:flex;flex-wrap:wrap;align-items:center;gap:6px}
-.cinta .f{color:#94a3b8;font-weight:800}
+.cinta .f{color:#a3949b;font-weight:800}
 .cinta .lados{margin-top:10px;display:flex;flex-wrap:wrap;gap:6px 14px;font-size:13px;color:var(--muted);align-items:center}
 /* el diagrama */
 .paso{display:grid;grid-template-columns:54px 1fr 200px;gap:14px;align-items:start}
-.num{width:46px;height:46px;border-radius:50%;background:var(--m,#1e3a8a);color:#fff;font-weight:800;font-size:20px;display:flex;align-items:center;justify-content:center;margin-top:10px;box-shadow:0 4px 10px -6px rgba(30,58,138,.6)}
-.caja{background:#fff;border:1px solid var(--borde);border-left:6px solid var(--m,#1e3a8a);border-radius:12px;padding:12px 14px;box-shadow:0 6px 14px -12px rgba(30,41,59,.45)}
+.num{width:46px;height:46px;border-radius:50%;background:var(--m,#104f80);color:#fff;font-weight:800;font-size:20px;display:flex;align-items:center;justify-content:center;margin-top:10px;box-shadow:0 4px 10px -6px rgba(30,58,138,.6)}
+.caja{background:#fff;border:1px solid var(--borde);border-left:6px solid var(--m,#104f80);border-radius:12px;padding:12px 14px;box-shadow:0 6px 14px -12px rgba(30,41,59,.45)}
 .caja h2{font-size:18px;margin:4px 0 6px;color:#111827}
 .caja p{margin:4px 0} .caja ul{margin:6px 0 4px;padding-left:20px} .caja li{margin:2px 0}
 .pantallas{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
-.pantallas a{font-size:13px;text-decoration:none;color:#1e3a8a;background:#eef2ff;border:1px solid #c7d2fe;border-radius:8px;padding:4px 9px}
+.pantallas a{font-size:13px;text-decoration:none;color:#104f80;background:#eef2ff;border:1px solid #c7d2fe;border-radius:8px;padding:4px 9px}
 .pantallas a:hover{background:#e0e7ff}
 .resul{margin-top:12px;display:flex;flex-direction:column;gap:6px;align-items:flex-start}
 .resul small{color:var(--muted);font-size:12px}
 .flecha{display:grid;grid-template-columns:54px 1fr 200px;gap:14px}
-.flecha div{width:46px;text-align:center;color:#94a3b8;font-size:26px;line-height:34px}
-.flecha div::before{content:"";display:block;width:3px;height:14px;background:#cbd5e1;margin:0 auto -6px}
+.flecha div{width:46px;text-align:center;color:#a3949b;font-size:26px;line-height:34px}
+.flecha div::before{content:"";display:block;width:3px;height:14px;background:#cdc0b3;margin:0 auto -6px}
 .desvio{margin-top:10px;border:2px dashed var(--d,#dc2626);background:var(--db,#fff7f7);border-radius:10px;padding:8px 11px;font-size:14px}
 .desvio b.t{color:var(--d,#b91c1c)}
-details.mas{margin-top:8px} details.mas summary{cursor:pointer;color:#1e3a8a;font-size:14px;font-weight:600}
-h2.sec{color:#1e3a8a;font-size:19px;margin:30px 0 12px;border-bottom:2px solid #c7d2fe;padding-bottom:4px}
+details.mas{margin-top:8px} details.mas summary{cursor:pointer;color:#104f80;font-size:14px;font-weight:600}
+h2.sec{color:#104f80;font-size:19px;margin:30px 0 12px;border-bottom:2px solid #c7d2fe;padding-bottom:4px}
 .rama{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:14px}
 .rama .caja h2{font-size:16px}
-.vuelta{display:inline-block;margin-top:6px;font-size:13px;font-weight:700;color:#1e3a8a;background:#eef2ff;border-radius:6px;padding:2px 8px}
+.vuelta{display:inline-block;margin-top:6px;font-size:13px;font-weight:700;color:#104f80;background:#eef2ff;border-radius:6px;padding:2px 8px}
 .tabla{width:100%;border-collapse:collapse;background:#fff;border:1px solid var(--borde);border-radius:12px;overflow:hidden;font-size:14px}
-.tabla th,.tabla td{border-bottom:1px solid var(--borde);padding:8px 10px;text-align:left;vertical-align:top} .tabla th{background:#f1f5f9;color:#1e3a8a}
+.tabla th,.tabla td{border-bottom:1px solid var(--borde);padding:8px 10px;text-align:left;vertical-align:top} .tabla th{background:#f6f1e7;color:#104f80}
 .fin{margin-top:22px;background:#ecfdf5;border-left:4px solid #059669;padding:10px 14px;border-radius:8px}
 @media (max-width:720px){
   .paso,.flecha{grid-template-columns:40px 1fr}
@@ -59,7 +59,8 @@ h2.sec{color:#1e3a8a;font-size:19px;margin:30px 0 12px;border-bottom:2px solid #
   .tabla{font-size:13px}
 }
 @media print{ body{background:#fff} .noprint{display:none!important} main{padding:0} .paso,.rama .caja{break-inside:avoid} }
-</style><script src="volver.js?v=20" defer></script>
+</style><script src="volver.js?v=21" defer></script>
+<link rel="stylesheet" href="marca.css?v=4">
 </head><body><main>
 <p class="barra noprint"><a href="inicio.html">&larr; Volver al inicio</a> · <a href="flujos.html">🗺 Mapa de diagramas</a> · <a href="flujo.html">🔀 Diagrama de la orden</a> · <a href="ayuda.html">❓ Ayuda</a> · <a href="#" onclick="window.print();return false">🖨 Imprimir / guardar PDF</a></p>
 <h1>📦 Camino de la mercancía</h1>
@@ -78,7 +79,7 @@ h2.sec{color:#1e3a8a;font-size:19px;margin:30px 0 12px;border-bottom:2px solid #
 </div>
 
 <!-- 1 -->
-<div class="paso" style="--m:#475569">
+<div class="paso" style="--m:#54454d">
   <div class="num">1</div>
   <div class="caja">
     <span class="quien q-tienda">🏬 Tienda</span><span class="quien q-fabricante">🏭 Fabricante</span>
@@ -140,7 +141,7 @@ h2.sec{color:#1e3a8a;font-size:19px;margin:30px 0 12px;border-bottom:2px solid #
 <div class="flecha"><div>▼</div></div>
 
 <!-- 4 -->
-<div class="paso" style="--m:#1d4ed8">
+<div class="paso" style="--m:#104f80">
   <div class="num">4</div>
   <div class="caja">
     <span class="quien q-oficina">🏢 Oficina</span><span class="quien q-almacen">📦 Almacén</span><span class="quien q-montador">🔧 Montador</span>
@@ -196,9 +197,9 @@ h2.sec{color:#1e3a8a;font-size:19px;margin:30px 0 12px;border-bottom:2px solid #
 <h2 class="sec">Otros caminos</h2>
 <div class="rama">
   <div class="desvio" style="--d:#6d28d9;--db:#faf5ff;margin:0"><b class="t">✂ Partir la orden:</b> si ha llegado una parte y se quiere entregar ya, en la ficha → Líneas → <b>✂ Partir la orden</b>. Lo recibido se queda en su orden, con su cita; lo que falta pasa a una orden nueva del mismo cliente.</div>
-  <div class="desvio" style="--d:#1d4ed8;--db:#eff6ff;margin:0"><b class="t">🚚 Entrega urgente 24 h / 48 h:</b> para mercancía de exposición, que ya está en el almacén o que llega en breve. Si solo una parte está, <b>✂ Separar líneas</b> mueve esas líneas (con su recepción y ubicación) a una orden nueva urgente; el resto se queda esperando. Si no se puede hacer porque la mercancía no está, se cobran 120 € en lugar del recargo.</div>
+  <div class="desvio" style="--d:#104f80;--db:#eff6ff;margin:0"><b class="t">🚚 Entrega urgente 24 h / 48 h:</b> para mercancía de exposición, que ya está en el almacén o que llega en breve. Si solo una parte está, <b>✂ Separar líneas</b> mueve esas líneas (con su recepción y ubicación) a una orden nueva urgente; el resto se queda esperando. Si no se puede hacer porque la mercancía no está, se cobran 120 € en lugar del recargo.</div>
   <div class="desvio" style="--d:#7c3aed;--db:#f5f3ff;margin:0"><b class="t">📅 Reserva de fecha sin mercancía:</b> la tienda reserva un día antes de que llegue. Si el día laborable anterior la mercancía sigue sin llegar, la oficina lo ve en rojo: se mueve la fecha o se quita (los 20 € de la reserva no se devuelven y se cobran 120 € de penalización).</div>
-  <div class="desvio" style="--d:#6b7280;--db:#f8fafc;margin:0"><b class="t">🧩 Pedido que se completa después:</b> si la tienda manda otro pedido del mismo cliente con la orden abierta, se pueden <b>añadir sus artículos</b> a esa orden (sin recibir). Lo ya recibido no lo puede cambiar la tienda. Si la orden estaba recepcionada, vuelve a <span class="est e-parcial">Recepción parcial</span>.</div>
+  <div class="desvio" style="--d:#6f5f67;--db:#fcf9f2;margin:0"><b class="t">🧩 Pedido que se completa después:</b> si la tienda manda otro pedido del mismo cliente con la orden abierta, se pueden <b>añadir sus artículos</b> a esa orden (sin recibir). Lo ya recibido no lo puede cambiar la tienda. Si la orden estaba recepcionada, vuelve a <span class="est e-parcial">Recepción parcial</span>.</div>
 </div>
 
 <h2 class="sec">Resumen: estado de la mercancía → estado de la orden</h2>

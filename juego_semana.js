@@ -4,7 +4,7 @@
    Lo de hoy se guarda solo en el navegador; a la base de datos solo va el recuento sin nombres (juego_cuenta.js). Cambiar semana() cambia la semana del día. */
 (function () {
   const DIAS = ["lunes", "martes", "miércoles", "jueves", "viernes"], TOPE = 8, GUARDA = "almma_juego_semana";
-  const ZONAS = [["Sagunto", "#1546b8"], ["Gandia", "#b45309"], ["Llíria", "#15803d"], ["Torrent", "#7c3aed"], ["Alzira", "#be123c"], ["Requena", "#0f766e"]];
+  const ZONAS = [["Sagunto", "#1666a3"], ["Gandia", "#b45309"], ["Llíria", "#15803d"], ["Torrent", "#7c3aed"], ["Alzira", "#be123c"], ["Requena", "#0f766e"]];
   const GENTE = ["Ruiz", "Soler", "Ferrer", "Ibáñez", "Peris", "Navarro", "Climent", "Ortega", "Blasco", "Vidal", "Marín", "Puig", "Esteve", "Lozano", "Roca", "Cano", "Sanchis", "Gil"];
   const COSAS = { 8: ["Vestidor a medida", "Casa completa"], 6: ["Dormitorio juvenil", "Salón y comedor"], 5: ["Armario de correderas", "Dos dormitorios"], 4: ["Dormitorio de matrimonio", "Composición de salón"], 3: ["Mesa, sillas y aparador", "Armario pequeño"], 2: ["Sofá", "Canapé y colchón"] };
   const REPARTOS = [[8], [5, 3], [6, 2], [4, 4], [5, 2], [4, 3], [3, 3, 2], [4, 2, 2]];
@@ -97,23 +97,23 @@
   function crear() {
     const st = document.createElement("style");
     st.textContent = `
-#js_b{display:inline-flex;align-items:center;gap:9px;padding:7px 15px 7px 11px;border:3px solid #1d1a12;border-radius:14px;background:#fff;color:#1d1a12;font:inherit;line-height:1.2;text-align:left;cursor:pointer;} #js_b:hover{background:#fff3c4;}
-#js_b em{font-style:normal;font-size:25px;} #js_b b{display:block;font-size:16.5px;} #js_b span span{display:block;font-size:13.5px;color:#5b5442;}
-#js{width:min(1060px,calc(100vw - 16px));max-width:none;max-height:calc(100dvh - 16px);box-sizing:border-box;border:3px solid #1d1a12;border-radius:18px;padding:18px 20px;background:#fdfbf5;color:#1d1a12;font-family:inherit;font-size:16px;line-height:1.35;overflow-x:hidden;}
-#js::backdrop{background:rgba(29,26,18,.6);} #js p{margin:0;} #js button{font-family:inherit;color:#1d1a12;}
-#js .js-cab{display:flex;gap:12px;align-items:flex-start;} #js h2{margin:0;flex:1;font-size:24px;line-height:1.2;} #js h2 small{display:block;font-size:15px;font-weight:500;color:#5b5442;} #js_x{border:2px solid #1d1a12;background:#fff;border-radius:10px;padding:7px 13px;font-size:17px;cursor:pointer;}
+#js_b{display:inline-flex;align-items:center;gap:9px;padding:7px 15px 7px 11px;border:3px solid #2c1721;border-radius:14px;background:#fff;color:#2c1721;font:inherit;line-height:1.2;text-align:left;cursor:pointer;} #js_b:hover{background:#f3ebdc;}
+#js_b em{font-style:normal;font-size:25px;} #js_b b{display:block;font-size:16.5px;} #js_b span span{display:block;font-size:13.5px;color:#65565d;}
+#js{width:min(1060px,calc(100vw - 16px));max-width:none;max-height:calc(100dvh - 16px);box-sizing:border-box;border:3px solid #2c1721;border-radius:18px;padding:18px 20px;background:#fdfbf5;color:#2c1721;font-family:inherit;font-size:16px;line-height:1.35;overflow-x:hidden;}
+#js::backdrop{background:rgba(29,26,18,.6);} #js p{margin:0;} #js button{font-family:inherit;color:#2c1721;}
+#js .js-cab{display:flex;gap:12px;align-items:flex-start;} #js h2{margin:0;flex:1;font-size:24px;line-height:1.2;} #js h2 small{display:block;font-size:15px;font-weight:500;color:#65565d;} #js_x{border:2px solid #2c1721;background:#fff;border-radius:10px;padding:7px 13px;font-size:17px;cursor:pointer;}
 #js .js-r{margin:8px 0 14px;color:#433d2d;} 
 #js .js-g{display:grid;grid-template-columns:250px minmax(0,1fr);gap:18px;align-items:start;} #js_q{font-weight:700;margin-bottom:8px!important;min-height:2.7em;} #js_l{display:grid;gap:7px;}
-#js .js-f{display:block;width:100%;text-align:left;border:2px solid #1d1a12;border-left:9px solid var(--z);border-radius:10px;background:#fff;padding:6px 9px;font-size:15px;line-height:1.3;cursor:pointer;} #js .js-f:hover{background:#fff3c4;}
-#js .js-f.sel{background:#ffd23f;} #js .js-f.nuevo{background:#dcfce7;} #js .js-f b{font-size:16px;margin-right:7px;white-space:nowrap;} #js .js-f i{font-style:normal;font-weight:700;color:var(--z);} #js .js-f.sel i{color:#1d1a12;} #js .js-f small{display:block;font-size:14px;color:#433d2d;} #js .js-f u{display:block;text-decoration:none;font-weight:700;font-size:14px;}
+#js .js-f{display:block;width:100%;text-align:left;border:2px solid #2c1721;border-left:9px solid var(--z);border-radius:10px;background:#fff;padding:6px 9px;font-size:15px;line-height:1.3;cursor:pointer;} #js .js-f:hover{background:#f3ebdc;}
+#js .js-f.sel{background:#dcc8a6;} #js .js-f.nuevo{background:#dcfce7;} #js .js-f b{font-size:16px;margin-right:7px;white-space:nowrap;} #js .js-f i{font-style:normal;font-weight:700;color:var(--z);} #js .js-f.sel i{color:#2c1721;} #js .js-f small{display:block;font-size:14px;color:#433d2d;} #js .js-f u{display:block;text-decoration:none;font-weight:700;font-size:14px;}
 #js_t{display:grid;grid-template-columns:auto minmax(0,1fr) minmax(0,1fr);gap:7px;} #js .js-e{font-weight:700;text-align:center;} #js .js-d{font-weight:700;padding:8px 6px 0 0;}
 #js .js-h{display:flex;flex-direction:column;gap:6px;min-height:66px;box-sizing:border-box;border:2px dashed #b9ae8e;border-radius:12px;padding:7px;} #js .js-h.bien{border:2px solid #15803d;background:#f0fdf4;} #js .js-h.mal{border:2px solid #c2410c;background:#fff7ed;}
-#js .js-h.cerr{border:0;background:#ece5d0;color:#5b5442;min-height:0;justify-content:center;text-align:center;} #js .js-h.todo{grid-column:2/4;padding:10px;} #js .js-s{margin-top:auto;font-size:14px;text-align:right;color:#5b5442;} #js .js-x{color:#9a3412;font-weight:700;font-size:14.5px;}
-#js .js-aqui{border:2px dashed #1546b8;border-radius:9px;background:#eff4ff;color:#1546b8;font-weight:700;font-size:15px;padding:9px 4px;cursor:pointer;} #js .js-vac{font-weight:700;font-size:18px;padding:6px 0;}
-#js_p{display:flex;flex-wrap:wrap;align-items:center;gap:9px 12px;margin-top:14px;} #js_p button{border:2px solid #1d1a12;border-radius:11px;background:#fff;font-size:16px;font-weight:600;padding:9px 15px;cursor:pointer;} #js_p button:disabled{opacity:.45;cursor:default;} #js_p .js-pr{border-color:#1546b8;background:#1546b8;color:#fff;}
+#js .js-h.cerr{border:0;background:#ece5d0;color:#65565d;min-height:0;justify-content:center;text-align:center;} #js .js-h.todo{grid-column:2/4;padding:10px;} #js .js-s{margin-top:auto;font-size:14px;text-align:right;color:#65565d;} #js .js-x{color:#9a3412;font-weight:700;font-size:14.5px;}
+#js .js-aqui{border:2px dashed #1666a3;border-radius:9px;background:#eff4ff;color:#1666a3;font-weight:700;font-size:15px;padding:9px 4px;cursor:pointer;} #js .js-vac{font-weight:700;font-size:18px;padding:6px 0;}
+#js_p{display:flex;flex-wrap:wrap;align-items:center;gap:9px 12px;margin-top:14px;} #js_p button{border:2px solid #2c1721;border-radius:11px;background:#fff;font-size:16px;font-weight:600;padding:9px 15px;cursor:pointer;} #js_p button:disabled{opacity:.45;cursor:default;} #js_p .js-pr{border-color:#1666a3;background:#1666a3;color:#fff;}
 #js button:focus-visible,#js_b:focus-visible{outline:3px solid #f59e0b;outline-offset:2px;}
 @media (max-width:700px){#js{padding:0 11px 13px;} #js .js-cab{padding-top:13px;} #js h2{font-size:21px;} #js .js-r{font-size:15px;} #js .js-g{display:block;}
-#js .js-izq{position:sticky;top:0;z-index:2;background:#fdfbf5;margin:0 -11px 10px;padding:8px 11px;border-bottom:2px solid #1d1a12;} #js_q{min-height:0;margin-bottom:6px!important;} #js_l{display:flex;overflow-x:auto;padding-bottom:4px;} #js_l .js-f{flex:0 0 172px;}
+#js .js-izq{position:sticky;top:0;z-index:2;background:#fdfbf5;margin:0 -11px 10px;padding:8px 11px;border-bottom:2px solid #2c1721;} #js_q{min-height:0;margin-bottom:6px!important;} #js_l{display:flex;overflow-x:auto;padding-bottom:4px;} #js_l .js-f{flex:0 0 172px;}
 #js_t{grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:6px;} #js .js-e:first-child{display:none;} #js .js-d{grid-column:1/3;padding:6px 0 0;} #js .js-h.todo{grid-column:1/3;} #js .js-h{padding:5px;min-height:56px;} #js .js-h .js-f{padding:5px 6px;border-left-width:7px;} #js_b span span{display:none;} #js_b,.cabini #jo_b{flex:1 1 0;padding:6px 7px;gap:6px;} #js_b em,.cabini #jo_b em{font-size:20px;} #js_b b,.cabini #jo_b b{font-size:15px;line-height:1.15;}}`;
     document.head.appendChild(st);
     v = document.createElement("dialog"); v.id = "js"; v.setAttribute("aria-labelledby", "js_n");

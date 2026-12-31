@@ -23,7 +23,7 @@
     if (!v) {
       v = document.createElement("div"); v.id = "bajar_fotos";
       v.style.cssText = "position:fixed;inset:0;z-index:20000;background:rgba(15,23,42,.6);display:flex;align-items:center;justify-content:center;padding:20px";
-      v.innerHTML = '<div style="background:#fff;color:#0f172a;border-radius:16px;padding:22px;max-width:400px;width:100%;text-align:center;font:16px -apple-system,Segoe UI,Arial,sans-serif"><div id="bf_txt" style="font-weight:700;margin-bottom:14px;white-space:pre-line"></div><div id="bf_bot" style="display:flex;flex-direction:column;gap:10px"></div></div>';
+      v.innerHTML = '<div style="background:#fff;color:#231219;border-radius:16px;padding:22px;max-width:400px;width:100%;text-align:center;font:16px -apple-system,Segoe UI,Arial,sans-serif"><div id="bf_txt" style="font-weight:700;margin-bottom:14px;white-space:pre-line"></div><div id="bf_bot" style="display:flex;flex-direction:column;gap:10px"></div></div>';
       document.body.appendChild(v);
     }
     return v;
@@ -35,7 +35,7 @@
     const c = document.getElementById("bf_bot"); c.innerHTML = "";
     botones.forEach(([t, fn, fuerte]) => {
       const b = document.createElement("button"); b.type = "button"; b.textContent = t; b.onclick = fn;
-      b.style.cssText = "border:none;border-radius:12px;padding:13px;font-size:16px;font-weight:700;cursor:pointer;" + (fuerte ? "background:#2563eb;color:#fff" : "background:#e2e8f0;color:#334155");
+      b.style.cssText = "border:none;border-radius:12px;padding:13px;font-size:16px;font-weight:700;cursor:pointer;" + (fuerte ? "background:#1666a3;color:#fff" : "background:#e5dccf;color:#43333b");
       c.appendChild(b);
     });
   }

@@ -9,24 +9,24 @@
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.1/dist/umd/supabase.js" integrity="sha384-FwcSWLQVADltHPNUvAcFYVAWQOxfo21+ooyn1d4/w2k41CctUzs4Fn9o3nO11RE7" crossorigin="anonymous"></script>
 <style>
-:root{--azul:#1e3a8a;--azul2:#2563eb;--verde:#15803d;--rojo:#b91c1c;--muted:#64748b;--borde:#e2e8f0;--fondo:#f1f5f9;--estrella:#f59e0b;}
+:root{--azul:#104f80;--azul2:#1666a3;--verde:#15803d;--rojo:#b91c1c;--muted:#6f5f67;--borde:#e5dccf;--fondo:#fbf7ee;--estrella:#f59e0b;}
 *{box-sizing:border-box;}
-body{margin:0;background:var(--fondo);font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Arial,sans-serif;color:#0f172a;font-size:17px;line-height:1.45;}
+body{margin:0;background:var(--fondo);font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Arial,sans-serif;color:#231219;font-size:17px;line-height:1.45;}
 main{max-width:520px;margin:0 auto;padding:16px 16px 40px;}
-.cab{display:flex;align-items:center;gap:12px;margin:4px 0 14px;}
-.cab img{width:46px;height:46px;border-radius:10px;}
+.cab{display:flex;align-items:center;gap:16px;flex-wrap:wrap;margin:0 0 16px;padding:16px 18px 20px;border-radius:14px;background:repeating-linear-gradient(90deg,#dcc8a6 0 9px,transparent 9px 16px) 0 calc(100% - 6px)/100% 2px no-repeat,#2c1721;}
+.cab img{height:58px;width:auto;display:block;}
 .cab .t1{font-weight:800;color:var(--azul);font-size:20px;line-height:1.1;}
-.cab .t2{color:var(--muted);font-size:14px;}
+.cab .t2{color:#eadfe4;font-size:14px;}
 .tarjeta{background:#fff;border:1px solid var(--borde);border-radius:14px;padding:16px;margin-bottom:14px;box-shadow:0 1px 2px rgba(0,0,0,.04);}
-h1{font-size:21px;margin:0 0 6px;color:var(--azul);}
+h1{font:400 26px/1.2 Georgia,"Times New Roman",serif;margin:0 0 6px;color:#2c1721;}
 h2{font-size:17px;margin:18px 0 6px;}
 .muted{color:var(--muted);font-size:14px;}
 .logo-t{text-align:center;margin:-4px 0 12px;padding-bottom:12px;border-bottom:1px solid var(--borde);}
 .logo-t img{max-width:220px;max-height:90px;object-fit:contain;}
 .chips{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0 4px;}
-.chip{font:inherit;padding:9px 14px;border:2px solid var(--borde);background:#fff;border-radius:999px;font-size:15px;cursor:pointer;color:#0f172a;}
+.chip{font:inherit;padding:9px 14px;border:2px solid var(--borde);background:#fff;border-radius:999px;font-size:15px;cursor:pointer;color:#231219;}
 .chip.on{border-color:var(--azul2);background:#dbeafe;color:var(--azul);font-weight:700;}
-textarea{width:100%;min-height:90px;font:inherit;font-size:16px;padding:10px;border:1px solid #cbd5e1;border-radius:10px;}
+textarea{width:100%;min-height:90px;font:inherit;font-size:16px;padding:10px;border:1px solid #cdc0b3;border-radius:10px;}
 .bt{display:block;width:100%;padding:15px 14px;margin:14px 0 0;font:inherit;font-size:18px;font-weight:700;text-align:center;border:0;border-radius:12px;background:var(--azul2);color:#fff;cursor:pointer;}
 .bt:disabled{opacity:.45;cursor:default;}
 .bt.sec{background:none;color:var(--azul2);font-weight:600;font-size:15px;padding:8px;}
@@ -40,9 +40,9 @@ textarea{width:100%;min-height:90px;font:inherit;font-size:16px;padding:10px;bor
 .demo{background:#fef3c7;color:#78350f;border:1px dashed #f59e0b;border-radius:10px;padding:8px 10px;font-size:13px;margin-bottom:12px;}
 .demo a{color:#92400e;margin-right:8px;}
 .caras{display:flex;gap:6px;justify-content:space-between;margin:18px 0 10px;}
-.caras button{flex:1 1 0;min-width:0;background:#f8fafc;border:2px solid var(--borde,#e2e8f0);border-radius:14px;padding:10px 2px 8px;cursor:pointer;font:inherit;color:inherit;}
-.caras span{display:block;font-size:48px;line-height:1.15;} .caras small{display:block;font-size:15px;color:#475569;margin-top:4px;}
-.caras button.on{border-color:#2563eb;background:#dbeafe;} .caras button.on small{color:#1e3a8a;font-weight:700;} .caras button.off span{opacity:.45;}
+.caras button{flex:1 1 0;min-width:0;background:#fcf9f2;border:2px solid var(--borde,#e5dccf);border-radius:14px;padding:10px 2px 8px;cursor:pointer;font:inherit;color:inherit;}
+.caras span{display:block;font-size:48px;line-height:1.15;} .caras small{display:block;font-size:15px;color:#54454d;margin-top:4px;}
+.caras button.on{border-color:#1666a3;background:#dbeafe;} .caras button.on small{color:#104f80;font-weight:700;} .caras button.off span{opacity:.45;}
 .est-res{font-size:34px !important;color:inherit !important;letter-spacing:0 !important;} .est-res span{font-size:18px;font-weight:700;vertical-align:middle;}
 </style>
 </head>
@@ -87,7 +87,7 @@ async function cargar() {
 }
 function cabecera() {
   return (demo ? '<div class="demo"><b>PRUEBA</b> con datos inventados: no se guarda nada. Ver: <a href="?demo=1">sin responder</a><a href="?demo=hecha">ya respondida</a></div>' : "") +
-    '<div class="cab"><img src="icon-192.png" alt=""><div><div class="t1">ALMMA</div><div class="t2">Entregas y montajes' + (V && V.tienda ? " · " + esc(V.tienda) : "") + "</div></div></div>";
+    '<div class="cab"><img src="logo_almma_oscuro.png" alt="ALMMA, servicios para el mueble"><div><div class="t2">Entregas y montajes' + (V && V.tienda ? " · " + esc(V.tienda) : "") + "</div></div></div>";
 }
 function pie() { return '<div class="pie">¿Algo urgente? Llámenos al <a href="' + TEL_LINK + '">📞 ' + TEL + "</a></div>"; }
 function pintarError(txt) { app.innerHTML = cabecera() + '<div class="estado aviso"><b class="g">⚠ ' + esc(txt) + "</b></div>" + pie(); }

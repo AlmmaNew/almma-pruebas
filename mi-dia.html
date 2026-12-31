@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#1e40af">
+<meta name="theme-color" content="#2c1721">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="ALMMA">
@@ -21,7 +21,7 @@
    Letra grande, botones grandes y una sola cosa por botón. Funciona sin cobertura:
    los montajes del día se guardan en el móvil al abrir con datos, y las fotos, firmas e
    incidencias hechas sin cobertura se guardan también y se envían solas al volver la señal. */
-:root{--azul:#1e40af;--azul2:#dbeafe;--verde:#15803d;--naranja:#d97706;--rojo:#b91c1c;--bg:#f1f5f9;--txt:#0f172a;--gris:#64748b;}
+:root{--azul:#104f80;--azul2:#dbeafe;--verde:#15803d;--naranja:#d97706;--rojo:#b91c1c;--bg:#f6f1e7;--txt:#231219;--gris:#6f5f67;}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent;}
 html{font-size:18px;}
 body{margin:0;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Arial,sans-serif;background:var(--bg);color:var(--txt);padding-bottom:env(safe-area-inset-bottom);}
@@ -29,9 +29,9 @@ header{position:sticky;top:0;z-index:20;background:var(--azul);color:#fff;paddin
 header .marca{font-weight:800;font-size:1.15rem;letter-spacing:.5px;}
 header .quien{font-size:.8rem;opacity:.85;flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
 #estado{border:none;border-radius:20px;padding:7px 12px;font-size:.78rem;font-weight:700;background:#fff;color:var(--azul);}
-#estado.ok{background:#dcfce7;color:var(--verde);} #estado.pend{background:#fef3c7;color:#92400e;} #estado.sin{background:#e2e8f0;color:#334155;} #estado.mal{background:#fee2e2;color:var(--rojo);}
-.dias{display:flex;gap:8px;padding:12px 16px 4px;}
-.dias button{flex:1;border:2px solid var(--azul);background:#fff;color:var(--azul);border-radius:14px;padding:14px 6px;font-size:1.05rem;font-weight:800;}
+#estado.ok{background:#dcfce7;color:var(--verde);} #estado.pend{background:#fef3c7;color:#92400e;} #estado.sin{background:#e5dccf;color:#43333b;} #estado.mal{background:#fee2e2;color:var(--rojo);}
+.dias{display:flex;gap:6px;padding:12px 12px 4px;}
+.dias button{flex:1;min-width:0;border:2px solid var(--azul);background:#fff;color:var(--azul);border-radius:14px;padding:14px 2px;font-size:clamp(.82rem,4vw,1.05rem);font-weight:800;}
 .dias button.on{background:var(--azul);color:#fff;}
 .dias small{display:block;font-weight:600;font-size:.72rem;opacity:.85;}
 #lista{padding:8px 16px 90px;}
@@ -44,28 +44,28 @@ header .quien{font-size:.8rem;opacity:.85;flex:1;white-space:nowrap;overflow:hid
 .chip{font-size:.78rem;font-weight:800;border-radius:20px;padding:5px 12px;background:var(--azul2);color:var(--azul);}
 .chip.v{background:#bbf7d0;color:var(--verde);} .chip.n{background:#fde68a;color:#92400e;}
 .cliente{font-size:1.3rem;font-weight:800;margin:8px 0 2px;}
-.dir{font-size:1rem;color:#334155;}
+.dir{font-size:1rem;color:#43333b;}
 .eq{font-size:.82rem;color:var(--gris);margin-top:6px;}
-.arts{margin:10px 0 0;padding:10px 12px;background:#f8fafc;border-radius:12px;font-size:.92rem;line-height:1.4;}
+.arts{margin:10px 0 0;padding:10px 12px;background:#fcf9f2;border-radius:12px;font-size:.92rem;line-height:1.4;}
 .obs{margin-top:8px;padding:10px 12px;background:#fef9c3;border-radius:12px;font-size:.92rem;}
 .botones{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:12px;}
 .btn{border:none;border-radius:14px;min-height:58px;font-size:1.02rem;font-weight:800;padding:10px;display:flex;align-items:center;justify-content:center;gap:8px;text-decoration:none;text-align:center;line-height:1.15;}
 .btn.az{background:var(--azul2);color:var(--azul);} .btn.na{background:#fef3c7;color:#92400e;}
 .btn.gr{background:var(--verde);color:#fff;grid-column:1/-1;min-height:68px;font-size:1.2rem;}
 .btn span{text-align:center;}
-.btn.rj{background:var(--rojo);color:#fff;} .btn.pl{background:#e2e8f0;color:#334155;}
+.btn.rj{background:var(--rojo);color:#fff;} .btn.pl{background:#e5dccf;color:#43333b;}
 .btn:disabled{opacity:.5;}
-.pie{position:fixed;left:0;right:0;bottom:0;background:#fff;border-top:1px solid #e2e8f0;padding:8px 16px;padding-bottom:calc(8px + env(safe-area-inset-bottom));font-size:.76rem;color:var(--gris);text-align:center;z-index:15;}
+.pie{position:fixed;left:0;right:0;bottom:0;background:#fff;border-top:1px solid #e5dccf;padding:8px 16px;padding-bottom:calc(8px + env(safe-area-inset-bottom));font-size:.76rem;color:var(--gris);text-align:center;z-index:15;}
 /* pantallas completas: firma, incidencia, pendientes */
 .pantalla{display:none;position:fixed;inset:0;z-index:50;background:var(--bg);overflow-y:auto;padding:16px;padding-top:calc(16px + env(safe-area-inset-top));}
 .pantalla h2{margin:4px 0 12px;font-size:1.3rem;}
 .pantalla label{display:block;font-weight:700;margin:14px 0 6px;font-size:.95rem;}
-.pantalla input[type=text],.pantalla textarea{width:100%;font-size:1.05rem;padding:14px;border:2px solid #cbd5e1;border-radius:12px;font-family:inherit;}
-#lienzo{width:100%;height:240px;background:#fff;border:2px solid #94a3b8;border-radius:14px;touch-action:none;display:block;}
-.opciones .btn{text-align:left;width:100%;margin-bottom:10px;justify-content:flex-start;padding-left:18px;background:#fff;color:var(--txt);border:2px solid #cbd5e1;font-weight:700;}
+.pantalla input[type=text],.pantalla textarea{width:100%;font-size:1.05rem;padding:14px;border:2px solid #cdc0b3;border-radius:12px;font-family:inherit;}
+#lienzo{width:100%;height:240px;background:#fff;border:2px solid #a3949b;border-radius:14px;touch-action:none;display:block;}
+.opciones .btn{text-align:left;width:100%;margin-bottom:10px;justify-content:flex-start;padding-left:18px;background:#fff;color:var(--txt);border:2px solid #cdc0b3;font-weight:700;}
 .opciones .btn.sel{border-color:var(--naranja);background:#fffbeb;}
-#toast{position:fixed;left:16px;right:16px;bottom:calc(64px + env(safe-area-inset-bottom));background:#0f172a;color:#fff;padding:16px;border-radius:14px;font-weight:700;z-index:80;display:none;text-align:center;}
-#toast .btn.az{background:#dbeafe;color:#1e40af;} #toast .btn.pl{background:#334155;color:#fff;}
+#toast{position:fixed;left:16px;right:16px;bottom:calc(64px + env(safe-area-inset-bottom));background:#231219;color:#fff;padding:16px;border-radius:14px;font-weight:700;z-index:80;display:none;text-align:center;}
+#toast .btn.az{background:#dbeafe;color:#104f80;} #toast .btn.pl{background:#43333b;color:#fff;}
 #aviso_instalar{margin:12px 16px 0;background:#e0f2fe;border-radius:14px;padding:14px;font-size:.9rem;display:none;}
 #aviso_instalar button{margin-top:8px;border:none;background:var(--azul);color:#fff;border-radius:10px;padding:10px 16px;font-weight:700;font-size:.9rem;}
 #mensaje{padding:40px 24px;text-align:center;font-size:1.1rem;display:none;}
@@ -74,9 +74,9 @@ header .quien{font-size:.8rem;opacity:.85;flex:1;white-space:nowrap;overflow:hid
 .tarjeta.conincid{border-left-color:#991b1b;background:#fef2f2;}
 .nord{font-size:.85rem;font-weight:800;color:var(--gris);}
 .ver{margin-top:10px;font-size:.9rem;font-weight:800;color:var(--azul);text-align:right;}
-.filtro{display:none;gap:8px;padding:4px 16px 0;} .filtro button{flex:1;border:2px solid #475569;background:#fff;color:#334155;border-radius:12px;padding:10px 6px;font-size:.9rem;font-weight:800;}
-.filtro button.on{background:#334155;color:#fff;}
-.grupo{margin:18px 2px 0;font-size:.85rem;font-weight:800;color:#334155;text-transform:uppercase;letter-spacing:.4px;}
+.filtro{display:none;gap:8px;padding:4px 16px 0;} .filtro button{flex:1;border:2px solid #54454d;background:#fff;color:#43333b;border-radius:12px;padding:10px 6px;font-size:.9rem;font-weight:800;}
+.filtro button.on{background:#43333b;color:#fff;}
+.grupo{margin:18px 2px 0;font-size:.85rem;font-weight:800;color:#43333b;text-transform:uppercase;letter-spacing:.4px;}
 /* detalle del montaje */
 #p_detalle{z-index:40;padding:0;}
 .det_top{position:sticky;top:0;z-index:5;background:var(--azul);color:#fff;padding:10px 16px;padding-top:calc(10px + env(safe-area-inset-top));display:flex;align-items:center;gap:12px;}
@@ -87,9 +87,9 @@ header .quien{font-size:.8rem;opacity:.85;flex:1;white-space:nowrap;overflow:hid
 .sec h3{margin:0 0 8px;font-size:1rem;}
 .tira{display:flex;gap:10px;overflow-x:auto;scroll-snap-type:x mandatory;padding-bottom:6px;-webkit-overflow-scrolling:touch;}
 .mini{flex:none;width:130px;scroll-snap-align:start;}
-.mini .im{width:130px;height:130px;border-radius:12px;background:#e2e8f0;display:flex;align-items:center;justify-content:center;overflow:hidden;font-size:.8rem;color:var(--gris);text-align:center;border:1px solid #cbd5e1;}
+.mini .im{width:130px;height:130px;border-radius:12px;background:#e5dccf;display:flex;align-items:center;justify-content:center;overflow:hidden;font-size:.8rem;color:var(--gris);text-align:center;border:1px solid #cdc0b3;}
 .mini .im img{width:100%;height:100%;object-fit:cover;}
-.mini .pie_m{font-size:.75rem;color:#334155;margin-top:4px;line-height:1.2;word-break:break-word;}
+.mini .pie_m{font-size:.75rem;color:#43333b;margin-top:4px;line-height:1.2;word-break:break-word;}
 .mini .pend_m{font-size:.7rem;color:#92400e;font-weight:800;}
 .dato{display:flex;gap:8px;margin:4px 0;font-size:.95rem;} .dato b{min-width:84px;color:var(--gris);font-weight:700;}
 /* visor de fotos: pasa de una a otra con el dedo o con las flechas */
@@ -99,21 +99,22 @@ header .quien{font-size:.8rem;opacity:.85;flex:1;white-space:nowrap;overflow:hid
 .v_btn{position:absolute;top:50%;transform:translateY(-50%);border:none;background:rgba(255,255,255,.25);color:#fff;font-size:2rem;border-radius:50%;width:52px;height:52px;z-index:2;}
 #v_cerrar{position:absolute;top:calc(10px + env(safe-area-inset-top));right:12px;border:none;background:rgba(255,255,255,.3);color:#fff;font-size:1.1rem;font-weight:800;border-radius:12px;padding:10px 16px;z-index:3;}
 #v_pie{position:absolute;left:0;right:0;bottom:0;height:90px;color:#fff;padding:10px 16px calc(10px + env(safe-area-inset-bottom));text-align:center;font-size:.95rem;overflow:auto;}
-#p_foto img,#p_foto video{width:100%;max-height:300px;object-fit:contain;border-radius:12px;background:#e2e8f0;}
-.fila_instr{padding:8px 16px 0;display:flex;gap:8px;} .fila_instr button{flex:none;cursor:pointer;border:2px solid #0f766e;background:#f0fdfa;color:#0f766e;border-radius:12px;padding:11px 6px;font-size:.95rem;font-weight:800;}
-.instr{display:block;width:100%;text-align:left;border:1px solid #99f6e4;background:#f0fdfa;color:#0f172a;border-radius:12px;padding:12px;margin-bottom:8px;font-size:.95rem;font-weight:700;text-decoration:none;}
-.chips{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0;} .chips button{border:2px solid #cbd5e1;background:#fff;border-radius:20px;padding:8px 14px;font-size:.9rem;font-weight:700;}
+#p_foto img,#p_foto video{width:100%;max-height:300px;object-fit:contain;border-radius:12px;background:#e5dccf;}
+.fila_instr{padding:8px 16px 0;display:flex;gap:8px;} .fila_instr button{flex:none;cursor:pointer;border:2px solid #1666a3;background:#fff;color:#1666a3;border-radius:12px;padding:11px 6px;font-size:.95rem;font-weight:800;}
+.instr{display:block;width:100%;text-align:left;border:1px solid #cdc0b3;background:#fff;color:#231219;border-radius:12px;padding:12px;margin-bottom:8px;font-size:.95rem;font-weight:700;text-decoration:none;}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0;} .chips button{border:2px solid #cdc0b3;background:#fff;border-radius:20px;padding:8px 14px;font-size:.9rem;font-weight:700;}
 </style>
 <script src="volver.js" defer></script>
 <script src="fondo_tienda.js?v=8" defer></script>
-<script src="juego_cuenta.js?v=1" defer></script><script src="juego.js?v=4" defer></script>
+<script src="juego_cuenta.js?v=1" defer></script><script src="juego.js?v=5" defer></script>
+<link rel="stylesheet" href="marca.css?v=4">
 </head>
 <body>
 <header>
-  <span class="marca">ALMMA</span><span class="quien" id="quien"></span>
-  <button id="btn_oficina" style="display:none;border:none;border-radius:10px;padding:8px 12px;font-weight:700;background:#334155;color:#fff" onclick="location.href='inicio.html'">🏢 Oficina</button>
-  <button style="border:none;border-radius:10px;padding:8px 12px;font-weight:700;background:#334155;color:#fff" onclick="location.href='galeria.html'" title="Galería de fotos">📷 Fotos</button>
-  <button style="border:none;border-radius:10px;padding:8px 12px;font-weight:700;background:#334155;color:#fff" onclick="location.href='perfil.html'">👤 Perfil</button>
+  <span class="marca"><img class="lg" src="logo_barra.svg" alt="ALMMA"></span><span class="quien" id="quien"></span>
+  <button id="btn_oficina" style="display:none;border:none;border-radius:10px;padding:8px 12px;font-weight:700;background:#43333b;color:#fff" onclick="location.href='inicio.html'">🏢 Oficina</button>
+  <button style="border:none;border-radius:10px;padding:8px 12px;font-weight:700;background:#43333b;color:#fff" onclick="location.href='galeria.html'" title="Galería de fotos">📷 Fotos</button>
+  <button style="border:none;border-radius:10px;padding:8px 12px;font-weight:700;background:#43333b;color:#fff" onclick="location.href='perfil.html'">👤 Perfil</button>
   <button id="estado" class="sin" onclick="abrirPendientes()">…</button>
 </header>
 <div id="aviso_instalar"></div>
@@ -125,7 +126,7 @@ header .quien{font-size:.8rem;opacity:.85;flex:1;white-space:nowrap;overflow:hid
 </div>
 <div class="filtro" id="filtro_fecha" style="display:none;align-items:center">
   <span style="font-weight:800;font-size:.9rem">Ver el día:</span>
-  <input type="date" id="fecha_libre" onchange="elegirFecha(this.value)" style="flex:1;font-size:1.05rem;padding:8px;border:2px solid #475569;border-radius:12px">
+  <input type="date" id="fecha_libre" onchange="elegirFecha(this.value)" style="flex:1;font-size:1.05rem;padding:8px;border:2px solid #54454d;border-radius:12px">
 </div>
 <div class="filtro" id="filtro">
   <button id="f_mios" class="on" onclick="verEquipos(false)">Solo los míos</button>
@@ -194,7 +195,7 @@ header .quien{font-size:.8rem;opacity:.85;flex:1;white-space:nowrap;overflow:hid
   <div class="dato" id="c_fila_pend"><b>Pendiente de pago</b><span id="c_pendiente"></span></div>
   <div id="c_mano" class="obs" style="display:none;margin-bottom:10px">Esta orden no tiene nada pendiente apuntado. Escribe el importe que ha dicho la tienda o la oficina que hay que cobrar.</div>
   <label for="c_importe" id="c_etiqueta">Importe cobrado (€) — puedes cambiarlo</label>
-  <input id="c_importe" type="number" inputmode="decimal" step="0.01" min="0" style="width:100%;font-size:1.4rem;padding:14px;border:2px solid #cbd5e1;border-radius:12px">
+  <input id="c_importe" type="number" inputmode="decimal" step="0.01" min="0" style="width:100%;font-size:1.4rem;padding:14px;border:2px solid #cdc0b3;border-radius:12px">
   <div class="botones" style="margin-top:18px">
     <button class="btn az" onclick="guardarCobro('efectivo')">💶 EFECTIVO</button>
     <button class="btn az" onclick="guardarCobro('datafono')">💳 DATÁFONO</button>
@@ -207,11 +208,11 @@ header .quien{font-size:.8rem;opacity:.85;flex:1;white-space:nowrap;overflow:hid
   <div id="s_cliente" style="color:var(--gris);margin-bottom:10px"></div>
   <p style="color:var(--gris);margin:0 0 8px">Pon la cantidad en los que hayas hecho. Los que dejes vacíos no se apuntan.</p>
   <div id="s_lista"></div>
-  <input id="s_otros_txt" placeholder="Otros: escribe qué has hecho" style="width:100%;font-size:1.05rem;padding:12px;border:2px solid #cbd5e1;border-radius:12px;margin-top:6px">
+  <input id="s_otros_txt" placeholder="Otros: escribe qué has hecho" style="width:100%;font-size:1.05rem;padding:12px;border:2px solid #cdc0b3;border-radius:12px;margin-top:6px">
   <h2 style="margin-top:22px">♻ Recogidas</h2>
   <p style="color:var(--gris);margin:0 0 8px">Lo que te has llevado de casa del cliente. Puedes poner varias cosas (ej.: 2 sofás y 1 colchón).</p>
   <div id="r_lista"></div>
-  <input id="r_otros_txt" placeholder="Otros: escribe qué has recogido" style="width:100%;font-size:1.05rem;padding:12px;border:2px solid #cbd5e1;border-radius:12px;margin-top:6px">
+  <input id="r_otros_txt" placeholder="Otros: escribe qué has recogido" style="width:100%;font-size:1.05rem;padding:12px;border:2px solid #cdc0b3;border-radius:12px;margin-top:6px">
   <div class="botones" style="margin-top:18px">
     <button class="btn pl" onclick="cerrarPantalla('p_serv')">Atrás</button>
     <button class="btn gr" onclick="guardarServicio()">✔ GUARDAR</button>
@@ -503,7 +504,7 @@ function pintar(){
       const dir = [o.domicilio_cli, o.localidad_cli].filter(Boolean).join(", ");
       const k = o.anyo + "/" + o.orden, eq = o.equipo.join(" + ") || "Sin equipo";
       let cab = ""; const multi = dias[diaVista].length > 1;
-      if (multi && o.dia !== diaPrev) { diaPrev = o.dia; grupo = null; cab += '<div class="grupo" style="font-size:1rem;color:#0f172a;border-bottom:2px solid #334155">📅 ' + NOMBRE_DIA(o.dia) + " " + o.dia.split("-").reverse().slice(0, 2).join("/") + '</div>'; }
+      if (multi && o.dia !== diaPrev) { diaPrev = o.dia; grupo = null; cab += '<div class="grupo" style="font-size:1rem;color:#231219;border-bottom:2px solid #43333b">📅 ' + NOMBRE_DIA(o.dia) + " " + o.dia.split("-").reverse().slice(0, 2).join("/") + '</div>'; }
       if (verTodos && eq !== grupo) { grupo = eq; cab += '<div class="grupo">👷 ' + esc(eq) + '</div>'; }
       const clase = hecho && incid ? "conincid" : hecho ? "hecho" : incid ? "incid" : "";
       return cab + '<div class="tarjeta tocable ' + clase + '" onclick="abrirDetalle(\'' + k + '\')">' +
@@ -542,7 +543,7 @@ function tiraFotos(lista, cola_){
 }
 function bloqueFirma(o){
   const f = (o.firmas || [])[(o.firmas || []).length - 1], pend = enCola(o, "firma").length;
-  const img = f ? (urls[f.ruta] ? '<img src="' + urls[f.ruta] + '" alt="Firma" style="width:100%;max-height:200px;object-fit:contain;background:#fff;border:1px solid #cbd5e1;border-radius:12px">' : '<div style="color:var(--gris)">' + (navigator.onLine ? "Cargando firma…" : "Firma sin cobertura") + '</div>') : "";
+  const img = f ? (urls[f.ruta] ? '<img src="' + urls[f.ruta] + '" alt="Firma" style="width:100%;max-height:200px;object-fit:contain;background:#fff;border:1px solid #cdc0b3;border-radius:12px">' : '<div style="color:var(--gris)">' + (navigator.onLine ? "Cargando firma…" : "Firma sin cobertura") + '</div>') : "";
   return '<div class="sec"><h3>✍ Firma del cliente</h3>' + (f ? '<div class="dato"><b>Firmó</b><span>' + esc(f.nombre) + (f.cuando ? " · " + new Date(f.cuando).toLocaleString("es-ES", { day:"2-digit", month:"2-digit", hour:"2-digit", minute:"2-digit" }) : "") + '</span></div>' + img : "") +
     (pend ? '<div style="color:#92400e;font-weight:700;margin-top:6px">⏳ ' + pend + (pend === 1 ? " firma" : " firmas") + ' por enviar</div>' : "") + '</div>';
 }
@@ -604,10 +605,10 @@ let ordenServ = null;
 function abrirServicio(k){
   ordenServ = buscar(k);
   document.getElementById("s_cliente").textContent = ordenServ.nombre_cli + " · orden " + ordenServ.anyo + "/" + ordenServ.orden;
-  document.getElementById("s_lista").innerHTML = SERVICIOS.map((n, i) => '<div class="dato" style="align-items:center"><b>' + n + '</b><input id="s_c' + i + '" type="number" inputmode="numeric" min="0" placeholder="Cant." style="width:90px;font-size:1.2rem;padding:10px;border:2px solid #cbd5e1;border-radius:12px"></div>').join("") +
-    '<div class="dato" style="align-items:center"><b>Otros</b><input id="s_cotros" type="number" inputmode="numeric" min="0" placeholder="Cant." style="width:90px;font-size:1.2rem;padding:10px;border:2px solid #cbd5e1;border-radius:12px"></div>';
-  document.getElementById("r_lista").innerHTML = RECOGIDAS.map((n, i) => '<div class="dato" style="align-items:center"><b>' + n + '</b><input id="r_c' + i + '" type="number" inputmode="numeric" min="0" placeholder="Cant." style="width:90px;font-size:1.2rem;padding:10px;border:2px solid #cbd5e1;border-radius:12px"></div>').join("") +
-    '<div class="dato" style="align-items:center"><b>Otros</b><input id="r_cotros" type="number" inputmode="numeric" min="0" placeholder="Cant." style="width:90px;font-size:1.2rem;padding:10px;border:2px solid #cbd5e1;border-radius:12px"></div>';
+  document.getElementById("s_lista").innerHTML = SERVICIOS.map((n, i) => '<div class="dato" style="align-items:center"><b>' + n + '</b><input id="s_c' + i + '" type="number" inputmode="numeric" min="0" placeholder="Cant." style="width:90px;font-size:1.2rem;padding:10px;border:2px solid #cdc0b3;border-radius:12px"></div>').join("") +
+    '<div class="dato" style="align-items:center"><b>Otros</b><input id="s_cotros" type="number" inputmode="numeric" min="0" placeholder="Cant." style="width:90px;font-size:1.2rem;padding:10px;border:2px solid #cdc0b3;border-radius:12px"></div>';
+  document.getElementById("r_lista").innerHTML = RECOGIDAS.map((n, i) => '<div class="dato" style="align-items:center"><b>' + n + '</b><input id="r_c' + i + '" type="number" inputmode="numeric" min="0" placeholder="Cant." style="width:90px;font-size:1.2rem;padding:10px;border:2px solid #cdc0b3;border-radius:12px"></div>').join("") +
+    '<div class="dato" style="align-items:center"><b>Otros</b><input id="r_cotros" type="number" inputmode="numeric" min="0" placeholder="Cant." style="width:90px;font-size:1.2rem;padding:10px;border:2px solid #cdc0b3;border-radius:12px"></div>';
   document.getElementById("r_otros_txt").value = "";
   document.getElementById("s_otros_txt").value = "";
   document.getElementById("p_serv").style.display = "block";
@@ -684,7 +685,7 @@ function avisoInstr(o){   // línea en la tarjeta de la lista
   const x = instrDe(o), t = [];
   if (x.deOrden.length) t.push("de esta orden");
   if (x.generales.length) t.push("generales de " + (x.fabricantes.slice(0, 3).join(", ") || "su fabricante") + (x.fabricantes.length > 3 ? "…" : ""));
-  return t.length ? '<div class="eq" style="color:#0f766e">📘 Hay instrucciones: <b>' + esc(t.join(" y ")) + '</b></div>' : "";
+  return t.length ? '<div class="eq" style="color:#1666a3">📘 Hay instrucciones: <b>' + esc(t.join(" y ")) + '</b></div>' : "";
 }
 function bloqueInstrucciones(o){
   const x = instrDe(o), n = x.deOrden.length + x.generales.length, q = "anyo=" + o.anyo + "&orden=" + o.orden;
@@ -860,7 +861,7 @@ const lienzo = document.getElementById("lienzo"), ctx = lienzo.getContext("2d");
 function prepararLienzo(){
   const r = lienzo.getBoundingClientRect(), d = window.devicePixelRatio || 1;
   lienzo.width = Math.round(r.width * d); lienzo.height = Math.round(r.height * d);
-  ctx.setTransform(d, 0, 0, d, 0, 0); ctx.lineWidth = 3; ctx.lineCap = "round"; ctx.strokeStyle = "#0f172a"; pintado = false;
+  ctx.setTransform(d, 0, 0, d, 0, 0); ctx.lineWidth = 3; ctx.lineCap = "round"; ctx.strokeStyle = "#231219"; pintado = false;
 }
 function borrarLienzo(){ ctx.clearRect(0, 0, lienzo.width, lienzo.height); pintado = false; }
 function pt(e){ const r = lienzo.getBoundingClientRect(), p = e.touches ? e.touches[0] : e; return { x:p.clientX - r.left, y:p.clientY - r.top }; }
@@ -1071,7 +1072,7 @@ function avisoInstalar(){
     a.style.display = "block";
     a.innerHTML = ios ? '📲 <b>Pon ALMMA en tu pantalla de inicio:</b> pulsa el botón de compartir (el cuadrado con la flecha) y luego «Añadir a pantalla de inicio».'
       : '📲 <b>Pon ALMMA en tu pantalla de inicio</b> para abrirla con un toque.' + (eventoInstalar ? '<br><button onclick="instalar()">Poner el icono</button>' : ' Menú ⋮ del navegador → «Instalar aplicación» o «Añadir a pantalla de inicio».');
-    a.innerHTML += '<br><button style="background:#64748b" onclick="ocultarInstalar()">Ya lo tengo / no me lo enseñes más</button>';
+    a.innerHTML += '<br><button style="background:#6f5f67" onclick="ocultarInstalar()">Ya lo tengo / no me lo enseñes más</button>';
   } catch(_){}
 }
 async function instalar(){ if (eventoInstalar) { eventoInstalar.prompt(); await eventoInstalar.userChoice; eventoInstalar = null; ocultarInstalar(); } }

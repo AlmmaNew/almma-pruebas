@@ -5,15 +5,15 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>ALMMA - Ausencias y vacaciones</title>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.1/dist/umd/supabase.js" integrity="sha384-FwcSWLQVADltHPNUvAcFYVAWQOxfo21+ooyn1d4/w2k41CctUzs4Fn9o3nO11RE7" crossorigin="anonymous"></script>
-<script src="sesion.js?v=20"></script>
-<script src="calendario.js?v=20"></script>
-<script src="festivos.js?v=20"></script>
+<script src="sesion.js?v=21"></script>
+<script src="calendario.js?v=21"></script>
+<script src="festivos.js?v=21"></script>
 <style>
 /* ALMMA · Ausencias y vacaciones del personal (26-11-2026, migracion/149_ausencias_y_vacaciones.sql).
    Montadores y gente de la oficina/almacén. Las apunta y cambia cualquiera de la oficina (is_staff); cada alta, cambio o borrado
    queda apuntado y los superusuarios (staff.es_admin) lo ven arriba como aviso hasta pulsar «✔ Visto».
    Se ven también, con los festivos, en el calendario de todas las fechas de la web (calendario.js). */
-:root{--primary:#2563eb;--bg:#f1f5f9;--card:#fff;--border:#e2e8f0;--text:#0f172a;--muted:#4b5563;}
+:root{--primary:#1666a3;--bg:#f6f1e7;--card:#fff;--border:#e5dccf;--text:#231219;--muted:#54454d;}
 *{box-sizing:border-box;}
 body{margin:0;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Arial,sans-serif;background:var(--bg);color:var(--text);}
 #toolbar{display:flex;align-items:center;flex-wrap:wrap;gap:6px;padding:8px 20px;background:#fff;border-bottom:1px solid var(--border);}
@@ -27,23 +27,23 @@ h1{font-size:20px;margin:0 0 14px;}
 .tarjeta{background:#fff;border:1px solid var(--border);border-radius:12px;padding:14px 16px;margin-bottom:16px;box-shadow:0 1px 2px rgba(15,23,42,.04),0 4px 14px -6px rgba(15,23,42,.10);}
 .tarjeta h2{font-size:16px;margin:0 0 10px;}
 .form{display:flex;flex-wrap:wrap;gap:10px;align-items:flex-end;}
-.form label{display:flex;flex-direction:column;gap:4px;font-size:12px;font-weight:600;color:#475569;}
+.form label{display:flex;flex-direction:column;gap:4px;font-size:12px;font-weight:600;color:#54454d;}
 .form select,.form input{padding:8px 10px;border:1px solid var(--border);border-radius:8px;font-size:14px;background:#fff;}
 .form input[type=text]{min-width:240px;}
-#f_info{font-size:13px;color:#1e3a8a;min-height:18px;margin-top:8px;}
+#f_info{font-size:13px;color:#104f80;min-height:18px;margin-top:8px;}
 #avisos{display:none;border-color:#fca5a5;background:#fff7f7;}
 #avisos h2{color:#b91c1c;}
 .cambio{font-size:13px;padding:6px 0;border-top:1px solid #fde2e2;} .cambio:first-of-type{border-top:0;}
-.cambio .ac{font-weight:700;} .cambio s{color:#64748b;}
+.cambio .ac{font-weight:700;} .cambio s{color:#6f5f67;}
 .nav{display:flex;align-items:center;gap:8px;margin-bottom:10px;flex-wrap:wrap;}
 .nav b{font-size:16px;min-width:150px;text-align:center;}
 .rejilla{overflow-x:auto;}
 .rejilla table{border-collapse:collapse;font-size:12px;}
-.rejilla th,.rejilla td{border:1px solid #eef2f7;text-align:center;padding:0;height:28px;min-width:26px;}
-.rejilla th{background:#f8fafc;font-weight:600;color:#475569;}
+.rejilla th,.rejilla td{border:1px solid #f0e9dc;text-align:center;padding:0;height:28px;min-width:26px;}
+.rejilla th{background:#fcf9f2;font-weight:600;color:#54454d;}
 .rejilla th.persona,.rejilla td.persona{position:sticky;left:0;background:#fff;text-align:left;padding:0 10px;min-width:150px;white-space:nowrap;font-weight:600;z-index:1;}
-.rejilla tr.grupo td{background:#f1f5f9;text-align:left;padding:4px 10px;font-weight:700;color:#334155;position:sticky;left:0;}
-.rejilla .finde{background:#f8fafc;color:#64748b;}
+.rejilla tr.grupo td{background:#f6f1e7;text-align:left;padding:4px 10px;font-weight:700;color:#43333b;position:sticky;left:0;}
+.rejilla .finde{background:#fcf9f2;color:#6f5f67;}
 .rejilla .fest{background:#fee2e2;color:#b91c1c;}
 .rejilla .hoy{outline:2px solid var(--primary);outline-offset:-2px;}
 .rejilla td.a{cursor:pointer;color:#fff;font-weight:700;}
@@ -54,7 +54,7 @@ h1{font-size:20px;margin:0 0 14px;}
 .ley span::before{content:"";display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:5px;vertical-align:-2px;background:var(--c);}
 table.lista{width:100%;border-collapse:collapse;font-size:14px;}
 table.lista th{text-align:left;font-size:12px;color:var(--muted);font-weight:600;padding:6px 8px;border-bottom:1px solid var(--border);}
-table.lista td{padding:7px 8px;border-bottom:1px solid #f1f5f9;vertical-align:top;}
+table.lista td{padding:7px 8px;border-bottom:1px solid #f6f1e7;vertical-align:top;}
 table.lista td.acc{white-space:nowrap;text-align:right;} table.lista td.acc button{padding:5px 10px;font-size:13px;}
 .etq{display:inline-block;border-radius:999px;padding:2px 9px;font-size:12px;font-weight:700;color:#fff;}
 .vacio{color:var(--muted);font-size:14px;padding:10px 0;}
@@ -62,10 +62,11 @@ table.lista td.acc{white-space:nowrap;text-align:right;} table.lista td.acc butt
 /* móvil (20-12-2026): que nada se salga por la derecha */
 @media (max-width:700px){body table:not(#almcal *){display:block;max-width:100%;overflow-x:auto;}}
 </style>
-<link rel="stylesheet" href="estilo_oficina.css?v=22">
-<script src="volver.js?v=20" defer></script><script src="menu_oficina.js?v=11" defer></script>
+<link rel="stylesheet" href="estilo_oficina.css?v=23">
+<script src="volver.js?v=21" defer></script><script src="menu_oficina.js?v=12" defer></script>
 <script src="fondo_tienda.js?v=8" defer></script>
-<script src="avisos_oficina.js?v=18" defer></script>
+<script src="avisos_oficina.js?v=19" defer></script>
+<link rel="stylesheet" href="marca.css?v=4">
 </head>
 <body>
 <div id="toolbar">
@@ -108,7 +109,7 @@ table.lista td.acc{white-space:nowrap;text-align:right;} table.lista td.acc butt
     <span class="muted">Pinche un día vacío para apuntar desde ese día, o uno coloreado para cambiarlo.</span></div>
   <div class="rejilla" id="rejilla"></div>
   <div id="alm_mes" style="font-size:14px;margin-top:10px"></div>
-  <div class="ley"><span style="--c:#0284c7">Vacaciones</span><span style="--c:#d97706">Ausencia</span><span style="--c:#7c3aed">Baja médica</span><span style="--c:#0f766e">En el almacén (½ = medio día)</span><span style="--c:#fee2e2">Festivo</span><span style="--c:#f8fafc">Sábado y domingo</span></div>
+  <div class="ley"><span style="--c:#0284c7">Vacaciones</span><span style="--c:#d97706">Ausencia</span><span style="--c:#7c3aed">Baja médica</span><span style="--c:#0f766e">En el almacén (½ = medio día)</span><span style="--c:#fee2e2">Festivo</span><span style="--c:#fcf9f2">Sábado y domingo</span></div>
 </section>
 
 <section class="tarjeta">

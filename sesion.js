@@ -195,8 +195,8 @@
     if (!enCurso || !document.body || document.body.classList.contains("pt")) return;   // pt = pantallas de tienda
     if (!caja) {
       const s = document.createElement("style"); s.id = "lado_espera";
-      s.textContent = "#espera{position:fixed;left:50%;top:42%;transform:translate(-50%,-50%);z-index:2147483000;display:flex;align-items:center;gap:14px;padding:16px 24px;background:#fff;color:#1d1a12;border:3px solid #1d1a12;border-radius:16px;box-shadow:0 12px 34px #0004;font:700 18px/1.2 -apple-system,'Segoe UI',Roboto,Arial,sans-serif;pointer-events:none}" +
-        "#espera[hidden]{display:none}#espera i{width:30px;height:30px;box-sizing:border-box;border:5px solid #eadfb8;border-top-color:#1d1a12;border-radius:50%;animation:espera .8s linear infinite}@keyframes espera{to{transform:rotate(1turn)}}" +
+      s.textContent = "#espera{position:fixed;left:50%;top:42%;transform:translate(-50%,-50%);z-index:2147483000;display:flex;align-items:center;gap:14px;padding:16px 24px;background:#fff;color:#2c1721;border:3px solid #2c1721;border-radius:16px;box-shadow:0 12px 34px #0004;font:700 18px/1.2 -apple-system,'Segoe UI',Roboto,Arial,sans-serif;pointer-events:none}" +
+        "#espera[hidden]{display:none}#espera i{width:30px;height:30px;box-sizing:border-box;border:5px solid #eadfb8;border-top-color:#2c1721;border-radius:50%;animation:espera .8s linear infinite}@keyframes espera{to{transform:rotate(1turn)}}" +
         "body.con-lado>#espera{left:25vw}@media(max-width:799px){body.con-lado>#espera{left:50%}}@media print{#espera{display:none!important}}";
       document.head.appendChild(s);
       caja = document.createElement("div"); caja.id = "espera"; caja.setAttribute("role", "status"); caja.innerHTML = "<i></i><span>Un momento…</span>";

@@ -52,29 +52,29 @@
   css.textContent = `
 input[type=date]:not([data-calendario=no])::-webkit-calendar-picker-indicator{display:none}
 input[type=date]:not([data-calendario=no]):not(:disabled):not([readonly]:not([data-cal-ro])){cursor:pointer;padding-right:26px;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%236b7280' stroke-width='2'%3E%3Crect x='3' y='5' width='18' height='16' rx='2'/%3E%3Cpath d='M3 10h18M8 3v4M16 3v4'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 6px center;background-size:15px}
-#almcal{position:fixed;z-index:100000;background:#fff;border:1px solid #cbd5e1;border-radius:12px;box-shadow:0 18px 40px -12px rgba(15,23,42,.35);padding:10px;width:300px;font:14px -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Arial,sans-serif;color:#1f2430;user-select:none}
+#almcal{position:fixed;z-index:100000;background:#fff;border:1px solid #cdc0b3;border-radius:12px;box-shadow:0 18px 40px -12px rgba(15,23,42,.35);padding:10px;width:300px;font:14px -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Arial,sans-serif;color:#231219;user-select:none}
 #almcal .cb{display:flex;align-items:center;gap:4px;margin-bottom:6px}
-#almcal .cb button{border:0;background:#f1f5f9;border-radius:8px;width:32px;height:32px;font-size:18px;cursor:pointer;color:#1e3a8a;padding:0}
-#almcal .cb select{flex:1;min-width:0;padding:5px 4px;border:1px solid #e2e4eb;border-radius:8px;font-size:14px;background:#fff;color:#1f2430}
+#almcal .cb button{border:0;background:#f6f1e7;border-radius:8px;width:32px;height:32px;font-size:18px;cursor:pointer;color:#104f80;padding:0}
+#almcal .cb select{flex:1;min-width:0;padding:5px 4px;border:1px solid #e5dccf;border-radius:8px;font-size:14px;background:#fff;color:#231219}
 #almcal .cb select.an{flex:0 0 76px}
 #almcal table{border-collapse:collapse;width:100%;table-layout:fixed}
-#almcal th{font-size:11px;color:#6b7280;font-weight:600;padding:2px 0}
+#almcal th{font-size:11px;color:#6f5f67;font-weight:600;padding:2px 0}
 #almcal td{padding:1px}
-#almcal td button{position:relative;width:100%;height:34px;border:1px solid transparent;border-radius:8px;background:none;cursor:pointer;font-size:14px;color:#1f2430;padding:0}
+#almcal td button{position:relative;width:100%;height:34px;border:1px solid transparent;border-radius:8px;background:none;cursor:pointer;font-size:14px;color:#231219;padding:0}
 #almcal td button:hover{background:#eff6ff;border-color:#bfdbfe}
-#almcal td button.fuera{color:#cbd5e1}
-#almcal td button.finde{background:#f8fafc;color:#94a3b8}
+#almcal td button.fuera{color:#cdc0b3}
+#almcal td button.finde{background:#fcf9f2;color:#a3949b}
 #almcal td button.fest{background:#fee2e2;color:#b91c1c;font-weight:700}
-#almcal td button.hoy{border-color:#2563eb}
-#almcal td button.sel{background:#2563eb!important;color:#fff!important;font-weight:700}
+#almcal td button.hoy{border-color:#1666a3}
+#almcal td button.sel{background:#1666a3!important;color:#fff!important;font-weight:700}
 #almcal td button:disabled{opacity:.3;cursor:not-allowed;background:none}
 #almcal td button i{position:absolute;bottom:3px;left:50%;transform:translateX(-50%);display:flex;gap:2px}
 #almcal td button i b{width:5px;height:5px;border-radius:50%;display:block}
 #almcal .pie{display:flex;gap:6px;margin-top:8px}
-#almcal .pie button{flex:1;border:1px solid #e2e4eb;background:#fff;border-radius:8px;padding:7px 4px;cursor:pointer;font-size:13px;color:#1e3a8a}
-#almcal .lista{margin-top:8px;border-top:1px solid #e2e4eb;padding-top:6px;max-height:140px;overflow:auto;font-size:12px;line-height:1.45}
-#almcal .lista div{padding:1px 0} #almcal .lista .f{color:#b91c1c} #almcal .lista .nada{color:#6b7280}
-#almcal .ley{display:flex;flex-wrap:wrap;gap:8px;font-size:11px;color:#6b7280;margin-top:6px}
+#almcal .pie button{flex:1;border:1px solid #e5dccf;background:#fff;border-radius:8px;padding:7px 4px;cursor:pointer;font-size:13px;color:#104f80}
+#almcal .lista{margin-top:8px;border-top:1px solid #e5dccf;padding-top:6px;max-height:140px;overflow:auto;font-size:12px;line-height:1.45}
+#almcal .lista div{padding:1px 0} #almcal .lista .f{color:#b91c1c} #almcal .lista .nada{color:#6f5f67}
+#almcal .ley{display:flex;flex-wrap:wrap;gap:8px;font-size:11px;color:#6f5f67;margin-top:6px}
 #almcal .ley span::before{content:"";display:inline-block;width:8px;height:8px;border-radius:3px;margin-right:3px;vertical-align:-1px;background:var(--c)}
 #almcal-fondo{position:fixed;inset:0;z-index:99999;background:rgba(15,23,42,.35)}
 @media (max-width:600px){#almcal{left:50%!important;top:auto!important;bottom:12px!important;transform:translateX(-50%);width:min(340px,calc(100vw - 16px))}#almcal td button{height:40px}}

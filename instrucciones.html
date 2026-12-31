@@ -3,10 +3,10 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#115e59">
+<meta name="theme-color" content="#2c1721">
 <title>ALMMA - Buzón de instrucciones</title>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
-<script src="sesion.js?v=20"></script>
+<script src="sesion.js?v=21"></script>
 <script src="busqueda.js?v=2"></script>
 <script src="condiciones.js"></script>
 <script src="subir_archivos.js?v=20"></script>
@@ -18,12 +18,12 @@
    Sube cualquiera con cuenta. Las ven todas el personal de ALMMA y los montadores; cada tienda, solo las que ha subido su tienda.
    Al entrar sale el listado de fabricantes → modelos → instrucciones; al buscar o filtrar, las fichas seguidas.
    Quién ve y quién puede borrar lo decide la seguridad de Supabase (RLS), no esta pantalla. */
-:root{--verde:#0f766e;--verde2:#115e59;--claro:#f0fdfa;--bg:#f1f5f9;--borde:#e2e8f0;--txt:#0f172a;--gris:#64748b;--rojo:#b91c1c;--sombra:0 1px 2px rgba(15,23,42,.06),0 8px 24px -12px rgba(15,23,42,.25);}
+:root{--verde:#1666a3;--verde2:#104f80;--claro:#f6f1e7;--bg:#f6f1e7;--borde:#e5dccf;--txt:#231219;--gris:#6f5f67;--rojo:#b91c1c;--sombra:0 1px 2px rgba(15,23,42,.06),0 8px 24px -12px rgba(15,23,42,.25);}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent;}
 body{margin:0;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Arial,sans-serif;background:var(--bg);color:var(--txt);}
 button,input,select,textarea{font:inherit;}
-header{position:sticky;top:0;z-index:30;background:linear-gradient(135deg,#115e59,#0d9488);color:#fff;padding:12px 20px;padding-top:calc(12px + env(safe-area-inset-top));}
-.fila-top{display:flex;align-items:center;gap:12px;max-width:1100px;margin:0 auto;}
+header{position:sticky;top:0;z-index:30;background:linear-gradient(135deg,#104f80,#1666a3);color:#fff;padding:12px 20px;padding-top:calc(12px + env(safe-area-inset-top));}
+.fila-top{display:flex;align-items:center;gap:12px;flex-wrap:wrap;max-width:1100px;margin:0 auto;}
 .marca{font-weight:800;font-size:20px;letter-spacing:.5px;}
 .titulo{flex:1;font-size:15px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
 header button{border:1px solid rgba(255,255,255,.4);background:rgba(255,255,255,.14);color:#fff;border-radius:10px;padding:9px 14px;cursor:pointer;font-weight:700;font-size:14px;white-space:nowrap;}
@@ -39,12 +39,12 @@ main{max-width:1100px;margin:0 auto;padding:12px 20px 60px;}
 .ficha{background:#fff;border:1px solid var(--borde);border-left:6px solid var(--verde);border-radius:14px;box-shadow:var(--sombra);padding:14px 16px;margin-bottom:14px;}
 .ficha.marcada{outline:3px solid #fde047;}
 .ficha h2{margin:0;font-size:18px;}
-.fab{display:inline-block;background:var(--claro);color:var(--verde2);border:1px solid #99f6e4;border-radius:999px;padding:3px 11px;font-size:13px;font-weight:700;margin:6px 6px 0 0;}
-.fab.ord{background:#eff6ff;border-color:#bfdbfe;color:#1e3a8a;}
+.fab{display:inline-block;background:var(--claro);color:var(--verde2);border:1px solid #cdc0b3;border-radius:999px;padding:3px 11px;font-size:13px;font-weight:700;margin:6px 6px 0 0;}
+.fab.ord{background:#eff6ff;border-color:#bfdbfe;color:#104f80;}
 .notas{white-space:pre-wrap;margin:10px 0 0;font-size:15px;line-height:1.45;overflow-wrap:anywhere;}
 .archivos{display:flex;flex-wrap:wrap;gap:10px;margin-top:12px;}
-.arch{width:120px;border:1px solid var(--borde);border-radius:12px;overflow:hidden;background:#f8fafc;color:var(--txt);text-decoration:none;cursor:pointer;padding:0;text-align:center;display:block;}
-.arch .im{height:100px;display:flex;align-items:center;justify-content:center;font-size:38px;background:#e2e8f0;overflow:hidden;}
+.arch{width:120px;border:1px solid var(--borde);border-radius:12px;overflow:hidden;background:#fcf9f2;color:var(--txt);text-decoration:none;cursor:pointer;padding:0;text-align:center;display:block;}
+.arch .im{height:100px;display:flex;align-items:center;justify-content:center;font-size:38px;background:#e5dccf;overflow:hidden;}
 .arch .im img{width:100%;height:100%;object-fit:cover;}
 .arch .nm{font-size:12px;padding:6px;display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
 .arch:hover{border-color:var(--verde);}
@@ -59,9 +59,9 @@ main{max-width:1100px;margin:0 auto;padding:12px 20px 60px;}
 .caja{background:#fff;border-radius:16px;max-width:620px;margin:0 auto;padding:18px 20px calc(20px + env(safe-area-inset-bottom));}
 .caja h2{margin:0;font-size:18px;flex:1;min-width:0;}
 .cab_f{position:sticky;top:0;z-index:2;display:flex;align-items:center;gap:12px;background:#fff;border-bottom:1px solid var(--borde);margin:-18px -20px 12px;padding:12px 20px;padding-top:calc(12px + env(safe-area-inset-top));border-radius:16px 16px 0 0;}
-.cab_f button{border:1px solid #cbd5e1;background:#fff;color:#334155;border-radius:10px;padding:10px 14px;font-weight:700;font-size:15px;cursor:pointer;flex:none;}
+.cab_f button{border:1px solid #cdc0b3;background:#fff;color:#43333b;border-radius:10px;padding:10px 14px;font-weight:700;font-size:15px;cursor:pointer;flex:none;}
 .caja label{display:block;font-weight:700;font-size:14px;margin:12px 0 5px;} .caja label small{font-weight:500;color:var(--gris);}
-.caja input:not([type=file]),.caja textarea{width:100%;font-size:16px;padding:11px 12px;border:1px solid #cbd5e1;border-radius:10px;}
+.caja input:not([type=file]),.caja textarea{width:100%;font-size:16px;padding:11px 12px;border:1px solid #cdc0b3;border-radius:10px;}
 .suelta{border:2px dashed #5eead4;background:var(--claro);border-radius:14px;padding:16px;text-align:center;font-size:14px;color:var(--gris);}
 .suelta.encima{background:#ccfbf1;border-color:var(--verde);}
 .suelta button,.acc button{border:none;border-radius:12px;padding:12px 18px;font-weight:700;font-size:15px;cursor:pointer;}
@@ -69,7 +69,7 @@ main{max-width:1100px;margin:0 auto;padding:12px 20px 60px;}
 .lf{display:flex;gap:8px;align-items:center;border:1px solid var(--borde);border-radius:10px;padding:8px 10px;margin-top:8px;font-size:14px;}
 .lf span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;} .lf em{font-style:normal;color:var(--gris);font-size:12px;white-space:nowrap;}
 .lf button{border:none;background:#fee2e2;color:var(--rojo);border-radius:8px;width:30px;height:30px;cursor:pointer;flex:none;}
-.acc{position:sticky;bottom:0;background:#fff;border-top:1px solid var(--borde);display:flex;gap:10px;justify-content:flex-end;margin:18px -20px calc(-20px - env(safe-area-inset-bottom));padding:12px 20px calc(12px + env(safe-area-inset-bottom));border-radius:0 0 16px 16px;} .acc .si{background:var(--verde);color:#fff;} .acc .no{background:#e2e8f0;color:#334155;} .acc button:disabled{opacity:.5;}
+.acc{position:sticky;bottom:0;background:#fff;border-top:1px solid var(--borde);display:flex;gap:10px;justify-content:flex-end;margin:18px -20px calc(-20px - env(safe-area-inset-bottom));padding:12px 20px calc(12px + env(safe-area-inset-bottom));border-radius:0 0 16px 16px;} .acc .si{background:var(--verde);color:#fff;} .acc .no{background:#e5dccf;color:#43333b;} .acc button:disabled{opacity:.5;}
 #f_error{color:var(--rojo);font-weight:600;font-size:14px;margin-top:10px;white-space:pre-line;}
 #f_avance{color:var(--verde2);font-weight:700;font-size:14px;margin-top:10px;}
 /* listado por fabricantes */
@@ -77,25 +77,26 @@ details.gf{background:#fff;border:1px solid var(--borde);border-left:6px solid v
 details.gf > summary{list-style:none;cursor:pointer;padding:14px 16px;font-size:17px;font-weight:800;display:flex;align-items:center;gap:10px;}
 summary::-webkit-details-marker{display:none;}
 summary::before{content:"▸";color:var(--verde);font-size:15px;transition:transform .15s;} details[open] > summary::before{transform:rotate(90deg);}
-summary .cuantas{margin-left:auto;background:var(--claro);color:var(--verde2);border:1px solid #99f6e4;border-radius:999px;padding:2px 10px;font-size:13px;font-weight:700;white-space:nowrap;}
+summary .cuantas{margin-left:auto;background:var(--claro);color:var(--verde2);border:1px solid #cdc0b3;border-radius:999px;padding:2px 10px;font-size:13px;font-weight:700;white-space:nowrap;}
 details.gm{border-top:1px solid var(--borde);} details.gm > summary{list-style:none;cursor:pointer;padding:12px 16px 12px 28px;font-size:15px;font-weight:600;display:flex;align-items:center;gap:8px;}
-details.gm > .dentro{padding:4px 14px 12px;background:#f8fafc;} details.gm .ficha{box-shadow:none;margin-bottom:8px;}
+details.gm > .dentro{padding:4px 14px 12px;background:#fcf9f2;} details.gm .ficha{box-shadow:none;margin-bottom:8px;}
 /* visor */
 #visor{position:fixed;inset:0;z-index:80;background:rgba(2,6,23,.95);display:none;align-items:center;justify-content:center;} #visor.on{display:flex;}
 #visor img,#visor video{max-width:100%;max-height:calc(100% - 120px);object-fit:contain;}
 #visor button,#visor a{position:absolute;border:none;background:rgba(255,255,255,.2);color:#fff;border-radius:12px;padding:10px 16px;font-size:16px;font-weight:700;cursor:pointer;text-decoration:none;}
 #v_cerrar{top:calc(12px + env(safe-area-inset-top));right:14px;} #v_bajar{top:calc(12px + env(safe-area-inset-top));left:14px;}
 #v_ant,#v_sig{top:50%;transform:translateY(-50%);font-size:24px;} #v_ant{left:10px;} #v_sig{right:10px;}
-#v_pie{position:absolute;bottom:calc(16px + env(safe-area-inset-bottom));left:16px;right:16px;text-align:center;color:#e2e8f0;font-size:14px;}
+#v_pie{position:absolute;bottom:calc(16px + env(safe-area-inset-bottom));left:16px;right:16px;text-align:center;color:#e5dccf;font-size:14px;}
 @media (max-width:640px){ header{padding-left:12px;padding-right:12px;} .titulo{font-size:0;} header button{padding:9px 11px;font-size:13px;} .filtros,main,.resumen,.banda{padding-left:14px;padding-right:14px;} #form{padding:0;} .caja{border-radius:0;min-height:100%;} .cab_f,.acc{border-radius:0;} .acc button{flex:1;} .arch{width:calc(33.33% - 7px);} }
 </style>
-<script src="volver.js?v=20" defer></script><script src="menu_oficina.js?v=11" defer></script>
+<script src="volver.js?v=21" defer></script><script src="menu_oficina.js?v=12" defer></script>
 <script src="fondo_tienda.js?v=8" defer></script>
-<script src="avisos_oficina.js?v=18" defer></script>
-<link rel="stylesheet" href="estilo_tienda.css?v=3">
+<script src="avisos_oficina.js?v=19" defer></script>
+<link rel="stylesheet" href="estilo_tienda.css?v=5">
+<link rel="stylesheet" href="marca.css?v=4">
 </head>
 <body>
-<header><div class="fila-top"><span class="marca">ALMMA</span><span class="titulo">📘 Buzón de instrucciones</span><button class="fuerte" onclick="abrirForm()">⬆ Subir instrucciones</button></div></header>
+<header><div class="fila-top"><span class="marca"><img class="lg" src="logo_barra.svg" alt="ALMMA"></span><span class="titulo">📘 Buzón de instrucciones</span><button class="fuerte" onclick="abrirForm()">⬆ Subir instrucciones</button></div></header>
 <div class="filtros">
   <input type="search" id="q" placeholder="Buscar mueble, fabricante, nº de orden…" autocomplete="off">
   <select id="fab"><option value="">Todos los fabricantes</option></select>

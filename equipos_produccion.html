@@ -5,8 +5,8 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>ALMMA - Producción por equipo</title>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.1/dist/umd/supabase.js" integrity="sha384-FwcSWLQVADltHPNUvAcFYVAWQOxfo21+ooyn1d4/w2k41CctUzs4Fn9o3nO11RE7" crossorigin="anonymous"></script>
-<script src="sesion.js?v=20"></script>
-<script src="calendario.js?v=20"></script>
+<script src="sesion.js?v=21"></script>
+<script src="calendario.js?v=21"></script>
 <style>
 /* ALMMA · Producción por equipo (18-12-2026, petición de Arturo: pagar a los equipos por volumen montado y servicios hechos).
    Solo lectura. Solo con staff.acceso_finanzas (como Contabilidad y el Panel de dirección).
@@ -16,12 +16,12 @@
      por ese montaje (sin IVA). «Ya facturado» = las de esas líneas que ya están en una factura.
    - Servicios adicionales: servicios_orden de esas órdenes (lo que apunta el montador en Mi día), por concepto y cantidad.
    - Por montador: cada montador cuenta la orden entera; «su parte» = importe ÷ nº de montadores de la orden. */
-:root{--primary:#2563eb;--bg:#f1f5f9;--card:#fff;--border:#e2e8f0;--text:#0f172a;--muted:#4b5563;}
+:root{--primary:#1666a3;--bg:#f6f1e7;--card:#fff;--border:#e5dccf;--text:#231219;--muted:#54454d;}
 *{box-sizing:border-box;}
 body{margin:0;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Arial,sans-serif;background:var(--bg);color:var(--text);}
 #toolbar{display:flex;align-items:center;flex-wrap:wrap;gap:8px;padding:8px 20px;background:#fff;border-bottom:1px solid var(--border);}
 #toolbar h1{font-size:17px;margin:0 10px 0 0;}
-#toolbar label{font-size:13px;color:#475569;display:flex;align-items:center;gap:6px;}
+#toolbar label{font-size:13px;color:#54454d;display:flex;align-items:center;gap:6px;}
 #toolbar .spacer{flex:1;}
 button,select,input{font:inherit;font-size:14px;}
 button{cursor:pointer;border-radius:8px;border:1px solid var(--border);background:#fff;padding:7px 12px;}
@@ -34,29 +34,30 @@ main{max-width:1800px;margin:0 auto;padding:14px 14px 60px;}
 .tarjeta{background:var(--card);border:1px solid var(--border);border-radius:12px;padding:14px 16px;margin-bottom:16px;box-shadow:0 1px 2px rgba(15,23,42,.04);}
 .tiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:12px;margin-bottom:16px;}
 .tile{background:var(--card);border:1px solid var(--border);border-radius:12px;padding:12px 14px;}
-.tile .k{font-size:12px;font-weight:700;color:#475569;text-transform:uppercase;}
+.tile .k{font-size:12px;font-weight:700;color:#54454d;text-transform:uppercase;}
 .tile .v{font-size:24px;font-weight:800;margin-top:4px;font-variant-numeric:tabular-nums;}
 .pestanas{display:flex;gap:6px;margin-bottom:10px;flex-wrap:wrap;}
-.pestanas button.on{background:#1e293b;color:#fff;border-color:#1e293b;}
+.pestanas button.on{background:#3d2430;color:#fff;border-color:#3d2430;}
 .tw{overflow:auto;}
 table{border-collapse:collapse;width:100%;font-size:13px;background:#fff;}
-th,td{padding:6px 6px;border-bottom:1px solid #eef2f7;text-align:left;white-space:nowrap;}
+th,td{padding:6px 6px;border-bottom:1px solid #f0e9dc;text-align:left;white-space:nowrap;}
 th{white-space:normal;vertical-align:bottom;line-height:1.2;}
 tr.grupo td:first-child{white-space:normal;min-width:130px;}
 tr.det td{white-space:normal;}
-th{background:#f8fafc;font-size:12px;color:#475569;text-transform:uppercase;position:sticky;top:var(--mn-alto,0px);}
+th{background:#fcf9f2;font-size:12px;color:#54454d;text-transform:uppercase;position:sticky;top:var(--mn-alto,0px);}
 td.n,th.n{text-align:right;font-variant-numeric:tabular-nums;}
 tr.grupo{cursor:pointer;} tr.grupo:hover td{background:#f1f5ff;}
-tr.total td{font-weight:800;border-top:2px solid #cbd5e1;background:#f8fafc;}
+tr.total td{font-weight:800;border-top:2px solid #cdc0b3;background:#fcf9f2;}
 tr.det td{background:#fbfdff;font-size:12.5px;}
 .chip{display:inline-block;padding:1px 7px;border-radius:999px;font-size:13px;background:#eef2ff;color:#3730a3;margin:1px 2px;}
 .sin{color:#b45309;font-weight:700;}
 @media print{#toolbar button,#toolbar input,#toolbar label{display:none!important;} body{background:#fff;} .pestanas{display:none;}}
 </style>
-<link rel="stylesheet" href="estilo_oficina.css?v=22">
-<script src="volver.js?v=20" defer></script><script src="menu_oficina.js?v=11" defer></script>
+<link rel="stylesheet" href="estilo_oficina.css?v=23">
+<script src="volver.js?v=21" defer></script><script src="menu_oficina.js?v=12" defer></script>
 <script src="fondo_tienda.js?v=8" defer></script>
-<script src="avisos_oficina.js?v=18" defer></script>
+<script src="avisos_oficina.js?v=19" defer></script>
+<link rel="stylesheet" href="marca.css?v=4">
 </head>
 <body>
 <div id="toolbar">

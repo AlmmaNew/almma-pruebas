@@ -1,6 +1,7 @@
 <!doctype html><html lang="es"><head><meta charset="utf-8"><title>ALMMA - Planificación de montajes</title><meta name="viewport" content="width=device-width,initial-scale=1">
 <!-- Diagrama de la planificación de montajes y la cita con el cliente (09-12-2026, petición de Arturo). Página fija, sin base de datos. -->
-<link rel="stylesheet" href="flujos.css"><script src="volver.js?v=20" defer></script>
+<link rel="stylesheet" href="flujos.css"><script src="volver.js?v=21" defer></script>
+<link rel="stylesheet" href="marca.css?v=4">
 </head><body><main>
 <p class="barra noprint"><a href="inicio.html">&larr; Volver al inicio</a> · <a href="flujos.html">🗺 Mapa de diagramas</a> · <a href="ayuda.html">❓ Ayuda</a> · <a href="#" onclick="window.print();return false">🖨 Imprimir / guardar PDF</a></p>
 <h1>📍 Planificación de montajes</h1>
@@ -19,7 +20,7 @@
 </div>
 
 <!-- 1 -->
-<div class="paso" style="--m:#475569">
+<div class="paso" style="--m:#54454d">
   <div class="num">1</div>
   <div class="caja">
     <span class="quien q-oficina">🏢 Oficina</span>
@@ -108,7 +109,7 @@
 <div class="flecha"><div>▼</div></div>
 
 <!-- 6 -->
-<div class="paso" style="--m:#1d4ed8">
+<div class="paso" style="--m:#104f80">
   <div class="num">6</div>
   <div class="caja">
     <span class="quien q-oficina">🏢 Oficina</span>
@@ -148,7 +149,7 @@
     <p>Si la orden ya tenía fecha, la página pregunta: <b>quitarle también la fecha</b> (vuelve a <span class="est e-total">Recepcionada</span>, a «Sin agendar») o <b>mantener la fecha</b> que tenía.</p>
     <span class="vuelta">↺ vuelve al paso 1</span>
   </div>
-  <div class="caja" style="--m:#1d4ed8">
+  <div class="caja" style="--m:#104f80">
     <h2><span class="mer m4">⚡ Urgente</span></h2>
     <p>Marcada desde la ficha o desde Planificar. Sale arriba y <b>📅 Buscar día</b> propone el <b>primer día posible</b> con hueco (o día y hora a mano), la mete en la ruta y abre el WhatsApp al cliente.</p>
     <span class="vuelta">→ salta al paso 3</span>

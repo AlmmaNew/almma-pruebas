@@ -109,9 +109,9 @@ ajenas a su control. La responsabilidad sobre la mercancía y el montaje se rige
 `;
 
 const CONDICIONES_CSS = `
-.c-caja h2{font-size:18px;margin:0 0 4px;color:#1e3a8a} .c-caja h3{font-size:14px;margin:16px 0 4px;color:#1e3a8a}
+.c-caja h2{font-size:18px;margin:0 0 4px;color:#104f80} .c-caja h3{font-size:14px;margin:16px 0 4px;color:#104f80}
 .c-caja p,.c-caja li{font-size:13px;line-height:1.5;margin:4px 0} .c-caja ul,.c-caja ol{margin:4px 0;padding-left:22px}
-.c-caja .c-version{color:#6b7280;font-size:12px} .c-caja .c-resumen{background:#eff6ff;border:1px solid #bfdbfe;border-radius:6px;padding:8px 12px} .c-caja .c-novedad{background:#fffbeb;border-color:#fcd34d}`;
+.c-caja .c-version{color:#6f5f67;font-size:12px} .c-caja .c-resumen{background:#eff6ff;border:1px solid #bfdbfe;border-radius:6px;padding:8px 12px} .c-caja .c-novedad{background:#fffbeb;border-color:#fcd34d}`;
 
 /* Pregunta a la base de datos si esta persona ya aceptó la versión actual; si no, muestra la ventana y
    no devuelve hasta que acepta. Si NO acepta, cierra la sesión. Si la comprobación falla (p. ej. todavía no
@@ -133,10 +133,10 @@ async function exigirCondiciones(cliente) {
   await new Promise(listo => {
     const st = document.createElement("style"); st.textContent = CONDICIONES_CSS +
       `#c-fondo{position:fixed;inset:0;background:rgba(15,23,42,.65);z-index:99999;display:flex;align-items:center;justify-content:center;padding:12px}
-       #c-ventana{background:#fff;border-radius:10px;max-width:760px;width:100%;max-height:92vh;max-height:92dvh;display:flex;flex-direction:column;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Arial,sans-serif;color:#1f2430}
-       #c-texto{overflow:auto;padding:18px 22px;flex:1} #c-pie{padding:12px 22px;border-top:1px solid #e2e4eb;display:flex;gap:10px;justify-content:flex-end;flex-wrap:wrap;align-items:center}
-       #c-pie button{border:none;padding:10px 18px;border-radius:6px;font-size:14px;cursor:pointer} #c-si{background:#2563eb;color:#fff;font-weight:600} #c-si:disabled{opacity:.5;cursor:default}
-       #c-no{background:#e5e7eb;color:#374151} #c-pie a{font-size:12px;color:#2563eb;margin-right:auto} #c-err{color:#b91c1c;font-size:12px;width:100%;text-align:right}`;
+       #c-ventana{background:#fff;border-radius:10px;max-width:760px;width:100%;max-height:92vh;max-height:92dvh;display:flex;flex-direction:column;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Arial,sans-serif;color:#231219}
+       #c-texto{overflow:auto;padding:18px 22px;flex:1} #c-pie{padding:12px 22px;border-top:1px solid #e5dccf;display:flex;gap:10px;justify-content:flex-end;flex-wrap:wrap;align-items:center}
+       #c-pie button{border:none;padding:10px 18px;border-radius:6px;font-size:14px;cursor:pointer} #c-si{background:#1666a3;color:#fff;font-weight:600} #c-si:disabled{opacity:.5;cursor:default}
+       #c-no{background:#e5e7eb;color:#43333b} #c-pie a{font-size:12px;color:#1666a3;margin-right:auto} #c-err{color:#b91c1c;font-size:12px;width:100%;text-align:right}`;
     document.head.appendChild(st);
     const fondo = document.createElement("div"); fondo.id = "c-fondo";
     fondo.innerHTML = '<div id="c-ventana"><div id="c-texto" class="c-caja">' + CONDICIONES_HTML + '</div><div id="c-pie"><a href="condiciones.html" target="_blank">Abrir en otra pestaña / imprimir</a>' +

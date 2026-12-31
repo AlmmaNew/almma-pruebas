@@ -13,9 +13,9 @@
     const h1 = document.querySelector("h1"); if (!h1) return;
     const css = document.createElement("style");
     css.textContent = `#ba_barra{position:sticky;top:0;z-index:50;background:#fff;padding:8px 0 10px;border-bottom:1px solid #e5e7eb;margin-bottom:8px;display:flex;gap:8px;align-items:center;flex-wrap:wrap}
-#ba_q{flex:1;min-width:200px;font-size:16px;padding:9px 12px;border:2px solid #1e3a8a;border-radius:8px}
+#ba_q{flex:1;min-width:200px;font-size:16px;padding:9px 12px;border:2px solid #104f80;border-radius:8px}
 #ba_barra button{font-size:14px;padding:8px 12px;border:1px solid #d1d5db;border-radius:8px;background:#f3f4f6;cursor:pointer}
-#ba_info{font-size:13px;color:#4b5563;width:100%}
+#ba_info{font-size:13px;color:#54454d;width:100%}
 mark.ba{background:#fde047;padding:0 1px;border-radius:2px}mark.ba.act{background:#f97316;color:#fff}
 .ba_oculto{display:none!important}
 @media print{#ba_barra{display:none}}`;
