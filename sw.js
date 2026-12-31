@@ -9,7 +9,7 @@
 // y, si la señal se cortaba a medias, no acababa nunca. Las demás pantallas tienen 12 s para empezar a llegar; si no, SIN_RED.
 // 20-12-2026: el icono de ALMMA abre login.html, que no está guardada → sin cobertura se responde con SIN_RED, que lleva a Mi día
 // si en este móvil se usa. La librería se guarda al instalar (antes nunca: al venir de otra web llega «opaca» y no se guardaba).
-const V = "almma-mi-dia-v18";
+const V = "almma-mi-dia-v19";
 // 30-12-2026: los .js y .css que llevan ?v= se sirven de lo guardado, sin preguntar (al cambiar el fichero se sube el número en las pantallas); por si a alguien
 // se le olvida subirlo, se repasan por detrás cada 10 minutos. Y las pantallas se piden mientras este programa arranca (navigationPreload).
 const VERSIONES = "almma-versiones";
@@ -26,7 +26,7 @@ async function conVersion(e, req) {
   if (Date.now() - Number(g.headers.get("x-almma-t")) > 600000) e.waitUntil(bajar({ cache: "no-cache" }).catch(() => {}));
   return g;
 }
-const PROPIOS = ["mi-dia.html", "subir_archivos.js", "reducir_video.js", "mediabunny.min.js", "instrucciones_orden.js", "calendario.js", "sesion.js", "volver.js", "fondo_tienda.js?v=6", "juego.js?v=3", "manifest.webmanifest", "icon-192.png", "icon-512.png", "apple-touch-icon.png"];
+const PROPIOS = ["mi-dia.html", "subir_archivos.js", "reducir_video.js", "mediabunny.min.js", "instrucciones_orden.js", "calendario.js", "sesion.js", "volver.js", "fondo_tienda.js?v=6", "juego_cuenta.js?v=1", "juego.js?v=4", "manifest.webmanifest", "icon-192.png", "icon-512.png", "apple-touch-icon.png"];
 const RUTAS = PROPIOS.map(p => "/" + p.split("?")[0]);
 // la MISMA dirección que en mi-dia.html: si se cambia allí, cambiarla aquí
 const LIBRERIA = "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js";

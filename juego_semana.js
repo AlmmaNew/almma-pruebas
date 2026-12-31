@@ -1,7 +1,7 @@
 /* «Cuadra la semana» (27-12-2026, petición de Arturo): repartir los montajes de una semana inventada entre dos equipos. Solo Inicio de la OFICINA.
    Reglas: 8 horas por equipo y día, una sola zona por equipo y día, y lo que pide cada montaje (día del cliente, urgente, mercancía por llegar, equipo que ya fue).
    Una semana nueva cada día, igual para todos (sale de la fecha). Se hace partiendo de un reparto que cuadra, así que siempre tiene solución; vale cualquiera que cumpla.
-   No usa la base de datos: lo de hoy se guarda solo en el navegador. Cambiar semana() cambia la semana del día. */
+   Lo de hoy se guarda solo en el navegador; a la base de datos solo va el recuento sin nombres (juego_cuenta.js). Cambiar semana() cambia la semana del día. */
 (function () {
   const DIAS = ["lunes", "martes", "miércoles", "jueves", "viernes"], TOPE = 8, GUARDA = "almma_juego_semana";
   const ZONAS = [["Sagunto", "#1546b8"], ["Gandia", "#b45309"], ["Llíria", "#15803d"], ["Torrent", "#7c3aed"], ["Alzira", "#be123c"], ["Requena", "#0f766e"]];
@@ -53,9 +53,9 @@
   const HUECOS = [...Array(10).keys()];
   const cuadra = (W, pos) => pos.every(p => p !== null && !W.cerrado[p]) && HUECOS.every(h => !fallos(W, pos, h).length);
 
-  let v = null, W = null, pos = [], sel = null, dia = 0, pistas = 0, hecho = false; const $ = s => v.querySelector(s);
-  function nueva(semilla, d) { W = semana(semilla); pos = W.M.map(() => null); sel = null; dia = d; pistas = 0; hecho = false; }
-  function guardar() { if (dia) try { localStorage.setItem(GUARDA, JSON.stringify({ dia, pos, pistas, hecho })); } catch (e) {} boton(); }
+  let v = null, W = null, pos = [], sel = null, dia = 0, pistas = 0, hecho = false, contado = false; const $ = s => v.querySelector(s);
+  function nueva(semilla, d) { W = semana(semilla); pos = W.M.map(() => null); sel = null; dia = d; pistas = 0; hecho = false; contado = false; }
+  function guardar() { if (dia) try { localStorage.setItem(GUARDA, JSON.stringify({ dia, pos, pistas, hecho, contado })); } catch (e) {} boton(); }
   function ficha(i) {
     const m = W.M[i], p = pide(m);
     return '<button type="button" class="js-f' + (sel === i ? " sel" : "") + '" data-m="' + i + '" draggable="' + !hecho + '" aria-pressed="' + (sel === i) + '" style="--z:' + ZONAS[m.zona][1] + '"><b>' + m.n + " · " + m.horas + " h</b><i>" + ZONAS[m.zona][0] + "</i><small>" + m.que + "</small>" + (p ? "<u>" + p + "</u>" : "") + "</button>";
@@ -81,7 +81,8 @@
       : (sel !== null && pos[sel] !== null ? '<button type="button" data-a="quitar">Quitarle el día</button>' : "") + '<button type="button" data-a="pista">💡 Una pista</button><button type="button" data-a="vaciar"' + (quedan.length === pos.length ? " disabled" : "") + ">Empezar de nuevo</button>";
     $("#js_l").scrollLeft = lx;
   }
-  function poner(i, h) { if (hecho || i === null) return; pos[i] = h; sel = null; if (cuadra(W, pos)) hecho = true; guardar(); pintar(); if (hecho) $("#js_l").scrollIntoView({ block: "nearest" }); }
+  const cuenta = fin => { if (window.contarJuego) contarJuego("semana", fin); };
+  function poner(i, h) { if (hecho || i === null) return; pos[i] = h; sel = null; if (!contado) { contado = true; cuenta(false); } if (cuadra(W, pos)) { hecho = true; cuenta(true); } guardar(); pintar(); if (hecho) $("#js_l").scrollIntoView({ block: "nearest" }); }
   function pista() {   // lleva uno a su sitio del reparto que cuadra
     const mal = W.M.map((m, i) => i).filter(i => pos[i] !== W.M[i].sol), i = mal.find(i => pos[i] !== null && fallos(W, pos, pos[i]).length) ?? mal.find(i => pos[i] === null) ?? mal[0];
     if (i === undefined) return; pistas++; poner(i, W.M[i].sol);
@@ -90,7 +91,7 @@
   function abrir() {
     if (!v) crear();
     const h = hoy(), g = leer();
-    if (!W || (dia && dia !== h)) { nueva("semana" + h, h); if (g.dia === h && Array.isArray(g.pos) && g.pos.length === pos.length) { pos = g.pos; pistas = g.pistas || 0; hecho = cuadra(W, pos); } }
+    if (!W || (dia && dia !== h)) { nueva("semana" + h, h); if (g.dia === h && Array.isArray(g.pos) && g.pos.length === pos.length) { pos = g.pos; pistas = g.pistas || 0; contado = !!g.contado; hecho = cuadra(W, pos); } }
     pintar(); v.showModal(); $("#js_x").focus();
   }
   function crear() {

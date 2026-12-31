@@ -1,6 +1,6 @@
 /* «El día en la oficina» (27-12-2026, petición de Arturo): 5 situaciones inventadas al día para el Inicio de la OFICINA. Se elige qué hacer y explica por qué
-   y en qué pantalla se hace. Las mismas para todos cada día; no se repite ninguna hasta que han salido todas. No usa la base de datos ni se apunta quién acierta
-   (solo en el navegador, si el de hoy está hecho).
+   y en qué pantalla se hace. Las mismas para todos cada día; no se repite ninguna hasta que han salido todas. No se apunta quién juega ni quién acierta
+   (solo en el navegador, si el de hoy está hecho); a la base de datos solo va el recuento sin nombres (juego_cuenta.js).
    SI CAMBIA UNA NORMA (precios de la urgente o de la reserva, qué es una incidencia, nombre de un botón…), CAMBIAR AQUÍ SU SITUACIÓN.
    Cada una: c = quién lo dice · t = qué pasa · o = respuestas, LA PRIMERA ES LA BUENA (salen mezcladas) · n = por qué no valen las otras · e = explicación · p = pantalla. */
 (function () {
@@ -92,6 +92,7 @@
       J.ids.map((id, k) => J.res[k] === 0 ? "" : '<div class="jo-rep"><b>' + esc(S[id].t) + "</b><span>✔ " + op(S[id].o[0]) + "</span></div>").join("") +
       '<div class="jo-pie"><button type="button" class="jo-pr" data-otras="1">Practicar con otras ' + N + "</button><span>" + (J.dia ? "Mañana salen " + N + " nuevas." : "") + "</span></div>";
   }
+  const cuenta = fin => { if (window.contarJuego) contarJuego("oficina", fin); };
   function abrir() {
     if (!v) crear();
     const h = hoy(), hecho = leer().dia === h;
@@ -123,9 +124,10 @@
     v.addEventListener("click", e => {
       const b = e.target.closest("button"); if (!b) return;
       if (b.id === "jo_x") return v.close();
-      if (b.dataset.k !== undefined && J.res[J.i] === undefined) { J.res[J.i] = +b.dataset.k; pintar(); $("#jo_e").focus({ preventScroll: true }); $(".jo-pie").scrollIntoView({ block: "nearest" }); return; }
+      if (b.dataset.k !== undefined && J.res[J.i] === undefined) { if (!J.res.length) cuenta(false); J.res[J.i] = +b.dataset.k; pintar(); $("#jo_e").focus({ preventScroll: true }); $(".jo-pie").scrollIntoView({ block: "nearest" }); return; }
       if (b.dataset.sig) {
-        J.i++; if (J.i >= J.ids.length && J.dia) { try { localStorage.setItem(GUARDA, JSON.stringify({ dia: J.dia, bien: J.res.filter(r => r === 0).length })); } catch (x) {} boton(); }
+        J.i++; if (J.i === J.ids.length) cuenta(true);
+        if (J.i >= J.ids.length && J.dia) { try { localStorage.setItem(GUARDA, JSON.stringify({ dia: J.dia, bien: J.res.filter(r => r === 0).length })); } catch (x) {} boton(); }
         pintar(); v.scrollTop = 0; $("#jo_t").focus({ preventScroll: true }); return;
       }
       if (b.dataset.otras) { const usadas = J.ids; nuevo(mezcla(S.map((_, i) => i).filter(i => !usadas.includes(i)), Math.random).slice(0, N), 0); pintar(); v.scrollTop = 0; $("#jo_t").focus({ preventScroll: true }); }

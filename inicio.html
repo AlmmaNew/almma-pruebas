@@ -12,9 +12,10 @@
 <script src="recordatorios.js?v=20"></script>
 <script src="subir_archivos.js?v=20"></script><script src="notas_hoy.js?v=2"></script><script src="calendario.js?v=20"></script>
 <script src="menu_oficina.js?v=11"></script><script src="buscador.js?v=2"></script>
-<script src="juego.js?v=3" defer></script>
-<script src="juego_oficina.js?v=1" defer></script>
-<script src="juego_semana.js?v=1" defer></script>
+<script src="juego_cuenta.js?v=1" defer></script>
+<script src="juego.js?v=4" defer></script>
+<script src="juego_oficina.js?v=2" defer></script>
+<script src="juego_semana.js?v=2" defer></script>
 <style>
 :root{--primary:#2563eb;--bg:#f5f6fa;--card:#fff;--border:#e2e4eb;--text:#1f2430;--muted:#6b7280;}
 *{box-sizing:border-box;}
@@ -95,6 +96,8 @@ const client = supabase.createClient(
 const B = (ico, t, d, href) => ({ ico, t, d, href });
 const G = (titulo, color, botones) => ({ titulo, color, botones: botones.filter(Boolean) });
 
+// los juegos se cargan al final (defer): si Inicio acaba antes, se espera a que lleguen
+const conJuego = (n, f) => window[n] ? f(window[n]) : addEventListener("DOMContentLoaded", () => window[n] && f(window[n]));
 async function init() {
   const { data: { user } } = await client.auth.getUser();
   if (!user) { location.href = "login.html"; return; }
@@ -128,8 +131,8 @@ async function init() {
     document.getElementById("buscar").placeholder = "🔍 Cliente, teléfono, nº de orden, tarifas…";
     aps = window.ALMMA_APARTADOS({ es_admin: st.es_admin, es_montador: st.es_montador, finanzas });
     if (window.montarNotasHoy) montarNotasHoy(client, user.id, document.querySelector(".cabini"));   // «📌 Para hoy», arriba del todo (notas_hoy.js)
-    if (window.montarJuegoOficina) montarJuegoOficina(document.querySelector(".cabini"));   // «El día en la oficina», arriba a la derecha
-    if (window.montarJuegoSemana) montarJuegoSemana(document.querySelector(".cabini"));
+    conJuego("montarJuegoOficina", f => f(document.querySelector(".cabini")));   // «El día en la oficina», arriba a la derecha
+    conJuego("montarJuegoSemana", f => f(document.querySelector(".cabini")));
   } else {
     const { data: dep } = await client.from("dependientes").select("es_admin_tienda, nombre, tienda_id").eq("user_id", user.id).maybeSingle();
     if (!dep) { await client.auth.signOut(); location.href = "login.html"; return; }
@@ -159,7 +162,7 @@ async function init() {
   if (!esStaff) grupos.push(G("👤 Mi cuenta", "#475569", [B("❓", "Ayuda / Help", "Guías de uso paso a paso", "ayuda_tienda.html"),
     B("👤", "Mi perfil", "Mi nombre, teléfono, contraseña y email", "perfil.html")]));
   pintarGrupos(grupos.filter(g => g.botones.length), aps);
-  if (!esStaff && window.montarJuego) montarJuego(document.querySelector("header button"));   // «Carga el camión», solo las tiendas, arriba a la derecha
+  if (!esStaff) conJuego("montarJuego", f => f(document.querySelector("header button")));   // «Carga el camión», solo las tiendas, arriba a la derecha
   cargarBuzon();
   if (st && st.es_admin) avisoAusencias(user.id);
   if (esStaff) { avisoRecordatorios(); avisoRespuestas(); }

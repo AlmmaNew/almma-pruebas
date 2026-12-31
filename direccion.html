@@ -194,6 +194,9 @@ async function cargar() {
     ]);
     // valoraciones de clientes (SQL 151): si aún no existe la tabla, no pasa nada
     D.vals = await todo(() => client.from("valoraciones").select("puntuacion, respondido_at, enviado_at").gte("respondido_at", p.desde).lt("respondido_at", p.hasta).order("respondido_at")).catch(() => null);
+    // partidas de los juegos por grupo, sin nombres (juego_cuenta.js): si falla, no sale el recuadro
+    const j0 = new Date(HOY); j0.setDate(j0.getDate() - (j0.getDay() + 6) % 7 - 49);
+    D.juegos = await todo(() => client.from("juegos_recuento").select("semana, grupo, juego, empezadas, terminadas").gte("semana", iso(j0)).order("semana").order("grupo").order("juego")).catch(() => null);
     const [montEq, incOrd] = await Promise.all([
       porOrdenes("ordenes_montadores", "anyo, orden, montador_id", mont),
       porOrdenes("ordenes", "anyo, orden, tienda_id", inc.filter(i => i.anyo && i.orden)),
@@ -356,9 +359,23 @@ function pintar() {
     (antiguas.map(i => '<tr><td><a href="pedidos.html?anyo=' + i.anyo + "&orden=" + i.orden + '" target="_blank">' + i.anyo + "/" + i.orden + "</a></td><td>" + esc(normTipo(i.tipo)).slice(0, 40) + '</td><td class="n">' + num(dias(d10(i.created_at))) + " días</td></tr>").join("") || '<tr><td colspan="3" class="muted">Ninguna</td></tr>') +
     "</table></div>" + (incAbiertas.length > 20 && incAbiertas.every(i => i.estado === "abierta") ? '<div class="nota">Todas las incidencias figuran como «abiertas». Si ya se resolvieron, conviene cerrarlas en Incidencias para que este número sirva.</div>' : "") + "</section></div>";
 
+  h += juegosHTML(D.juegos);
   $("panel").innerHTML = h;
   pintarTiendas();
   pintarGrafico();
+}
+
+/* partidas de los juegos, últimas 8 semanas (no depende del mes elegido) */
+function juegosHTML(l) {
+  if (!l) return "";
+  const JUEGOS = [["camion", "tiendas", "🚚 Carga el camión", "Tiendas"], ["camion", "montadores", "🚚 Carga el camión", "Montadores"], ["camion", "oficina", "🚚 Carga el camión", "Oficina (desde Mi día)"], ["oficina", "oficina", "☎️ El día en la oficina", "Oficina"], ["semana", "oficina", "🧩 Cuadra la semana", "Oficina"]];
+  const lunes = new Date(HOY); lunes.setDate(lunes.getDate() - (lunes.getDay() + 6) % 7); const esta = iso(lunes);
+  const filas = JUEGOS.map(([j, g, tj, tg]) => {
+    const f = l.filter(x => x.juego === j && x.grupo === g), s = (k, a) => a.reduce((t, x) => t + x[k], 0);
+    return "<tr><td>" + tj + "</td><td>" + tg + '</td><td class="n">' + num(s("empezadas", f.filter(x => x.semana === esta))) + '</td><td class="n">' + num(s("empezadas", f)) + '</td><td class="n">' + num(s("terminadas", f)) + "</td></tr>";
+  }).join("");
+  return '<section class="tarjeta bloque"><h2>Juegos</h2><p class="muted">Partidas de las últimas 8 semanas, sea cual sea el mes elegido arriba.</p><div class="tw"><table><tr><th>Juego</th><th>Grupo</th><th class="n">Esta semana</th><th class="n">Empezadas</th><th class="n">Terminadas</th></tr>' + filas +
+    '</table></div><div class="nota">Son partidas, no personas: una sola persona puede hacer muchas. No se guarda quién juega. Se cuenta desde que se puso el recuento; lo de antes no está.</div></section>';
 }
 
 function capacidadHTML(c) {

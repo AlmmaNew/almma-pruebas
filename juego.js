@@ -1,6 +1,6 @@
 /* «Carga el camión» (27-12-2026, petición de Arturo): juego corto para los ratos libres. En el Inicio de las TIENDAS (arriba a la derecha) y en Mi día de los montadores, con un botón que lo abre.
    Un camión distinto cada día, el mismo para todos, y después todos los que se quiera. Hay que llenar la caja con los muebles, sin girarlos.
-   Los camiones se generan partiendo la caja llena en piezas: siempre tienen solución. No usa la base de datos: la racha se guarda en el navegador. */
+   Los camiones se generan partiendo la caja llena en piezas: siempre tienen solución. La racha se guarda en el navegador; a la base de datos solo va el recuento sin nombres (juego_cuenta.js). */
 (function () {
   const COL = 7, FIL = 5, GUARDA = "almma_juego_camion";
   const MUEBLES = { 3: ["🪑 Silla", "💡 Lámpara", "🪞 Espejo", "📦 Mesita"], 4: ["🛋️ Sillón", "🚪 Puerta", "📺 Mueble de TV", "🗄️ Cómoda"], 5: ["🛏️ Cama", "🛋️ Sofá", "🚪 Armario", "📚 Librería"], 6: ["🛋️ Rinconera", "🛏️ Litera"] };
@@ -66,10 +66,11 @@
     if (foco != null) { const b = $('[data-p="' + foco + '"]'); if (b) b.focus({ preventScroll: true }); }
   }
   function arranca() { if (tic || J.fin) return; tic = setInterval(() => { if (!document.hidden && ventana.open) { J.seg++; $("#jc_reloj").textContent = reloj(J.seg); } }, 1000); }
+  const cuenta = fin => { if (window.contarJuego) contarJuego("camion", fin); };
   function pon(p, en) {
-    arranca(); p.en = en; elegida = null;
+    arranca(); if (!J.contado) { J.contado = true; cuenta(false); } p.en = en; elegida = null;
     if (J.piezas.every(q => q.en)) {
-      J.fin = true; clearInterval(tic); tic = null;
+      J.fin = true; clearInterval(tic); tic = null; cuenta(true);
       if (J.delDia) { const g = leer(), h = dia(); if (g.ultimo !== h) { guardar({ ultimo: h, racha: racha() + 1, seg: J.seg }); } tarjeta(); }
     }
     pintar(p.id); if (J.fin) $("#jc_otro").focus({ preventScroll: true });
