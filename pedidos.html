@@ -10,7 +10,8 @@
 <script src="tiendas_activas.js?v=21"></script>
 <script src="busqueda.js?v=2"></script>
 <script src="distancia.js?v=3"></script>
-<script src="completar_pedido.js?v=3"></script>
+<script src="completar_pedido.js?v=4"></script>
+<script src="recibir.js?v=1"></script>
 <script src="subir_archivos.js?v=20"></script>
 <script src="reducir_video.js"></script>
 <script src="instrucciones_orden.js?v=20"></script>
@@ -735,6 +736,7 @@ body.con-lado #avisos_oficina,body.con-lado .leyenda-listado,body.con-lado #mn .
       <button id="btn_nueva_linea" onclick="mostrarNuevaLinea(true)">+ Nueva línea</button>
       <button class="secondary" onclick="document.getElementById('cp_archivo').click()" title="Sube el pedido de la tienda: compara los datos con la orden (rellena lo que falta y eliges qué dato se queda si no coinciden) y eliges qué mercancía añadir">📄 Completar con pedido de la tienda</button>
       <input type="file" id="cp_archivo" accept="application/pdf,.pdf,image/*" style="display:none" onchange="completarConPedido(this)">
+      <button class="secondary" id="btn_ha_llegado" style="display:none;border-color:#15803d;color:#14532d;font-weight:700" onclick="haLlegadoTodo()" title="Marca de una vez como recibida la mercancía que falta">✔ Ha llegado todo</button>
       <button class="secondary" id="btn_partir" onclick="abrirPartir()" title="Para entregar ya una parte: lo que falta pasa a otra orden del mismo cliente">✂ Partir la orden</button>
       <button class="secondary" onclick="window.open('devoluciones.html?orden=' + pedidoActivo.anyo + '/' + pedidoActivo.orden, '_blank')" title="Apunta la mercancía de esta orden que hay que devolver a la fábrica: rota, con defecto, un cambio…">↩️ Devolver a fábrica</button>
       <span class="meta" id="cp_estado"></span>
@@ -3603,6 +3605,7 @@ async function cargarLineas() {
   window._lineasOrden = lineas || [];
   window._lineasDe = pedidoActivo.anyo + "/" + pedidoActivo.orden;
   pasoMercanciaPendiente();
+  document.getElementById("btn_ha_llegado").style.display = window._lineasOrden.some(Recibir.pendiente) ? "" : "none";
   // el recuadro de la entrega urgente depende del importe de las líneas (SQL 175): repintarlo si no hay un formulario abierto
   if (typeof e2448Orden !== "undefined" && e2448Orden && pedidoActivo && e2448Orden.anyo === pedidoActivo.anyo && e2448Orden.orden === pedidoActivo.orden
       && document.getElementById("e2448_cuerpo") && !document.getElementById("e2448_plazo")) pintarE2448();
@@ -3849,6 +3852,20 @@ async function editarUbicacion(linea, actual) {
     .eq("anyo", pedidoActivo.anyo).eq("orden", pedidoActivo.orden).eq("linea", linea);
   if (error) { alert("No se pudo actualizar: " + error.message); return; }
   await cargarLineas();
+}
+
+// «✔ Ha llegado todo» (recibir.js): enseña lo que falta, con casillas, y lo marca recibido de una vez
+async function haLlegadoTodo() {
+  if (!pedidoActivo) return;
+  const { anyo, orden } = pedidoActivo;
+  if (window._lineasDe !== anyo + "/" + orden) return;   // las líneas aún son de la orden anterior
+  const hechas = await Recibir.haLlegado(client, { anyo, orden }, window._lineasOrden);
+  if (!hechas) return;
+  cargarPedidos();
+  if (!esLaFicha(anyo, orden)) return;
+  await cargarLineas();
+  const { data: ord } = await client.from("ordenes").select("estado").eq("anyo", anyo).eq("orden", orden).maybeSingle();
+  if (ord && esLaFicha(anyo, orden)) { document.getElementById("ch_estado").value = ord.estado; deLaBase("ch_estado"); }
 }
 
 async function marcarRecibida(linea, recibida) {

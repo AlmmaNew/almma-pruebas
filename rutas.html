@@ -9,6 +9,7 @@
 <script src="https://cdn.jsdelivr.net/npm/pdf-lib@1.17.1/dist/pdf-lib.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
 <script src="imprimir_movil.js?v=20"></script>
+<script src="recibir.js?v=1"></script>
 <style>
 :root{--primary:#1666a3;--bg:#faf6ec;--card:#fff;--border:#e5dccf;--text:#231219;--muted:#54454d;}
 *{box-sizing:border-box;}
@@ -136,7 +137,7 @@ async function cargarMontajes(){
   const fin = new Date(semanaIni.getFullYear(), semanaIni.getMonth(), semanaIni.getDate()+7);
   document.getElementById("rango_semana").textContent = semanaIni.toLocaleDateString("es-ES") + " – " + new Date(+fin-864e5).toLocaleDateString("es-ES");
   const { data, error } = await client.from("ordenes")
-    .select("anyo, orden, nombre_cli, localidad_cli, estado, con_incidencia, no_montado, fecha_prev_montaje, fecha_montaje, horamont, importe_cobrado, tipo_cobro, facturada, anyo_factura, serie_factura, numero_factura, ordenes_montadores(montador_id), linorden(tipolinea, importe_cobrar, facturada, facturada_anyo, facturada_serie, facturada_factura)")
+    .select("anyo, orden, nombre_cli, localidad_cli, estado, con_incidencia, no_montado, fecha_prev_montaje, fecha_montaje, horamont, importe_cobrado, tipo_cobro, facturada, anyo_factura, serie_factura, numero_factura, ordenes_montadores(montador_id), linorden(linea, tipolinea, descripcion, cantidad, recibido, recibido_at, importe_cobrar, facturada, facturada_anyo, facturada_serie, facturada_factura)")
     .gte("fecha_prev_montaje", iso(semanaIni)).lt("fecha_prev_montaje", iso(fin)).order("fecha_prev_montaje");
   if (error) { document.getElementById("montajes_tabla").innerHTML = '<span class="muted">Error: '+esc(error.message)+'</span>'; return; }
   ordenesSemana = data || []; rutasCam = {}; urgentes = {};
@@ -214,6 +215,11 @@ function celdaEstado(o){
   return '<span class="etq ok">✔ Montada' + (inc ? ' ⚠' : '') + '</span>' + (inc ? '<br><span class="muted">con incidencia</span>' : '') + '<br>' +
     (f.length ? '<span class="etq fact" title="Factura">Facturada ' + esc(f.join(", ")) + '</span>' : '<span class="etq nofact">Sin facturar</span>');
 }
+// mercancía sin recibir de una orden que aún no se ha montado (recibir.js)
+function celdaFalta(o){
+  const f = montada(o) ? [] : o.linorden.filter(Recibir.falta);
+  return f.length ? '<br><span class="etq" style="background:#fdecec;color:#a11a1a;border:1px solid #e9a5a5" title="' + esc(f.map(l => (l.cantidad ?? 1) + " × " + (l.descripcion || "")).join("\n")) + '">📦 Falta recibir ' + f.length + '</span>' : '';
+}
 function guardarOcultar(){ try { localStorage.setItem("almma_rutas_ocultar_hechas", document.getElementById("ocultar_hechas").checked ? "1" : ""); } catch(_){} }
 try { if (localStorage.getItem("almma_rutas_ocultar_hechas") === "1") document.getElementById("ocultar_hechas").checked = true; } catch(_){}
 function filasFiltradas(){
@@ -247,7 +253,7 @@ function pintarMontajes(){
         const clase = hecha ? 'hecha' + (o.con_incidencia || o.estado === "terminado_incidencia" ? ' conincid' : '') : o.estado === "incidencia" ? 'incid' : (o.ordenes_montadores.length ? 'con' : 'sin');
         const anadirTd = hecha ? '<span class="muted" title="Ya montada: no se asignan montadores">—</span>' : '<select onchange="anadir('+o.anyo+','+o.orden+',this)"><option value="">Elegir...</option>'+opts+'</select>';
         const u = urgente(o);
-        h += '<tr class="'+clase+(u ? ' urg' : '')+'"><td><b>'+esc(o.horamont || "—")+'</b></td><td><a href="pedidos.html?anyo='+o.anyo+'&orden='+o.orden+'">'+o.anyo+'/'+o.orden+'</a>'+(u ? '<br><span class="etq urg" title="Pedido urgente">⚡ URGENTE</span>'+(u.motivo ? '<div class="urg-mot">'+esc(u.motivo)+'</div>' : '') : '')+'</td><td>'+esc(o.nombre_cli)+'</td><td>'+esc(o.localidad_cli)+'</td><td>'+celdaEstado(o)+'</td><td>'+(asig||'<span class="muted">Sin montador</span>')+'</td><td class="num">'+eur(importeOrden(o))+'</td><td>'+textoCobro(cobroOrden(o))+'</td><td class="noprint">'+anadirTd+'</td></tr>';
+        h += '<tr class="'+clase+(u ? ' urg' : '')+'"><td><b>'+esc(o.horamont || "—")+'</b></td><td><a href="pedidos.html?anyo='+o.anyo+'&orden='+o.orden+'">'+o.anyo+'/'+o.orden+'</a>'+(u ? '<br><span class="etq urg" title="Pedido urgente">⚡ URGENTE</span>'+(u.motivo ? '<div class="urg-mot">'+esc(u.motivo)+'</div>' : '') : '')+'</td><td>'+esc(o.nombre_cli)+'</td><td>'+esc(o.localidad_cli)+'</td><td>'+celdaEstado(o)+celdaFalta(o)+'</td><td>'+(asig||'<span class="muted">Sin montador</span>')+'</td><td class="num">'+eur(importeOrden(o))+'</td><td>'+textoCobro(cobroOrden(o))+'</td><td class="noprint">'+anadirTd+'</td></tr>';
       }
       h += filaSuma("Subtotal " + eq, delEq, "sub");
     }
@@ -361,15 +367,28 @@ async function imprimirHoja(dia, equipo, btn, enviar){
     const { data: ya } = await client.from("deca_documentos").select("id").eq("nombre", nombreDeca).limit(1);
     if (ya && ya.length && !confirm("Ya hay una hoja de " + equipo + " de ese día enviada a DeCA.\n\nSi continúas, se enviará OTRA más (la anterior se queda).\n\n¿Enviar de todos modos?")) return;
   }
+  // ¿sale algo que no consta como recibido? Se avisa antes, con lo que hay ahora mismo en la base
+  try {
+    const salen = ordenesSemana.filter(o => String(o.fecha_prev_montaje).slice(0,10) === dia && claveEquipo(o) === equipo && !montada(o)).sort(porHora);
+    btn.disabled = true;
+    const frescas = await Promise.all(salen.map(o => client.from("linorden").select("linea, tipolinea, descripcion, cantidad, recibido, recibido_at").eq("anyo", o.anyo).eq("orden", o.orden).order("linea")));
+    btn.disabled = false;
+    if (frescas.some(r => r.error)) throw frescas.find(r => r.error).error;
+    const seguir = await Recibir.avisoHoja(client, salen.map((o, i) => ({ ...o, linorden: frescas[i].data })));
+    if (salen.some((o, i) => o.linorden.filter(Recibir.falta).length !== frescas[i].data.filter(Recibir.falta).length)) await cargarMontajes();   // se ha marcado algo
+    if (!seguir) return;
+    btn = [...document.querySelectorAll("button[onclick^='imprimirHoja']")].find(b => b.getAttribute("onclick") === btn.getAttribute("onclick")) || btn;
+  } catch (e) { btn.disabled = false; if (!confirm("No se ha podido comprobar si falta mercancía (" + (e.message || e) + ").\n\n¿Sacar la hoja de todas formas?")) return; }
   const txtBtn = btn.textContent; btn.disabled = true; btn.textContent = "Generando...";
   const w = enviar ? null : ventanaPrevia();   // ventana abierta ya (con el clic) para que el navegador no la bloquee
   try {
     const ords = ordenesSemana.filter(o => String(o.fecha_prev_montaje).slice(0,10) === dia && claveEquipo(o) === equipo).sort(porHora);
+    const hechas = new Set(ords.filter(montada).map(o => o.anyo + "/" + o.orden));
     const porAnyo = {}; ords.forEach(o => (porAnyo[o.anyo] ||= []).push(o.orden));
     let det = [];
     for (const [a, lst] of Object.entries(porAnyo)) {
       const { data, error } = await client.from("ordenes")
-        .select("anyo, orden, nombre_cli, telefono_cli, telefono2_cli, domicilio_cli, localidad_cli, num_pedido, horamont, obs_albaran, observaciones, tiendas(nombre), linorden(linea, tipolinea, descripcion, cantidad, ubicacion, bultos, peso_kg, proveedor)")
+        .select("anyo, orden, nombre_cli, telefono_cli, telefono2_cli, domicilio_cli, localidad_cli, num_pedido, horamont, obs_albaran, observaciones, tiendas(nombre), linorden(linea, tipolinea, descripcion, cantidad, recibido, recibido_at, ubicacion, bultos, peso_kg, proveedor)")
         .eq("anyo", +a).in("orden", lst);
       if (error) throw error; det.push(...data);
     }
@@ -433,11 +452,18 @@ async function imprimirHoja(dia, equipo, btn, enviar){
       y -= 16;
     };
     nueva();
+    // «SIN RECIBIR» solo en el borrador: la hoja con QR es el documento del transporte
+    const sinRecibir = l => !enviar && Recibir.falta(l), conFalta = det.filter(o => !hechas.has(o.anyo + "/" + o.orden) && o.linorden.some(sinRecibir));
+    if (conFalta.length) {
+      const av = envolver(B, 11, "OJO: SIN RECIBIR en " + (conFalta.length === 1 ? "1 orden: " : conFalta.length + " órdenes: ") + conFalta.map(o => o.orden + " " + (o.nombre_cli || "")).join(" · "), W - 2*M - 16);
+      page.drawRectangle({ x: M, y: y + 7 - av.length * 14, width: W-2*M, height: av.length * 14 + 5, color: rgb(1,.92,.92), borderColor: ROJO_BULTOS, borderWidth: 1.5 });
+      av.forEach((s, i) => t(s, M + 8, y - 2 - i * 14, 11, B, ROJO_BULTOS)); y -= av.length * 14 + 10;
+    }
     for (const o of det) {
       const nom = envolver(B, 9, o.nombre_cli || "", 232), ped = envolver(F, 8.5, o.num_pedido || "", 98);
       const dir = envolver(F, 8.5, [o.domicilio_cli, o.localidad_cli].filter(Boolean).join(" - "), 232);
       const obs = o.obs_albaran || o.observaciones ? envolver(F, 8.5, "Observaciones: " + (o.obs_albaran || o.observaciones), 232) : [];
-      const lineas = o.linorden.filter(l => l.tipolinea !== 4).sort((a,b) => a.linea - b.linea).map(l => ({ ubi: l.ubicacion || "", desc: envolver(F, 8.5, l.descripcion || "", 320), cant: l.cantidad ?? "", fab: envolver(F, 8.5, fab[l.proveedor] || "", 210), bul: l.bultos ?? "" }));
+      const lineas = o.linorden.filter(l => l.tipolinea !== 4).sort((a,b) => a.linea - b.linea).map(l => ({ falta: conFalta.includes(o) && sinRecibir(l), ubi: l.ubicacion || "", desc: envolver(F, 8.5, (conFalta.includes(o) && sinRecibir(l) ? "SIN RECIBIR: " : "") + (l.descripcion || ""), 300), cant: l.cantidad ?? "", fab: envolver(F, 8.5, fab[l.proveedor] || "", 210), bul: l.bultos ?? "" }));
       const sinIconos = s => String(s).replace(/[\p{Extended_Pictographic}\u{FE0F}\u{200D}]/gu, "").replace(/€/g, " EUR");   // la letra del PDF no los tiene
       const avs = (avisosCarga[o.anyo + "/" + o.orden] || []).flatMap(n => envolver(B, 9.5, "AVISO" + ({ tienda: " DE LA TIENDA", cliente: " DEL CLIENTE" }[n.origen] || "") + ": " + sinIconos(n.texto), W - 2*M - 20));
       const hCab = 12 + (nom.length + dir.length + obs.length) * 10.5 + (avs.length ? avs.length * 12 + 12 : 0), hLin = lineas.reduce((s,l) => s + Math.max(l.desc.length, l.fab.length) * 10.5, 0);
@@ -459,7 +485,7 @@ async function imprimirHoja(dia, equipo, btn, enviar){
       for (const l of lineas) {
         if (y < 40) nueva();
         t(String(l.bul), L.bul, y, 9, B, ROJO_BULTOS); t(l.ubi, L.ubi, y); t(String(l.cant), L.cant, y);
-        l.desc.forEach((s,i) => t(s, L.desc, y - i*10.5)); l.fab.forEach((s,i) => t(s, L.fab, y - i*10.5));
+        l.desc.forEach((s,i) => t(s, L.desc, y - i*10.5, 8.5, l.falta ? B : F, l.falta ? ROJO_BULTOS : rgb(0,0,0))); l.fab.forEach((s,i) => t(s, L.fab, y - i*10.5));
         y -= Math.max(l.desc.length, l.fab.length) * 10.5;
       }
       if (y < 60) nueva();   // cuadro para anotar a mano las observaciones de ESTA orden

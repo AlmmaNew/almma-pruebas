@@ -204,6 +204,16 @@
       '<p style="margin:4px 0;color:#6f5f67">Se quedan como están.' + (esTienda ? " Marca solo lo que el cliente ya no quiere: ALMMA recibirá el aviso." : "") + "</p>" +
       sobran.map((s, i) => (esTienda ? '<label style="display:block;padding:3px 0;cursor:pointer"><input type="checkbox" data-sobra="' + i + '"> Ya no va: ' : "<div>· ") + esc(s.q + " × " + s.descripcion) + (s.lineas.every(recibida) ? ' <b style="color:#15803d">✓ recibido</b>' : "") + (esTienda ? "</label>" : "</div>")).join("") + "</details>" : "";
 
+    // todo lo de la orden ya ha llegado y el documento no coincide: suele ser la misma mercancía, que el albarán del fabricante detalla
+    // de otra forma («composición de salón» contra sus módulos). Se pregunta una vez, antes de ir artículo por artículo (Arturo, 31-12-2026)
+    const pideMisma = merc.length > 0 && merc.every(recibida) && !["hoy", "incidencia"].includes(caso) && doc.some(l => ["nueva", "mas", "duda"].includes(l.tipo));
+    const lista = (ls, n) => '<ul style="margin:3px 0 0;padding-left:18px">' + ls.slice(0, n).map(x => "<li>" + esc(x) + "</li>").join("") + (ls.length > n ? "<li>y " + (ls.length - n) + " más</li>" : "") + "</ul>";
+    const htmlMisma = pideMisma ? '<div id="cp_misma" style="margin-bottom:10px;padding:12px;border:2px solid #1666a3;border-radius:8px;background:#eff7fd;font-size:14px"><b>📦 Lo de este documento, ¿es la mercancía que ya ha llegado?</b>' +
+      '<div style="font-size:13px;margin-top:3px">El fabricante la detalla pieza a pieza y la tienda no, así que puede ser lo mismo con otro nombre.</div>' +
+      '<div style="display:flex;flex-wrap:wrap;gap:6px 20px;margin:8px 0;font-size:13px"><div style="flex:1 1 240px"><b>Ya en el almacén</b>' + lista(merc.map(l => (l.cantidad ?? 1) + " × " + l.descripcion), 8) + '</div><div style="flex:1 1 240px"><b>En el documento</b>' + lista(doc.map(l => l.cantidad + " × " + l.descripcion), 8) + "</div></div>" +
+      '<label style="display:block;margin-top:5px;cursor:pointer"><input type="radio" name="cp_misma" value="si"> <b>Sí, es la misma:</b> guardar el pedido sin añadir artículos</label>' +
+      '<label style="display:block;margin-top:5px;cursor:pointer"><input type="radio" name="cp_misma" value="no"> <b>No, o falta algo por llegar:</b> lo reviso artículo por artículo</label></div>' : "";
+
     // importes
     const total = Number(venta.importe_total) || 0, cuenta = Number(venta.entrega_a_cuenta) || 0, hay = Number(av.importe_total) || 0, hayCta = Number(av.entrega_a_cuenta) || 0;
     const cerrado = Number(av.cobrado) > 0 || !!av.facturado, difTot = hay > 0 && total > 0 && Math.abs(total - hay) > .009, difCta = hay > 0 && total > 0 && !difTot && Math.abs(cuenta - hayCta) > .009;
@@ -228,7 +238,7 @@
       '<p style="margin:0 0 12px;color:#54454d;font-size:14px">Revisa lo que trae el documento frente a lo que ya hay. El documento se guardará en el pedido.</p>' + avisos +
       '<h4 style="margin:0 0 4px">1. Datos del cliente</h4>' +
       '<div style="overflow-x:auto"><table style="width:100%;border-collapse:collapse;font-size:13px"><tr style="color:#6f5f67;font-size:12px;text-align:left"><th style="padding:4px 8px 4px 0"></th><th style="padding:4px 8px">En el pedido</th><th style="padding:4px 0">Según el documento</th></tr>' + filas + "</table></div>" +
-      '<h4 style="margin:16px 0 4px">2. Mercancía</h4>' + htmlMerc + htmlSobran + htmlImp + htmlEnt +
+      '<h4 style="margin:16px 0 4px">2. Mercancía</h4>' + htmlMisma + (pideMisma ? '<div id="cp_uno" hidden>' : "<div>") + htmlMerc + htmlSobran + "</div>" + htmlImp + htmlEnt +
       '<div id="cp_error" style="display:none;margin-top:12px;padding:9px 12px;border-radius:7px;background:#fee2e2;color:#991b1b;font-weight:600;font-size:14px"></div>' +
       '<div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:16px"><button type="button" data-ok="1" style="padding:11px 18px;font-size:15px;font-weight:700;background:#1666a3;color:#fff;border:none;border-radius:6px;cursor:pointer">💾 Guardar en el pedido</button>' +
       '<button type="button" data-cancel="1" style="padding:11px 18px;background:#fff;color:#231219;border:1px solid #cdc0b3;border-radius:6px;cursor:pointer">Cancelar</button></div>';
@@ -250,6 +260,9 @@
           $("#cp_cobra").style.display = q > 0 ? "" : "none";
         }
       };
+      // «es la misma»: se esconden los artículos y la pregunta de la entrega; «no»: salen como siempre
+      const misma = () => (($('[name="cp_misma"]:checked') || {}).value);
+      if (pideMisma) f.addEventListener("change", e => { if (e.target.name !== "cp_misma") return; $("#cp_uno").hidden = misma() !== "no"; if ($("#cp_ent")) $("#cp_ent").hidden = misma() === "si"; });
       refrescar();
       if ($("#cp_tot") && modo() === "total") refrescar({ target: $('[name="cp_imp"]:checked') });
       f.addEventListener("change", refrescar); f.addEventListener("input", refrescar);
@@ -263,7 +276,9 @@
         f.querySelectorAll("[data-fila]").forEach(x => x.style.outline = "");
         const cabecera = {}, lineas = [], cambian = [], marcada = i => !!(f.querySelector('[data-l="' + i + '"]') || {}).checked;
         f.querySelectorAll("input[data-campo]:checked").forEach(c => { cabecera[c.dataset.campo] = String(pdf[c.dataset.campo] || "").trim(); });
-        for (let i = 0; i < doc.length; i++) {
+        if (pideMisma && !misma()) return mal("Di si lo del documento es la mercancía que ya ha llegado.", $("#cp_misma"));
+        const revisa = misma() !== "si";
+        for (let i = 0; revisa && i < doc.length; i++) {
           const l = doc[i];
           if (l.tipo === "duda") { const r = f.querySelector('[data-du="' + i + '"]:checked'); if (!r) return mal("Di si «" + l.descripcion + "» ya está en el pedido o es otro artículo.", $('[data-fila="' + i + '"]')); if (r.value === "no") lineas.push(l); }
           else if (!marcada(i)) continue;
@@ -271,7 +286,7 @@
           else if (l.tipo === "menos") cambian.push({ linea: l.par.lineas[0].linea, cantidad: l.cantidad });
           else lineas.push(l);
         }
-        f.querySelectorAll("[data-sobra]:checked").forEach(c => sobran[+c.dataset.sobra].lineas.forEach(x => cambian.push({ linea: x.linea, cantidad: 0 })));
+        if (revisa) f.querySelectorAll("[data-sobra]:checked").forEach(c => sobran[+c.dataset.sobra].lineas.forEach(x => cambian.push({ linea: x.linea, cantidad: 0 })));
         const extra = {};
         if (cambian.length) extra.cambian = cambian;
         if (pdf.fecha_limite) extra.fecha_limite = pdf.fecha_limite;
