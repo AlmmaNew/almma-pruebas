@@ -26,12 +26,12 @@
     <span class="quien q-montador">🔧 Montador</span><span class="quien q-tienda">🏬 Tienda</span><span class="quien q-oficina">🏢 Oficina</span><span class="quien q-almacen">📦 Almacén</span>
     <h2>Alguien avisa del problema</h2>
     <ul>
-      <li><b>🔧 El montador</b>, en <b>Mi día → ⚠ Problema</b>, con fotos o vídeo (también sin cobertura). Queda en <b>Gestión de Incidencias</b> y marca la orden con ⚠. Si no se pudo montar <b>por causa del cliente</b> (no está en casa, anula a última hora…) <b>no es una incidencia</b>: queda <b>🚪 No montado</b>, sin firma, y la oficina le da otro día.</li>
+      <li><b>🔧 El montador</b>, en <b>Mi día → ⚠ Problema</b>, con fotos o vídeo (también sin cobertura). Queda en <b>Incidencias → Problemas apuntados</b> y marca la orden con ⚠. Si no se pudo montar <b>por causa del cliente</b> (no está en casa, anula a última hora…) <b>no es una incidencia</b>: queda <b>🚪 No montado</b>, sin firma, y la oficina le da otro día.</li>
       <li><b>🏬 La tienda</b>, en su pedido ya montado: «🛠 Avisar de un problema con la entrega» → crea ella la orden de incidencia (paso 2).</li>
       <li><b>🏢 La oficina</b>, en la ficha: <b>Traspasar a Incidencias</b>.</li>
       <li><b>📦 El almacén</b>, cuando llega la reposición del fabricante: en Entrada por albarán, «⚠ Crear incidencia de esta orden».</li>
     </ul>
-    <div class="pantallas"><a href="mi-dia.html">📱 Mi día</a><a href="incidencias.html">⚠️ Gestión de Incidencias</a><a href="pedidos.html">📋 Órdenes</a><a href="entrada_albaranes.html">📄 Entrada por albarán</a></div>
+    <div class="pantallas"><a href="mi-dia.html">📱 Mi día</a><a href="incidencias.html">⚠️ Incidencias</a><a href="pedidos.html">📋 Órdenes</a><a href="entrada_albaranes.html">📄 Entrada por albarán</a></div>
   </div>
   <div class="resul"><small>La orden original</small><span class="est e-conincid">⚠ Completada con incidencia</span></div>
 </div>
@@ -99,7 +99,7 @@
 
 <h2 class="sec">A tener en cuenta</h2>
 <div class="rama">
-  <div class="desvio" style="--d:#b45309;--db:#fffbeb;margin:0"><b class="t">Gestión de Incidencias</b> (pantalla aparte) lleva la lista de los problemas avisados, con su estado <b>abierta → en proceso → resuelta</b>. Se resuelve <b>sola</b> al firmar la orden que la arregla; a mano, solo si se arregló sin orden nueva. Resolverla <b>no cambia la orden</b>: el estado de la orden se cambia a mano si hace falta.</div>
+  <div class="desvio" style="--d:#b45309;--db:#fffbeb;margin:0"><b class="t">La pantalla Incidencias</b> tiene dos listas: <b>🔧 Por arreglar</b> (las órdenes de incidencia sin terminar) y <b>⚠ Problemas apuntados</b> (lo avisado, y si hay ya una orden que lo arregle). Se resuelve <b>sola</b> al firmar la orden que la arregla; a mano, solo si se arregló sin orden nueva. Resolverla <b>no cambia la orden</b>: el estado de la orden se cambia a mano si hace falta.</div>
   <div class="desvio" style="--d:#6f5f67;--db:#fcf9f2;margin:0"><b class="t">Se pueden facturar</b> las órdenes completadas, completadas con incidencia y en incidencia: en Pendientes salen con un aviso.</div>
   <div class="desvio" style="--d:#0f766e;--db:#f0fdfa;margin:0"><b class="t">Abrir una incidencia nunca hace retroceder</b> una orden montada: sigue Completada (con ⚠) y recibir mercancía tampoco la devuelve a Planificar.</div>
   <div class="desvio" style="--d:#6d28d9;--db:#faf5ff;margin:0"><b class="t">↩️ Lo roto o cambiado que se trae al almacén</b> para la fábrica se apunta en <b>Devoluciones</b>, enlazado a esta orden: <a href="flujo_devoluciones.html">diagrama de las devoluciones</a>.</div>
