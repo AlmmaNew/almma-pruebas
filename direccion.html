@@ -72,11 +72,11 @@ details summary{cursor:pointer;font-size:13px;color:var(--primary);margin-top:8p
 </style>
 <link rel="stylesheet" href="estilo_oficina.css?v=23">
 <link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="apple-touch-icon.png"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="ALMMA"><script src="pwa.js" defer></script>
-<script src="volver.js?v=21" defer></script><script src="menu_oficina.js?v=13" defer></script>
+<script src="volver.js?v=21" defer></script><script src="menu_oficina.js?v=14" defer></script>
 <script src="fondo_tienda.js?v=8" defer></script>
-<script src="avisos_oficina.js?v=19" defer></script>
+<script src="avisos_oficina.js?v=20" defer></script>
 <script src="capacidad.js?v=20"></script>
-<script src="alertas_direccion.js?v=4"></script>
+<script src="alertas_direccion.js?v=5"></script>
 <link rel="stylesheet" href="marca.css?v=4">
 </head>
 <body>
@@ -263,7 +263,7 @@ function pintar() {
   h += tile("Recepción → montaje", mediana === null ? "—" : mediana + " días", "Mediana de los montajes del periodo, desde que llega la mercancía" + (plazos.length ? "<br>El 90 % en menos de " + plazos[Math.floor(plazos.length * 0.9)] + " días" : ""));
   h += tile("Montado sin facturar", eur(pfTot), num(pfOrdenes) + " órdenes · " + num(pf.length) + " líneas" + (pfViejo.length ? '<br><span class="alerta">' + eur(pfViejo.reduce((s, l) => s + l.imp, 0)) + " montado hace más de 30 días</span>" : ""), "facturas.html?tab=pendiente");
   h += tile("Pendiente de cobro", eur(pendTot), num(pend.length) + " facturas" + (pend90 > 0.5 ? '<br><span class="alerta">' + eur(pend90) + " con más de 90 días</span>" : '<br><span class="sube">Nada con más de 90 días</span>'), "contabilidad.html");
-  h += tile("Recepcionado sin cita", num(sinCita.length), (sinCita15 ? '<span class="' + (sinCita15 > 20 ? "alerta" : "ojo") + '">' + num(sinCita15) + " llevan más de 15 días esperando</span>" : "Ninguna lleva más de 15 días") + "<br>Mercancía completa en almacén", "planificar.html");
+  h += tile("Recepcionado sin cita", num(sinCita.length), (sinCita15 ? '<span class="' + (sinCita15 > 20 ? "alerta" : "ojo") + '">' + num(sinCita15) + " llevan más de 15 días esperando</span>" : "Ninguna lleva más de 15 días") + "<br>Mercancía completa en almacén", "agenda.html");
   if (D.vals) {
     const vr = D.vals.filter(v => v.puntuacion), mal = vr.filter(v => v.puntuacion <= 2).length;
     h += tile("Valoración de clientes", vr.length ? "😍 " + Math.round(vr.filter(v => v.puntuacion >= 4).length / vr.length * 100) + " %" : "—", vr.length ? vr.length + " valoraciones" + (mal ? '<br><span class="alerta">' + mal + " 🙁 mal</span>" : '<br><span class="sube">Ninguna mala</span>') : "Sin valoraciones en el periodo. Se piden en ⭐ Valoraciones.", "valoraciones.html?tab=res");

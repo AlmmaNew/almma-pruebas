@@ -8,13 +8,13 @@
 <script src="sesion.js?v=21"></script>
 <script src="busqueda.js?v=2"></script>
 <script src="capacidad.js?v=20"></script>
-<script src="alertas_direccion.js?v=4"></script>
+<script src="alertas_direccion.js?v=5"></script>
 <script src="recordatorios.js?v=21"></script>
 <script src="subir_archivos.js?v=20"></script><script src="notas_hoy.js?v=4"></script><script src="calendario.js?v=21"></script>
-<script src="menu_oficina.js?v=13"></script><script src="buscador.js?v=4"></script>
+<script src="menu_oficina.js?v=14"></script><script src="buscador.js?v=5"></script>
 <script src="juego_cuenta.js?v=1" defer></script>
 <script src="juego.js?v=5" defer></script>
-<script src="juego_oficina.js?v=3" defer></script>
+<script src="juego_oficina.js?v=4" defer></script>
 <script src="juego_semana.js?v=3" defer></script>
 <style>
 :root{--primary:#1666a3;--bg:#faf6ec;--card:#fff;--border:#e5dccf;--text:#231219;--muted:#54454d;}
@@ -78,7 +78,7 @@ body.ini #res_bus,body.ini #buzon{border:2px solid #2c1721;border-radius:16px;ba
 </style>
 <link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="apple-touch-icon.png"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="ALMMA"><script src="pwa.js" defer></script>
 <script src="fondo_tienda.js?v=8" defer></script>
-<script src="avisos_oficina.js?v=19" defer></script>
+<script src="avisos_oficina.js?v=20" defer></script>
 <link rel="stylesheet" href="marca.css?v=4">
 </head>
 <body class="ini">
@@ -275,26 +275,26 @@ function pintarGrupos(grupos, aps) {
     e.preventDefault(); contarUso(p); location.href = p.getAttribute("href");
   });
 }
-/* 🔔 Recordatorios de la cita del día siguiente (recordatorios.js): si quedan por enviar, se dice en el botón de Planificar (en rojo desde las 17:00) */
+/* 🔔 Recordatorios de la cita del día siguiente (recordatorios.js): si quedan por enviar, se dice en el botón de la Agenda (en rojo desde las 17:00) */
 async function avisoRecordatorios() {
   try {
-    const a = document.querySelector('a.boton[href="planificar.html"]'); if (!a) return;
+    const a = document.querySelector('a.boton[href="agenda.html"]'); if (!a) return;
     const dia = await diaRecordatorio(client), r = await recordatoriosDe(client, dia);
     const n = r.sinEnviar;
     if (!n) return;
     const tarde = new Date().getHours() >= 17;
-    a.href = "planificar.html?vista=rec";
+    a.href = "agenda.html?vista=rec";
     a.style.borderLeftColor = tarde ? "#dc2626" : "#f59e0b"; if (tarde) a.style.background = "#fff7f7";
     a.querySelector("span").innerHTML = '<b style="display:inline;color:' + (tarde ? "#b91c1c" : "#92400e") + ';font-size:13px;margin:0">' + (tarde ? "⚠ " : "🔔 ") + n +
-      (n === 1 ? " recordatorio" : " recordatorios") + ' de cita sin enviar</b> · Agendar por zonas, avisar y confirmar';
+      (n === 1 ? " recordatorio" : " recordatorios") + ' de cita sin enviar</b> · Poner día, avisar y confirmar';
   } catch (e) { console.warn("recordatorios:", e.message); }
 }
-/* Oficina: clientes que han contestado a la cita y nadie ha visto todavía (planificar.html, ventana 💬 Respuestas de clientes) */
+/* Oficina: clientes que han contestado a la cita y nadie ha visto todavía (agenda.html, «Han contestado») */
 async function avisoRespuestas() {
   try {
-    const { data, error } = await client.from("citas_montaje").select("anyo, orden").eq("respuesta_nueva", true).neq("estado", "cancelada");
+    const { data, error } = await client.from("citas_montaje").select("anyo, orden").eq("respuesta_nueva", true).neq("estado", "cancelada").or("estado.in.(propuesta,avisada),fecha_hora.gte." + new Date().toLocaleDateString("sv-SE"));   // las mismas que enseña la Agenda
     const n = new Set((data || []).map(c => c.anyo + "/" + c.orden)).size; if (error || !n) return;
-    document.querySelectorAll('a.boton[href="planificar.html?respuestas=1"]').forEach(a => {
+    document.querySelectorAll('a.boton[href="agenda.html?respuestas=1"]').forEach(a => {
       a.style.borderLeftColor = "#7e22ce"; a.style.background = "#faf5ff";
       a.querySelector("span").innerHTML = '<b style="display:inline;color:#7e22ce;font-size:13px;margin:0">🔔 ' + n + (n === 1 ? " respuesta nueva" : " respuestas nuevas") + '</b> · Citas y comentarios';
     });

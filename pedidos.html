@@ -264,9 +264,9 @@ body.con-lado #avisos_oficina,body.con-lado .leyenda-listado,body.con-lado #mn .
 #tabla_pedidos.buscando{opacity:.35;transition:opacity .15s .2s}
 #tabla_pedidos .tabulator-row.abierta{outline:3px solid #2c1721;outline-offset:-3px} #tabla_pedidos .tabulator-row.abierta .tabulator-cell:nth-child(-n+2){background:#dcc8a6;font-weight:700}</style>
 <script>/* dentro de la media pantalla (lado.js): solo la ficha, sin buscador ni lista */ window.soloFicha = window.top !== window && new URLSearchParams(location.search).has("lado"); if (soloFicha) document.documentElement.classList.add("solo-ficha");</script>
-<script src="filtros.js?v=2"></script><script src="volver.js?v=21" defer></script><script src="menu_oficina.js?v=13" defer></script>
+<script src="filtros.js?v=2"></script><script src="volver.js?v=21" defer></script><script src="menu_oficina.js?v=14" defer></script>
 <script src="fondo_tienda.js?v=8" defer></script>
-<script src="avisos_oficina.js?v=19" defer></script>
+<script src="avisos_oficina.js?v=20" defer></script>
 <link rel="stylesheet" href="marca.css?v=4">
 </head>
 <body>
@@ -290,7 +290,7 @@ body.con-lado #avisos_oficina,body.con-lado .leyenda-listado,body.con-lado #mn .
       <a href="pedidos.html">Introducción/Consulta</a>
       <a href="punteo.html">Punteo de Ordenes</a>
       <a href="rutas.html">Listado de Rutas</a>
-      <a href="planificar.html">Realizar Montajes (Planificar)</a>
+      <a href="agenda.html">Realizar Montajes (Agenda)</a>
       <a href="incidencias.html">Gestión de Incidencias</a>
       <a href="devoluciones.html">Gestión de Devoluciones</a>
       <a href="contactos.html">Contacto Cliente</a>
@@ -395,8 +395,8 @@ body.con-lado #avisos_oficina,body.con-lado .leyenda-listado,body.con-lado #mn .
       La orden original <strong>conserva todas sus líneas</strong> y se marca como "incidencia".</p>
     <div class="tr-tipo">
       <div style="font-weight:700;margin-bottom:6px;">¿Qué hay que hacer en esta incidencia?</div>
-      <label class="tr-op"><input type="radio" name="tr_tipo" value="servicio"> <span><b>🔧 Un servicio a realizar</b><br><span class="meta">La mercancía ya está (en casa del cliente o en el almacén). Las líneas llegan <b>recibidas</b> y la incidencia sale en <b>Planificar montajes</b> para darle cita.</span></span></label>
-      <label class="tr-op"><input type="radio" name="tr_tipo" value="pendiente"> <span><b>📦 Mercancía pendiente de recibir</b><br><span class="meta">Hay que esperar piezas del fabricante. Las líneas llegan <b>sin recibir</b>; saldrá en Planificar cuando se reciban en Entradas Almacén.</span></span></label>
+      <label class="tr-op"><input type="radio" name="tr_tipo" value="servicio"> <span><b>🔧 Un servicio a realizar</b><br><span class="meta">La mercancía ya está (en casa del cliente o en el almacén). Las líneas llegan <b>recibidas</b> y la incidencia sale en la <b>Agenda</b> para darle cita.</span></span></label>
+      <label class="tr-op"><input type="radio" name="tr_tipo" value="pendiente"> <span><b>📦 Mercancía pendiente de recibir</b><br><span class="meta">Hay que esperar piezas del fabricante. Las líneas llegan <b>sin recibir</b>; saldrá en la Agenda cuando se reciban en Entradas Almacén.</span></span></label>
     </div>
     <label style="display:flex;gap:6px;align-items:center;font-weight:600;margin:10px 0 6px;"><input type="checkbox" id="tr_todas" style="width:auto;" onchange="marcarTodasTraspaso(this.checked)"> Seleccionar todas</label>
     <div id="tr_lista" class="mini-list"></div>
@@ -669,7 +669,7 @@ body.con-lado #avisos_oficina,body.con-lado .leyenda-listado,body.con-lado #mn .
         <div class="campo"><label>Hora prevista</label><input id="ch_horamont" placeholder="ej. 10:30"></div>
         <div class="campo" id="campo_tiempo_total" style="display:none;"><label>⏱ Tiempo total de la orden</label><select id="ch_tiempo_total" onchange="guardarTiempoTotal()"></select><span class="meta" id="tiempo_total_estado" style="font-size:13px;"></span></div>
       </div>
-      <div class="meta" style="font-size:13px;">Al poner la fecha prevista, la orden pasa sola a "agendado". El <b>tiempo total</b> es para cuando un conjunto (colchón con canapé, mesa con sillas…) no tarda lo mismo que la suma de sus artículos: si se pone, manda ese en Planificar montajes. Se guarda al elegirlo.</div>
+      <div class="meta" style="font-size:13px;">Al poner la fecha prevista, la orden pasa sola a "agendado". El <b>tiempo total</b> es para cuando un conjunto (colchón con canapé, mesa con sillas…) no tarda lo mismo que la suma de sus artículos: si se pone, manda ese en la Agenda. Se guarda al elegirlo.</div>
     </div>
 
     <div class="bloque-fechas bloque-real">
@@ -2012,10 +2012,10 @@ function pintarUrgente(quien) {
   const u = urgentePed, montada = urgenteOrden && urgenteOrden.fecha_montaje;
   document.getElementById("urg_cuerpo").innerHTML = (u
       ? '<div style="background:#fffbeb;border:2px solid #f59e0b;border-radius:10px;padding:10px 12px;margin-bottom:10px;font-weight:600;color:#92400e;">⚡ Este pedido es URGENTE desde el ' + fhE(u.marcada_at) + (quien ? " · lo marcó " + escMont(quien) : "") + '</div>'
-      : '<p class="meta" style="margin:0 0 10px;">Márcalo si hay que darle prioridad. Sale resaltado con ⚡ en <b>Planificar montajes</b> (en la lista, en la tabla de los equipos y en el mapa) y en el <b>Listado de rutas</b>. Se puede marcar aunque todavía falte mercancía por llegar.</p>') +
+      : '<p class="meta" style="margin:0 0 10px;">Márcalo si hay que darle prioridad. Sale resaltado en la <b>Agenda</b> (arriba de la lista y en el mapa) y en el <b>Listado de rutas</b>. Se puede marcar aunque todavía falte mercancía por llegar.</p>') +
     '<div class="campo"><label>Motivo</label><input id="urg_motivo" maxlength="200" placeholder="Opcional. Por ejemplo: el cliente se va de viaje el viernes" value="' + escMont((u && u.motivo) || "") + '"></div>' +
     '<div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:10px;">' +
-      (u ? (!montada ? '<a href="planificar.html?urgente=' + urgenteOrden.anyo + '/' + urgenteOrden.orden + '" target="_blank" style="text-decoration:none"><button type="button" style="background:#f59e0b;color:#451a03;" title="Abre Planificar con el primer día posible para montarla (o eliges día y hora a mano) y el WhatsApp al cliente">📅 Buscar día para montarla</button></a>' : "") +
+      (u ? (!montada ? '<a href="agenda.html?urgente=' + urgenteOrden.anyo + '/' + urgenteOrden.orden + '" target="_blank" style="text-decoration:none"><button type="button" style="background:#f59e0b;color:#451a03;" title="Abre la Agenda con el primer día posible para montarla (o eliges día y hora a mano) y el WhatsApp al cliente">📅 Buscar día para montarla</button></a>' : "") +
            '<button onclick="guardarUrgente()">💾 Guardar motivo</button><button class="secondary" onclick="quitarUrgente()">Quitar ⚡ urgente</button>'
          : '<button style="background:#f59e0b;color:#451a03;" onclick="guardarUrgente()">⚡ Marcar como urgente</button>') + '</div>' +
     (montada ? '<p class="meta" style="margin:10px 0 0;">Esta orden ya está montada: la marca se queda apuntada, pero ya no se resalta en las rutas.</p>' : "") +
@@ -2029,7 +2029,7 @@ async function guardarUrgente() {
   if (error) { alert("No se ha podido guardar: " + error.message); return; }
   if (pedidoActivo && pedidoActivo.anyo === o.anyo && pedidoActivo.orden === o.orden) await cargarUrgente(o, aperturaPanel);
   if (!nueva) alert("Motivo guardado.");
-  else if (!o.fecha_montaje && !o.fecha_prev_montaje && confirm("⚡ Marcada como urgente.\n\n¿Buscar ya el primer día posible para montarla y avisar al cliente? (se abre Planificar montajes)")) window.open("planificar.html?urgente=" + o.anyo + "/" + o.orden, "_blank");
+  else if (!o.fecha_montaje && !o.fecha_prev_montaje && confirm("⚡ Marcada como urgente.\n\n¿Buscar ya el primer día posible para montarla y avisar al cliente? (se abre la Agenda)")) window.open("agenda.html?urgente=" + o.anyo + "/" + o.orden, "_blank");
 }
 async function quitarUrgente() {
   const o = urgenteOrden;
@@ -2303,7 +2303,7 @@ async function accionNoMontado(fn, pregunta, hecho) {
   await abrirPanel({ anyo, orden });
   alert(hecho);
 }
-const devolverNoMontado = () => accionNoMontado("devolver_no_montado", "La orden pierde el día, la hora y los montadores, y vuelve a la lista para darle otro día.\n\nAl cliente no se le avisa solo. ¿Seguir?", "Hecho. Si tiene toda la mercancía, ya sale en Planificar para darle otro día.");
+const devolverNoMontado = () => accionNoMontado("devolver_no_montado", "La orden pierde el día, la hora y los montadores, y vuelve a la lista para darle otro día.\n\nAl cliente no se le avisa solo. ¿Seguir?", "Hecho. Si tiene toda la mercancía, ya sale en la Agenda para darle otro día.");
 const quitarNoMontado = () => accionNoMontado("quitar_no_montado", "¿Quitar la marca «No montado»? La orden sigue con su día y se podrá firmar.", "Marca quitada: ya se puede firmar.");
 
 let paginaEn = 0;   // al cerrar la ficha, la página de detrás vuelve a donde estaba (se movía al bajar en la ficha y el menú quedaba escondido)
@@ -2957,7 +2957,7 @@ async function cargarCargaE2448() {
   box.innerHTML = '<div style="font-weight:700;margin-bottom:4px">📊 Carga de los próximos días laborables (el plazo de 24–48 h)</div>' +
     '<table><tr><th>Día</th><th>Montajes</th><th>Equipos</th><th>Media</th></tr>' + filas.join("") + '</table>' +
     '<div class="meta" style="margin-top:4px">' + (vivas48 ? '🚚 Hay <b>' + vivas48 + '</b> entrega' + (vivas48 > 1 ? "s" : "") + ' 24h–48h más en marcha. ' : "") +
-    'Verde = poca carga, naranja = bastante, rojo = muy cargado (orientativo: cuenta montajes, no horas). <a href="planificar.html" target="_blank">📍 Verlo en Planificar</a></div>';
+    'Verde = poca carga, naranja = bastante, rojo = muy cargado (orientativo: cuenta montajes, no horas). <a href="agenda.html" target="_blank">📒 Verlo en la Agenda</a></div>';
 }
 async function responderSolicitudE2448(si) {
   const o = pedidoActivo; let p = { p_anyo: o.anyo, p_orden: o.orden, p_si: si };
@@ -3217,7 +3217,7 @@ function pintarReserva(formulario) {
     return;
   }
   if (formulario === "si" || formulario === "mover") {
-    c.innerHTML = '<p class="meta" style="margin:0 0 8px;">' + (formulario === "si" ? 'Al aceptar, la orden queda <b>agendada</b> ese día para el equipo (sale ocupada en Planificar) y se crea la orden de cobro con ' + eurE(i.precio_reserva) + '.'
+    c.innerHTML = '<p class="meta" style="margin:0 0 8px;">' + (formulario === "si" ? 'Al aceptar, la orden queda <b>agendada</b> ese día para el equipo (sale ocupada en la Agenda) y se crea la orden de cobro con ' + eurE(i.precio_reserva) + '.'
       : 'Mover la fecha no cobra nada. La orden queda agendada el día nuevo.') + '</p>' + formF("rr", true) +
       '<div class="campo"><label>' + (formulario === "si" ? 'Mensaje para la tienda (opcional)' : 'Motivo (opcional)') + '</label><input id="rr_txt"></div>' +
       '<div style="display:flex;gap:8px;margin-top:8px;"><button onclick="' + (formulario === "si" ? "responderReserva(true)" : "moverReserva()") + '">' + (formulario === "si" ? "✅ Reservar este día" : "📆 Mover a este día") + '</button>' +
@@ -3237,7 +3237,7 @@ function pintarReserva(formulario) {
     c.innerHTML = '<div class="e2448-sol">🙋 <b>Piden reservar el ' + diaR(r) + '</b>' + (r.solicitada_quien ? ' (' + escMont(r.solicitada_quien) + ')' : "") + ' · ' + fhE(r.solicitada_at) +
       (r.solicitada_nota ? '<div style="margin-top:4px">«' + escMont(r.solicitada_nota) + '»</div>' : "") + '<div class="meta" style="margin-top:4px">' + precios + '</div><div style="margin-top:4px">💶 El importe ya está en <b>Líneas</b>, pendiente. Si dices que sí, pasa a la orden de cobro; si dices que no, se borra.</div></div>' +
       '<div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:10px;"><button onclick="pintarReserva(\'si\')">✅ Sí, reservar</button>' +
-      '<button class="secondary" onclick="responderReserva(false)">✖ No podemos</button><a href="planificar.html" target="_blank" class="meta" style="align-self:center">📍 Ver la carga en Planificar</a></div>';
+      '<button class="secondary" onclick="responderReserva(false)">✖ No podemos</button><a href="agenda.html" target="_blank" class="meta" style="align-self:center">📒 Ver la carga en la Agenda</a></div>';
     return;
   }
   // reservada
@@ -4211,8 +4211,8 @@ async function confirmarTraspaso() {
   const nueva = data[0];
   cerrarTraspaso();
   alert(`Creada la orden de incidencia ${nueva.anyo}/${nueva.orden}` + (lineas.length ? ` con ${lineas.length} línea(s) copiadas de la ${pedidoActivo.anyo}/${pedidoActivo.orden}, que sigue con todas sus líneas y queda marcada como incidencia.` : " (vacía).") +
-    (tipo === "servicio" ? "\n\n🔧 Servicio a realizar: las líneas están recibidas y ya sale en Planificar montajes para darle cita."
-                         : "\n\n📦 Mercancía pendiente: las líneas están sin recibir. Saldrá en Planificar cuando se reciban en Entradas Almacén.") +
+    (tipo === "servicio" ? "\n\n🔧 Servicio a realizar: las líneas están recibidas y ya sale en la Agenda para darle cita."
+                         : "\n\n📦 Mercancía pendiente: las líneas están sin recibir. Saldrá en la Agenda cuando se reciban en Entradas Almacén.") +
     "\nQueda enlazada en el Historial.");
   const { data: ord } = await client.from("ordenes").select("estado, pendiente_facturar").eq("anyo", pedidoActivo.anyo).eq("orden", pedidoActivo.orden).maybeSingle();
   if (ord) { document.getElementById("ch_estado").value = ord.estado; document.getElementById("ch_pendiente_facturar").checked = !!ord.pendiente_facturar; deLaBase("ch_estado", "ch_pendiente_facturar"); }

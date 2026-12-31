@@ -129,9 +129,9 @@ button:disabled{opacity:.4;cursor:not-allowed;}
 .vbox iframe{display:block}
 </style>
 <link rel="stylesheet" href="estilo_oficina.css?v=23">
-<script src="volver.js?v=21" defer></script><script src="menu_oficina.js?v=13" defer></script>
+<script src="volver.js?v=21" defer></script><script src="menu_oficina.js?v=14" defer></script>
 <script src="fondo_tienda.js?v=8" defer></script>
-<script src="avisos_oficina.js?v=19" defer></script>
+<script src="avisos_oficina.js?v=20" defer></script>
 <link rel="stylesheet" href="marca.css?v=4">
 </head>
 <body>
@@ -288,7 +288,7 @@ function cardOrden(i,id){const o=ordenObj(id,i),d=DOCS[i];const c=d.top.find(t=>
   if(id==='NUEVA'&&n.tipo==='incidencia'){const or=ORDM[n.origen]||{};
     h=`<div class="orden incid" style="margin-bottom:10px"><div class="oc-top"><span class="oc-num">⚠ Incidencia nueva</span><span class="chip c-rev">de la orden ${esc(n.origen)}</span></div><div class="oc-cli">${esc(n.cliente||'(sin nombre)')}</div><div class="oc-m">${esc(n.tienda)}${n.pedido?' · pedido '+esc(n.pedido):''}</div>
     <div class="avisos" style="margin-top:8px;background:#fff7ed;border-color:#fed7aa;color:#7c2d12">Al registrar la entrada se creará una <b>orden nueva de incidencia</b> con los datos del cliente (nombre, dirección, teléfonos), la tienda y los montadores de la orden ${esc(n.origen)}, enlazada en su Historial.
-    Llevará las líneas de este albarán <b>ya recibidas</b>, así que saldrá en <b>Planificar montajes</b> para darle cita. La orden ${esc(n.origen)} no cambia: solo queda marcada «con incidencia».</div>
+    Llevará las líneas de este albarán <b>ya recibidas</b>, así que saldrá en la <b>Agenda</b> para darle cita. La orden ${esc(n.origen)} no cambia: solo queda marcada «con incidencia».</div>
     ${n.articulo?`<div style="margin-top:8px"><b>Artículo afectado:</b> ${esc(n.articulo)} <button class="sec2 peq" onclick="nueva('incidencia',${n.origen})" title="La incidencia es de la orden entera, no de un artículo">quitar</button></div>`:''}
     <div class="campo" style="margin-top:8px"><label>¿Qué ha pasado? (lo verá la tienda, que puede aceptarlo o modificarlo)</label><input value="${esc(n.motivo||'')}" placeholder="Por ejemplo: el espejo llegó roto al entregarlo; el fabricante lo repone" onchange="ST[${i}].nueva.motivo=this.value;ST[${i}].nueva.motivoAuto=false"></div>`;
     const ab=incidAbiertas(or);

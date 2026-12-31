@@ -120,7 +120,7 @@
     { id: "chat", ico: "💬", t: "Mensajes", c: "#1666a3", d: "Mensajes de las tiendas sin leer. Se quitan solos al leerlos en la orden." },
     { id: "urg", ico: "🚚", t: "Urgentes y reservas", c: "#7c3aed", d: "Entregas en 24–48 h y reservas de fecha." },
     { id: "cambios", ico: "✏️", t: "Pedidos nuevos y cambios", c: "#c2410c", d: "Los pedidos que crean las tiendas, para revisarlos. Lo que las tiendas cambian o añaden en las órdenes, cambios de tienda y archivos que suben." },
-    { id: "listas", ico: "📦", t: "Completas: avisar a la tienda", c: "#15803d", d: "Ha llegado toda la mercancía y falta decírselo a la tienda. Pulsa «📣 Avisar a la tienda»: «✔ Visto» solo quita el aviso, no le manda nada. Se quitan solas cuando la orden tiene día de montaje. No es el número de órdenes sin agendar: ese está en Planificar." },
+    { id: "listas", ico: "📦", t: "Completas: avisar a la tienda", c: "#15803d", d: "Ha llegado toda la mercancía y falta decírselo a la tienda. Pulsa «📣 Avisar a la tienda»: «✔ Visto» solo quita el aviso, no le manda nada. Se quitan solas cuando la orden tiene día de montaje. No es el número de órdenes sin agendar: ese está en la Agenda." },
     { id: "cli", ico: "🙋", t: "Clientes", c: "#0f766e", d: "Respuestas a la cita del montaje y valoraciones bajas." },
     { id: "dev", ico: "↩️", t: "Devoluciones", c: "#6d28d9", d: "Mercancía para devolver a fábrica que lleva demasiado tiempo en el almacén: hay que avisar a la tienda o ya se puede tirar. Se quitan solos al hacerlo." },
     { id: "serv", ico: "🔧", t: "Servicios del montador", c: "#a16207", d: "Lo que el montador ha hecho de más. Se quitan con «✔ Visto»." },
@@ -266,7 +266,7 @@
         // 🚪 no montado por causa del cliente (SQL 225): se quita al darle otro día o quitar la marca en la ficha
         nm.forEach(o => { const m = o.no_montado; g.pon(o, m.motivo + " (" + dia(m.dia) + ")." + (m.nota ? "\n«" + m.nota + "»" : "") + "\n👉 Hay que darle otro día.", m.at, { tit: "🚪 NO MONTADO", tono: "rojo", rojo: true, quien: m.quien }); });
         ci.forEach(c => {
-          const e = { id: ["citas", c.id], enlace: "planificar.html?respuestas=1" }, cu = "Cita del " + dia(c.fecha_hora) + "."; let algo = false;
+          const e = { id: ["citas", c.id], enlace: "agenda.html?respuestas=1" }, cu = "Cita del " + dia(c.fecha_hora) + "."; let algo = false;
           const p = (tit, tono, t, f) => { algo = true; g.pon(c, t, f, { ...e, id: g.puesta === c.id ? null : e.id, rojo: tono === "rojo", tit, tono }); g.puesta = c.id; };
           if (c.intento_anular_at) p("🚫 Quiere anular o cambiar la cita", "rojo", cu, c.intento_anular_at);
           if (c.respuesta_cliente === "no") p("📆 No le va bien", "rojo", cu + (c.respuesta_preferencia ? "\nPrefiere: " + c.respuesta_preferencia + "." : "") + (c.respuesta_comentario ? "\n«" + c.respuesta_comentario + "»" : ""), c.respuesta_at);

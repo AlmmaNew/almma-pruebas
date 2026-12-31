@@ -22,16 +22,16 @@
       { p: "stock.html", ico: "🏬", t: "Stock de las tiendas", d: "Lo que tiene cada tienda a la venta", q: "¿Qué tiene cada tienda?", s: "Unidades, entradas, salidas y avisos de que queda poco.", mas: 1 },
     ] },
     { id: "montajes", ico: "🚚", t: "Montajes", c: "#2c1721", d: "Poner día, avisar al cliente y salir a montar", ps: [
-      { p: "agenda.html", ico: "📒", t: "Agenda sencilla", d: "Arrastrar cada albarán a su día" },
-      { p: "planificar.html", ico: "📍", t: "Planificar montajes", d: "Por zonas, con mapa y rutas", q: "¿Qué montajes hay que planificar?", s: "Ve paso a paso: agendar, avisar, respuestas y recordatorios." },
+      { p: "agenda.html", ico: "📒", t: "Agenda", d: "Poner día, avisar al cliente y confirmar" },
       { p: "rutas.html", ico: "🗺️", t: "Rutas", d: "Montajes de la semana y hoja de ruta", q: "¿Quién va a cada montaje?", s: "La semana día a día, con sus montadores y su hoja de ruta." },
       { p: "mi-dia.html", ico: "📱", t: "Mi día", d: "Mis montajes de hoy", si: "es_montador" },
+      { p: "planificar.html", ico: "📍", t: "Mapa y rutas", d: "Repartir muchas órdenes por zonas", q: "¿Cómo repartimos las zonas?", s: "Para repartir muchas órdenes de una vez. Para el día a día, usa la Agenda.", mas: 1 },
       { p: "galeria.html", ico: "📷", t: "Galería de fotos", d: "Fotos de los montajes", q: "¿Qué fotos buscas?", s: "Por orden, cliente, tienda o fecha.", mas: 1 },
       { p: "instrucciones.html", ico: "📘", t: "Buzón de instrucciones", d: "Cómo se monta cada mueble", q: "¿Cómo se monta?", s: "Instrucciones por fabricante y modelo.", mas: 1 },
       { p: "deca.html", ico: "🛠️", t: "DeCA", d: "Documento de transporte con QR", q: "Documento de transporte (DeCA)", s: "Sube el PDF de rutas y genera el documento con su QR.", mas: 1 },
     ] },
     { id: "clientes", ico: "💬", t: "Clientes y tiendas", c: "#2c1721", d: "Respuestas, llamadas, opiniones y correos", ps: [
-      { p: "planificar.html?respuestas=1", ico: "💬", t: "Respuestas de clientes", d: "Lo que contestan al WhatsApp de la cita" },
+      { p: "agenda.html?respuestas=1", ico: "💬", t: "Respuestas de clientes", d: "Lo que contestan al WhatsApp de la cita" },
       { p: "contactos.html", ico: "📞", t: "Contacto con clientes", d: "Con quién se ha hablado y qué dijo", q: "¿Con quién hemos hablado?", s: "Llamadas, WhatsApp y respuestas de cada cliente." },
       { p: "valoraciones.html", ico: "⭐", t: "Valoraciones", d: "Preguntar al cliente cómo ha ido", q: "¿Cómo ha ido el montaje?", s: "Pregunta a los clientes y mira lo que contestan." },
       { p: "correos.html", ico: "✉️", t: "Correos a las tiendas", d: "Un correo a una o varias tiendas", q: "¿Qué quieres decir a las tiendas?", s: "Un correo para cada tienda, con sus archivos." },
@@ -189,7 +189,7 @@ body.mn-si #toolbar button{color:#2c1721;background:#fff;border:1px solid #8d7d8
     let pidiendo = null;
     const buscar = async () => {
       if (!window.ALMMA_BUSCAR) try {
-        await (pidiendo ||= new Promise((ok, ko) => { const s = document.createElement("script"); s.src = "buscador.js?v=4"; s.onload = ok; s.onerror = ko; document.head.appendChild(s); }));
+        await (pidiendo ||= new Promise((ok, ko) => { const s = document.createElement("script"); s.src = "buscador.js?v=5"; s.onload = ok; s.onerror = ko; document.head.appendChild(s); }));
       } catch (e) { pidiendo = null; location.href = "inicio.html?buscar=1"; return; }
       cerrar(); window.ALMMA_BUSCAR(client, st);
     };

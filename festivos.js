@@ -49,7 +49,7 @@
     el.addEventListener("click", async e => {
       const b = e.target.closest("button"); if (!b) return;
       if (b.dataset.q) {
-        if (!confirm("¿Quitar el festivo del " + diaLargo(b.dataset.q) + "?\n\nEse día vuelve a ser laborable: Planificar podrá proponer montajes y contará para el plazo de las entregas 24h–48h que se confirmen a partir de ahora.")) return;
+        if (!confirm("¿Quitar el festivo del " + diaLargo(b.dataset.q) + "?\n\nEse día vuelve a ser laborable: la Agenda podrá proponer montajes y contará para el plazo de las entregas 24h–48h que se confirmen a partir de ahora.")) return;
         const r = await client.from("festivos").delete().eq("fecha", b.dataset.q);
         if (r.error) return alert("No se pudo quitar: " + r.error.message);
         invalidar(); return cargar();

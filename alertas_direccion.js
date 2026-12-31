@@ -82,7 +82,7 @@
       if (v.length) {
         const porT = new Map(); v.forEach(o => porT.set(o.tienda_id, (porT.get(o.tienda_id) || 0) + 1));
         const top = [...porT.entries()].sort((a, b) => b[1] - a[1]).slice(0, 3).map(([t, n]) => esc(tN.get(t) || "¿?") + " (" + n + ")").join(" · ");
-        A.push({ nivel: v.length > 20 ? "r" : "a", ico: "📦", titulo: v.length + " órdenes con la mercancía en almacén y sin cita desde hace más de " + U.sinCitaDias + " días", detalle: "Más en: " + top + ". Ocupan almacén y retrasan el cobro.", href: "planificar.html", clave: "sincita" });
+        A.push({ nivel: v.length > 20 ? "r" : "a", ico: "📦", titulo: v.length + " órdenes con la mercancía en almacén y sin cita desde hace más de " + U.sinCitaDias + " días", detalle: "Más en: " + top + ". Ocupan almacén y retrasan el cobro.", href: "agenda.html", clave: "sincita" });
       }
     }
     // 4. Incidencias viejas

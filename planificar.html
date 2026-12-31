@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>ALMMA - Planificar montajes</title>
+<title>ALMMA - Mapa y rutas</title>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.1/dist/umd/supabase.js" integrity="sha384-FwcSWLQVADltHPNUvAcFYVAWQOxfo21+ooyn1d4/w2k41CctUzs4Fn9o3nO11RE7" crossorigin="anonymous"></script>
 <script src="sesion.js?v=21"></script>
 <script src="equipos_fechas.js?v=20"></script>
@@ -412,9 +412,9 @@ body.con-lado .pasos{grid-template-columns:repeat(3,minmax(0,1fr));}
 <link rel="manifest"
  href="manifest.webmanifest"><link rel="apple-touch-icon" href="apple-touch-icon.png"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="ALMMA"><script src="pwa.js" defer></script>
 <link rel="stylesheet" href="estilo_oficina.css?v=23">
-<script src="filtros.js?v=2"></script><script src="volver.js?v=21" defer></script><script src="menu_oficina.js?v=13" defer></script>
+<script src="filtros.js?v=2"></script><script src="volver.js?v=21" defer></script><script src="menu_oficina.js?v=14" defer></script>
 <script src="fondo_tienda.js?v=8" defer></script>
-<script src="avisos_oficina.js?v=19" defer></script>
+<script src="avisos_oficina.js?v=20" defer></script>
 <link rel="stylesheet" href="marca.css?v=4">
 </head>
 <body>
@@ -431,7 +431,7 @@ body.con-lado .pasos{grid-template-columns:repeat(3,minmax(0,1fr));}
   <button class="secondary" onclick="logout()">Salir</button>
 </div>
 
-<h1 class="pl-tit" title="Solo oficina y administradores"><span class="pl-txt">📍 Planificar montajes</span> <span class="tarjetas" id="tarjetas"></span></h1>
+<h1 class="pl-tit" title="Solo oficina y administradores"><span class="pl-txt">📍 Mapa y rutas</span> <span class="tarjetas" id="tarjetas"></span></h1>
 <div class="pasos">
   <button class="secondary" id="b_tabla" onclick="cambiarVista('tabla')" title="Órdenes con toda la mercancía recibida: elegir día, hora y equipo"><span class="ico">📅</span><span class="tx">1. Agendar<small>Elegir día y equipo</small></span><span class="num" id="n_agendar"></span></button>
   <button class="secondary" id="b_avisos" onclick="cambiarVista('avisos')" title="WhatsApp al cliente con su cita. La orden solo pasa a «Agendada» cuando el cliente la confirma"><span class="ico">📲</span><span class="tx">2. Avisar y confirmar<small id="n_avisos"></small></span><span class="num" id="n_porhacer"></span></button>
