@@ -264,7 +264,7 @@ body.con-lado #avisos_oficina,body.con-lado .leyenda-listado,body.con-lado #mn .
 #tabla_pedidos.buscando{opacity:.35;transition:opacity .15s .2s}
 #tabla_pedidos .tabulator-row.abierta{outline:3px solid #2c1721;outline-offset:-3px} #tabla_pedidos .tabulator-row.abierta .tabulator-cell:nth-child(-n+2){background:#dcc8a6;font-weight:700}</style>
 <script>/* dentro de la media pantalla (lado.js): solo la ficha, sin buscador ni lista */ window.soloFicha = window.top !== window && new URLSearchParams(location.search).has("lado"); if (soloFicha) document.documentElement.classList.add("solo-ficha");</script>
-<script src="filtros.js?v=2"></script><script src="volver.js?v=21" defer></script><script src="menu_oficina.js?v=14" defer></script>
+<script src="filtros.js?v=2"></script><script src="volver.js?v=21" defer></script><script src="menu_oficina.js?v=15" defer></script>
 <script src="fondo_tienda.js?v=8" defer></script>
 <script src="avisos_oficina.js?v=20" defer></script>
 <link rel="stylesheet" href="marca.css?v=4">
@@ -4449,6 +4449,13 @@ async function irAOrden(anyo, orden, tab) {
   const { data } = await client.from("ordenes").select("*").eq("anyo", anyo).eq("orden", orden).maybeSingle();
   if (data) { tabAlAbrir = tab || ""; abrirPanel(data, true); } else alert("No se ha podido abrir la orden " + anyo + "/" + orden + ".");
 }
+// con la ficha al lado de otra pantalla, el número de otra orden se abre en esa misma mitad, no en otra ventana. Con Ctrl, aparte
+if (window.top !== window) document.addEventListener("click", e => {
+  if (e.defaultPrevented || e.button || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return;
+  const a = e.target.closest("a[href*='pedidos.html?anyo=']"); if (!a || a.dataset.abrir) return;
+  const p = new URL(a.href).searchParams; e.preventDefault();
+  (window.parent.irAOrden || irAOrden)(+p.get("anyo"), +p.get("orden"), p.get("tab") || "");   // la pantalla de fuera cambia también el rótulo y avisa si hay algo sin grabar
+}, true);
 
 
 // --- avisos con la tienda (migracion/114) ---

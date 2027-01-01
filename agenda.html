@@ -939,6 +939,13 @@ document.addEventListener("pointerup", () => {
 document.addEventListener("pointercancel", sueltaPapel);
 document.addEventListener("keydown", e => { if (e.key === "Escape") { if (!document.querySelector("dialog[open]")) $("mapa").hidden = true; sueltaPapel(); } if (vis && $("visor").open && (e.key === "ArrowRight" || e.key === "ArrowLeft")) pasaDoc(e.key === "ArrowRight" ? 1 : -1); });
 
+// el número de otra orden («Van juntas», el buscador…) también se abre al lado, no en otra ventana. Con Ctrl, aparte
+document.addEventListener("click", e => {
+  if (e.defaultPrevented || e.button || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return;
+  const a = e.target.closest("a[href*='pedidos.html?']"); if (!a || a.dataset.abrir || $("lado").contains(a)) return;
+  const p = new URL(a.href).searchParams, n = p.get("anyo") + "/" + p.get("orden"); if (!p.get("orden")) return;
+  e.preventDefault(); verFicha(ords[n] || { n, cli: "", anyo: +p.get("anyo"), orden: +p.get("orden") }, p.get("tab"));
+}, true);
 document.addEventListener("click", ev => {
   if (traga) { ev.preventDefault(); return; }
   const v = ev.target.closest("[data-ver]");
@@ -999,7 +1006,7 @@ $("busca").addEventListener("input", () => { masLista = 30; pinta(); });
   setInterval(mira, 60000); document.addEventListener("visibilitychange", mira);
 })();
 </script>
-<script src="volver.js?v=21"></script><script src="menu_oficina.js?v=14" defer></script>
+<script src="volver.js?v=21"></script><script src="menu_oficina.js?v=15" defer></script>
 <script src="fondo_tienda.js?v=8"></script>
 <script src="avisos_oficina.js?v=20"></script>
 <div style="position:fixed;left:0;right:0;bottom:0;z-index:2147483647;background:#ea580c;color:#fff;font:700 12px/1.6 sans-serif;text-align:center;pointer-events:none;opacity:.92">BASE DE PRUEBAS · datos inventados · aquí se puede probar sin miedo</div></body>

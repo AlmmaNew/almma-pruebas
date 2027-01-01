@@ -10,6 +10,7 @@
     const finanzas = st.finanzas;
     return [
       A("🔀", "Pasar líneas a otra orden", "Peticiones especiales", "especiales.html", "mover cambiar linea articulo orden referencia equivocada peticion especial"),
+      A("👥", "Clientes con varias órdenes", "Peticiones especiales", "clientes_ordenes.html", "cliente repetido dos ordenes mas de una abierta juntas mismo viaje duplicado"),
       A("💶", "Tarifas", "Precios de cada tarifa, tarifa de cada tienda y PDF", "tarifas.html", "tarifa precios pvp porcentaje montaje servicios"),
       A("💶", "Precios de cada tarifa", "Tarifas", "tarifas.html?tab=precios", "tarifa precio importe porcentaje conceptos"),
       A("🏬", "Tarifa de cada tienda", "Tarifas", "tarifas.html?tab=tiendas", "tarifa asignada tienda cliente"),

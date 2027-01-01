@@ -9,7 +9,7 @@
 (function () {
   const pagina = (location.pathname.split("/").pop() || "").replace(/\.html$/, "");
   if (window.top !== window || window.almmaLado) return;
-  const RECARGA = { pedidos: "recargarLista", devoluciones: "cargar", incidencias: "cargar", revisar_ordenes: "cargar", contactos: "cargar", punteo: "cargarPunteo", rutas: "cargarMontajes", planificar: "cargarTodo" };
+  const RECARGA = { pedidos: "recargarLista", clientes_ordenes: "cargar", devoluciones: "cargar", incidencias: "cargar", revisar_ordenes: "cargar", contactos: "cargar", punteo: "cargarPunteo", rutas: "cargarMontajes", planificar: "cargarTodo" };
   const url = (a, n, t) => "pedidos.html?anyo=" + a + "&orden=" + n + (t ? "&tab=" + t : "");
   const urlLado = (a, n, t) => (a ? url(a, n, t) + "&" : "pedidos.html?") + "lado=1";   // lado=1: pedidos.html carga solo la ficha, sin la lista
   const cabe = () => innerWidth >= 800;   // caben las dos mitades

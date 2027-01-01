@@ -1,0 +1,142 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ALMMA - Clientes con varias órdenes</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.1/dist/umd/supabase.js" integrity="sha384-FwcSWLQVADltHPNUvAcFYVAWQOxfo21+ooyn1d4/w2k41CctUzs4Fn9o3nO11RE7" crossorigin="anonymous"></script>
+<script src="sesion.js?v=22"></script><script src="busqueda.js?v=2"></script>
+<style>
+/* ALMMA · Clientes con más de una orden abierta (01-01-2027, petición de Arturo). Solo oficina. Sin SQL propio: usa «Van juntas» (juntas.js, SQL 262). */
+*{box-sizing:border-box;} body{margin:0;font:16px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Arial,sans-serif;color:#2c1721;background:#fdfbf5;}
+main{max-width:1200px;margin:0 auto;padding:18px 20px 70px;} button,input,select{font:inherit;color:inherit;} button{cursor:pointer;} a{color:#104f80;}
+.barra{display:flex;gap:10px;flex-wrap:wrap;} .barra input[type=search],.barra select{min-height:46px;padding:6px 12px;border:2px solid #8d7d85;border-radius:10px;background:#fff;min-width:0;} .barra input[type=search]{flex:2 1 280px;} .barra select{flex:1 1 200px;max-width:100%;}
+.chk{display:flex;gap:10px;align-items:center;margin:10px 0;} .chk input{width:22px;height:22px;flex:none;}
+.tipos{display:flex;gap:8px;flex-wrap:wrap;margin:6px 0 16px;} .tipos button{min-height:42px;border:2px solid #d9cdb9;border-radius:999px;background:#fff;padding:4px 16px;} .tipos button.on{background:#2c1721;border-color:#2c1721;color:#dcc8a6;font-weight:700;}
+.cli{background:#fff;border:2px solid #d9cdb9;border-left:7px solid #b8a9b0;border-radius:14px;padding:14px 16px;margin-bottom:14px;} .cli.prisa{border-left-color:#b91c1c;} .cli.ojo{border-left-color:#c98a00;} .cli.bien{border-left-color:#15803d;}
+.cli h2{font-size:20px;margin:0;overflow-wrap:anywhere;} .cli .ti{color:#4b4535;} .cli .que{font-weight:700;margin:4px 0 8px;} .prisa .que{color:#a11616;} .ojo .que{color:#7a5200;} .bien .que{color:#166534;}
+.ord{display:grid;grid-template-columns:96px minmax(0,1fr) 180px 372px;gap:6px 14px;align-items:center;border-top:1px solid #e6dfc8;padding:10px 0;} .ord .n{font-weight:800;font-size:17px;} .ord .t{min-width:0;overflow-wrap:anywhere;} .ord small{display:block;font-size:14px;color:#4b5563;}
+.ord .d.sin{color:#a11616;font-weight:700;} .ord .d.con{font-weight:700;} .acc{display:flex;gap:8px;flex-wrap:wrap;align-items:center;}
+.acc button{min-height:40px;padding:4px 14px;border-radius:10px;border:2px solid #1666a3;background:#1666a3;color:#fff;font-weight:700;font-size:15px;} .acc button.no{background:#fff;color:#104f80;} .vacio{padding:24px 4px;font-size:17px;} .mal{color:#a11616;font-weight:700;}
+@media(max-width:1000px){.ord{grid-template-columns:96px minmax(0,1fr);} .ord .d,.ord .acc{grid-column:2;}}
+</style>
+<link rel="stylesheet" href="estilo_oficina.css?v=23">
+<link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="apple-touch-icon.png">
+<script src="juntas.js?v=3"></script>
+<script src="volver.js?v=21" defer></script><script src="menu_oficina.js?v=15" defer></script>
+<script src="fondo_tienda.js?v=8" defer></script>
+<script src="avisos_oficina.js?v=20" defer></script>
+<link rel="stylesheet" href="marca.css?v=4">
+</head>
+<body>
+<main hidden>
+  <div class="barra"><input type="search" id="q" autocomplete="off" aria-label="Buscar" placeholder="Cliente, teléfono, nº de orden o población"><select id="ti" aria-label="Tienda"><option value="">Todas las tiendas</option></select></div>
+  <label class="chk"><input type="checkbox" id="todo"> Enseñar también recogidas, exposiciones, fábricas y Menut</label>
+  <div class="tipos" id="tipos"></div>
+  <div id="lista" aria-live="polite"><div class="vacio">Cargando…</div></div>
+</main>
+<script>
+const client = supabase.createClient("https://gdwrbhcklpemxseudchu.supabase.co", "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Imdkd3JiaGNrbHBlbXhzZXVkY2h1Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTYyMzAzNjYsImV4cCI6MjExMTgwNjM2Nn0.p-TuVZbvDFs4WcYtzMXnzBIxidwH5fNpW_K76vjhBJ0");
+const $ = id => document.getElementById(id), esc = Juntas.esc, hoy = new Date().toLocaleDateString("sv-SE", { timeZone: "Europe/Madrid" });
+const TIPOS = [
+  ["falta", "prisa", "Una con día y otra sin él", "Tiene un montaje con día y otra orden que no va."],
+  ["dias", "prisa", "En días distintos", "Se va a ir a su casa más de una vez."],
+  ["paso", "ojo", "Se pasó el día", "Una tenía día, ya ha pasado y sigue sin montar."],
+  ["lista", "ojo", "Todo recibido, sin día", "Está todo en el almacén: se puede dar un solo día."],
+  ["espera", "", "Falta mercancía", "Todavía falta algo por llegar."],
+  ["hecho", "bien", "Ya decidido", "Van el mismo día, juntas o por separado."],
+];
+let ords = [], grupos = [], descartes = new Set(), tipo = "", turno = 0;
+
+async function paginas(fab) { let r = [], i = 0; for (;;) { const { data, error } = await fab().range(i, i + 999); if (error) throw error; r = r.concat(data); if (data.length < 1000) return r; i += 1000; } }
+const par = (a, b) => [a, b].sort().join("|");
+
+/* lo que no es una persona: una sola palabra («Tomasella», «Ample»), recogidas, exposiciones o una tienda que solo usa el almacén (Menut) */
+const noEsCliente = o => !/ /.test(o.nom) || /^(recog|expo|exposicion|almacen|stock)|( recoge| recogida)\b/.test(o.nom) || o.soloAlm;
+
+/* mismo cliente = misma tienda y mismo teléfono (si lo llevan más de 3 nombres es el de la tienda y no cuenta), mismo nombre,
+   o un nombre que es el principio del otro («Maribel Raygal» y «Maribel Raygal Marti») */
+function agrupar() {
+  const padre = {}, raiz = n => padre[n] === n ? n : padre[n] = raiz(padre[n]), une = (a, b) => { padre[raiz(a)] = raiz(b); };
+  ords.forEach(o => padre[o.n] = o.n);
+  const porTienda = Object.groupBy ? Object.groupBy(ords, o => o.tid) : ords.reduce((m, o) => ((m[o.tid] ||= []).push(o), m), {});
+  for (const l of Object.values(porTienda)) {
+    const tel = {}; l.forEach(o => o.tels.forEach(t => (tel[t] ||= []).push(o)));
+    for (const x of Object.values(tel)) if (new Set(x.map(o => o.nom)).size <= 3) x.forEach(o => une(o.n, x[0].n));
+    for (let i = 0; i < l.length; i++) for (let j = 0; j < i; j++) { const a = l[i].nom, b = l[j].nom; if (a.length < 4 || b.length < 4) continue;
+      const [c, d] = a.length <= b.length ? [a, b] : [b, a]; if (c === d || (c.length >= 8 && / /.test(c) && d.startsWith(c + " "))) une(l[i].n, l[j].n); }
+  }
+  ords.forEach(o => { if (o.viaje) { const m = ords.find(x => x.viaje === o.viaje); une(o.n, m.n); } });
+  const g = {}; ords.forEach(o => (g[raiz(o.n)] ||= []).push(o));
+  grupos = Object.values(g).map(os => {
+    os.sort((a, b) => (a.dia || "9") < (b.dia || "9") ? -1 : (a.dia || "9") > (b.dia || "9") ? 1 : a.anyo - b.anyo || a.orden - b.orden);
+    // la primera con día (de hoy en adelante) es la que manda; las demás se comparan con ella
+    const cab = os.find(o => o.dia && o.dia >= hoy) || os[0];
+    os.sort((a, b) => (b === cab) - (a === cab));
+    os.forEach(o => { o.junta = o !== cab && !!o.viaje && o.viaje === cab.viaje; o.aparte = descartes.has(par(o.n, cab.n)); o.corte = o.partida && os.some(x => x.n === o.ant) || cab.partida && cab.ant === o.n; });
+    const duda = os.filter(o => o !== cab && !o.junta && !o.aparte && !o.corte), fut = d => d && d >= hoy;
+    const pas = os.some(o => o.dia && o.dia < hoy), t = (!duda.length && !pas) || (fut(cab.dia) && duda.every(o => o.dia === cab.dia)) ? "hecho" : fut(cab.dia) && duda.some(o => !o.dia || o.dia < hoy) ? "falta" : fut(cab.dia) && duda.length ? "dias" : pas ? "paso" : os.every(o => !o.falta) ? "lista" : "espera";
+    const nombres = [...new Map(os.map(o => [o.nom, o.cli])).values()].sort((a, b) => b.length - a.length);
+    return { os, cab, t, nombres, tienda: os[0].tienda, real: !os.every(noEsCliente), texto: normBusqDato(os.map(o => [o.n, o.cli, o.tels.join(" "), o.loc, o.ref].join(" ")).join(" ")) };
+  });
+  const peso = g => TIPOS.findIndex(x => x[0] === g.t);
+  grupos.sort((a, b) => peso(a) - peso(b) || ((a.cab.dia || "9") < (b.cab.dia || "9") ? -1 : (a.cab.dia || "9") > (b.cab.dia || "9") ? 1 : 0) || a.nombres[0].localeCompare(b.nombres[0], "es"));
+}
+
+function fila(g, o) {
+  const d = o.dia ? (o.dia < hoy ? ["sin", "Se pasó: " + Juntas.dia(o.dia)] : ["con", Juntas.dia(o.dia) + (o.hora ? ", " + o.hora : "")]) : ["sin", "Sin día"];
+  const est = o.estado === "incidencia" ? "⚠ Incidencia" : "", rec = o.falta ? (o.falta === o.total ? "📦 Falta recibirla" : "📦 Faltan " + o.falta + " de " + o.total) : "✔ Recibida";
+  let acc = "";
+  if (o === g.cab || g.os.length < 2) acc = "";
+  else if (o.junta) acc = `🔗 Va junta con la ${g.cab.n} <button type="button" class="no" data-jun="separar" data-n="${o.n}" data-n2="${g.cab.n}">Separar</button>`;
+  else if (o.corte) acc = `✂ Se partió a propósito`;
+  else acc = (o.aparte ? "Va por separado " : "") + `<button type="button"${o.aparte ? ' class="no"' : ""} data-jun="unir" data-n="${o.n}" data-n2="${g.cab.n}">${o.aparte ? "Unirla" : "Sí, va junta"} con la ${g.cab.orden}</button>` + (o.aparte ? "" : `<button type="button" class="no" data-jun="no" data-n="${o.n}" data-n2="${g.cab.n}">No, por separado</button>`);
+  return `<div class="ord"><span class="n">${Juntas.enlace(o.n)}</span><span class="t">${esc(o.que || "Sin artículos")}<small>${[est, rec, g.nombres.length > 1 ? "A nombre de " + esc(o.cli) : "", o.tels.length ? "" : "sin teléfono", o.ref ? "Ref. " + esc(o.ref) : ""].filter(Boolean).join(" · ")}</small></span><span class="d ${d[0]}">${esc(d[1])}</span>${acc ? `<span class="acc">${acc}</span>` : ""}</div>`;
+}
+
+function pintar() {
+  const b = normBusq($("q").value).split(" ").filter(Boolean), ti = $("ti").value, todo = $("todo").checked;
+  // al buscar salen también los que solo tienen una: así se sabe que no hay más
+  const base = grupos.filter(g => (todo || g.real || b.length) && (!ti || g.tienda === ti) && b.every(x => g.texto.includes(x))), varias = base.filter(g => g.os.length > 1), unas = b.length ? base.filter(g => g.os.length < 2) : [];
+  if (tipo && !varias.some(g => g.t === tipo)) tipo = "";
+  $("tipos").innerHTML = [["", "", "Todos"], ...TIPOS].map(([t, , n]) => { const c = t ? varias.filter(g => g.t === t).length : varias.length; return c || !t ? `<button type="button" data-tipo="${t}" class="${t === tipo ? "on" : ""}" aria-pressed="${t === tipo}">${n} (${c})</button>` : ""; }).join("");
+  const l = varias.filter(g => !tipo || g.t === tipo);
+  const ficha = g => { const T = TIPOS.find(x => x[0] === g.t), una = g.os.length < 2; return `<section class="cli ${una ? "" : T[1]}"><h2>${esc(g.nombres[0])}</h2><div class="ti">${esc([g.tienda, g.os.map(o => o.loc).find(Boolean)].filter(Boolean).join(" · "))}</div><div class="que">${una ? "Solo tiene esta orden abierta." : g.os.length + " órdenes abiertas. " + T[3]}</div>${g.nombres.length > 1 ? '<div class="mal">⚠ El nombre no está escrito igual en todas. Comprueba que sea la misma persona.</div>' : ""}${g.os.map(o => fila(g, o)).join("")}</section>`; };
+  $("lista").innerHTML = l.map(ficha).join("") + (tipo ? "" : unas.slice(0, 30).map(ficha).join("")) || `<div class="vacio">${b.length || ti ? "No hay ninguna orden abierta con eso. Lo ya montado o anulado no sale aquí." : "Ningún cliente tiene más de una orden abierta."}</div>`;
+}
+
+async function cargar() {
+  const mio = ++turno;
+  try {
+    const [o, d] = await Promise.all([
+      paginas(() => client.from("ordenes").select("anyo, orden, estado, nombre_cli, telefono_cli, telefono2_cli, localidad_cli, num_pedido, tienda_id, viaje, partida, anyo_ant, orden_ant, fecha_prev_montaje, horamont, tiendas(nombre, nombre_comercial, solo_almacen), linorden(linea, tipolinea, descripcion, recibido, recibido_at)")
+        .is("fecha_montaje", null).is("cierre_motivo", null).not("estado", "in", "(completado,terminado_incidencia)").order("anyo").order("orden")),
+      paginas(() => client.from("viajes_descartes").select("anyo, orden, anyo2, orden2").order("anyo").order("orden").order("anyo2").order("orden2"))]);
+    if (mio !== turno) return;
+    descartes = new Set(d.map(x => par(x.anyo + "/" + x.orden, x.anyo2 + "/" + x.orden2)));
+    ords = o.filter(x => (x.nombre_cli || "").trim()).map(x => {
+      const l = (x.linorden || []).filter(i => (i.tipolinea ?? 1) === 1).sort((a, b) => a.linea - b.linea), t = x.tiendas || {}, q = l.map(i => (i.descripcion || "").trim()).filter(Boolean);
+      return { n: x.anyo + "/" + x.orden, anyo: x.anyo, orden: x.orden, estado: x.estado, cli: x.nombre_cli.trim(), nom: normBusq(x.nombre_cli), tid: x.tienda_id, tienda: t.nombre_comercial || t.nombre || "Sin tienda", soloAlm: !!t.solo_almacen,
+        tels: [...new Set([x.telefono_cli, x.telefono2_cli].map(y => String(y || "").replace(/\D/g, "").slice(-9)).filter(y => y.length === 9))], loc: (x.localidad_cli || "").trim(), ref: (x.num_pedido || "").trim(), viaje: x.viaje, partida: !!x.partida, ant: x.orden_ant ? x.anyo_ant + "/" + x.orden_ant : "",
+        dia: x.fecha_prev_montaje ? x.fecha_prev_montaje.slice(0, 10) : "", hora: (x.horamont || "").trim(), total: l.length, falta: l.filter(i => !i.recibido_at && i.recibido !== "S").length, que: q.slice(0, 3).map(s => s.length > 70 ? s.slice(0, 70) + "…" : s).join(", ") + (q.length > 3 ? " y " + (q.length - 3) + " más" : "") };
+    });
+    agrupar();
+    const v = $("ti").value; $("ti").innerHTML = '<option value="">Todas las tiendas</option>' + [...new Set(grupos.filter(g => g.os.length > 1).map(g => g.tienda))].sort((a, b) => a.localeCompare(b, "es")).map(t => `<option>${esc(t)}</option>`).join(""); $("ti").value = v; if ($("ti").selectedIndex < 0) $("ti").value = "";
+    pintar();
+  } catch (e) { $("lista").innerHTML = `<div class="vacio mal">No se ha podido cargar: ${esc(e.message)}</div>`; }
+}
+
+(async () => {
+  const { data: { user } } = await client.auth.getUser();
+  if (!user) { location.href = "login.html"; return; }
+  const { data: st } = await client.from("staff").select("solo_deca, solo_montajes").eq("user_id", user.id).maybeSingle();
+  if (!st || st.solo_deca || st.solo_montajes) { location.href = "login.html"; return; }
+  document.querySelector("main").hidden = false;
+  Juntas.client = client; Juntas.alCambiar = cargar;
+  $("q").oninput = pintar; $("ti").onchange = pintar; $("todo").onchange = pintar;
+  $("tipos").onclick = e => { const b = e.target.closest("[data-tipo]"); if (b) { tipo = b.dataset.tipo; pintar(); } };
+  await cargar();
+})();
+</script>
+<div style="position:fixed;left:0;right:0;bottom:0;z-index:2147483647;background:#ea580c;color:#fff;font:700 12px/1.6 sans-serif;text-align:center;pointer-events:none;opacity:.92">BASE DE PRUEBAS · datos inventados · aquí se puede probar sin miedo</div></body>
+</html>

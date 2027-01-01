@@ -47,6 +47,7 @@
     ] },
     { id: "especiales", ico: "🧰", t: "Peticiones especiales", corto: "Especiales", c: "#2c1721", d: "Arreglos raros que se hacen muy de vez en cuando", ps: [
       { p: "especiales.html", ico: "🔀", t: "Pasar líneas a otra orden", d: "De una orden a otra, aunque tenga otra referencia", q: "¿Qué línea hay que cambiar de orden?", s: "Elige la orden donde está, marca las líneas y di a qué orden van." },
+      { p: "clientes_ordenes.html", ico: "👥", t: "Clientes con varias órdenes", d: "Quién tiene más de una orden abierta", q: "¿Qué clientes tienen más de una orden?", s: "Para no ir dos veces a la misma casa. Pincha un número para abrir su orden." },
     ] },
     { id: "ajustes", ico: "⚙️", t: "Ajustes y ayuda", c: "#2c1721", d: "Personal, catálogos, cuentas y guías", ps: [
       { p: "ayuda.html", ico: "❓", t: "Ayuda", d: "Guías paso a paso" },
@@ -189,7 +190,7 @@ body.mn-si #toolbar button{color:#2c1721;background:#fff;border:1px solid #8d7d8
     let pidiendo = null;
     const buscar = async () => {
       if (!window.ALMMA_BUSCAR) try {
-        await (pidiendo ||= new Promise((ok, ko) => { const s = document.createElement("script"); s.src = "buscador.js?v=5"; s.onload = ok; s.onerror = ko; document.head.appendChild(s); }));
+        await (pidiendo ||= new Promise((ok, ko) => { const s = document.createElement("script"); s.src = "buscador.js?v=6"; s.onload = ok; s.onerror = ko; document.head.appendChild(s); }));
       } catch (e) { pidiendo = null; location.href = "inicio.html?buscar=1"; return; }
       cerrar(); window.ALMMA_BUSCAR(client, st);
     };
@@ -221,7 +222,7 @@ body.mn-si #toolbar button{color:#2c1721;background:#fff;border:1px solid #8d7d8
     document.addEventListener("pointerover", e => { const a = e.target.closest && e.target.closest("a[href]"); if (!a || a.origin !== location.origin || !/\.html$/.test(a.pathname)) return;
       const p = a.pathname.split("/").pop(); if (vistas.has(p)) return; vistas.add(p); fetch(p, { priority: "low" }).then(r => r.text()).catch(() => vistas.delete(p)); }, { passive: true });
     // la orden al lado, en media pantalla (lado.js)
-    { const l = document.createElement("script"); l.src = "lado.js?v=5"; document.head.appendChild(l); }
+    { const l = document.createElement("script"); l.src = "lado.js?v=6"; document.head.appendChild(l); }
   }
 
   async function iniciar() {
