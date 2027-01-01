@@ -138,6 +138,9 @@ tr.eq td{background:#eff6ff;border-top:2px solid #93c5fd;}
   <h3>Copias de seguridad</h3>
   <div class="caja"><b>Hay dos copias automáticas.</b> El proveedor de la base de datos guarda una copia diaria de los últimos 7 días (solo los datos).
   Además, el ordenador de la oficina copia cada día a las 14:00 los datos <b>y las fotos, vídeos, firmas y albaranes</b>, si está encendido.</div>
+  <div id="caja_guias" style="display:none"><h3>Guías y diagramas</h3>
+  <div class="caja">Elige los ficheros de la carpeta <b>guias</b> del proyecto (todos o solo los cambiados) y se sustituyen.
+    <p><input id="g_archivos" type="file" accept=".html" multiple> <button onclick="subirGuias()">⬆ Subir guías</button></p><div id="g_lista" class="muted"></div></div></div>
 </div>
 
 <div class="panel" id="p_tarifas">
@@ -213,9 +216,10 @@ document.querySelectorAll(".tab").forEach(b => b.onclick = () => {
 async function iniciar(){
   const { data:{ user } } = await client.auth.getUser();
   if (!user) { location.href = "login.html"; return; }
-  const { data: st } = await client.from("staff").select("nombre, solo_deca, solo_montajes, es_admin, es_montador").eq("user_id", user.id).maybeSingle();
+  const { data: st } = await client.from("staff").select("nombre, solo_deca, solo_montajes, es_admin, es_montador, acceso_finanzas").eq("user_id", user.id).maybeSingle();
   if (!st || st.solo_deca || st.solo_montajes) { location.href = "login.html"; return; }
   document.getElementById("quien").textContent = st.nombre || user.email;
+  if (st.acceso_finanzas) { document.getElementById("caja_guias").style.display = ""; listaGuias(); }
   if (st.es_admin) { document.getElementById("btn_admin").style.display = ""; document.getElementById("tab_vista").style.display = ""; cargarVista(); }
   if (st.es_montador) document.getElementById("btn_modo_mont").style.display = "";
   const r = await client.from("montadores").select("id, nombre, activo, especial, staff_user_id").eq("activo", true).order("especial").order("nombre");
@@ -443,6 +447,21 @@ async function quitarTiendaTarifa(tid){
 function cargarTarifasContador(){ cargarTarifas(); }
 
 /* ---------- Detalle al pulsar una cifra ---------- */
+// ---------- guías y diagramas (tabla guias, SQL 263): los originales están en la carpeta guias/ del repositorio privado ----------
+async function listaGuias() {
+  const { data } = await client.from("guias").select("clave, actualizada_at").order("clave");
+  document.getElementById("g_lista").textContent = (data || []).length ? "Puestas: " + data.map(x => x.clave + " (" + new Date(x.actualizada_at).toLocaleDateString("es-ES") + ")").join(", ") : "Todavía no hay ninguna puesta.";
+}
+async function subirGuias() {
+  const fs = [...document.getElementById("g_archivos").files], malos = fs.filter(f => !/^(ayuda|flujo)[a-z_]*\.html$/.test(f.name));
+  if (!fs.length) { alert("Elige primero los ficheros."); return; }
+  if (malos.length) { alert("Esto no es una guía: " + malos.map(f => f.name).join(", ")); return; }
+  const filas = await Promise.all(fs.map(async f => ({ clave: f.name.replace(/\.html$/, ""), html: await f.text() })));
+  if (filas.some(f => f.html.includes("guia.js"))) { alert("Esos ficheros son los de la web, que están vacíos. Elige los de la carpeta «guias»."); return; }
+  const { error } = await client.from("guias").upsert(filas);
+  if (error) { alert("No se han podido subir: " + error.message); return; }
+  alert("Guías actualizadas: " + filas.length); document.getElementById("g_archivos").value = ""; listaGuias();
+}
 const ANYOS = () => new Date().getFullYear() - 3;
 let defsR = [], defsC = [];
 function consulta(d, lista){

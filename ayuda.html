@@ -1,19 +1,7 @@
-<!doctype html><html lang="es"><head><meta charset="utf-8"><title>ALMMA - Ayuda</title><meta name="viewport" content="width=device-width,initial-scale=1">
-<style>
-body{font-family:-apple-system,Segoe UI,Arial,sans-serif;max-width:640px;margin:30px auto;padding:0 20px;color:#231219}
-h1{color:#104f80}
-a.card{display:block;border:1px solid #d1d5db;border-radius:12px;padding:18px;margin:14px 0;text-decoration:none;color:inherit;background:#fff}
-a.card:hover{border-color:#104f80;background:#f5f8ff}
-a.card b{display:block;font-size:18px;color:#104f80}
-a.card span{color:#6f5f67}
-</style><script src="volver.js?v=21" defer></script>
-<link rel="stylesheet" href="marca.css?v=4">
-</head><body>
-<p><a href="inicio.html">&larr; Volver al inicio</a></p>
-<h1>❓ Ayuda / Help</h1>
-<form action="ayuda_staff.html" style="display:flex;gap:8px;margin:0 0 6px"><input name="buscar" type="search" placeholder="🔍 Buscar en la guía de almacén y oficina…" style="flex:1;font-size:16px;padding:9px 12px;border:2px solid #104f80;border-radius:8px"><button style="font-size:15px;padding:8px 14px;border-radius:8px;border:0;background:#104f80;color:#fff">Buscar</button></form>
-<p style="margin:0 0 10px;color:#6f5f67;font-size:14px">Dentro de cada guía hay también un buscador arriba: escribe una palabra y solo quedan los apartados que la llevan, marcada en amarillo (Intro = siguiente).</p>
-<a class="card" href="flujos.html"><b>🗺 Diagramas de flujo</b><span>Mapa de todo ALMMA y sus ramificaciones, y un diagrama paso a paso de cada parte: la orden, la mercancía, la planificación de montajes, las incidencias y la facturación.</span></a>
-<a class="card" href="ayuda_staff.html"><b>📦 Guía de almacén y oficina</b><span>Entradas de mercancía, órdenes, rutas, galería de fotos, instrucciones de montaje, devoluciones, incidencias…</span></a>
-<a class="card" href="ayuda_tienda.html"><b>🏬 Guía de tiendas</b><span>Lo que ven las tiendas: crear pedidos, estados, chat, montajes, fotos, instrucciones. Para ayudarles cuando pregunten.</span></a>
+<!doctype html><html lang="es"><head><meta charset="utf-8"><title>ALMMA - Ayuda</title><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow">
+<style>body{font:18px/1.5 system-ui,sans-serif;margin:0;padding:14vh 24px;text-align:center;color:#3d2430;background:#fbf7ee}button{padding:12px 20px;border:0;border-radius:10px;background:#1666a3;color:#fff;font:700 16px system-ui,sans-serif;cursor:pointer}a{color:#104f80}</style>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.1/dist/umd/supabase.js" integrity="sha384-FwcSWLQVADltHPNUvAcFYVAWQOxfo21+ooyn1d4/w2k41CctUzs4Fn9o3nO11RE7" crossorigin="anonymous"></script>
+<script src="sesion.js?v=22"></script>
+</head><body><div id="guia"><p>Abriendo la guía…</p></div>
+<script src="guia.js?v=1"></script>
 <div style="position:fixed;left:0;right:0;bottom:0;z-index:2147483647;background:#ea580c;color:#fff;font:700 12px/1.6 sans-serif;text-align:center;pointer-events:none;opacity:.92">BASE DE PRUEBAS · datos inventados · aquí se puede probar sin miedo</div></body></html>
