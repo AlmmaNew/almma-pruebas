@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>ALMMA - Punteo de Ordenes</title>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.1/dist/umd/supabase.js" integrity="sha384-FwcSWLQVADltHPNUvAcFYVAWQOxfo21+ooyn1d4/w2k41CctUzs4Fn9o3nO11RE7" crossorigin="anonymous"></script>
-<script src="sesion.js?v=21"></script>
+<script src="sesion.js?v=22"></script>
 <script src="busqueda.js?v=2"></script>
 <link href="https://cdn.jsdelivr.net/npm/tabulator-tables@5.6.1/dist/css/tabulator.min.css" rel="stylesheet">
 <script src="https://cdn.jsdelivr.net/npm/tabulator-tables@5.6.1/dist/js/tabulator.min.js"></script>
@@ -185,7 +185,7 @@ async function comprobarSesion() {
   if (staffRow.solo_montajes) { window.location.href = "montador.html"; return; }
 
   const anyoActual = new Date().getFullYear();
-  document.getElementById("anyo_desde").value = anyoActual;
+  document.getElementById("anyo_desde").value = anyoActual - 1;   // del año pasado a este (Arturo, 01-01-2027)
   document.getElementById("anyo_hasta").value = anyoActual;
   await Filtros.recordar({ donde: ".barra", alCambiar: cargarPunteo, campos: { anyo_desde: "Año desde", anyo_hasta: "Año hasta", texto_busqueda: "Buscar", orden_sort: "Orden" } });
   cargarPunteo();
@@ -197,7 +197,10 @@ async function logout() {
 }
 
 async function cargarPunteo() {
-  const anyoDesde = parseInt(document.getElementById("anyo_desde").value, 10);
+  // años al revés («desde 2026 hasta 2025» no daba nada): se les da la vuelta, a la vista (Arturo, 01-01-2027)
+  const cDesde = document.getElementById("anyo_desde"), cHasta = document.getElementById("anyo_hasta");
+  if (cDesde.value && cHasta.value && +cDesde.value > +cHasta.value) [cDesde.value, cHasta.value] = [cHasta.value, cDesde.value];
+  const anyoDesde = parseInt(cDesde.value, 10);
   const anyoHasta = parseInt(document.getElementById("anyo_hasta").value, 10);
   const avisoBox = document.getElementById("aviso_carga");
   avisoBox.textContent = "Cargando...";

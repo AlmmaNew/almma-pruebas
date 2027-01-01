@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>ALMMA - Pedidos</title>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.1/dist/umd/supabase.js" integrity="sha384-FwcSWLQVADltHPNUvAcFYVAWQOxfo21+ooyn1d4/w2k41CctUzs4Fn9o3nO11RE7" crossorigin="anonymous"></script>
-<script src="sesion.js?v=21"></script>
+<script src="sesion.js?v=22"></script>
 <script src="calendario.js?v=21"></script>
 <script src="tiendas_activas.js?v=21"></script>
 <script src="busqueda.js?v=2"></script>
@@ -1018,7 +1018,8 @@ async function comprobarSesion() {
   if (staffRow.solo_montajes) { window.location.href = "montador.html"; return; }
   staffUserId = staffRow.user_id;
   if (!pOrden) { cargarPedidos(); await pListas; }   // sin filtros no carga nada: avisa de que hay que buscar
-  document.getElementById("anyo_desde").value = new Date().getFullYear();   // "Año desde" ya puesto; solo hay que pulsar Buscar
+  document.getElementById("anyo_desde").value = new Date().getFullYear() - 1;   // del año pasado a este (Arturo, 01-01-2027: en enero, con solo el año nuevo, no salía nada)
+  document.getElementById("anyo_hasta").value = new Date().getFullYear();
 
   if (pOrden) {
     const { data } = await pOrden;
@@ -1804,7 +1805,13 @@ async function cargarPedidos(mantener) {
   if (soloFicha) return;   // dentro de la media pantalla no hay lista
   const estado = document.getElementById("filtro_estado").value;
   const tiendaFiltro = document.getElementById("filtro_tienda").value;
-  const anyoDesde = parseInt(document.getElementById("anyo_desde").value, 10);
+  // «Incluir años anteriores» con el año de partida sin tocar: se quita ese año, que si no la casilla no hacía nada
+  const cDesde = document.getElementById("anyo_desde");
+  if (document.getElementById("incluir_anteriores").checked && cDesde.value === String(new Date().getFullYear() - 1)) cDesde.value = "";
+  // años al revés («desde 2026 hasta 2025» no daba nada): se les da la vuelta, a la vista (Arturo, 01-01-2027)
+  const cHasta = document.getElementById("anyo_hasta");
+  if (cDesde.value && cHasta.value && +cDesde.value > +cHasta.value) [cDesde.value, cHasta.value] = [cHasta.value, cDesde.value];
+  const anyoDesde = parseInt(cDesde.value, 10);
   const anyoHasta = parseInt(document.getElementById("anyo_hasta").value, 10);
   const pedido = parseInt(document.getElementById("filtro_pedido").value, 10);
   const cliente = document.getElementById("filtro_cliente").value.trim();

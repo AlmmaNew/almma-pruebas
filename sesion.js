@@ -10,6 +10,15 @@
   const pagina = location.pathname.split("/").pop() || "";
   if (pagina === "factura_imprimir.html" && new URLSearchParams(location.search).get("t")) return;   // factura por QR: sin sesión a propósito
 
+  // ---------- casillas de números sin flechas (Arturo, 01-01-2027): las cantidades se escriben ----------
+  // Ni con el ratón, ni con la rueda (cambiaba un importe sin querer al bajar por la pantalla), ni con ↑ ↓ del teclado.
+  const sinFlechas = document.createElement("style");
+  sinFlechas.textContent = 'input[type="number"]{-moz-appearance:textfield!important;appearance:textfield!important}input[type="number"]::-webkit-inner-spin-button,input[type="number"]::-webkit-outer-spin-button{-webkit-appearance:none!important;margin:0!important}';
+  (document.head || document.documentElement).appendChild(sinFlechas);
+  const esNumero = e => e && e.tagName === "INPUT" && e.type === "number";
+  document.addEventListener("keydown", e => { if ((e.key === "ArrowUp" || e.key === "ArrowDown") && esNumero(e.target)) e.preventDefault(); }, true);
+  document.addEventListener("wheel", e => { if (esNumero(e.target) && e.target === document.activeElement) e.target.blur(); }, { capture: true, passive: true });
+
   // ---------- MODO VISTA («Ver como una tienda», Administración, SQL 188) ----------
   // La pestaña que abre Administración trae la sesión de la tienda en un «paquete» de localStorage con su mismo window.name;
   // aquí se pasa a sessionStorage (solo esta pestaña) y la librería de Supabase la usa allí: la sesión del superusuario no se toca.

@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>ALMMA - Facturas emitidas</title>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.1/dist/umd/supabase.js" integrity="sha384-FwcSWLQVADltHPNUvAcFYVAWQOxfo21+ooyn1d4/w2k41CctUzs4Fn9o3nO11RE7" crossorigin="anonymous"></script>
-<script src="sesion.js?v=21"></script>
+<script src="sesion.js?v=22"></script>
 <script src="calendario.js?v=21"></script>
 <script src="tiendas_activas.js?v=21"></script>
 <link href="https://cdn.jsdelivr.net/npm/tabulator-tables@5.6.1/dist/css/tabulator.min.css" rel="stylesheet">
@@ -421,11 +421,11 @@ function cambiarTab(p) {
   origenActual = p;
   seleccion = new Set();
   g("caja_anyo").style.display = p === "web" ? "none" : "block";
-  g("ff_anyo").value = p === "web" ? "" : new Date().getFullYear();
+  g("ff_anyo").value = p === "web" ? "" : 2026;   // el programa antiguo acaba en 2026
   cargar();
 }
 function cargarDebounce() { clearTimeout(debounce); debounce = setTimeout(cargar, 350); }
-function limpiar() { ["ff_anyo", "ff_serie", "ff_tipo", "ff_tienda", "ff_desde", "ff_hasta", "ff_imin", "ff_imax"].forEach(i => { g(i).value = ""; }); g("ff_anyo").value = origenActual === "web" ? "" : new Date().getFullYear(); cargar(); }
+function limpiar() { ["ff_anyo", "ff_serie", "ff_tipo", "ff_tienda", "ff_desde", "ff_hasta", "ff_imin", "ff_imax"].forEach(i => { g(i).value = ""; }); g("ff_anyo").value = origenActual === "web" ? "" : 2026; cargar(); }
 
 // ---------------------------------------------------------------- PENDIENTES
 let verOcultas = false, numOcultas = 0, paraOcultar = [];   // líneas ocultas a propósito (tabla facturacion_ocultas, SQL 229)
