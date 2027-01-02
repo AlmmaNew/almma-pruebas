@@ -5,17 +5,17 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>ALMMA - Inicio</title>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.1/dist/umd/supabase.js" integrity="sha384-FwcSWLQVADltHPNUvAcFYVAWQOxfo21+ooyn1d4/w2k41CctUzs4Fn9o3nO11RE7" crossorigin="anonymous"></script>
-<script src="sesion.js?v=23"></script>
+<script src="sesion.js?v=24"></script>
 <script src="busqueda.js?v=2"></script>
 <script src="capacidad.js?v=20"></script>
-<script src="alertas_direccion.js?v=6"></script>
+<script src="alertas_direccion.js?v=7"></script>
 <script src="recordatorios.js?v=21"></script>
-<script src="subir_archivos.js?v=20"></script><script src="notas_hoy.js?v=4"></script><script src="calendario.js?v=21"></script>
-<script src="menu_oficina.js?v=15"></script><script src="buscador.js?v=6"></script>
+<script src="subir_archivos.js?v=20"></script><script src="notas_hoy.js?v=5"></script><script src="calendario.js?v=21"></script>
+<script src="menu_oficina.js?v=16"></script><script src="buscador.js?v=7"></script>
 <script src="juego_cuenta.js?v=1" defer></script>
 <script src="juego.js?v=5" defer></script>
-<script src="juego_oficina.js?v=4" defer></script>
-<script src="juego_semana.js?v=3" defer></script>
+<script src="juego_oficina.js?v=5" defer></script>
+<script src="juego_semana.js?v=4" defer></script>
 <style>
 :root{--primary:#1666a3;--bg:#faf6ec;--card:#fff;--border:#e5dccf;--text:#231219;--muted:#54454d;}
 *{box-sizing:border-box;}
@@ -47,7 +47,7 @@ a.boton:hover{background:#f6f1e7;}
 a.boton .ico{font-size:22px;width:30px;text-align:center;flex:none;}
 a.boton b{display:block;font-size:15px;color:#104f80;} a.boton span{display:block;font-size:12.5px;color:var(--muted);line-height:1.3;}
 a.boton.oculto,.grupo.oculto,body.oficina .mas.oculto{display:none;}
-#bus_ord{display:block;width:100%;margin:0 0 14px;padding:14px 18px;border:2px solid #2c1721;border-radius:12px;background:#fff;color:#2c1721;font-family:inherit;font-size:17px;line-height:1.3;font-weight:600;text-align:left;cursor:pointer;overflow-wrap:anywhere}#bus_ord[hidden]{display:none}#bus_ord:hover{background:#f3ebdc}
+#bus_ord{display:block;width:100%;margin:0 0 14px;padding:14px 18px;border:2px solid #1f3f6b;border-radius:12px;background:#fff;color:#2c1721;font-family:inherit;font-size:17px;line-height:1.3;font-weight:600;text-align:left;cursor:pointer;overflow-wrap:anywhere}#bus_ord[hidden]{display:none}#bus_ord:hover{background:#f3ebdc}
 #nada_bus{display:none;color:var(--muted);padding:10px 2px;}
 /* Buscador (11-12-2026): apartados de dentro de las pantallas (pestañas, catálogos…) */
 #res_bus{display:none;margin-bottom:18px;background:#fffbeb;border:1px solid #fde68a;border-radius:12px;padding:12px 10px 8px;}
@@ -66,23 +66,23 @@ a.boton.primero{background:#eff6ff;outline:2px solid #93c5fd;}
 #buzon .nada{color:var(--muted);font-size:14px;padding:8px 0;}
 /* Inicio de la OFICINA con el aspecto de la Agenda sencilla (25-12-2026, Arturo). Las tiendas siguen con el suyo. */
 body.ini,body.ini.mn-si{background:#fbf7ee;color:#2c1721;} body.oficina>header{display:none;} body.ini main{max-width:1320px;padding:20px 20px 60px;}
-body.ini h1{font:400 36px/1.15 Georgia,"Times New Roman",serif;} body.ini #buscar{border:2px solid #2c1721;border-radius:14px;padding:12px 16px;font-size:18px;flex-basis:400px;}
+body.ini h1{font:400 36px/1.15 Georgia,"Times New Roman",serif;} body.ini #buscar{border:2px solid #1f3f6b;border-radius:14px;padding:12px 16px;font-size:18px;flex-basis:400px;}
 body.ini #botones{grid-template-columns:repeat(auto-fit,minmax(340px,1fr));}
-body.ini .grupo{border:2px solid #2c1721;border-radius:16px;padding:0 10px 10px;overflow:hidden;box-shadow:0 4px 0 #0002;}
+body.ini .grupo{border:2px solid #1f3f6b;border-radius:16px;padding:0 10px 10px;overflow:hidden;box-shadow:0 4px 0 #0002;}
 body.ini .grupo h2{margin:0 -10px 8px;padding:11px 16px 13px;background:var(--costura),var(--tela);color:#fff;font-size:21px;text-transform:none;letter-spacing:0;} body.ini .grupo h2 small{display:block;font-size:14.5px;font-weight:500;}
 body.ini a.boton{padding:10px 8px;border-radius:12px;} body.ini a.boton:hover{background:#f3ebdc;} body.ini a.boton b{font-size:18px;color:#2c1721;} body.ini a.boton span{font-size:14.5px;color:#65565d;} body.ini a.boton .ico{font-size:25px;}
 body.ini .mas{border-top:2px dashed #e3dcc6;margin-top:6px;} body.ini .mas summary{cursor:pointer;padding:12px 8px 8px;font-weight:700;color:#1666a3;font-size:16px;}
-body.ini #favs .tit{color:#2c1721;font-size:16px;text-transform:none;letter-spacing:0;} body.ini #favs a.boton{border:2px solid #2c1721;border-radius:14px;} body.ini #favs a.boton b{font-size:16px;}
-body.ini #res_bus,body.ini #buzon{border:2px solid #2c1721;border-radius:16px;background:#fff;}
+body.ini #favs .tit{color:#2c1721;font-size:16px;text-transform:none;letter-spacing:0;} body.ini #favs a.boton{border:2px solid #1f3f6b;border-radius:14px;} body.ini #favs a.boton b{font-size:16px;}
+body.ini #res_bus,body.ini #buzon{border:2px solid #1f3f6b;border-radius:16px;background:#fff;}
 @media (max-width:700px){body.ini main{padding:14px 12px 60px;}body.ini h1{font-size:28px;}body.ini #botones{grid-template-columns:minmax(0,1fr);}}
 </style>
 <link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="apple-touch-icon.png"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="ALMMA"><script src="pwa.js" defer></script>
 <script src="fondo_tienda.js?v=8" defer></script>
 <script src="avisos_oficina.js?v=21" defer></script>
-<link rel="stylesheet" href="marca.css?v=4">
+<link rel="stylesheet" href="marca.css?v=5">
 </head>
 <body class="ini">
-<header><img class="lg" src="logo_barra.svg" alt="ALMMA"><div class="quien" id="quien"></div><button onclick="logout()">Salir</button></header>
+<header><img class="lg" src="logo_barra.svg?v=2" alt="ALMMA"><div class="quien" id="quien"></div><button onclick="logout()">Salir</button></header>
 <main><div id="alertas_dir"></div><div id="avisos_oficina"></div>
 <div class="cabini"><h1>¿Qué quieres hacer?</h1><input type="search" id="buscar" placeholder="🔍 Buscar: tarifas, festivos, camiones…" autocomplete="off" enterkeyhint="go"></div>
 <div id="favs"><div class="tit">⭐ Lo que más usas</div><div class="fila" id="favs_fila"></div></div>

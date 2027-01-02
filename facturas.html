@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>ALMMA - Facturas emitidas</title>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.1/dist/umd/supabase.js" integrity="sha384-FwcSWLQVADltHPNUvAcFYVAWQOxfo21+ooyn1d4/w2k41CctUzs4Fn9o3nO11RE7" crossorigin="anonymous"></script>
-<script src="sesion.js?v=23"></script>
+<script src="sesion.js?v=24"></script>
 <script src="calendario.js?v=21"></script>
 <script src="tiendas_activas.js?v=21"></script>
 <link href="https://cdn.jsdelivr.net/npm/tabulator-tables@5.6.1/dist/css/tabulator.min.css" rel="stylesheet">
@@ -19,11 +19,11 @@ button:hover{opacity:.9;}
 button.secondary{background:#fff;color:var(--text);border:1px solid var(--border);}
 input,select{padding:8px 10px;border:1px solid var(--border);border-radius:6px;font-size:14px;font-family:inherit;}
 
-#menubar{background:#231219;color:#e5e7eb;display:flex;align-items:center;padding:0 12px;font-size:13px;position:relative;z-index:20;}
+#menubar{background:#1f3f6b;color:#e5e7eb;display:flex;align-items:center;padding:0 12px;font-size:13px;position:relative;z-index:20;}
 #menubar .brand{font-weight:700;color:#fff;padding:10px 16px 10px 0;font-size:15px;}
 .menu-item{position:relative;}
 .menu-item > span{display:block;padding:10px 14px;cursor:pointer;}
-.menu-item:hover > span, .menu-item.abierto > span{background:#43333b;}
+.menu-item:hover > span, .menu-item.abierto > span{background:#2f5485;}
 .menu-drop{display:none;position:absolute;top:100%;left:0;background:#fff;color:var(--text);min-width:220px;box-shadow:0 10px 30px -10px rgba(0,0,0,.4);border-radius:0 0 8px 8px;overflow:hidden;}
 .menu-item.abierto .menu-drop{display:block;}
 .menu-drop a{display:block;padding:10px 16px;color:var(--text);text-decoration:none;font-size:13px;border-bottom:1px solid var(--border);}
@@ -116,11 +116,11 @@ input,select{padding:8px 10px;border:1px solid var(--border);border-radius:6px;f
 body.con-lado .col-acciones .otras{display:none;} #tabla_facturas .tabulator-row.abierta,#tabla_facturas .tabulator-row.abierta .tabulator-cell{background:#f3ebdc!important;}
 </style>
 <link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="apple-touch-icon.png"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="ALMMA"><script src="pwa.js" defer></script>
-<link rel="stylesheet" href="estilo_oficina.css?v=23">
-<script src="filtros.js?v=2"></script><script src="volver.js?v=21" defer></script><script src="menu_oficina.js?v=15" defer></script>
+<link rel="stylesheet" href="estilo_oficina.css?v=24">
+<script src="filtros.js?v=3"></script><script src="volver.js?v=21" defer></script><script src="menu_oficina.js?v=16" defer></script>
 <script src="fondo_tienda.js?v=8" defer></script>
 <script src="avisos_oficina.js?v=21" defer></script>
-<link rel="stylesheet" href="marca.css?v=4">
+<link rel="stylesheet" href="marca.css?v=5">
 </head>
 <body>
 

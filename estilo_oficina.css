@@ -24,7 +24,7 @@
 body{background:var(--of-fondo);color:var(--of-texto);font-family:"Segoe UI",-apple-system,BlinkMacSystemFont,Roboto,Arial,sans-serif;}
 
 /* ---------- barra superior oscura (menús Sistema / Órdenes de trabajo / Facturación) ---------- */
-body #menubar{background:linear-gradient(90deg,#231219,#3d2430);padding:0 20px;min-height:48px;box-shadow:0 1px 0 rgba(255,255,255,.04);}
+body #menubar{background:linear-gradient(90deg,#1f3f6b,#1f3f6b);padding:0 20px;min-height:48px;box-shadow:0 1px 0 rgba(255,255,255,.04);}
 body #menubar .brand{font-size:16px;font-weight:800;letter-spacing:1px;color:#fff;padding:12px 22px 12px 0;display:flex;align-items:center;gap:8px;}
 body #menubar .brand::before{content:"";width:22px;height:22px;border-radius:6px;background:linear-gradient(135deg,#4db8ea,#1666a3);box-shadow:0 0 0 3px rgba(96,165,250,.18);}
 body #menubar .menu-item > span{background:transparent;color:#cdc0b3;border:1px solid transparent;font-weight:600;margin:8px 2px;padding:6px 14px;border-radius:8px;box-shadow:none;}

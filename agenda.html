@@ -11,7 +11,7 @@
      Los textos de WhatsApp son copia de los de planificar.html (mensajeAviso, mensajeConfirmacion, mensajeRecordatorio, mensajeAnulacion): si se cambia uno, cambiar el otro.
      Lo que dura una orden es el tiempo total de Planificar (tiempos_orden) o, si no lo tiene, la suma de sus artículos (tiempos_montaje). -->
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.1/dist/umd/supabase.js" integrity="sha384-FwcSWLQVADltHPNUvAcFYVAWQOxfo21+ooyn1d4/w2k41CctUzs4Fn9o3nO11RE7" crossorigin="anonymous"></script>
-<script src="sesion.js?v=23"></script>
+<script src="sesion.js?v=24"></script>
 <script src="equipos_fechas.js?v=20"></script>
 <script src="recordatorios.js?v=21"></script>
 <script src="juntas.js?v=3"></script>
@@ -106,8 +106,8 @@ body.arrastra,body.arrastra *{cursor:grabbing !important;} body.arrastra .libre{
 }
 @media print{html,body{background:#fff;padding:0;display:block;height:auto;overflow:visible;} #toolbar,header,#pila,.fila,#toast,.nopr,.vaciox{display:none !important;} #dias{display:block !important;} main{display:block;padding:0;} #equipos{display:block;overflow:visible;} #equipos .job{opacity:1 !important;box-shadow:none !important;} #lado{display:none;} body.con-lado{width:auto;} .eq{border:1px solid #000;break-inside:avoid;margin-bottom:10px;}}
 </style>
-<script src="filtros.js?v=2"></script>
-<link rel="stylesheet" href="marca.css?v=4">
+<script src="filtros.js?v=3"></script>
+<link rel="stylesheet" href="marca.css?v=5">
 </head>
 <body data-v="pila">
 <div id="toolbar"><a href="inicio.html">Inicio</a><a href="planificar.html">Mapa y rutas</a></div>
@@ -1012,7 +1012,7 @@ $("busca").addEventListener("input", () => { masLista = 30; pinta(); });
   setInterval(mira, 60000); document.addEventListener("visibilitychange", mira);
 })();
 </script>
-<script src="volver.js?v=21"></script><script src="menu_oficina.js?v=15" defer></script>
+<script src="volver.js?v=21"></script><script src="menu_oficina.js?v=16" defer></script>
 <script src="fondo_tienda.js?v=8"></script>
 <script src="avisos_oficina.js?v=21"></script>
 <div style="position:fixed;left:0;right:0;bottom:0;z-index:2147483647;background:#ea580c;color:#fff;font:700 12px/1.6 sans-serif;text-align:center;pointer-events:none;opacity:.92">BASE DE PRUEBAS · datos inventados · aquí se puede probar sin miedo</div></body>

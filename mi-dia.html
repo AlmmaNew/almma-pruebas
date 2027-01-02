@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#2c1721">
+<meta name="theme-color" content="#1f3f6b">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="ALMMA">
@@ -65,7 +65,7 @@ header .quien{font-size:.8rem;opacity:.85;flex:1;white-space:nowrap;overflow:hid
 .opciones .btn{text-align:left;width:100%;margin-bottom:10px;justify-content:flex-start;padding-left:18px;background:#fff;color:var(--txt);border:2px solid #cdc0b3;font-weight:700;}
 .opciones .btn.sel{border-color:var(--naranja);background:#fffbeb;}
 #toast{position:fixed;left:16px;right:16px;bottom:calc(64px + env(safe-area-inset-bottom));background:#231219;color:#fff;padding:16px;border-radius:14px;font-weight:700;z-index:80;display:none;text-align:center;}
-#toast .btn.az{background:#dbeafe;color:#104f80;} #toast .btn.pl{background:#43333b;color:#fff;}
+#toast .btn.az{background:#dbeafe;color:#104f80;} #toast .btn.pl{background:#2f5485;color:#fff;}
 #aviso_instalar{margin:12px 16px 0;background:#e0f2fe;border-radius:14px;padding:14px;font-size:.9rem;display:none;}
 #aviso_instalar button{margin-top:8px;border:none;background:var(--azul);color:#fff;border-radius:10px;padding:10px 16px;font-weight:700;font-size:.9rem;}
 #mensaje{padding:40px 24px;text-align:center;font-size:1.1rem;display:none;}
@@ -75,7 +75,7 @@ header .quien{font-size:.8rem;opacity:.85;flex:1;white-space:nowrap;overflow:hid
 .nord{font-size:.85rem;font-weight:800;color:var(--gris);}
 .ver{margin-top:10px;font-size:.9rem;font-weight:800;color:var(--azul);text-align:right;}
 .filtro{display:none;gap:8px;padding:4px 16px 0;} .filtro button{flex:1;border:2px solid #54454d;background:#fff;color:#43333b;border-radius:12px;padding:10px 6px;font-size:.9rem;font-weight:800;}
-.filtro button.on{background:#43333b;color:#fff;}
+.filtro button.on{background:#2f5485;color:#fff;}
 .grupo{margin:18px 2px 0;font-size:.85rem;font-weight:800;color:#43333b;text-transform:uppercase;letter-spacing:.4px;}
 /* detalle del montaje */
 #p_detalle{z-index:40;padding:0;}
@@ -107,15 +107,15 @@ header .quien{font-size:.8rem;opacity:.85;flex:1;white-space:nowrap;overflow:hid
 <script src="volver.js" defer></script>
 <script src="fondo_tienda.js?v=8" defer></script>
 <script src="juego_cuenta.js?v=1" defer></script><script src="juego.js?v=5" defer></script>
-<link rel="stylesheet" href="marca.css?v=4">
+<link rel="stylesheet" href="marca.css?v=5">
 </head>
 <body>
 <header>
-  <span class="marca"><img class="lg" src="logo_barra.svg" alt="ALMMA"></span><span class="quien" id="quien"></span>
-  <button id="btn_oficina" style="display:none;border:none;border-radius:10px;padding:8px 12px;font-weight:700;background:#43333b;color:#fff" onclick="location.href='inicio.html'">🏢 Oficina</button>
-  <button style="border:none;border-radius:10px;padding:8px 12px;font-weight:700;background:#43333b;color:#fff" onclick="location.href='galeria.html'" title="Galería de fotos">📷 Fotos</button>
-  <button style="border:none;border-radius:10px;padding:8px 12px;font-weight:700;background:#43333b;color:#fff" onclick="location.href='perfil.html'">👤 Perfil</button>
-  <button style="border:none;border-radius:10px;padding:8px 12px;font-weight:700;background:#43333b;color:#fff" onclick="location.href='ayuda_montador.html'">❓ Ayuda</button>
+  <span class="marca"><img class="lg" src="logo_barra.svg?v=2" alt="ALMMA"></span><span class="quien" id="quien"></span>
+  <button id="btn_oficina" style="display:none;border:none;border-radius:10px;padding:8px 12px;font-weight:700;background:#2f5485;color:#fff" onclick="location.href='inicio.html'">🏢 Oficina</button>
+  <button style="border:none;border-radius:10px;padding:8px 12px;font-weight:700;background:#2f5485;color:#fff" onclick="location.href='galeria.html'" title="Galería de fotos">📷 Fotos</button>
+  <button style="border:none;border-radius:10px;padding:8px 12px;font-weight:700;background:#2f5485;color:#fff" onclick="location.href='perfil.html'">👤 Perfil</button>
+  <button style="border:none;border-radius:10px;padding:8px 12px;font-weight:700;background:#2f5485;color:#fff" onclick="location.href='ayuda_montador.html'">❓ Ayuda</button>
   <button id="estado" class="sin" onclick="abrirPendientes()">…</button>
 </header>
 <div id="aviso_instalar"></div>

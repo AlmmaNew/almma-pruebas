@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>ALMMA - Peticiones especiales</title>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.1/dist/umd/supabase.js" integrity="sha384-FwcSWLQVADltHPNUvAcFYVAWQOxfo21+ooyn1d4/w2k41CctUzs4Fn9o3nO11RE7" crossorigin="anonymous"></script>
-<script src="sesion.js?v=23"></script><script src="busqueda.js?v=2"></script><script src="tiendas_activas.js?v=21"></script>
+<script src="sesion.js?v=24"></script><script src="busqueda.js?v=2"></script><script src="tiendas_activas.js?v=21"></script>
 <style>
 /* ALMMA · Peticiones especiales (28-12-2026, petición de Arturo): arreglos raros y esporádicos, cada uno con su pantalla en el grupo «🧰» del menú.
    Esta: pasar líneas de una orden a otra que ya existe, con mover_lineas() (migracion/237 y 251: también solo una parte de las unidades). Quien protege los datos es la base de datos. */
@@ -15,23 +15,23 @@ button,input{font:inherit;} button{cursor:pointer;}
 .dos{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:16px;align-items:start;} @media(max-width:860px){.dos{grid-template-columns:minmax(0,1fr);}}
 .caja{background:#fff;border:2px solid #d9cdb9;border-radius:14px;padding:16px;margin-bottom:16px;}
 .busca{display:flex;gap:8px;} .busca input{flex:1;min-width:0;} .caja input[type=text]{min-height:46px;padding:6px 12px;border:2px solid #8d7d85;border-radius:10px;background:#fff;width:100%;}
-.caja button{min-height:46px;padding:8px 18px;border:2px solid #2c1721;border-radius:12px;background:#fff;color:#2c1721;font-weight:700;} .caja button.pri{background:#2c1721;color:#dcc8a6;font-size:17px;} .caja button:disabled{opacity:.4;cursor:default;}
+.caja button{min-height:46px;padding:8px 18px;border:2px solid #1f3f6b;border-radius:12px;background:#fff;color:#2c1721;font-weight:700;} .caja button.pri{background:#1f3f6b;color:#dcc8a6;font-size:17px;} .caja button:disabled{opacity:.4;cursor:default;}
 .ref{font-size:21px;font-weight:800;margin:12px 0 2px;overflow-wrap:anywhere;} .dat{color:#4a3a42;overflow-wrap:anywhere;} .est{display:inline-block;border-radius:8px;padding:2px 10px;background:#f1ead2;font-weight:700;font-size:14px;margin-top:6px;}
 .lin{display:flex;gap:10px;align-items:flex-start;padding:10px;border:1px solid #e6dfc8;border-radius:10px;margin-top:8px;} label.lin{cursor:pointer;} label.lin:hover{background:#fff9e3;} .lin.no{opacity:.6;background:#f7f5ee;} .lin.va{background:#f3ebdc;border-color:#b98900;}
 .lin input{width:22px;height:22px;margin:1px 0 0;flex:none;} .lin span{min-width:0;overflow-wrap:anywhere;} .lin small{display:block;color:#65565d;font-size:14px;}
 .mal{color:#a11616;font-weight:700;margin-top:10px;} .ojo{background:#f3ebdc;border:2px solid #d9a400;border-radius:10px;padding:10px 12px;margin:10px 0;} .bien{background:#dcfce7;border:2px solid #15803d;border-radius:10px;padding:12px;margin-bottom:16px;}
-.caja select{width:100%;min-height:46px;margin-top:8px;padding:6px 10px;border:2px solid #8d7d85;border-radius:10px;background:#fff;font:inherit;color:inherit;} .caja button.op{display:block;width:100%;text-align:left;font-weight:400;margin-top:8px;border-color:#d9cdb9;overflow-wrap:anywhere;} .caja button.op:hover{background:#fff9e3;border-color:#2c1721;} .caja button.lk{border:0;background:none;padding:4px 0;min-height:32px;color:#1666a3;text-decoration:underline;font-weight:600;}
+.caja select{width:100%;min-height:46px;margin-top:8px;padding:6px 10px;border:2px solid #8d7d85;border-radius:10px;background:#fff;font:inherit;color:inherit;} .caja button.op{display:block;width:100%;text-align:left;font-weight:400;margin-top:8px;border-color:#d9cdb9;overflow-wrap:anywhere;} .caja button.op:hover{background:#fff9e3;border-color:#1f3f6b;} .caja button.lk{border:0;background:none;padding:4px 0;min-height:32px;color:#1666a3;text-decoration:underline;font-weight:600;}
 .mov{display:block;color:#5b21b6;font-size:14px;font-weight:600;} .fue{border-top:1px solid #e6dfc8;margin-top:12px;padding-top:8px;font-size:14px;color:#5b21b6;}
 .cant{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:6px 0 0 32px;} .caja .cant button{min-height:42px;min-width:46px;padding:4px 10px;} .cant input{width:80px;min-height:42px;text-align:center;font-weight:700;border:2px solid #8d7d85;border-radius:10px;background:#fff;}
 .chk{display:flex;gap:10px;align-items:center;margin:12px 0;} .chk input{width:22px;height:22px;flex:none;} .ult{border-top:1px solid #e6dfc8;padding:10px 0;overflow-wrap:anywhere;} .ult:first-of-type{border-top:0;} a{color:#1666a3;}
 </style>
 
-<link rel="stylesheet" href="estilo_oficina.css?v=23">
+<link rel="stylesheet" href="estilo_oficina.css?v=24">
 <link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="apple-touch-icon.png"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="ALMMA"><script src="pwa.js" defer></script>
-<script src="volver.js?v=21" defer></script><script src="menu_oficina.js?v=15" defer></script>
+<script src="volver.js?v=21" defer></script><script src="menu_oficina.js?v=16" defer></script>
 <script src="fondo_tienda.js?v=8" defer></script>
 <script src="avisos_oficina.js?v=21" defer></script>
-<link rel="stylesheet" href="marca.css?v=4">
+<link rel="stylesheet" href="marca.css?v=5">
 </head>
 <body>
 <main hidden>

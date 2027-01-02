@@ -5,14 +5,14 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>ALMMA - Clientes con varias órdenes</title>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.1/dist/umd/supabase.js" integrity="sha384-FwcSWLQVADltHPNUvAcFYVAWQOxfo21+ooyn1d4/w2k41CctUzs4Fn9o3nO11RE7" crossorigin="anonymous"></script>
-<script src="sesion.js?v=23"></script><script src="busqueda.js?v=2"></script>
+<script src="sesion.js?v=24"></script><script src="busqueda.js?v=2"></script>
 <style>
 /* ALMMA · Clientes con más de una orden abierta (01-01-2027, petición de Arturo). Solo oficina. Sin SQL propio: usa «Van juntas» (juntas.js, SQL 262). */
 *{box-sizing:border-box;} body{margin:0;font:16px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Arial,sans-serif;color:#2c1721;background:#fdfbf5;}
 main{max-width:1200px;margin:0 auto;padding:18px 20px 70px;} button,input,select{font:inherit;color:inherit;} button{cursor:pointer;} a{color:#104f80;}
 .barra{display:flex;gap:10px;flex-wrap:wrap;} .barra input[type=search],.barra select{min-height:46px;padding:6px 12px;border:2px solid #8d7d85;border-radius:10px;background:#fff;min-width:0;} .barra input[type=search]{flex:2 1 280px;} .barra select{flex:1 1 200px;max-width:100%;}
 .chk{display:flex;gap:10px;align-items:center;margin:10px 0;} .chk input{width:22px;height:22px;flex:none;}
-.tipos{display:flex;gap:8px;flex-wrap:wrap;margin:6px 0 16px;} .tipos button{min-height:42px;border:2px solid #d9cdb9;border-radius:999px;background:#fff;padding:4px 16px;} .tipos button.on{background:#2c1721;border-color:#2c1721;color:#dcc8a6;font-weight:700;}
+.tipos{display:flex;gap:8px;flex-wrap:wrap;margin:6px 0 16px;} .tipos button{min-height:42px;border:2px solid #d9cdb9;border-radius:999px;background:#fff;padding:4px 16px;} .tipos button.on{background:#1f3f6b;border-color:#1f3f6b;color:#dcc8a6;font-weight:700;}
 .cli{background:#fff;border:2px solid #d9cdb9;border-left:7px solid #b8a9b0;border-radius:14px;padding:14px 16px;margin-bottom:14px;} .cli.prisa{border-left-color:#b91c1c;} .cli.ojo{border-left-color:#c98a00;} .cli.bien{border-left-color:#15803d;}
 .cli h2{font-size:20px;margin:0;overflow-wrap:anywhere;} .cli .ti{color:#4b4535;} .cli .que{font-weight:700;margin:4px 0 8px;} .prisa .que{color:#a11616;} .ojo .que{color:#7a5200;} .bien .que{color:#166534;}
 .ord{display:grid;grid-template-columns:96px minmax(0,1fr) 180px 372px;gap:6px 14px;align-items:center;border-top:1px solid #e6dfc8;padding:10px 0;} .ord .n{font-weight:800;font-size:17px;} .ord .t{min-width:0;overflow-wrap:anywhere;} .ord small{display:block;font-size:14px;color:#4b5563;}
@@ -20,13 +20,13 @@ main{max-width:1200px;margin:0 auto;padding:18px 20px 70px;} button,input,select
 .acc button{min-height:40px;padding:4px 14px;border-radius:10px;border:2px solid #1666a3;background:#1666a3;color:#fff;font-weight:700;font-size:15px;} .acc button.no{background:#fff;color:#104f80;} .vacio{padding:24px 4px;font-size:17px;} .mal{color:#a11616;font-weight:700;}
 @media(max-width:1000px){.ord{grid-template-columns:96px minmax(0,1fr);} .ord .d,.ord .acc{grid-column:2;}}
 </style>
-<link rel="stylesheet" href="estilo_oficina.css?v=23">
+<link rel="stylesheet" href="estilo_oficina.css?v=24">
 <link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="apple-touch-icon.png">
 <script src="juntas.js?v=3"></script>
-<script src="volver.js?v=21" defer></script><script src="menu_oficina.js?v=15" defer></script>
+<script src="volver.js?v=21" defer></script><script src="menu_oficina.js?v=16" defer></script>
 <script src="fondo_tienda.js?v=8" defer></script>
 <script src="avisos_oficina.js?v=21" defer></script>
-<link rel="stylesheet" href="marca.css?v=4">
+<link rel="stylesheet" href="marca.css?v=5">
 </head>
 <body>
 <main hidden>

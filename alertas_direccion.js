@@ -131,7 +131,7 @@
         ".adir .al{display:flex;gap:10px;align-items:flex-start;padding:9px 0;border-top:1px solid #f6f1e7}.adir .al:first-of-type{border-top:0}" +
         ".adir .ico{font-size:20px;line-height:1.2}.adir .tx{flex:1;min-width:0}.adir .tx a{color:#231219;font-weight:700;text-decoration:none;font-size:14px}.adir .tx a:hover{color:#1666a3;text-decoration:underline}" +
         ".adir .tx div{color:#6f5f67;font-size:13px;margin-top:2px}.adir .r .tx a{color:#b91c1c}.adir .muted{color:#6f5f67;font-size:13px}" +
-        ".adir-b{display:inline-flex;align-items:center;gap:8px;background:#fff;border:2px solid #2c1721;border-radius:999px;padding:7px 14px;margin:0 0 18px;font-family:inherit;font-weight:700;font-size:15px;line-height:1.2;color:#2c1721;cursor:pointer}.adir-b:hover{background:#f3ebdc}.adir-b i{font-style:normal;min-width:22px;padding:2px 6px;border-radius:999px;background:#e5dccf;color:#43333b;text-align:center;font-size:13px}.adir-b i.a{background:#b45309;color:#fff}.adir-b i.r{background:#dc2626;color:#fff}";
+        ".adir-b{display:inline-flex;align-items:center;gap:8px;background:#fff;border:2px solid #1f3f6b;border-radius:999px;padding:7px 14px;margin:0 0 18px;font-family:inherit;font-weight:700;font-size:15px;line-height:1.2;color:#2c1721;cursor:pointer}.adir-b:hover{background:#f3ebdc}.adir-b i{font-style:normal;min-width:22px;padding:2px 6px;border-radius:999px;background:#e5dccf;color:#43333b;text-align:center;font-size:13px}.adir-b i.a{background:#b45309;color:#fff}.adir-b i.r{background:#dc2626;color:#fff}";
       document.head.appendChild(st);
     }
     // en Inicio vale lo calculado hace menos de 15 minutos en esta pestaña: son 15 consultas, varias de las más pesadas

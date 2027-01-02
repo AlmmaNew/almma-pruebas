@@ -19,8 +19,8 @@
   const URG = "🚨 URGENTE: ", esUrg = n => n.texto.startsWith(URG), limpio = n => esUrg(n) ? n.texto.slice(URG.length) : n.texto;
   const extDe = n => (String(n).match(/\.([a-z0-9]+)$/i) || ["", ""])[1].toLowerCase();
 
-  const CSS = `#hoy{background:#eaf5fe;border:3px solid #2c1721;border-radius:16px;overflow:hidden;margin:0 0 20px;color:#2c1721;font-size:16px;line-height:1.4}
-#hoy button,#hoy .bt{font:inherit;font-size:15px;color:#2c1721;background:#fff;border:2px solid #2c1721;border-radius:10px;padding:7px 12px;cursor:pointer}
+  const CSS = `#hoy{background:#eaf5fe;border:3px solid #1f3f6b;border-radius:16px;overflow:hidden;margin:0 0 20px;color:#2c1721;font-size:16px;line-height:1.4}
+#hoy button,#hoy .bt{font:inherit;font-size:15px;color:#2c1721;background:#fff;border:2px solid #1f3f6b;border-radius:10px;padding:7px 12px;cursor:pointer}
 #hoy button:hover,#hoy .bt:hover{background:#dff0fd} #hoy button:disabled{opacity:.55;cursor:default}
 #hoy .hcab{display:flex;flex-wrap:wrap;gap:6px 10px;align-items:center;background:#8cc8f5;padding:8px 12px}
 #hoy .hcab .hpl{flex:1 1 200px;display:flex;align-items:center;gap:10px;background:none;border:0;padding:4px;font-size:20px;font-weight:800;text-align:left}
@@ -35,7 +35,7 @@
 #hoy .hpie{display:flex;flex-wrap:wrap;gap:4px 18px;padding:8px 16px;border-top:1px solid #b9dbf3} #hoy .hpie button{border:0;background:none;padding:4px 0;color:#1666a3;font-weight:700;text-decoration:underline}
 #hoy form{padding:14px 16px;border-top:1px solid #b9dbf3;background:#f6fbff} #hoy form label{display:block;font-weight:700;font-size:15px;margin:0 0 3px}
 #hoy textarea,#hoy select,#hoy input[type=date]{font:inherit;width:100%;border:2px solid #8a8064;border-radius:10px;padding:9px 11px;background:#fff;color:#2c1721} #hoy textarea{min-height:62px;resize:vertical}
-#hoy .hf{display:flex;flex-wrap:wrap;gap:10px;margin:10px 0} #hoy .hf>div{flex:1 1 200px} #hoy .herr{color:#a11a1a;font-weight:700;min-height:0} #hoy .hg{background:#2c1721!important;color:#fff!important;font-weight:700}
+#hoy .hf{display:flex;flex-wrap:wrap;gap:10px;margin:10px 0} #hoy .hf>div{flex:1 1 200px} #hoy .herr{color:#a11a1a;font-weight:700;min-height:0} #hoy .hg{background:#1f3f6b!important;color:#fff!important;font-weight:700}
 #hoy .htit{padding:10px 16px 6px;border-top:1px solid #b9dbf3;font-weight:800;background:#d3eafb} #hoy [hidden]{display:none!important}
 @media print{#hoy{display:none}}`;
 
