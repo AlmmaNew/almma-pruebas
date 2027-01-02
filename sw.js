@@ -9,7 +9,7 @@
 // y, si la señal se cortaba a medias, no acababa nunca. Las demás pantallas tienen 12 s para empezar a llegar; si no, SIN_RED.
 // 20-12-2026: el icono de ALMMA abre login.html, que no está guardada → sin cobertura se responde con SIN_RED, que lleva a Mi día
 // si en este móvil se usa. La librería se guarda al instalar (antes nunca: al venir de otra web llega «opaca» y no se guardaba).
-const V = "almma-mi-dia-v23";
+const V = "almma-mi-dia-v24";
 // 30-12-2026: los .js y .css que llevan ?v= se sirven de lo guardado, sin preguntar (al cambiar el fichero se sube el número en las pantallas); por si a alguien
 // se le olvida subirlo, se repasan por detrás cada 10 minutos. Y las pantallas se piden mientras este programa arranca (navigationPreload).
 const VERSIONES = "almma-versiones";

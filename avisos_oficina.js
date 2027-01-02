@@ -169,9 +169,9 @@
     };
   }
 
-  async function equipos(pares) {   // {"aaaa/n": "Equipo 1 (Luis / Pepe)"}
+  async function equipos(pares, D) {   // {"aaaa/n": "Equipo 1 (Luis / Pepe)"}
     const out = {}; if (!pares.length) return out;
-    const [om, mo, eq] = await Promise.all([
+    const [om, mo, eq] = D ? [D.equipos_orden, D.montadores, D.equipos] : await Promise.all([
       ok(cli.from("ordenes_montadores").select("anyo, orden, montador_id").in("anyo", [...new Set(pares.map(p => p.anyo))]).in("orden", [...new Set(pares.map(p => p.orden))])),
       ok(cli.from("montadores").select("id, nombre")), ok(cli.from("equipos_montaje").select("nombre, montadores"))]);
     const nom = {}, por = {}; mo.forEach(m => nom[m.id] = m.nombre);
@@ -219,10 +219,21 @@
     if (!Object.keys(F).length) try { sessionStorage.setItem(COPIA, JSON.stringify({ yo, t: Date.now(), L, fichas })); } catch (e) {}
   }
 
+  // todo en una sola petición (SQL 264). Si falla, null: se pide cada cosa por su lado, como antes, y si falla una solo se marca ese tipo
+  let sinJunto = false;
+  async function pedirJunto() {
+    if (sinJunto) return null;
+    const { data, error } = await cli.rpc("avisos_de_la_oficina");
+    if (!error && data) return data;
+    if (error && error.code === "PGRST202") sinJunto = true;   // la base todavía no la tiene
+    return null;
+  }
+
   async function cargarOficina(de) {
+    const D = await pedirJunto(), lee = (que, pide) => D ? Promise.resolve(D[que]) : ok(pide());   // las mismas columnas que en avisos_de_la_oficina(): si cambia una, cambiar la otra
     // cada tipo depende de sus consultas: si una falla, solo se marca ese tipo
-    const pAvisos = ok(cli.from("avisos").select("id, tipo, anyo, orden, texto, creado_en, ordenes(fecha_prev_montaje, fecha_montaje, estado, cierre_motivo, tienda_avisada_completa_en)").eq("para", "staff").is("atendido_en", null).order("creado_en", { ascending: false }).limit(500));
-    const pCambios = ok(cli.from("avisos_cambios_tienda").select("id, anyo, orden, detalle, quien, creado_at, fecha_prev_montaje, horamont").eq("visto", false).order("creado_at", { ascending: false }).limit(500));
+    const pAvisos = lee("avisos", () => cli.from("avisos").select("id, tipo, anyo, orden, texto, creado_en, ordenes(fecha_prev_montaje, fecha_montaje, estado, cierre_motivo, tienda_avisada_completa_en)").eq("para", "staff").is("atendido_en", null).order("creado_en", { ascending: false }).limit(500));
+    const pCambios = lee("cambios", () => cli.from("avisos_cambios_tienda").select("id, anyo, orden, detalle, quien, creado_at, fecha_prev_montaje, horamont").eq("visto", false).order("creado_at", { ascending: false }).limit(500));
     const ponAvisos = (g, lista, tipos) => lista.filter(a => tipos.includes(a.tipo)).forEach(a => { const f = g.pon(a, limpio(a.texto), a.creado_en, { id: ["avisos", a.id], tipo: a.tipo });
       if (a.tipo === "orden_completa" && !(a.ordenes && a.ordenes.tienda_avisada_completa_en)) f.sinAvisar = true; });   // nadie se lo ha dicho a la tienda
     const ponCambio = (g, x) => {
@@ -237,12 +248,12 @@
         a.filter(x => !otros.includes(x.tipo)).forEach(x => g.pon(x, x.texto, x.creado_en, { id: ["avisos", x.id], tipo: x.tipo })); }),
       // con día de montaje (o ya montada o cerrada) sobra; si se le quita la cita, vuelve a salir (Arturo, 21-12-2026)
       de("listas", async g => ponAvisos(g, (await pAvisos).filter(a => { const o = a.ordenes; return !o || !(o.fecha_prev_montaje || o.fecha_montaje || o.cierre_motivo || ["completado", "terminado_incidencia"].includes(o.estado)); }), ["orden_completa", "listo_agendar"])),
-      de("chat", async g => (await ok(cli.from("mensajes_orden").select("anyo, orden, autor_nombre, texto, creado_en").is("leido_en", null).neq("autor_tipo", "almma").order("creado_en").limit(500)))
+      de("chat", async g => (await lee("chat", () => cli.from("mensajes_orden").select("anyo, orden, autor_nombre, texto, creado_en").is("leido_en", null).neq("autor_tipo", "almma").order("creado_en").limit(500)))
         .forEach(m => g.pon(m, "«" + m.texto + "»", m.creado_en, { tit: "💬 " + (m.autor_nombre || "La tienda"), tono: "azul" }))),
       de("urg", async g => {
         const [a, ent, res] = await Promise.all([pAvisos,
-          ok(cli.from("entregas_24_48").select("anyo, orden, estado, limite_hasta, plazo_horas, solicitada_at, solicitada_quien, respondida_at, enviada_at, propuesta_at, ordenes(fecha_montaje)").in("estado", ["solicitada", "propuesta", "aceptada", "confirmada"])),
-          ok(cli.rpc("reservas_fecha_oficina"))]);
+          lee("urgentes", () => cli.from("entregas_24_48").select("anyo, orden, estado, limite_hasta, plazo_horas, solicitada_at, solicitada_quien, respondida_at, enviada_at, propuesta_at, ordenes(fecha_montaje)").in("estado", ["solicitada", "propuesta", "aceptada", "confirmada"])),
+          lee("reservas", () => cli.rpc("reservas_fecha_oficina"))]);
         const hora = Date.now(), FR = { manana: "por la mañana", tarde: "por la tarde" };
         ent.filter(e => !(e.ordenes && e.ordenes.fecha_montaje)).forEach(e => {
           const T = (tono, mas) => ({ tit: "🚚 Entrega urgente" + (e.plazo_horas ? " en " + e.plazo_horas + " h" : ""), tono, ...mas });
@@ -262,7 +273,7 @@
         a.filter(x => (x.tipo === "entrega_24_48" || x.tipo === "reserva_fecha") && !/ (solicita la ENTREGA|pide (la )?(reserva|RESERVA))/.test(x.texto)).forEach(x => g.pon(x, x.texto, x.creado_en, { id: ["avisos", x.id], tipo: x.tipo }));
       }),
       de("cli", async g => {
-        const [a, nm, ci] = await Promise.all([pAvisos, ok(cli.from("ordenes").select("anyo, orden, no_montado").not("no_montado", "is", null).limit(200)), ok(cli.from("citas_montaje").select("id, anyo, orden, fecha_hora, estado, intento_anular_at, respuesta_cliente, respuesta_at, respuesta_preferencia, respuesta_comentario, nota_cliente, nota_cliente_at").eq("respuesta_nueva", true).neq("estado", "cancelada"))]);
+        const [a, nm, ci] = await Promise.all([pAvisos, lee("no_montado", () => cli.from("ordenes").select("anyo, orden, no_montado").not("no_montado", "is", null).limit(200)), lee("citas", () => cli.from("citas_montaje").select("id, anyo, orden, fecha_hora, estado, intento_anular_at, respuesta_cliente, respuesta_at, respuesta_preferencia, respuesta_comentario, nota_cliente, nota_cliente_at").eq("respuesta_nueva", true).neq("estado", "cancelada"))]);
         // 🚪 no montado por causa del cliente (SQL 225): se quita al darle otro día o quitar la marca en la ficha
         nm.forEach(o => { const m = o.no_montado; g.pon(o, m.motivo + " (" + dia(m.dia) + ")." + (m.nota ? "\n«" + m.nota + "»" : "") + "\n👉 Hay que darle otro día.", m.at, { tit: "🚪 NO MONTADO", tono: "rojo", rojo: true, quien: m.quien }); });
         ci.forEach(c => {
@@ -277,13 +288,13 @@
         a.filter(x => x.tipo === "valoracion_baja").forEach(x => g.pon(x, x.texto, x.creado_en, { id: ["avisos", x.id], rojo: true, tipo: x.tipo }));
       }),
       // devoluciones a fábrica (SQL 253): no hay aviso guardado, se miran los días que llevan. Las que no vienen de una orden van con año 0
-      de("dev", async g => (await ok(cli.rpc("devoluciones_con_plazo"))).forEach((x, i) => {
+      de("dev", async g => (await lee("devoluciones", () => cli.rpc("devoluciones_con_plazo"))).forEach((x, i) => {
         const t = x.tirar_desde <= new Date().toLocaleDateString("sv"), o = x.orden ? x : { anyo: 0, orden: i + 1 }; if (!x.orden) fichas[clave(o)] = { cli: x.cliente || "Sin orden", loc: "", tienda: x.tienda || "" };
         g.pon(o, String(Number(x.cantidad)) + " × " + x.descripcion + ".\n" + (x.avisada_at ? "Tienda avisada." : "👉 Falta avisar a la tienda.") + (t ? "\n👉 Ya se puede tirar." : ""), null, { tit: "↩️ Lleva " + x.dias + " días en el almacén", tono: t ? "rojo" : "naranja", rojo: t }).ver ||= x.id;
       })),
       de("serv", async g => {
-        const s = await ok(cli.from("servicios_orden").select("id, anyo, orden, concepto, cantidad, descripcion, creado_en").eq("revisado", false).order("creado_en").limit(500));
-        const eq = await equipos(s).catch(() => ({}));
+        const s = await lee("servicios", () => cli.from("servicios_orden").select("id, anyo, orden, concepto, cantidad, descripcion, creado_en").eq("revisado", false).order("creado_en").limit(500));
+        const eq = await equipos(s, D).catch(() => ({}));
         s.forEach(x => { const f = g.pon(x, (x.concepto === "Recogida" ? "Recogida: " + (x.descripcion || "Otros") : x.concepto === "Otros" || !x.concepto ? (x.descripcion || "Otros") : x.concepto) + " × " + (x.cantidad == null ? 1 : x.cantidad), x.creado_en, { id: ["serv", x.id], tit: "🔧 Ha hecho de más", tono: "naranja" });
           f.equipo = eq[clave(x)] || "sin equipo"; });
       }),

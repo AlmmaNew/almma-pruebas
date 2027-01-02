@@ -190,7 +190,7 @@
   //    Solo cuentan las peticiones que nacen de abrir la pantalla, de un clic, de Intro o de cambiar un desplegable (y las que vienen encadenadas):
   //    lo que la web mira sola cada rato no lo enciende. No sale si se tarda menos de un cuarto de segundo, y no tapa ni bloquea nada.
   const SIN_ESPERA = /^(mi-dia|montador|login|factura_imprimir)\.html$/.test(pagina);   // Mi día tiene su propia cola sin cobertura
-  const DE_FONDO = /\/rest\/v1\/(rpc\/(reservas_fecha_oficina|devoluciones_con_plazo|ordenes_con_chat_sin_leer)|avisos|avisos_cambios_tienda|mensajes_orden|tiendas_logo|staff|ausencias\w*)\b|\/auth\/v1\//;
+  const DE_FONDO = /\/rest\/v1\/(rpc\/(avisos_de_la_oficina|reservas_fecha_oficina|devoluciones_con_plazo|ordenes_con_chat_sin_leer)|avisos|avisos_cambios_tienda|mensajes_orden|tiendas_logo|staff|ausencias\w*)\b|\/auth\/v1\//;
   let enCurso = 0, accion = Date.now(), ultimoFin = 0, reloj = null, tope = null, caja = null;
   function espera(url, promesa) {
     const ahora = Date.now();

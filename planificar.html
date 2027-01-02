@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>ALMMA - Mapa y rutas</title>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.1/dist/umd/supabase.js" integrity="sha384-FwcSWLQVADltHPNUvAcFYVAWQOxfo21+ooyn1d4/w2k41CctUzs4Fn9o3nO11RE7" crossorigin="anonymous"></script>
-<script src="sesion.js?v=22"></script>
+<script src="sesion.js?v=23"></script>
 <script src="equipos_fechas.js?v=20"></script>
 <script src="calendario.js?v=21"></script>
 <script src="tiendas_activas.js?v=21"></script>
@@ -414,7 +414,7 @@ body.con-lado .pasos{grid-template-columns:repeat(3,minmax(0,1fr));}
 <link rel="stylesheet" href="estilo_oficina.css?v=23">
 <script src="filtros.js?v=2"></script><script src="volver.js?v=21" defer></script><script src="menu_oficina.js?v=15" defer></script>
 <script src="fondo_tienda.js?v=8" defer></script>
-<script src="avisos_oficina.js?v=20" defer></script>
+<script src="avisos_oficina.js?v=21" defer></script>
 <link rel="stylesheet" href="marca.css?v=4">
 </head>
 <body>
@@ -525,19 +525,7 @@ function cerrarVentana(){ const eraAviso = avisoVisible() && !colaAviso; documen
 function abrirVentana(html){ const v = document.getElementById("ventana"); v.innerHTML = '<button class="secondary bt-cerrar-v" onclick="cerrarVentana()" title="Cerrar (tecla Esc)">✕ Cerrar</button>' + html; document.getElementById("fondo").style.display = v.style.display = "block"; v.scrollTop = 0; }
 document.addEventListener("keydown", ev => { if (ev.key === "Escape" && document.getElementById("ventana").style.display === "block") cerrarVentana(); });
 async function logout(){ await client.auth.signOut(); location.href = "login.html"; }
-async function todoRapido(fabrica, paso = 300, aLaVez = 8){   // como todo(), pero pide varias tandas A LA VEZ (mucho más rápido)
-  let r = [], desde = 0;
-  for (;;) {
-    const tandas = await Promise.all(Array.from({ length: aLaVez }, (_, i) => fabrica().range(desde + i * paso, desde + (i + 1) * paso - 1)));
-    for (const { data, error } of tandas) {
-      if (error) throw error;
-      r = r.concat(data || []);
-      if (!data || data.length < paso) return r;
-    }
-    desde += aLaVez * paso;
-  }
-}
-async function todo(fabrica, paso = 1000){   // lee todas las filas, de `paso` en `paso`
+async function todo(fabrica, paso = 1000){   // lee todas las filas, de `paso` en `paso`. No partirlo en trozos a la vez: cada trozo repite el trabajo de los anteriores
   let r = [], desde = 0;
   for (;;) {
     const { data, error } = await fabrica().range(desde, desde + paso - 1);
@@ -660,7 +648,7 @@ const conJuntas = ns => [...new Set(ns.flatMap(n => { const o = pend.find(x => x
 Juntas.alCambiar = async que => { await cargarTodo(); toast(que === "no" ? "Anotado: van por separado." : que === "separar" ? "Separadas." : "🔗 Van juntas: a partir de ahora, un solo viaje."); };
 async function cargarAntiguas(n){
   try {
-    const raw = await todoRapido(() => qPendientes().lt("anyo", ANYO_RECIENTE), 300, 4);
+    const raw = await todo(() => qPendientes().lt("anyo", ANYO_RECIENTE));
     if (n !== cargaN) return;   // mientras tanto se ha vuelto a cargar todo: esto ya no vale
     const ya = new Set(pend.map(o => o.n));
     pend = plegarPend(pend.concat(raw.map(normOrden).filter(o => !ya.has(o.n) && !Juntas.cabeza[o.n] && !planificaLaTienda(o.tiendaId))));
@@ -671,10 +659,10 @@ async function cargarAntiguas(n){
 }
 function descargarPendientes(){
   return Promise.all([
-    todoRapido(() => qPendientes().gte("anyo", ANYO_RECIENTE), 300, 2),
+    todo(() => qPendientes().gte("anyo", ANYO_RECIENTE)),
     // órdenes de incidencia sin montar ni fecha que ya tienen toda su mercancía (en casa del cliente o en el almacén)
-    todoRapido(() => client.from("ordenes").select(ORD_SEL).eq("estado", "incidencia")
-      .is("fecha_montaje", null).is("fecha_prev_montaje", null).order("anyo").order("orden"), 300, 2)]);
+    todo(() => client.from("ordenes").select(ORD_SEL).eq("estado", "incidencia")
+      .is("fecha_montaje", null).is("fecha_prev_montaje", null).order("anyo").order("orden"))]);
 }
 async function cargarTodo(descarga){
   const n = ++cargaN; antiguasListas = false; primeras = {};
@@ -793,8 +781,8 @@ async function cargarAgenda(forzar){
   if (!forzar && agendaDesde && ini >= agendaDesde && fin <= agendaHasta) return;
   agendaDesde = ini; agendaHasta = fin;
   const [raw, { data: cc }] = await Promise.all([
-    todoRapido(() => client.from("ordenes").select(ORD_SEL).gte("fecha_prev_montaje", ini).lt("fecha_prev_montaje", fin)
-      .neq("estado", "recepcionado_total").order("fecha_prev_montaje"), 300, 3),
+    todo(() => client.from("ordenes").select(ORD_SEL).gte("fecha_prev_montaje", ini).lt("fecha_prev_montaje", fin)
+      .neq("estado", "recepcionado_total").order("fecha_prev_montaje").order("anyo").order("orden")),
     client.from("citas_montaje").select("id, anyo, orden, fecha_hora, hora, equipo_id, estado").eq("estado", "confirmada")
       .gte("fecha_hora", ini).lt("fecha_hora", fin)]);
   agenda = raw.map(normOrden).filter(o => !planificaLaTienda(o.tiendaId));

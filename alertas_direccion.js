@@ -134,9 +134,17 @@
         ".adir-b{display:inline-flex;align-items:center;gap:8px;background:#fff;border:2px solid #2c1721;border-radius:999px;padding:7px 14px;margin:0 0 18px;font-family:inherit;font-weight:700;font-size:15px;line-height:1.2;color:#2c1721;cursor:pointer}.adir-b:hover{background:#f3ebdc}.adir-b i{font-style:normal;min-width:22px;padding:2px 6px;border-radius:999px;background:#e5dccf;color:#43333b;text-align:center;font-size:13px}.adir-b i.a{background:#b45309;color:#fff}.adir-b i.r{background:#dc2626;color:#fff}";
       document.head.appendChild(st);
     }
+    // en Inicio vale lo calculado hace menos de 15 minutos en esta pestaña: son 15 consultas, varias de las más pesadas
+    let t = 0, A = null, yo = null;
+    const COPIA = "almma_alertas_dir";
+    const nuevo = async () => { A = await calcular(client); t = Date.now(); if (conBoton && yo) try { sessionStorage.setItem(COPIA, JSON.stringify({ yo, t, dia: HOYS, A })); } catch (e) {} };
+    if (conBoton) try {
+      const s = (await client.auth.getSession()).data.session; yo = s && s.user.id;
+      const c = JSON.parse(sessionStorage.getItem(COPIA) || "null");
+      if (c && yo && c.yo === yo && c.dia === HOYS && Date.now() - c.t < 15 * 60000) { A = c.A; t = c.t; }
+    } catch (e) {}
     if (!conBoton) cont.innerHTML = '<div class="adir ok"><span class="muted">Comprobando avisos de dirección…</span></div>';
-    let A;
-    try { A = await calcular(client); } catch (e) { console.warn(e); cont.innerHTML = ""; return; }
+    if (!A) try { await nuevo(); } catch (e) { console.warn(e); cont.innerHTML = ""; return; }
     const pintarLista = () => {
       const ocultos = leerOcultos(), vis = A.filter(a => !ocultos.includes(a.clave)), nOcultos = A.length - vis.length;
       if (!A.length) { cont.innerHTML = '<div class="adir ok"><h2><span>✅ Avisos de dirección</span></h2><span class="muted">Nada urgente hoy: cobros, facturación, citas e incidencias al día.</span></div>'; return; }
@@ -155,7 +163,7 @@
       const b = ev.target.closest("button"); if (!b) return;
       if (b.dataset.ocultar) guardarOcultos([...leerOcultos(), b.dataset.ocultar]);
       if (b.dataset.ver) guardarOcultos([]);
-      if (b.dataset.abrir) abierto = !abierto;
+      if (b.dataset.abrir) { abierto = !abierto; if (abierto && Date.now() - t > 60000) nuevo().then(pintar).catch(e => console.warn("alertas:", e)); }   // al abrirlo, al día
       pintar();
     };
     pintar();

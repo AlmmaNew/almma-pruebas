@@ -11,7 +11,7 @@
      Los textos de WhatsApp son copia de los de planificar.html (mensajeAviso, mensajeConfirmacion, mensajeRecordatorio, mensajeAnulacion): si se cambia uno, cambiar el otro.
      Lo que dura una orden es el tiempo total de Planificar (tiempos_orden) o, si no lo tiene, la suma de sus artículos (tiempos_montaje). -->
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.1/dist/umd/supabase.js" integrity="sha384-FwcSWLQVADltHPNUvAcFYVAWQOxfo21+ooyn1d4/w2k41CctUzs4Fn9o3nO11RE7" crossorigin="anonymous"></script>
-<script src="sesion.js?v=22"></script>
+<script src="sesion.js?v=23"></script>
 <script src="equipos_fechas.js?v=20"></script>
 <script src="recordatorios.js?v=21"></script>
 <script src="juntas.js?v=3"></script>
@@ -443,8 +443,14 @@ async function cargarDocs() {
   res.flat().forEach(d => (r[d.anyo + "/" + d.orden] ||= []).push(d));
   docs = r; tiras();
 }
-async function firma(l) {   // enlaces de 1 hora; se renuevan a los 45 minutos
-  const ya = Date.now(), pedir = l.map(x => x.storage_path).filter(p => !firmas[p] || firmas[p].hasta < ya); if (!pedir.length) return;
+// cada tarjeta pide lo suyo al verse: se juntan las de un momento y va una sola petición (antes, una por tarjeta: miles al día)
+let firmaJunta = null;
+const firma = l => {
+  if (!firmaJunta) { const j = firmaJunta = { l: [] }; j.p = new Promise(r => setTimeout(r, 40)).then(() => { firmaJunta = null; return pideFirmas(j.l); }); }
+  firmaJunta.l.push(...l); return firmaJunta.p;
+};
+async function pideFirmas(l) {   // enlaces de 1 hora; se renuevan a los 45 minutos
+  const ya = Date.now(), pedir = [...new Set(l.map(x => x.storage_path))].filter(p => !firmas[p] || firmas[p].hasta < ya); if (!pedir.length) return;
   const { data, error } = await client.storage.from("ordenes-adjuntos").createSignedUrls(pedir, 3600); if (error) throw error;
   (data || []).forEach(x => { if (x.signedUrl) firmas[x.path] = { url: x.signedUrl, hasta: ya + 45 * 60000 }; });
 }
@@ -1008,6 +1014,6 @@ $("busca").addEventListener("input", () => { masLista = 30; pinta(); });
 </script>
 <script src="volver.js?v=21"></script><script src="menu_oficina.js?v=15" defer></script>
 <script src="fondo_tienda.js?v=8"></script>
-<script src="avisos_oficina.js?v=20"></script>
+<script src="avisos_oficina.js?v=21"></script>
 <div style="position:fixed;left:0;right:0;bottom:0;z-index:2147483647;background:#ea580c;color:#fff;font:700 12px/1.6 sans-serif;text-align:center;pointer-events:none;opacity:.92">BASE DE PRUEBAS · datos inventados · aquí se puede probar sin miedo</div></body>
 </html>
