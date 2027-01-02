@@ -116,6 +116,7 @@
 
   if (window.top !== window) return;
   const TIPOS_OFICINA = [
+    { id: "fechas", ico: "📅", t: "Fechas", c: "#be123c", d: "Días de montaje que pasaron sin apuntarse, citas sin contestar, fechas límite y recordatorios de mañana. No se marcan como vistos: cada uno se quita solo al resolverlo." },
     { id: "incid", ico: "⚠️", t: "Incidencias", c: "#dc2626", d: "Incidencias que abre, acepta o cambia una tienda." },
     { id: "chat", ico: "💬", t: "Mensajes", c: "#1666a3", d: "Mensajes de las tiendas sin leer. Se quitan solos al leerlos en la orden." },
     { id: "urg", ico: "🚚", t: "Urgentes y reservas", c: "#7c3aed", d: "Entregas en 24–48 h y reservas de fecha." },
@@ -161,11 +162,13 @@
         if (!e.enMarcha) f.enMarcha = false;
         if (e.rojo) f.rojo = true;
         if (e.responder) f.responder = true;
-        if (e.enlace) f.enlace = e.enlace;
+        if (e.enlace) { f.enlace = e.enlace; f.enlaceT = e.enlaceT; }
+        if (e.cerca != null) f.cerca = Math.min(e.cerca, f.cerca == null ? 1e9 : f.cerca);   // 📅 Fechas: primero lo más cercano
+        if (e.tab) f.tab = e.tab;
         if ((fecha || "") > f.fecha) f.fecha = fecha;
         return f;
       },
-      lista: () => [...m.values()].sort((a, b) => (!!b.responder - !!a.responder) || (a.enMarcha - b.enMarcha) || (!!b.rojo - !!a.rojo) || (b.fecha > a.fecha ? 1 : -1))
+      lista: () => [...m.values()].sort((a, b) => (!!b.responder - !!a.responder) || (a.enMarcha - b.enMarcha) || (!!b.rojo - !!a.rojo) || ((a.cerca == null ? 0 : a.cerca) - (b.cerca == null ? 0 : b.cerca)) || (b.fecha > a.fecha ? 1 : -1))
     };
   }
 
@@ -229,6 +232,15 @@
     return null;
   }
 
+  function ponFecha(g, x) {
+    const d = dia(x.fecha), h = /^\d\d:/.test(x.hora || "") ? " · " + x.hora : "", hace = -x.dias, quedan = x.dias < 0 ? "Hace " + hace + (hace === 1 ? " día" : " días") + "." : x.dias === 0 ? "Es hoy." : x.dias === 1 ? "Es mañana." : (x.quedan === 1 ? "Queda 1 día laborable." : "Quedan " + x.quedan + " días laborables.");
+    const m = { tono: x.nivel, rojo: x.nivel === "rojo", enMarcha: x.nivel === "gris", cerca: x.dias >= 0 ? x.dias : 1000 - x.dias }, poner = "agenda.html?urgente=" + x.anyo + "/" + x.orden;   // lo pasado, detrás de lo que aún tiene remedio
+    if (x.clase === "pasado") return g.pon(x, "Se iba a montar el " + d + (x.dias < -300 ? " de " + x.fecha.slice(0, 4) : "") + h + " y no consta que se haya hecho. " + quedan + "\n👉 Si se montó, apúntalo en Montaje. Si no, dale otro día.", null, { ...m, tit: "📅 El día pasó: ¿se montó?", tab: "tab_montaje" });
+    if (x.clase === "recordatorio") return g.pon(x, "Se monta el " + d + h + ".\n👉 Falta enviarle el recordatorio.", null, { ...m, tit: "🔔 Recordatorio sin enviar", enlace: "agenda.html?vista=rec", enlaceT: "🔔 Enviar recordatorios" });
+    if (x.clase === "sin_contestar") return g.pon(x, "Cita del " + d + h + ". " + quedan + "\n👉 " + (x.detalle === "no" ? "Dijo que no le va bien: dale otro día." : x.dias < 0 ? "Ese día ya pasó sin confirmarse: dale otro día." : x.detalle === "sin_avisar" ? "Falta avisar al cliente." : x.nivel === "gris" ? "Esperando a que conteste." : "No ha contestado: llámale. Sin su sí, no está confirmada."), null, { ...m, tit: x.dias < 0 ? "⌛ Cita pasada sin confirmar" : x.detalle === "sin_avisar" ? "📲 Cita sin avisar" : "⏳ Cita sin confirmar", enlace: poner, enlaceT: "📒 Abrir en la Agenda" });
+    g.pon(x, "Hay que entregarla el " + d + " como muy tarde. " + quedan + "\n👉 " + (x.detalle === "tarde" ? "Tiene día puesto DESPUÉS del límite: el " + dia(x.hora) + "." : x.detalle === "falta_mercancia" ? "Sin día, y falta mercancía por recibir: reclámala." : "Está completa: ponle día."), null, { ...m, tit: "⏰ Fecha límite", tab: "tab_montaje", ...(x.detalle === "falta_mercancia" ? {} : { enlace: poner, enlaceT: "📒 Abrir en la Agenda" }) });
+  }
+
   async function cargarOficina(de) {
     const D = await pedirJunto(), lee = (que, pide) => D ? Promise.resolve(D[que]) : ok(pide());   // las mismas columnas que en avisos_de_la_oficina(): si cambia una, cambiar la otra
     // cada tipo depende de sus consultas: si una falla, solo se marca ese tipo
@@ -241,6 +253,11 @@
     };
     const esIncid = x => /^Incidencia/i.test(x.detalle || "");
     await Promise.all([
+      // 📅 fechas que vigilar (SQL 265): qué sale y de qué color lo decide la base de datos
+      de("fechas", async g => {
+        let l = D && D.fechas; if (!l) { const r = await cli.rpc("fechas_a_vigilar"); if (r.error && r.error.code !== "PGRST202") throw r.error; l = r.data || []; }   // PGRST202: la base todavía no la tiene
+        l.forEach(x => ponFecha(g, x));
+      }),
       de("incid", async g => (await pCambios).filter(esIncid).forEach(x => ponCambio(g, x))),
       de("cambios", async g => { const [a, c] = await Promise.all([pAvisos, pCambios]); c.filter(x => !esIncid(x)).forEach(x => ponCambio(g, x));
         // cualquier tipo de aviso nuevo que no esté repartido en otra lista sale aquí, para que no se pierda
@@ -368,7 +385,7 @@
   }
   const sePuedeQuitar = f => !f.candado && Object.values(f.ids).some(l => l.length);
   // pestaña de la ficha donde se resuelve cada cosa (las incidencias y los cambios salen arriba, en cualquier pestaña)
-  const pestana = f => ({ chat: "tab_chat", urg: "tab_pedido", listas: "tab_avisos_tienda", serv: "tab_montaje", cambios: f.ids.cambios.length ? "" : "tab_documentos" })[abierto] || "";
+  const pestana = f => f.tab || ({ chat: "tab_chat", urg: "tab_pedido", listas: "tab_avisos_tienda", serv: "tab_montaje", cambios: f.ids.cambios.length ? "" : "tab_documentos" })[abierto] || "";
   const enlace = f => tienda ? "orden_tienda.html?anyo=" + f.anyo + "&orden=" + f.orden + "&ir=" + abierto : "pedidos.html?anyo=" + f.anyo + "&orden=" + f.orden + (pestana(f) ? "&tab=" + pestana(f) : "");
   // los textos de una orden; los seguidos con el mismo título (varios mensajes, archivos o servicios) van bajo un solo título
   function bloques(ts) {
@@ -384,7 +401,7 @@
     const o = fichas[clave(f)] || {}, k = clave(f);
     return '<div class="av-f' + (f.enMarcha ? " marcha" : "") + '"><div class="q">' + esc(o.cli || "Sin nombre") + '</div><div class="s"><span class="n">' + (!f.anyo ? "Sin orden" : (tienda ? "Pedido " : "Orden ") + k) + "</span>" + (o.tienda ? "<span>🏬 " + esc(o.tienda) + "</span>" : "") + (o.loc ? "<span>📍 " + esc(o.loc) + "</span>" : "") + (f.equipo ? "<span>👷 " + esc(f.equipo) + "</span>" : "") + "</div>" +
       bloques(f.textos) +
-      '<div class="bs">' + (f.ver ? '<a class="bt p" href="devoluciones.html?ver=' + f.ver + '">Abrir en Devoluciones</a></div></div>' : '<a class="bt p" data-abrir="' + k + '" data-tab="' + pestana(f) + '" href="' + enlace(f) + '">' + (abierto === "chat" ? "💬 Leer y contestar" : tienda && abierto === "incid" ? "Aceptar o modificar" : tienda ? "Abrir el pedido" : f.textos.some(x => /^Pedido NUEVO/.test(x.t)) ? "💶 Abrir y poner el importe" : "Abrir la orden") + '</a>' + (f.enlace ? '<a class="bt" href="' + f.enlace + '">💬 Respuestas de clientes</a>' : "") +
+      '<div class="bs">' + (f.ver ? '<a class="bt p" href="devoluciones.html?ver=' + f.ver + '">Abrir en Devoluciones</a></div></div>' : '<a class="bt p" data-abrir="' + k + '" data-tab="' + pestana(f) + '" href="' + enlace(f) + '">' + (abierto === "chat" ? "💬 Leer y contestar" : tienda && abierto === "incid" ? "Aceptar o modificar" : tienda ? "Abrir el pedido" : f.textos.some(x => /^Pedido NUEVO/.test(x.t)) ? "💶 Abrir y poner el importe" : "Abrir la orden") + '</a>' + (f.enlace ? '<a class="bt" href="' + f.enlace + '">' + (f.enlaceT || "💬 Respuestas de clientes") + '</a>' : "") +
       (!tienda && ["chat", "cli", "urg", "incid"].includes(abierto) ? '<a class="bt" data-abrir="' + k + '" data-tab="tab_montadores" href="pedidos.html?anyo=' + f.anyo + "&orden=" + f.orden + '&tab=tab_montadores" data-globo="👷 Para montadores\nElige si este aviso sale en el albarán o en la hoja de carga.">👷 Para montadores</a>' : "") +
       (f.sinAvisar ? '<button type="button" class="bt av" data-avisar="' + k + '">📣 Avisar a la tienda</button>' : "") +
       (sePuedeQuitar(f) ? '<button type="button" class="bt" data-visto="' + k + '">✔ Visto</button>' : f.candado ? '<span style="align-self:center;color:#54454d;font-size:13px" data-globo="🔒 No lo puedes quitar\nSolo el vendedor de este pedido o el administrador de la tienda.">🔒 Lo quita su vendedor o el administrador</span>' : "") + "</div></div>");

@@ -26,6 +26,22 @@
   const dias = a => Math.round((new Date(HOYS) - new Date(a)) / 86400000);
   const CLAVE = "alertas_dir_oculto";
 
+  // Plazos de Hacienda del trimestre (02-01-2027). Avisa desde 15 días antes; rojo los 5 últimos. Son los plazos generales: manda lo que diga el gestor.
+  // ALMMA no sabe si se ha presentado: se quita con «✔ Ya presentado» (solo en ese navegador) o al pasar la fecha.
+  const PLAZOS = [[1, 20, "Retenciones del 4.º trimestre (modelos 111 y 115)"], [1, 30, "IVA e IRPF del 4.º trimestre (modelos 303 y 130)"],
+    [4, 20, "Impuestos del 1.er trimestre (303, 130, 111 y 115)"], [7, 20, "Impuestos del 2.º trimestre (303, 130, 111 y 115)"], [10, 20, "Impuestos del 3.er trimestre (303, 130, 111 y 115)"]];
+  const HECHO = "alertas_dir_impuestos";
+  const impHechos = () => { try { return JSON.parse(localStorage.getItem(HECHO) || "[]"); } catch (e) { return []; } };
+  function plazosImpuestos(hoy) {
+    return PLAZOS.map(([m, d, t]) => {
+      const f = new Date(hoy.getFullYear(), m - 1, d), q = Math.round((f - hoy) / 86400000), finde = [0, 6].includes(f.getDay());
+      if (q < 0 || q > 15) return null;
+      return { nivel: q <= 5 ? "r" : "a", ico: "🏛", titulo: t + ": " + (q === 0 ? "el plazo acaba HOY" : q === 1 ? "el plazo acaba mañana" : "quedan " + q + " días"),
+        detalle: "Hasta el " + f.toLocaleDateString("es-ES", { weekday: "long", day: "numeric", month: "long" }) + (finde ? ", que cae en fin de semana: mejor dejarlo hecho el viernes" : "") + ". Si se paga por el banco (domiciliado), el plazo acaba unos días antes. Confírmalo con el gestor.",
+        href: "contabilidad.html?tab=iva", clave: "imp" + iso(f), imp: iso(f) };
+    }).filter(Boolean);
+  }
+
   async function todo(fabrica) {
     let out = [];
     for (let desde = 0; ; desde += 1000) {
@@ -114,12 +130,15 @@
           A.push({ nivel: "a", ico: "🗂", titulo: b.vieja + " órdenes con la mercancía recibida hace más de " + b.diasVieja + " días y sin cita ni montaje", detalle: "Seguramente ya se montaron o se anularon y no se cerraron. Hay una lista con pistas de cada una para revisarlas.", href: "revisar_ordenes.html", clave: "viejas" });
       }
     }
+    // 8. Plazos de Hacienda
+    A.push(...plazosImpuestos(HOY));
     return A.sort((x, y) => (x.nivel === "r" ? 0 : 1) - (y.nivel === "r" ? 0 : 1));
   }
 
   function leerOcultos() { try { const o = JSON.parse(localStorage.getItem(CLAVE) || "{}"); return o.dia === HOYS ? o.claves || [] : []; } catch (e) { return []; } }
   function guardarOcultos(claves) { try { localStorage.setItem(CLAVE, JSON.stringify({ dia: HOYS, claves })); } catch (e) {} }
 
+  window.plazosImpuestos = plazosImpuestos;
   window.alertasDireccion = async function (client, cont, op) {
     if (!cont) return;
     const conBoton = !!(op && op.boton); let abierto = false;
@@ -146,23 +165,24 @@
     if (!conBoton) cont.innerHTML = '<div class="adir ok"><span class="muted">Comprobando avisos de dirección…</span></div>';
     if (!A) try { await nuevo(); } catch (e) { console.warn(e); cont.innerHTML = ""; return; }
     const pintarLista = () => {
-      const ocultos = leerOcultos(), vis = A.filter(a => !ocultos.includes(a.clave)), nOcultos = A.length - vis.length;
-      if (!A.length) { cont.innerHTML = '<div class="adir ok"><h2><span>✅ Avisos de dirección</span></h2><span class="muted">Nada urgente hoy: cobros, facturación, citas e incidencias al día.</span></div>'; return; }
+      const hechos = impHechos(), L = A.filter(a => !hechos.includes(a.imp)), ocultos = leerOcultos(), vis = L.filter(a => !ocultos.includes(a.clave)), nOcultos = L.length - vis.length;
+      if (!L.length) { cont.innerHTML = '<div class="adir ok"><h2><span>✅ Avisos de dirección</span></h2><span class="muted">Nada urgente hoy: cobros, facturación, citas e incidencias al día.</span></div>'; return; }
       cont.innerHTML = '<div class="adir' + (vis.length ? "" : " ok") + '"><h2><span>' + (vis.length ? "⚠ Avisos de dirección (" + vis.length + ")" : "✅ Avisos de dirección") + "</span>" +
         (nOcultos ? '<button data-ver="1">Ver ' + nOcultos + " oculto" + (nOcultos > 1 ? "s" : "") + "</button>" : "") + "</h2>" +
-        (vis.map(a => '<div class="al ' + a.nivel + '"><div class="ico">' + a.ico + '</div><div class="tx"><a href="' + a.href + '">' + a.titulo + "</a><div>" + a.detalle + '</div></div><button class="x" data-ocultar="' + a.clave + '" title="Ocultar hasta mañana">Hasta mañana</button></div>').join("") ||
+        (vis.map(a => '<div class="al ' + a.nivel + '"><div class="ico">' + a.ico + '</div><div class="tx"><a href="' + a.href + '">' + a.titulo + "</a><div>" + a.detalle + '</div></div>' + (a.imp ? '<button class="x" data-hecho="' + a.imp + '" title="Quitar este aviso en este navegador">✔ Ya presentado</button>' : "") + '<button class="x" data-ocultar="' + a.clave + '" title="Ocultar hasta mañana">Hasta mañana</button></div>').join("") ||
           '<span class="muted">Has ocultado todos los avisos de hoy.</span>') + "</div>";
     };
     const pintar = () => {
       if (conBoton && !abierto) cont.innerHTML = ""; else pintarLista();
       if (!conBoton) return;
-      const ocultos = leerOcultos(), vis = A.filter(a => !ocultos.includes(a.clave));
+      const hechos = impHechos(), ocultos = leerOcultos(), vis = A.filter(a => !ocultos.includes(a.clave) && !hechos.includes(a.imp));
       cont.insertAdjacentHTML("afterbegin", '<button type="button" class="adir-b" data-abrir="1" aria-expanded="' + abierto + '">📊 Avisos de dirección <i class="' + (vis.length ? (vis.some(a => a.nivel === "r") ? "r" : "a") : "") + '">' + vis.length + "</i> " + (abierto ? "▴" : "▾") + "</button>");
     };
     cont.onclick = ev => {
       const b = ev.target.closest("button"); if (!b) return;
       if (b.dataset.ocultar) guardarOcultos([...leerOcultos(), b.dataset.ocultar]);
       if (b.dataset.ver) guardarOcultos([]);
+      if (b.dataset.hecho && confirm("¿Ya está presentado? El aviso deja de salir en este navegador.")) try { localStorage.setItem(HECHO, JSON.stringify([...impHechos(), b.dataset.hecho].slice(-12))); } catch (e) {}
       if (b.dataset.abrir) { abierto = !abierto; if (abierto && Date.now() - t > 60000) nuevo().then(pintar).catch(e => console.warn("alertas:", e)); }   // al abrirlo, al día
       pintar();
     };
